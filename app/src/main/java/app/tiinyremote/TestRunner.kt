@@ -703,7 +703,7 @@ class Tests(
             val all = (list + _translateHistory.value).take(4000)
             prefs.edit().putString("translate_history", JSONArray(all.map { it.json() }).toString()).apply()
             _translateHistory.value = all
-            TranslateTop.ids = TranslateTest.top(all)
+            translateTopNow()
         }
         // What one translation took the model, and what one direction's grading took the grader: for the estimates.
         for (r in list) {
@@ -711,6 +711,21 @@ class Tests(
             if (r.judgeId.isNotBlank()) TestTime.note(app, "tgrade", r.judgeId, r.gradedS)
         }
         noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "translate:${it.testKey}" to it.versionLabel } }.toMap())
+    }
+
+    /**
+     * The models whose Translate results were measured with an older version of them (5.8.102): shown, but out of the
+     * table's places, of "Translates" and of the choice of a second grader. Empty while the model list isn't in.
+     */
+    internal fun translateOld(models: List<ModelInfo> = installedModels + knownModels): Set<String> {
+        val seen = json("result_versions")
+        return models.filter { oldVersion(seen, "translate:${it.testKey}", it) }.map { it.id }.toSet()
+    }
+
+    /** "Translates" from the results that count: reckoned again when results come in and when the model list does. */
+    internal fun translateTopNow(models: List<ModelInfo> = installedModels + knownModels) {
+        val old = translateOld(models)
+        TranslateTop.ids = TranslateTest.top(_translateHistory.value.filter { it.id !in old })
     }
 
     fun clearTranslateHistory() {
@@ -822,6 +837,8 @@ class Tests(
                 .filter { (set, _) -> set == QualityMath.REFERENCE || set == QualityMath.QUICK || set == _sets.value.firstOrNull()?.id }
                 .mapNotNull { (set, key) -> chats.firstOrNull { it.testKey == key }?.takeIf { changed("$set:$key", it.versionLabel) }?.name }
                 .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
+            "translate" -> translateOld(models).let { old -> models.filter { it.id in old }.map { it.name } }
+                .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}. Until then they have no place in the table and no \"Translates\"." }
             "decision" -> _decisionHistory.value.map { it.id }.distinct()
                 .mapNotNull { id -> chats.firstOrNull { it.id == id }?.takeIf { changed("decision:${it.testKey}", it.versionLabel) }?.name }
                 .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
@@ -835,7 +852,7 @@ class Tests(
                 }
             }
         }
-        if (kind != "temperature") {
+        if (kind != "temperature" && kind != "translate") {
             val was = json("test_os").optString(kind)
             if (was.isNotBlank() && osNow.isNotBlank() && was != osNow) out += "The TiinyOS service was updated ($was → $osNow) since this test last ran."
         }

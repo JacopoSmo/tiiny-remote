@@ -440,14 +440,14 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 val on = m.id in picked
                 val own = Sampling.own(m.id)
                 WideMenuItem(
-                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name + if (own != null) " · own values" else if (m.id in gains) " · 🎛 split works" else "") },
+                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name + if (own != null) " *" else if (m.id in gains) " 🎛" else "") },
                     onClick = {
                         if (!on && picked.size >= TempTest.MAX_MODELS) WhyOff.say(ctx, "Up to ${TempTest.MAX_MODELS} models at a time.")
                         else { picked = if (on) picked - m.id else picked + m.id; t.setTemperatureSet(picked) }
                     },
                 )
             }
-            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "🎛 split works" to "on this TiinyOS, and it has no Sampling values of its own: Apply temperature settings sets them") }
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "*" to "has Sampling values of its own", "🎛" to "the split works on this TiinyOS and it has no Sampling values of its own: Apply temperature settings sets them") }
         }
     }
     Text(

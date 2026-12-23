@@ -191,6 +191,9 @@ private fun UndoInline() {
  * DropdownMenu at the app's scale. The menu is placed in the phone's own scale while its items are drawn larger, so a
  * long list could run past the top and bottom of the screen: it's held to 70 % of the screen's height, and scrolls.
  */
+/** The widest a drop-down menu gets: the width of the model menu in Create and Chat. A longer line is cut with "…". */
+val MENU_MAX = 330.dp
+
 @Composable
 fun ScaledDropdownMenu(
     expanded: Boolean,
@@ -200,7 +203,9 @@ fun ScaledDropdownMenu(
 ) = androidx.compose.material3.DropdownMenu(
     expanded = expanded,
     onDismissRequest = onDismissRequest,
-    modifier = modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.7f).dp),
+    // 5.8.102: never wider than MENU_MAX, so the page stays visible beside it (the lists of models to tick in the tests
+    // covered the whole screen: their lines made the menu as wide as the longest of them).
+    modifier = modifier.widthIn(max = MENU_MAX).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.7f).dp),
 ) {
     val scope = this
     AppScale { scope.content() }
@@ -248,7 +253,7 @@ fun isSquare(widthDp: Int, heightDp: Int): Boolean {
 
 /**
  * A menu entry on one line, however long (a model's name): Material's items stop at 280 dp and wrap; this one makes
- * the menu as wide as its longest entry (at most the screen), and only then cuts with "…".
+ * the menu as wide as its longest entry (at most [MENU_MAX] since 5.8.102, before the whole screen), and only then cuts with "…".
  */
 @androidx.compose.runtime.Composable
 fun WideMenuItem(text: @androidx.compose.runtime.Composable () -> Unit, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {

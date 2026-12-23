@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.102" to listOf(
+            Item("🎓", "The best two of the hardest test", "Writer, checker and graders come from the hardest test with results for two models. A result from before a model's update doesn't count.", "test", "Test"),
+            Item("🎓", "Quality sets: four more kinds", "Choosing a tool, no tool fits, staying on task, not in the text: made fresh by the app for every set.", "test", "Test"),
+            Item("📊", "Menus keep to the left", "The tests' model lists no longer cover the screen: at most as wide as the model menu in Create.", "test", "Test"),
+        ),
         "5.8.101" to listOf(
             Item("🎓", "Quality: an image to read", "A new checked task for models that see images; the others aren't asked it. A new Quality set is checked by a second model first.", "test", "Test"),
             Item("💭", "Temperature: a longer task", "Four steps and an explained answer, asked the same three ways; the report counts the right answers.", "test", "Test"),

@@ -653,6 +653,18 @@ object QualityMath {
         append("Use the same ids as the current set.")
     }
 
+    /**
+     * The hardest test with results (5.8.102): the first of [sets] (hardest first: the newest Quality set, the ones
+     * before it, the Reference) that has results for at least two models, with what [of] gives for it. Two, because
+     * the best writes and grades and the second best checks and grades the best's own answers. Null: none has two.
+     */
+    fun <T> hardest(sets: List<String>, of: (String) -> List<T>): Pair<String, List<T>>? =
+        sets.firstNotNullOfOrNull { s -> of(s).takeIf { it.size >= 2 }?.let { s to it } }
+
+    /** Said where a new Quality set can't be made yet: its writer and its checker come from test results. */
+    const val NEEDS_TWO = "A new Quality set needs two tested models: the best writes it and the second best checks it. " +
+        "Run a Reference test of the models you want results from first."
+
     /** What the second model is asked before a writer's tasks are used (5.8.101), in front of the writer's reply. */
     const val CHECK_SYSTEM = "You check test tasks for AI chat models before they are used. You answer with JSON only."
     const val CHECK_HEAD = "Another model wrote the test tasks below as a JSON list. Each has a prompt (the whole task as the tested " +

@@ -10,6 +10,30 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.40** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.102 (NAS agent stays 2.9.40)
+
+Four things that didn't have to wait for the next test results.
+
+- **Model menus keep to the left.** The lists of models to tick in the tests covered the whole screen. Every
+  drop-down menu is now at most as wide as the model menu in Create and Chat (330 dp), so the page stays visible
+  beside it; a longer name is cut with "…". In the Temperature test's list, "· own values" is now a * and
+  "· 🎛 split works" a 🎛, both explained in the key under the list.
+- **The best two of the hardest test.** The writer of a new Quality set, the model that checks it and the graders
+  come from the hardest test that has results for at least two models: the newest Quality set, else the one
+  before, else the Reference. Before, the newest set with any result decided, so a new set tested with one model
+  hid all the others, and a new set went unchecked on 23 Dec. Task by task stays as it is: a task is written and
+  graded by the model best at it, and checked by the second best at that task.
+- **✦ New Quality set needs two tested models.** With fewer, the buttons are greyed out and say to run a Reference
+  test of the models you want results from.
+- **A result from before a model's update decides nothing.** It is still shown, and the test still says it is out
+  of date, but the model has no place in the ranking that picks writers and graders until it is tested again. In
+  the Translate test such a model is marked "(older version)" in the statistics and loses its place among the
+  best three; the test now carries the same "Out of date" line as the others.
+- **Quality sets: four more kinds the app checks.** Choosing a tool, no tool fits, staying on task, and not in the
+  text, each with fresh content for every set, as the Reference has them. A Quality set now has 12 checked tasks
+  instead of 8; an existing set gets them at its next renewal. The tool call was there already (the booking
+  task). The image kind follows once a run has shown that the drawn image is read.
+
 ## What's new in 5.8.101 (with NAS agent 2.9.40)
 
 The rest of the test rework, and two things the first day of 5.8.100 showed.
