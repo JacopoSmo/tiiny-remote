@@ -3850,11 +3850,13 @@ class Agent2929(unittest.TestCase):
         # 22 Dec 2026: seven models came back after a stopped job and the next job unloaded them in the same second.
         setup_app()
         back = []
-        with mock.patch.object(agent, "load_back", lambda models, *a, **k: back.append(list(models))), \
-                mock.patch.dict(agent.HANDED, {"before": None}):
+        agent.take_handed()
+        with mock.patch.object(agent, "load_back", lambda models, *a, **k: back.append(list(models))), mock.patch.object(agent, "held", lambda: False):
             with mock.patch.object(agent, "jobs_all", lambda: [{"id": "n", "status": "queued", "when": "now"}]):
                 self.assertTrue(agent.job_waits())
-                agent.HANDED["before"] = ["Q/Chat"]
+                with mock.patch.object(agent, "held", lambda: True):
+                    self.assertFalse(agent.job_waits())         # the phone holds the Tiiny: nothing starts at once
+                agent.hand_on(["Q/Chat"])
                 agent.handed_back()
                 self.assertEqual(back, [])                      # a job waits: it takes them over
             with mock.patch.object(agent, "jobs_all", lambda: [{"id": "n", "status": "done", "when": "now"}]):
@@ -3863,6 +3865,7 @@ class Agent2929(unittest.TestCase):
                 self.assertEqual(back, [["Q/Chat"]])
                 agent.handed_back()
                 self.assertEqual(back, [["Q/Chat"]])            # once
+                self.assertIsNone(agent.take_handed())
             # A night job waits only while its app's night shift is open.
             with mock.patch.object(agent, "jobs_all", lambda: [{"id": "n", "status": "queued", "when": "night"}]):
                 with mock.patch.object(agent, "night_open", lambda c, **k: False):

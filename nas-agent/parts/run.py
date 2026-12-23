@@ -39,12 +39,15 @@ def stopped_result(jid, j):
 
 # The models a job found loaded, handed on instead of loaded back (2.9.39): the next job starts at once and would only
 # unload them again. 22 Dec 2026: seven models came back after a stopped job, the next job unloaded them in the same
-# second, and a model still loading was pushed out by them.
-HANDED = {"before": None}
+# second, and a model still loading was pushed out by them. Kept in a file: a restart of the agent mustn't lose them.
+HANDED_F = os.path.join(DATA, "handed.json")
 
 
 def job_waits():
-    """A queued job that could start right now: one for "now", or a night job of an app whose night shift is open."""
+    """A queued job that could start right now: one for "now", or a night job of an app whose night shift is open
+    with time enough left to start. None while the phone holds the Tiiny: then nothing starts at once."""
+    if held():
+        return False
     keep = getattr(CTX, "app", None)
     try:
         for j in jobs_all():
@@ -53,7 +56,7 @@ def job_waits():
             if j.get("when") == "now":
                 return True
             CTX.app = j.get("app", "normal")
-            if night_open(config()):
+            if night_open(config(), starting=True):
                 return True
         return False
     finally:
@@ -64,16 +67,31 @@ def job_waits():
             CTX.app = keep
 
 
+def hand_on(before):
+    with LOCK:
+        save(HANDED_F, [m for m in before if isinstance(m, str)])
+
+
 def take_handed():
-    b, HANDED["before"] = HANDED["before"], None
-    return b
+    """The handed-on models, once: None when there are none."""
+    with LOCK:
+        b = load(HANDED_F, None)
+        if b is not None:
+            try:
+                os.remove(HANDED_F)
+            except OSError:
+                pass
+    return [m for m in b if isinstance(m, str)] if isinstance(b, list) else None
 
 
 def handed_back():
     """The handed-on models come back once no job is left to take them (the waiting job was removed, say)."""
-    if HANDED["before"] is None or job_waits():
+    if not os.path.exists(HANDED_F) or job_waits():
         return
-    load_back(take_handed())
+    b = take_handed()
+    if b is not None:
+        log("No job is left to start at once: the models loaded before are loaded back")
+        load_back(b)
 
 
 def run_job(j):
@@ -116,12 +134,15 @@ def _run_job(j):
             # The models loaded when the night shift began come back when it ends (night.json).
             with LOCK:
                 nights = load(NIGHT_F, {})
-            handed = take_handed()  # a night already open keeps its own list: what was loaded when it began
+            handed = take_handed()
             if app not in nights:
                 try:
                     nights[app] = {"before": handed if handed is not None else sorted(running_ids()), "jobs": []}
                 except Exception:
                     nights[app] = {"before": [], "jobs": []}
+            elif handed:
+                # A night already open keeps what was loaded when it began, and takes these on top.
+                nights[app]["before"] = sorted(set(m for m in nights[app].get("before") or [] if isinstance(m, str)) | set(handed))
             nights[app]["jobs"].append(jid)
             with LOCK:
                 save(NIGHT_F, nights)
@@ -129,6 +150,7 @@ def _run_job(j):
             # Begun before and cut off by a restart of the agent (2.9.12): the models loaded before its FIRST start come
             # back, not whatever the test had loaded when it was cut off.
             before = sorted(set(m for m in cur["before"] if isinstance(m, str)) | set(take_handed() or []))
+            job_update(jid, before=before)
         else:
             try:
                 handed = take_handed()
@@ -189,7 +211,7 @@ def _run_job(j):
             log(f"Job {jid} (\"{name}\"): {status} ({took} s): {summary[:200]}")
         if before is not None:
             if job_waits():
-                HANDED["before"] = before
+                hand_on(before)
                 log(f"\"{name}\": its models aren't loaded back now; the next job starts at once and they come back after it")
             else:
                 load_back(before, lambda m: job_update(jid, progress=m))
