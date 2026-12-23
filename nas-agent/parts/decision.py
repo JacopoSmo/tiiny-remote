@@ -630,6 +630,21 @@ def run_translate(j, say):
             if not any(x[0] is not None for x in marks):
                 errors.append(f"{m.get('name', m['id'])}, {a} to {b}: not graded ({why or 'no mark in the answer of ' + gname})")
                 continue
+            # An item the answer held no mark for is asked again by itself, once (2.9.39: 5 of 1,248 stayed without one).
+            for k2, n in enumerate(asked):
+                if k2 < len(marks) and marks[k2][0] is not None:
+                    continue
+                check_stop(j["id"])
+                one = translate_grade_prompt(a, b, [(str(texts[a][n].get("text", "")), str(texts[a][n].get("key", "")), got[n])], str(s.get("grade_scale", "")))
+                try:
+                    again = translate_marks(chat_once(g["id"], str(s.get("grade_system", "")), one, TRANSLATE_ROOM, timeout=300, seed=seed, temperature=0), 1)[0]
+                except (Stopped, NightOver):
+                    raise
+                except Exception:  # noqa: BLE001
+                    check_stop(j["id"], False)
+                    again = (None, "")
+                marks = (marks + [(None, "")] * len(asked))[:len(asked)]
+                marks[k2] = again
             by = dict(zip(asked, marks))
             out.append({"id": m["id"], "name": m.get("name", m["id"]), "from": a, "to": b,
                         # A text the model gave no translation for is a 0, without asking the grader.

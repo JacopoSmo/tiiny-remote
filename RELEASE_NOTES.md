@@ -7,8 +7,30 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.38** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.39** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.100 (with NAS agent 2.9.39)
+
+What the first full night of tests showed, put right.
+
+- **The Memory test's results count for the room reckoning** when the model was measured alone and at work. Until
+  now a result without a reading of the empty NPU was held back, and the Tiiny gives no such reading, so nothing
+  counted. 49 models measured this way agree with their registered share within a point; HiDream-O1-Image-Dev takes
+  34% where it registers 23%. The results you already have are taken at the first start, without a new run.
+- **Loaded only doesn't count.** A model that was only loaded, not put to work, keeps its registered share: several
+  of those read 0.0 GB.
+- **Unlimited-SVG gets a drawing to make** in the Memory test. It was asked a chat question, which it refuses.
+- **The grader's own translations** go to the best other model of the Translate table when the Quality test names
+  no second grader. So the grader gets a mark that counts.
+- **Spanish hard case:** "Ojalá Luis hubiera venido antes…". Without a name the sentence can mean "I" as well as
+  "he", and a right translation was marked down. Only that text's marks are taken out of the statistics.
+- **A translation the grader gave no mark** is asked again by itself, once.
+- **"Stopped loading" no longer guesses.** When the Tiiny dropped a load without a reason, the app said the model
+  "may not run on this Tiiny" before the Tiiny's own log had answered. Now it waits for that log, and when the
+  log says the model was pushed out by another load, the app says nothing is wrong with the model.
+- **NAS agent 2.9.39:** no loading back between two jobs that follow at once (the models come back after the
+  last one), and the second look at a translation without a mark.
 
 ## What's new in 5.8.99 (NAS agent stays 2.9.38)
 

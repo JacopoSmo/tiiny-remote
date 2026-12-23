@@ -87,7 +87,10 @@ object NpuRoom {
         // The Tiiny's own reason (5.8.72, from its load stream) where it gave one.
         val start = if (reason.isNullOrBlank()) "The Tiiny stopped loading $name without giving a reason: it accepted the load, then dropped the model."
             else "The Tiiny stopped loading $name: it accepted the load, then dropped the model. Why: $reason."
-        if (!nearlyFull(registeredWith, mem)) return "$start If that happens each time, the model may not run on this Tiiny; loading it in TiinyOS may say why."
+        // 5.8.100: no guess before the Tiiny's model log has answered. 22 Dec 2026: "may not run on this Tiiny" stood
+        // here for Arete, and a second later the model log said it was pushed out to make room for another load.
+        if (!nearlyFull(registeredWith, mem)) return "$start " + (if (reason.isNullOrBlank()) "The Tiiny's model log, read in a few seconds, may name the cause; it follows in the log. " else "") +
+            "Only if it fails each time with nothing else loading, the model may not run on this Tiiny; loading it in TiinyOS may say why."
         // Two different figures, each named (5.8.64): the registered share counts the model in, the measured memory is
         // from before its load. Read as one, they gave "nearly full (99%…; 19.5 of 47.9 GB (41%) used)" on 17 Dec.
         val full = "With it the NPU would have been ${Math.round(registeredWith)}% registered" + (measured(mem)?.let { "; before the load the Tiiny measured $it used" } ?: "") + "."
