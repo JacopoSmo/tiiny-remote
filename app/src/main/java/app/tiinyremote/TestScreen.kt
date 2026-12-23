@@ -357,7 +357,8 @@ internal fun StaleNote(s: UiState, t: Tests, kind: String) {
     val quality by t.qualityHistory.collectAsState()
     val decision by t.decisionHistory.collectAsState()
     val temp by t.tempHistory.collectAsState()
-    val why = remember(s.models, speed, quality, decision, temp, StateLine.tiinyOs) { t.stale(kind, s.models) }
+    val translate by t.translateHistory.collectAsState()
+    val why = remember(s.models, speed, quality, decision, temp, translate, StateLine.tiinyOs) { t.stale(kind, s.models) }
     if (why.isEmpty()) return
     Text("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }

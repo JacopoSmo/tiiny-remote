@@ -236,6 +236,8 @@ fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): Str
  * are greyed out with this as their reason. Before, they stayed lit and a tap only brought the same sentence.
  */
 fun Tests.freshNothing(models: List<ModelInfo> = knownModels): String? {
+    // 5.8.102: a writer and a checker, both from results. Without two tested models there is neither.
+    if (bestModels(models).size < 2) return QualityMath.NEEDS_TWO
     val pick = freshWriter(models)
     if (pick != null && freshWhole()) return null
     return freshIdle(freshPlan(models, pick)?.map { it.writer.name to it.tasks.map { t -> t.title } }, restSay())
@@ -279,6 +281,10 @@ internal fun freshIdle(plan: List<Pair<String, List<String>>>?, rest: String = "
  * by the model best at each (freshPlan); now on the phone, or [night] on the NAS (one job per writer).
  */
 fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo> = knownModels) {
+    if (bestModels(models).size < 2) {
+        _fresh.value = QualityMath.NEEDS_TWO
+        return
+    }
     // The writer chosen (1st or 2nd place by quality, installed): the whole set, or where the task-by-task way has no clear best.
     val pick = freshWriter(models)
     val whole = pick != null && freshWhole()
@@ -292,7 +298,9 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
     fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: chosenTaskSet()).tasks }, taskResults())
     // 5.8.101: the best other model checks a writer's tasks before they are used (none known: used unchecked, said so).
-    fun checkerOf(p: FreshPart) = bestModels(models).firstOrNull { it.id != p.writer.id }
+    // 5.8.102: for a task written by the model best at it, the second best at that task; else the second best overall.
+    fun checkerOf(p: FreshPart) = freshBase()?.let { b -> p.tasks.firstNotNullOfOrNull { t -> bestAtTask(models, b.id, t.id).firstOrNull { it.id != p.writer.id } } }
+        ?: bestModels(models).firstOrNull { it.id != p.writer.id }
     // A part's job is remembered with the set it renews (NightShift.rememberFreshFor), so a reply that comes after
     // the set changed is dropped; its title names its tasks, and its writer by test name, which per-task grading
     // matches. (The set's own id stood in the title until 5.8.80: "… · for fresh1797767079709 · …".)
@@ -528,7 +536,9 @@ internal fun Tests.writeTasks(c: DeviceClient, writer: ModelInfo, prompt: String
  */
 internal fun Tests.taskResults(): Map<String, Pair<Double, Int>> {
     val base = freshBase() ?: chosenTaskSet()
+    val seen = json("result_versions")
     val newest = _qualityHistory.value.filter { it.set == base.id && !it.average.isNaN() }.groupBy { it.model }.values.map { l -> l.maxBy { it.at } }
+        .filter { r -> knownModels.firstOrNull { it.testKey == r.model }?.let { oldVersion(seen, "${base.id}:${r.model}", it) } != true }
     return base.tasks.filter { it.check.isBlank() }.mapNotNull { t ->
         val grades = newest.mapNotNull { it.perTask[t.id]?.takeIf { g -> !g.isNaN() } }
         if (grades.isEmpty()) null else t.id to (grades.average() to grades.size)
@@ -712,17 +722,33 @@ fun Tests.graderFor(setId: String, models: List<ModelInfo>): ModelInfo? =
 fun Tests.secondGrader(models: List<ModelInfo>, judge: ModelInfo, tested: List<ModelInfo>): ModelInfo? =
     if (tested.none { it.id == judge.id }) null else bestModels(models).firstOrNull { it.id != judge.id }
 
-/** The models with grades, best first, by the newest set that has any (the Quality set, else the Reference). */
-internal fun Tests.bestModels(models: List<ModelInfo>): List<ModelInfo> {
+/**
+ * True: the result kept under [key] ("<set>:<testKey>", "translate:<testKey>") was measured with an older version of
+ * [m] than the one on the Tiiny now (5.8.102). Such a result is still shown, and said to be out of date, but it
+ * decides nothing: no place in a ranking, no grader, no writer, no "Translates". [seen]: the versions kept with results.
+ */
+internal fun oldVersion(seen: JSONObject, key: String, m: ModelInfo): Boolean =
+    m.versionLabel.isNotBlank() && seen.has(key) && seen.optString(key) != m.versionLabel
+
+/**
+ * The hardest test with results, and its models with their grades, best first (5.8.102): the newest Quality set
+ * that has results for at least two installed chat models, else the one before, else the Reference. Before, the
+ * newest set with any result decided, so a new set tested with one model hid every other model (23 Dec 2026: a new
+ * set went unchecked because DaisyRose stood alone in it). A result from an older version of its model doesn't count.
+ */
+internal fun Tests.hardestGraded(models: List<ModelInfo>): Pair<String, List<Pair<ModelInfo, Double>>>? {
     val chats = testable(models)
-    for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
-        val ranked = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
-            .mapValues { (_, l) -> l.maxBy { it.at }.average }.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-            .mapNotNull { (name, _) -> chats.firstOrNull { it.testKey == name } }
-        if (ranked.isNotEmpty()) return ranked
+    val seen = json("result_versions")
+    return QualityMath.hardest(_sets.value.map { it.id } + QualityMath.REFERENCE) { set ->
+        _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
+            .mapValues { (_, l) -> l.maxBy { it.at }.average }
+            .mapNotNull { (name, avg) -> chats.firstOrNull { it.testKey == name }?.takeIf { !oldVersion(seen, "$set:$name", it) }?.let { it to avg } }
+            .sortedWith(compareByDescending<Pair<ModelInfo, Double>> { it.second }.thenBy { it.first.testKey })
     }
-    return emptyList()
 }
+
+/** The models with grades, best first, by the hardest test with results ([hardestGraded]); empty: fewer than two anywhere. */
+internal fun Tests.bestModels(models: List<ModelInfo>): List<ModelInfo> = hardestGraded(models)?.second?.map { it.first }.orEmpty()
 
 /**
  * Who grades a job of [set], in words for the log (5.8.44: it named the set's grader alone, also where each task is
@@ -757,11 +783,12 @@ internal fun Tests.bestAtTask(models: List<ModelInfo>, setId: String, taskId: St
 /** [bestAtTask] with each model's grade in that task (the same records the ranking used). */
 internal fun Tests.scoresAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<Pair<ModelInfo, Double>> {
     val chats = testable(models)
+    val seen = json("result_versions")
     return _qualityHistory.value.filter { it.set == setId && !it.average.isNaN() }.groupBy { it.model }
         .mapValues { (_, l) -> l.maxBy { it.at } }.values
         .filter { r -> r.perTask[taskId]?.isNaN() == false }
         .sortedWith(compareByDescending<QualityRecord> { it.perTask.getValue(taskId) }.thenByDescending { it.average })
-        .mapNotNull { r -> chats.firstOrNull { it.testKey == r.model }?.let { it to r.perTask.getValue(taskId) } }
+        .mapNotNull { r -> chats.firstOrNull { it.testKey == r.model }?.takeIf { !oldVersion(seen, "$setId:${r.model}", it) }?.let { it to r.perTask.getValue(taskId) } }
 }
 
 /**
@@ -787,24 +814,17 @@ fun Tests.taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pai
  * 0.3 below 2nd. Installed models only, by the same grades as [bestModels].
  */
 fun Tests.freshRanked(models: List<ModelInfo>): List<Pair<ModelInfo, Int>> {
-    val chats = testable(models)
-    for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
-        val graded = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
-            .mapValues { (_, l) -> l.maxBy { it.at }.average }
-            .mapNotNull { (name, avg) -> chats.firstOrNull { it.testKey == name }?.let { it to avg } }
-        if (graded.isEmpty()) continue
-        val shown = { a: Double -> Math.round(a * 10) / 10.0 }
-        val places = graded.groupBy { shown(it.second) }.toSortedMap(compareByDescending { it })
-            .values.map { l -> l.sortedWith(compareByDescending<Pair<ModelInfo, Double>> { it.second }.thenBy { it.first.name.lowercase() }) }
-        val out = ArrayList<Pair<ModelInfo, Int>>()
-        places.getOrNull(0)?.forEach { out += it.first to 1 }
-        places.getOrNull(1)?.forEach { out += it.first to 2 }
-        val third = places.getOrNull(2)
-        if (third != null && places[0].size == 1 && places[1].size == 1 && shown(places[1][0].second) - shown(third[0].second) <= 0.3 + 1e-9)
-            third.forEach { out += it.first to 3 }
-        return out
-    }
-    return emptyList()
+    val graded = hardestGraded(models)?.second ?: return emptyList()
+    val shown = { a: Double -> Math.round(a * 10) / 10.0 }
+    val places = graded.groupBy { shown(it.second) }.toSortedMap(compareByDescending { it })
+        .values.map { l -> l.sortedWith(compareByDescending<Pair<ModelInfo, Double>> { it.second }.thenBy { it.first.name.lowercase() }) }
+    val out = ArrayList<Pair<ModelInfo, Int>>()
+    places.getOrNull(0)?.forEach { out += it.first to 1 }
+    places.getOrNull(1)?.forEach { out += it.first to 2 }
+    val third = places.getOrNull(2)
+    if (third != null && places[0].size == 1 && places[1].size == 1 && shown(places[1][0].second) - shown(third[0].second) <= 0.3 + 1e-9)
+        third.forEach { out += it.first to 3 }
+    return out
 }
 
 /** The models that may write the next Quality set (see [freshRanked]). */

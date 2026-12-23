@@ -83,6 +83,8 @@ internal fun Tests.versionOf(testKey: String) = knownModels.firstOrNull { it.tes
  * the models without results go into tonight's queue, but only when it's empty (as many as fit in a night).
  */
 fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = false) {
+    // With the model list in hand: which Translate results still count (5.8.102; a model updated since doesn't).
+    translateTopNow(models)
     if (!NightShift.ready(app)) {
         if (asked) note("Tests by themselves need the NAS agent (Automate → Connectors).")
         return

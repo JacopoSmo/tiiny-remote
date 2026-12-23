@@ -369,7 +369,8 @@ fun Tests.translateGrader(models: List<ModelInfo>): ModelInfo? {
 fun Tests.translateSecond(models: List<ModelInfo>, judge: ModelInfo, tested: List<ModelInfo>): ModelInfo? {
     if (tested.none { it.id == judge.id }) return null
     val chats = testable(models)
-    return TranslateTest.table(_translateHistory.value).filter { !it.mark.isNaN() && it.id != judge.id }.firstNotNullOfOrNull { m -> chats.firstOrNull { it.id == m.id } }
+    val old = translateOld(models)
+    return TranslateTest.table(_translateHistory.value).filter { !it.mark.isNaN() && it.id != judge.id && it.id !in old }.firstNotNullOfOrNull { m -> chats.firstOrNull { it.id == m.id } }
 }
 
 fun Tests.setTranslateGrader(m: ModelInfo) = prefs.edit().putString("translate_grader", m.testKey).apply()
@@ -388,6 +389,7 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
     Explain("Which models really translate well, measured on your Tiiny. Each ticked model translates short fixed texts of four " +
         "rising levels, and a passage of literary prose where there is one, in every direction between the languages you pick.")
     Explain("A grader marks each translation from 0 to 10. Each model runs alone on the Tiiny; your models are loaded back at the end.")
+    StaleNote(s, t, "translate")
     Explain("The best three by the table carry \"Translates\" in Models. Until a model has a result here, every chat model carries it.")
     var picked by remember(candidates.map { it.id }) {
         mutableStateOf(t.translateSet().filter { id -> candidates.any { it.id == id } }.ifEmpty { candidates.filter { it.running }.take(1).map { it.id } })
@@ -502,7 +504,9 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val ids = st.tests.knownIds()
     val all = all0.filter { !installedOnly.value || it.id in ids || on(it.name) }
     val table = TranslateTest.table(all)
-    val top = table.filter { !it.mark.isNaN() }.take(TranslateTest.TOP).map { it.id }.toSet()
+    // Measured with an older version of the model (5.8.102): shown and said so, but without a place among the best.
+    val old = st.tests.translateOld()
+    val top = table.filter { !it.mark.isNaN() && it.id !in old }.take(TranslateTest.TOP).map { it.id }.toSet()
     val rows = all.groupBy { Triple(it.id, it.from, it.to) }.values.map { l -> l.maxBy { it.at } }
         .sortedWith(compareBy<TranslateRecord> { it.name.lowercase() }.thenBy { it.from }.thenBy { it.to })
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
@@ -519,7 +523,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     StatsTable(
                         "By model", table,
                         listOf(
-                            StatCol<TranslateTest.ModelMark>("Model", { (if (it.id in top) "$SIGN_TRANSLATE " else "") + it.name }, cap = NAME_CAP),
+                            StatCol<TranslateTest.ModelMark>("Model", { (if (it.id in top) "$SIGN_TRANSLATE " else "") + it.name + (if (it.id in old) " (older version)" else "") }, cap = NAME_CAP),
                             StatCol("Mark", { TranslateTest.f(it.mark) }, { it.mark.real() }),
                         ) + TranslateTexts.LEVELS.indices.map { n -> StatCol<TranslateTest.ModelMark>(TranslateTexts.LEVELS[n], { TranslateTest.f(it.levels[n]) }, { it.levels[n].real() }) } + listOf(
                             StatCol<TranslateTest.ModelMark>("Directions", { if (it.counted == it.directions) it.directions.toString() else "${it.directions} (${it.counted} count)" }),
