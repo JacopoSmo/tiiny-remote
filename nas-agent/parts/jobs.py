@@ -580,7 +580,8 @@ def load_poll(waited):
     return 1 if waited < 20 else 5
 
 
-PHONE_QUIET_S = 60     # the phone's work counts as done once it has asked for nothing this long (another picture, say)
+PHONE_QUIET_S = 300    # the phone's work counts as done once it has asked for nothing this long (another image, say);
+                       # 60 s until his choice of 24 Dec: a short look at an image brought "not enough room" back
 PHONE_POLL_S = 3
 TAKEN = {}             # job id -> how often its models were taken off the NPU from outside
 TAKEN_MOST = 5         # after this many the test goes on without the lost answers, as before
@@ -592,13 +593,13 @@ def on_npu():
     r = tiiny("/api/v1/models/running", timeout=30)
     inst = r.get("instances") if isinstance(r.get("instances"), dict) else {}
     ids = {m.get("model_id") if isinstance(m, dict) else m
-           for part in (inst.get("running"), inst.get("pending"), r.get("pending")) for m in (part if isinstance(part, list) else [])}
+           for part in (inst.get("running"), inst.get("pending"), r.get("running"), r.get("pending")) for m in (part if isinstance(part, list) else [])}
     return {m for m in ids if isinstance(m, str) and m}
 
 
 def phone_first(jid, say, taken=False):
     """A test waits while the phone uses the Tiiny (2.9.42), and goes on once it has been quiet for [PHONE_QUIET_S]:
-    on 24 Dec a test unloaded the image model while the phone's picture was being drawn. [taken]: a model of the test
+    on 24 Dec a test unloaded the image model while the phone's image was being drawn. [taken]: a model of the test
     was just unloaded from outside; waited for then too, as the phone says only after a moment that it is at work (and
     another program, such as Tiiny Studio, never does: the NPU's load tells). ■ Stop and the night's end still count."""
     if jid is None or CURRENT_JOB["id"] != jid or not (taken or held()):
@@ -616,7 +617,7 @@ def phone_first(jid, say, taken=False):
             quiet = now
         elif now - quiet >= PHONE_QUIET_S:
             break
-        words = "paused: the phone is using the Tiiny" if held() else "paused: goes on in a moment"
+        words = "paused: the phone is using the Tiiny" if held() else f"paused: goes on {PHONE_QUIET_S // 60} minutes after the phone is done"
         if words != said:
             said = words
             say(words)

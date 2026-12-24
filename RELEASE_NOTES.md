@@ -12,11 +12,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.104 (with NAS agent 2.9.42)
 
-On 24 December a picture made during a Reference test on the NAS cost both: five answers were lost, the picture broke off.
+On 24 December an image made during a Reference test on the NAS cost both: five answers were lost, the image broke off.
 
-- **A NAS test makes way for the phone.** While you use the Tiiny (an answer, a picture, a reading), a running test
+- **A NAS test makes way for the phone.** While you use the Tiiny (an answer, an image, a reading), a running test
   waits before its next question, model or grade; the queue says "paused: the phone is using the Tiiny". It goes on
-  once the phone has been quiet for a minute, and no longer unloads a model you are using.
+  once the phone has been quiet for 5 minutes, and no longer unloads a model you are using.
 - **What was lost is asked again.** If a test's model is unloaded meanwhile, the test loads it again when the Tiiny is
   free and asks the lost question, run or grade once more, up to five times in a test. Temperature, Memory and Reuse
   start the model they were on again.
@@ -26,6 +26,13 @@ On 24 December a picture made during a Reference test on the NAS cost both: five
   NPU, where it took the room of your own models.
 - **Taken out of the queue means deleted.** The NAS agent's log said that answers "are kept"; it now says that they go
   with the job.
+- **Quality sets: the image kind.** A new Quality set gets a task with an image the app draws afresh for it (a number
+  and a row of red squares and blue circles; the answer needs both counts). The app checks it; a model that doesn't
+  see images isn't asked. A set now has 13 checked tasks. 11 of 12 models read the Reference's image right on 24 Dec.
+- **Temperature test: "Reading again" is about the long conversation.** Since 5.8.101 the line showed the last task,
+  a short one, so it said "0 of 600" where the long conversation was read again at 99%.
+- **Decision test list: signs for the notes.** The NPU share stays; "classifies" is now 🔀 and "too big" a !, both
+  explained under the list, so a long name keeps more of its letters.
 
 ## What's new in 5.8.103 (with NAS agent 2.9.41)
 

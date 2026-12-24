@@ -77,7 +77,7 @@ nothing uses any more: `sudo docker image prune -f`.
 What 2.9.42 changes (with app 5.8.104):
 
 - **A test makes way for the phone.** While the phone uses the Tiiny, a test waits before its next question, model or
-  grade, and goes on once the phone has been quiet for a minute. It no longer unloads a model the phone is using.
+  grade, and goes on once the phone has been quiet for 5 minutes. It no longer unloads a model the phone is using.
 - **A test's model unloaded from outside** is loaded again once the Tiiny is free, and what was lost is asked again
   (up to five times in a test). An NPU fault keeps its own rules.
 - **Models still loading are cleared too.** After a stopped test, one that was still loading stayed on the NPU.

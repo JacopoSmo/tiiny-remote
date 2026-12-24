@@ -583,7 +583,7 @@ class KeptAsItComes(unittest.TestCase):
 
 
 class PhoneFirst(unittest.TestCase):
-    """2.9.42: a test makes way for the phone, and what the phone unloaded under it comes back (24 Dec: a picture broken
+    """2.9.42: a test makes way for the phone, and what the phone unloaded under it comes back (24 Dec: an image broken
     off, five answers lost, two models left on the NPU)."""
 
     TASKS = [{"id": f"t{i}", "title": f"T{i}", "prompt": f"Do {i}", "rubric": "R", "max_tokens": 100} for i in (1, 2, 3)]

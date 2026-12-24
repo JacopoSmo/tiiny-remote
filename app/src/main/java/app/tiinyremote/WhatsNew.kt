@@ -30,8 +30,9 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.104" to listOf(
-            Item("🌙", "A NAS test makes way for the phone", "While you use the Tiiny, a running test pauses, and goes on a minute after you're done. A model you unloaded under it is loaded again and the lost question asked once more.", "automations", "Automate"),
+            Item("🌙", "A NAS test makes way for the phone", "While you use the Tiiny, a running test pauses, and goes on 5 minutes after you're done. A model you unloaded under it is loaded again and the lost question asked once more.", "automations", "Automate"),
             Item("⇅", "Unload & load names the NAS's job", "\"Not enough NPU room\" says when a job is running on the NAS, and what unloading means for it.", "models", "Models"),
+            Item("🎓", "Quality sets: an image of their own", "A new Quality set gets a task with an image the app draws afresh, checked by the app. Models that don't see images aren't asked.", "test", "Test"),
             Item("🏠", "NAS agent 2.9.42", "Also clears models that were still loading when a test was stopped. Update the agent: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.103" to listOf(

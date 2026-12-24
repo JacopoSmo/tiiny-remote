@@ -117,7 +117,7 @@ class QualityCheckTest {
 
     @Test fun generatedTasksCheckTheirOwnAnswers() {
         val tasks = QualityGen.tasks(42L)
-        assertEquals(12, tasks.size)   // eight until 5.8.101
+        assertEquals(13, tasks.size)   // eight until 5.8.101, twelve in 5.8.102
         // 5.8.99: the long document and the conversation, each right by its own figures and wrong by the others in it.
         for (t in tasks.subList(6, 8)) {
             val want = t.check.removePrefix("number=")
