@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.106" to listOf(
+            Item("🎓", "A new Quality set is checked, or not kept", "Nothing loads by itself while a set is made; a checker that fails is asked again, then the next best. Unchecked tasks aren't used.", "test", "Test"),
+        ),
         "5.8.105" to listOf(
             Item("📊", "Gaps: every kind of test", "A model updated since its result is run again in the Decision, Memory, Reuse, Temperature and Translate tests too.", "test", "Test"),
         ),

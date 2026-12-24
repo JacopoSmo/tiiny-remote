@@ -10,6 +10,22 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.42** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.106 (NAS agent stays 2.9.42)
+
+- **A new Quality set is checked, or it isn't kept.** On 24 December the check of a new set failed twice: between the
+  writer and the checker, the helper model loaded itself, and the checker's start broke off. Now nothing loads by
+  itself while a set is being made. A checker that can't be loaded or gives no answer is asked once more, then the
+  next best model is asked. If nobody could check the tasks, they aren't used and the set stays as it was (until now
+  they were used "unchecked"). This holds for sets written on the NAS too.
+- **The log says what became of a new set**, also when nothing was kept. At 22:35 that day the page gave the reason
+  and the log none.
+- **Quick check: old "Choosing a tool" marks are renewed.** A model whose Quick check still carries a mark by the
+  rule until 5.8.102 (°) is checked again by itself, once.
+- **Gaps: the count on the Test page follows every test.** It was only recounted for Quality and Speed results; the
+  others showed up after ⟳ Check for gaps.
+- **Translate: only results since the model's update count.** After an update, running some directions again made
+  the model's older directions count once more for the best three and "Translates".
+
 ## What's new in 5.8.105 (NAS agent stays 2.9.42)
 
 - **Gaps: an updated model is run again in every kind of test.** Until now only the Reference, the Quality set and

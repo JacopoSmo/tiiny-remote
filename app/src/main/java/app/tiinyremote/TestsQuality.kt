@@ -297,10 +297,13 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     }
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
     fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: chosenTaskSet()).tasks }, taskResults())
-    // 5.8.101: the best other model checks a writer's tasks before they are used (none known: used unchecked, said so).
+    // 5.8.101: the best other model checks a writer's tasks before they are used (5.8.106: unchecked, they aren't used).
     // 5.8.102: for a task written by the model best at it, the second best at that task; else the second best overall.
-    fun checkerOf(p: FreshPart) = freshBase()?.let { b -> p.tasks.firstNotNullOfOrNull { t -> bestAtTask(models, b.id, t.id).firstOrNull { it.id != p.writer.id } } }
-        ?: bestModels(models).firstOrNull { it.id != p.writer.id }
+    // 5.8.106: the next best stands by, for a checker that can't be loaded or gives no answer.
+    fun checkersOf(p: FreshPart): List<ModelInfo> = QualityMath.checkers(
+        p.writer.id, freshBase()?.let { b -> p.tasks.map { t -> bestAtTask(models, b.id, t.id).map { it.id } } }.orEmpty(), bestModels(models).map { it.id },
+    ).mapNotNull { id -> models.firstOrNull { it.id == id } }
+    fun checkerOf(p: FreshPart) = checkersOf(p).firstOrNull()
     // A part's job is remembered with the set it renews (NightShift.rememberFreshFor), so a reply that comes after
     // the set changed is dropped; its title names its tasks, and its writer by test name, which per-task grading
     // matches. (The set's own id stood in the title until 5.8.80: "… · for fresh1797767079709 · …".)
@@ -338,6 +341,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     freshStop = false
     _fresh.value = "Writing: ${parts.first().writer.name} is loading…"
     Background.set(app, "fresh", "Writing a new Quality set") // kept running with the screen off (5.8.28)
+    RoomHold.making = true // nothing loads by itself between the writer and the checker (5.8.106)
     scope.launch {
         val said = ArrayList<String>()
         fun kept() = if (said.isEmpty()) "nothing changed" else "${said.size} of ${parts.size} parts were done and are kept"
@@ -349,8 +353,17 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                     if (freshStop) break
                     val text = withContext(Dispatchers.IO) { writeTasks(c, p.writer, promptOf(p), p.tasks.size) }
                     if (freshStop) break // what it wrote so far isn't a whole set: not kept
-                    val checker = checkerOf(p)
-                    val check = checker?.let { ch -> withContext(Dispatchers.IO) { checkTasks(c, ch, text) } }
+                    // The checker twice, then the next best twice (5.8.106): a start that broke off once often works again.
+                    var checker: ModelInfo? = null
+                    var check: String? = null
+                    for (ch in checkersOf(p)) {
+                        checker = ch
+                        for (attempt in 1..2) {
+                            check = withContext(Dispatchers.IO) { checkTasks(c, ch, text, again = attempt == 1) }
+                            if (check != null || freshStop) break
+                        }
+                        if (check != null || freshStop) break
+                    }
                     if (freshStop) break
                     said += keepFresh(text, p.writer.testKey, p.tasks.map { it.id }.ifEmpty { null }, if (p.tasks.isEmpty()) null else baseId, check, checker?.name.orEmpty())
                 }
@@ -380,6 +393,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
             ApiLog.add("New Quality set: none (${e.message})", "Test", isProblem = true)
             _fresh.value = "No new Quality set: ${e.message}"
         } finally {
+            RoomHold.making = false
             Background.set(app, "fresh", null)
             deviceBusy.set(false)
         }
@@ -547,9 +561,9 @@ internal fun Tests.taskResults(): Map<String, Pair<Double, Int>> {
 
 /**
  * [checker] checks the tasks [reply] holds (5.8.101): it works each one and says whether it is answerable and its
- * rubric right. Its reply; null when it couldn't be asked (the tasks are then used unchecked, and the log says so).
+ * rubric right. Its reply; null when it couldn't be asked or its answer holds no verdicts (the log says so).
  */
-internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String): String? = try {
+internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String, again: Boolean = false): String? = try {
     Tools.makeRoom(c, checker.id, Progress({ m, _ -> _fresh.value = "Checking: $m" }, { freshStop }))
     _fresh.value = "Checking: ${checker.name} works the new tasks through (a few minutes)…"
     val body = JSONObject().put("model", checker.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS).put("seed", QUALITY_SEED)
@@ -558,9 +572,11 @@ internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String
             .put(JSONObject().put("role", "user").put("content", QualityMath.checkPrompt(reply))))
     Tools.sampling(body, checker.id, thinking = true)
     val done = Work.labelled("Checking a new Quality set") { c.streamChat(body, { _, _ -> }, { freshStop }) }
-    done.content.takeIf { done.ended && it.isNotBlank() }
+    // An answer that holds no verdicts is no check either (5.8.106: such tasks were "used unchecked").
+    done.content.takeIf { done.ended && QualityMath.parseCheck(it).isNotEmpty() }
+        ?: null.also { if (!freshStop) ApiLog.add("New Quality set: ${checker.name} gave no usable answer to the check" + QualityMath.checkNext(again), "Test", isProblem = true) }
 } catch (e: Exception) {
-    if (!freshStop) ApiLog.add("New Quality set: ${checker.name} couldn't check the tasks (${e.message}); they are used unchecked", "Test", isProblem = true)
+    if (!freshStop) ApiLog.add("New Quality set: ${checker.name} couldn't check the tasks (${e.message})" + QualityMath.checkNext(again), "Test", isProblem = true)
     null
 }
 
@@ -590,6 +606,15 @@ internal fun Tests.checkedOut(tasks: List<QualityTask>, by: String, check: Strin
  * a task it found a real fault in isn't used: the one before stays.
  */
 fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: String? = null, check: String? = null, checker: String = ""): String {
+    // 5.8.106: tasks no second model worked through aren't used (until then they were, "unchecked": on 24 Dec 2026 a
+    // set went into a 12-model test that way). And the log says what became of every reply, also when nothing was kept
+    // (22:35 that day the page said why, the log nothing).
+    val said = if (check == null || QualityMath.parseCheck(check).isEmpty()) QualityMath.unchecked(by, checker) else keepChecked(reply, by, ids, base, check, checker)
+    if (!QualityMath.freshKept(said)) ApiLog.add("Quality set: nothing new kept. $said", "Test", isProblem = true)
+    return said
+}
+
+private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, base: String?, check: String?, checker: String): String {
     val key = knownModels.firstOrNull { it.name == by || it.testKey == by }?.testKey ?: by
     if (ids != null) {
         val now = (freshBase() ?: chosenTaskSet()).id

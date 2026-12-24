@@ -383,7 +383,10 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     val freshSets by t.freshSets.collectAsState()
     val chats = remember(s.models) { t.testable(s.models) }
     val speedLog by t.speedHistory.collectAsState()
-    val gapCount = remember(s.models, history, speedLog, freshSets) { t.gaps(s.models).count }
+    // Recounted also when one of the other tests' results comes in (5.8.106: only ⟳ Check for gaps saw those).
+    val others = listOf(t.decisionHistory.collectAsState().value.size, t.memHistory.collectAsState().value.size, t.reuseHistory.collectAsState().value.size,
+        t.tempHistory.collectAsState().value.size, t.translateHistory.collectAsState().value.size)
+    val gapCount = remember(s.models, history, speedLog, freshSets, others) { t.gaps(s.models).count }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
         Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 14 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),

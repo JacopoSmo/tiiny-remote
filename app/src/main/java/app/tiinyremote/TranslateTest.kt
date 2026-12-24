@@ -125,6 +125,12 @@ object TranslateTest {
      * doesn't count (5.8.97: DaisyRose led the table with 9.9 on two directions it had marked itself); a model with
      * nothing that counts comes last, without a mark.
      */
+    /**
+     * The results measured since the model was last updated ([updatedAt], ms; 0: never seen updated). 5.8.106: after an
+     * update, running only some directions again made the model's older directions count once more.
+     */
+    fun counting(history: List<TranslateRecord>, updatedAt: (String) -> Long): List<TranslateRecord> = history.filter { it.at >= updatedAt(it.id) }
+
     fun table(history: List<TranslateRecord>): List<ModelMark> = history.groupBy { it.id }.map { (id, all) ->
         val l = all.groupBy { it.from to it.to }.values.map { d -> d.maxBy { it.at } }
         val fair = l.filter { !it.own }
@@ -370,7 +376,7 @@ fun Tests.translateSecond(models: List<ModelInfo>, judge: ModelInfo, tested: Lis
     if (tested.none { it.id == judge.id }) return null
     val chats = testable(models)
     val old = translateOld(models)
-    return TranslateTest.table(_translateHistory.value).filter { !it.mark.isNaN() && it.id != judge.id && it.id !in old }.firstNotNullOfOrNull { m -> chats.firstOrNull { it.id == m.id } }
+    return TranslateTest.table(TranslateTest.counting(_translateHistory.value) { ModelFresh.updated(it) }).filter { !it.mark.isNaN() && it.id != judge.id && it.id !in old }.firstNotNullOfOrNull { m -> chats.firstOrNull { it.id == m.id } }
 }
 
 fun Tests.setTranslateGrader(m: ModelInfo) = prefs.edit().putString("translate_grader", m.testKey).apply()
@@ -506,7 +512,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val table = TranslateTest.table(all)
     // Measured with an older version of the model (5.8.102): shown and said so, but without a place among the best.
     val old = st.tests.translateOld()
-    val top = table.filter { !it.mark.isNaN() && it.id !in old }.take(TranslateTest.TOP).map { it.id }.toSet()
+    val top = TranslateTest.table(TranslateTest.counting(all) { ModelFresh.updated(it) }).filter { !it.mark.isNaN() && it.id !in old }.take(TranslateTest.TOP).map { it.id }.toSet()
     val rows = all.groupBy { Triple(it.id, it.from, it.to) }.values.map { l -> l.maxBy { it.at } }
         .sortedWith(compareBy<TranslateRecord> { it.name.lowercase() }.thenBy { it.from }.thenBy { it.to })
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)

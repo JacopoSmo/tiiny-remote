@@ -275,7 +275,14 @@ object RoomHold {
     /** Hold for [ms] from now (the load shows as "loading" well within that; it then holds by itself). */
     fun hold(ms: Long = 45_000L) { until = System.currentTimeMillis() + ms }
 
-    fun on(now: Long = System.currentTimeMillis()) = now < until
+    fun on(now: Long = System.currentTimeMillis()) = making || now < until
+
+    /**
+     * A piece of work with several loads in a row is under way (a new Quality set: its writer, then its checker):
+     * nothing loads by itself until it is over. On 24 Dec 2026 the helper loaded itself between the two, twice, and
+     * the checker's start broke off both times (16:35 and 22:33); the tasks went unchecked.
+     */
+    @Volatile var making = false
 
     /** The load is through: the room is no longer held. */
     fun release() { until = 0L }
