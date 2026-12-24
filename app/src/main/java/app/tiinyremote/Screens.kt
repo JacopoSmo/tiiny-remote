@@ -611,9 +611,9 @@ fun AppRoot(vm: MainViewModel) {
             title = { Text("The NAS is running a job") },
             text = {
                 Text("\"${ask.job.take(80)}\" is running on the NAS now. " + (if (ask.model != null) "If it is using ${ask.model.name}, unloading it" else "Unloading the models it uses") +
-                    " breaks that job (a test is then incomplete). Wait for it, or stop it in the queue (🌙) first.")
+                    " " + NasNow.breaks(NasNow.pauses()))
             },
-            confirmButton = { DangerButton(if (ask.model != null) "Unload anyway" else "Unload all anyway", onClick = { vm.answerNasUnload(true) }, symbol = "■", note = "Unload now; the NAS's job may fail") },
+            confirmButton = { DangerButton(if (ask.model != null) "Unload anyway" else "Unload all anyway", onClick = { vm.answerNasUnload(true) }, symbol = "■", note = "Unload now; the NAS's job is interrupted") },
             dismissButton = { TextButton(onClick = { vm.answerNasUnload(false) }) { BtnLabel("Keep loaded", symbol = "✕", note = "Nothing is unloaded") } },
         )
     }
@@ -649,7 +649,8 @@ fun AppRoot(vm: MainViewModel) {
                         ". Unload $victimText to make room?" +
                         // Said (5.8.86): on 21 Dec agreeing broke off DaisyRose-27B-Turbo's load twice, unsaid.
                         (if (sw.stillLoading.isNotEmpty()) "\n\n${sw.stillLoading.joinToString(" and ")} ${if (sw.stillLoading.size > 1) "are" else "is"} still loading: " +
-                            "unloading breaks the load off. ⏳ Wait lets it finish first and then asks again." else "")
+                            "unloading breaks the load off. ⏳ Wait lets it finish first and then asks again." else "") +
+                        (sw.nasJob?.let { "\n\n" + NasNow.swapWarn(it, NasNow.pauses()) } ?: "")
                 )
             },
             confirmButton = {

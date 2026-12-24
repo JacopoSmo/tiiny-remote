@@ -76,6 +76,15 @@ class TestFactsTest {
         assertEquals(seen(3L to "0.1.64", 2L to "0.1.63"), l)
     }
 
+    /** 5.8.104: the window "Not enough NPU room" names the NAS's job, by what its agent can do. */
+    @Test fun theSwapNamesTheNasJob() {
+        val new = NasNow.swapWarn("Reference · 12 models", true)
+        assertTrue(new, new.startsWith("\"Reference · 12 models\" is running on the NAS now."))
+        assertTrue("loads its model again" in new)
+        assertFalse("incomplete" in new)
+        assertTrue("incomplete" in NasNow.swapWarn("Reference · 12 models", false))
+    }
+
     @Test fun theAgentsWordComesFirst() {
         assertEquals("0.1.64", OsSeen.of(JSONObject("""{"os":"0.1.64"}"""), 5))
         assertEquals("", OsSeen.of(JSONObject("""{"os":""}"""), 5))   // updated while the test ran

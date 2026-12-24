@@ -415,6 +415,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, TypeError, AttributeError):
                 return self.reply(400, {"error": "bad hold"})
             HOLD[getattr(CTX, "app", "normal")] = time.time() + secs
+            HOLD_SEEN["at"] = time.time()
             return self.reply(200, {"ok": True})
         if path == "/jobs":
             try:

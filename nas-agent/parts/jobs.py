@@ -153,6 +153,7 @@ def night_open(cfg, starting=False):
 STATUS_SEEN = {}  # each app's last /status error: logged only when it changes
 HOLD = {}  # each app's hold: until when (epoch seconds); one app's release doesn't lift the other's
 HOLD_MAX_S = 600
+HOLD_SEEN = {"at": 0.0}  # when the phone last said it was using the Tiiny
 BUSY_UTIL = 30  # NPU busy at least this much (%), twice 3 s apart: someone else uses the Tiiny (Tiiny Studio, say)
 BUSY_SEEN = {"at": 0.0}
 
@@ -579,11 +580,87 @@ def load_poll(waited):
     return 1 if waited < 20 else 5
 
 
+PHONE_QUIET_S = 60     # the phone's work counts as done once it has asked for nothing this long (another picture, say)
+PHONE_POLL_S = 3
+TAKEN = {}             # job id -> how often its models were taken off the NPU from outside
+TAKEN_MOST = 5         # after this many the test goes on without the lost answers, as before
+
+
+def on_npu():
+    """Every model on the NPU, those still loading or about to load too (2.9.42): running_ids holds the running
+    instances only, so a test stopped while its model loaded left that model behind (24 Dec: DaisyRose and Qwen3-4B)."""
+    r = tiiny("/api/v1/models/running", timeout=30)
+    inst = r.get("instances") if isinstance(r.get("instances"), dict) else {}
+    ids = {m.get("model_id") if isinstance(m, dict) else m
+           for part in (inst.get("running"), inst.get("pending"), r.get("pending")) for m in (part if isinstance(part, list) else [])}
+    return {m for m in ids if isinstance(m, str) and m}
+
+
+def phone_first(jid, say, taken=False):
+    """A test waits while the phone uses the Tiiny (2.9.42), and goes on once it has been quiet for [PHONE_QUIET_S]:
+    on 24 Dec a test unloaded the image model while the phone's picture was being drawn. [taken]: a model of the test
+    was just unloaded from outside; waited for then too, as the phone says only after a moment that it is at work (and
+    another program, such as Tiiny Studio, never does: the NPU's load tells). ■ Stop and the night's end still count."""
+    if jid is None or CURRENT_JOB["id"] != jid or not (taken or held()):
+        return
+    name = next((x.get("title") or x.get("kind") for x in jobs_all() if x.get("id") == jid), jid)
+    if not taken:
+        log(f"\"{name}\": paused, the phone is using the Tiiny")
+    began = quiet = time.time()
+    said = ""
+    while True:
+        check_stop(jid)
+        busy = held() or (taken and tiiny_busy())
+        now = time.time()
+        if busy:
+            quiet = now
+        elif now - quiet >= PHONE_QUIET_S:
+            break
+        words = "paused: the phone is using the Tiiny" if held() else "paused: goes on in a moment"
+        if words != said:
+            said = words
+            say(words)
+        time.sleep(PHONE_POLL_S)
+    log(f"\"{name}\": goes on after a pause of {int(time.time() - began)} s")
+
+
+def taken_away(jid, models, say, reload=True):
+    """After a failed request of a test: was one of its [models] unloaded from outside (⇅ Unload & load in the app,
+    another program)? Then it waits until the Tiiny is free, loads them again and says True: the caller asks once more.
+    False: another failure (an NPU fault too, which has its own rules), or it has happened [TAKEN_MOST] times."""
+    if jid is None or CURRENT_JOB["id"] != jid or TAKEN.get(jid, 0) >= TAKEN_MOST:
+        return False
+    try:
+        gone = set(models) - on_npu()
+    except Exception:  # noqa: BLE001  (the Tiiny doesn't answer: not an unload)
+        return False
+    began = time.time()
+    if not gone or npu_fault(began - 120):
+        return False
+    TAKEN[jid] = TAKEN.get(jid, 0) + 1
+    log(f"{', '.join(sorted(m.split('/')[-1] for m in gone))}: unloaded from outside while a test used it. The test waits until the "
+        "Tiiny is free, loads it again and asks once more")
+    phone_first(jid, say, taken=True)
+    if npu_fault(began - 120):
+        return False  # the Tiiny says so only once its NPU is up again
+    if reload:
+        try:
+            only_loaded(jid, models, say)
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:  # noqa: BLE001
+            check_stop(jid, False)
+            log(f"{', '.join(m.split('/')[-1] for m in models)} couldn't be loaded again ({e})")
+            return False
+    return True
+
+
 def only_loaded(jid, models, say):
     """Only these models on the Tiiny: the others unloaded, the missing ones loaded one after the other in the one
-    load order (back_order; each waited for)."""
+    load order (back_order; each waited for). Not while the phone uses the Tiiny (2.9.42): waited for first."""
+    phone_first(jid, say)
     give_way(jid, say)
-    for m in running_ids() - set(models):
+    for m in on_npu() - set(models):
         say(f"unloading {m.split('/')[-1]}")
         call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
     for m in back_order(models):
@@ -593,7 +670,13 @@ def only_loaded(jid, models, say):
             code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
             if code >= 300:
                 raise RuntimeError(f"{m.split('/')[-1]}: {error_text(o)}")
-            wait_loaded(jid, m)
+            try:
+                wait_loaded(jid, m)
+            except LoadHung as e:
+                # Broken off by the phone's own swap while it loaded: once more when the phone is done (2.9.42).
+                if e.dropped and time.time() - HOLD_SEEN["at"] < 300 and taken_away(jid, [m], say, reload=False):
+                    return only_loaded(jid, models, say)
+                raise
             load_took(m, time.time() - began)
 
 
@@ -637,7 +720,7 @@ def load_back(models, say=None, jid=None):
         now = running_ids()
         if held():
             log("Models back: the phone is using the Tiiny, so nothing is unloaded now")
-        for m in (set() if held() else now - set(models)):
+        for m in (set() if held() else on_npu() - set(models)):
             call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
         missing = back_order(set(models) - now)
         if not missing:

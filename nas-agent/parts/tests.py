@@ -173,9 +173,12 @@ def speed_pair(jid, big, small, n, texts, say):
     def pause():
         check_stop(jid)
         time.sleep(0.25)
-    for i in range(1, n + 1):
+    i = 0
+    while i < n:
+        i += 1
         tag = f" (run {i} of {n})" if n > 1 else ""
         try:
+            phone_first(jid, say)
             if i > 1:
                 pause()
             say(f"{big['name']} alone{tag}")
@@ -209,6 +212,9 @@ def speed_pair(jid, big, small, n, texts, say):
             raise
         except Exception as e:
             check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+            if taken_away(jid, [big["id"], small["id"]], say):
+                i -= 1  # the same run once more (2.9.42)
+                continue
             left += 1
             log(f"Speed test: run {i} of {big['name']} + {small['name']} left out ({e})")
             # A model taken off the NPU meanwhile (unloaded in the app, 4 Dec: all 5 runs lost in 4 s): loaded again
@@ -466,6 +472,7 @@ def quality_job(j, say):
                 k = tasks.index(t)
                 asked.add(t["id"])
                 check_stop(jid)
+                phone_first(jid, say)
                 say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
                 base = int(t.get("max_tokens", 1500))
                 # A fixed seed (2.9.8, sent by the app): the same model gives the same answer next month. Qwen models at
@@ -519,6 +526,9 @@ def quality_job(j, say):
                     raise
                 except Exception as e:
                     check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+                    if taken_away(jid, [m["id"]], say):
+                        pos[0] -= 1  # the same task once more (2.9.42)
+                        continue
                     log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
                     answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
                     failed_at[t["id"]] = time.time()
@@ -638,6 +648,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
     """One task graded by [judge]: all its answers side by side as A, B, C… in the app's order; streamed, with room
     to think; an empty reply graded again without thinking. [own]: whose answers it grades for (the first grader's)."""
     check_stop(jid)
+    phone_first(jid, say)
     say(f"{judge['name']} grades task {k + 1} of {n}: {t['title']}" + (f" ({own}'s own answers)" if own else ""))
     shown = s["order"][t["id"]]
     prompt = grade_prompt(s["grade"], t, [(chr(65 + i), next((a["text"] for a in answers if a["task"] == t["id"] and a["model"] == name), ""))
@@ -691,6 +702,8 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
         raise
     except Exception as e:
         check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+        if taken_away(jid, [judge["id"]], say):
+            return grade_task(jid, judge, s, t, answers, k, n, say, own)  # once more (2.9.42)
         log(f"Quality test: grading {t['title']} failed ({e})")
         return ""
 

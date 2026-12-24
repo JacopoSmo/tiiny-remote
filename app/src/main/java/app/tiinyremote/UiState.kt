@@ -23,6 +23,8 @@ data class PendingSwap(
     val real: Double = 0.0,
     /** Of what would be unloaded, the models still loading (5.8.86): unloading one breaks its load off. */
     val stillLoading: List<String> = emptyList(),
+    /** What the NAS is running now, which may be using what would be unloaded (5.8.104); null: nothing. */
+    val nasJob: String? = null,
 )
 
 /**
@@ -45,6 +47,18 @@ object NasNow {
     /** Asked each time (set by the studio view model, which reads the queue and knows how old its reading is). */
     @Volatile var ask: () -> String? = { null }
     val running: String? get() = ask()
+
+    /** Is that job a test, on an agent (2.9.42) whose tests make way for the phone and load their model again? */
+    @Volatile var pauses: () -> Boolean = { false }
+
+    /** What unloading a model means for the job (5.8.104). */
+    internal fun breaks(pauses: Boolean): String =
+        if (pauses) "interrupts that job. The test waits until the phone is done with the Tiiny, then loads its model again and asks the lost question once more."
+        else "breaks that job (a test is then incomplete). Wait for it, or stop it in the queue (🌙) first."
+
+    /** The window "Not enough NPU room" while the NAS works: on 24 Dec 2026 agreeing broke a test, unsaid. */
+    internal fun swapWarn(job: String, pauses: Boolean): String =
+        "\"${job.take(80)}\" is running on the NAS now. If it is using a model that goes, unloading " + breaks(pauses)
 }
 
 /** [model] would join [other], with which the NPU faulted [count] times (the last at [last]). */

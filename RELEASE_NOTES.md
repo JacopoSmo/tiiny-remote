@@ -7,8 +7,25 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.41** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.42** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.104 (with NAS agent 2.9.42)
+
+On 24 December a picture made during a Reference test on the NAS cost both: five answers were lost, the picture broke off.
+
+- **A NAS test makes way for the phone.** While you use the Tiiny (an answer, a picture, a reading), a running test
+  waits before its next question, model or grade; the queue says "paused: the phone is using the Tiiny". It goes on
+  once the phone has been quiet for a minute, and no longer unloads a model you are using.
+- **What was lost is asked again.** If a test's model is unloaded meanwhile, the test loads it again when the Tiiny is
+  free and asks the lost question, run or grade once more, up to five times in a test. Temperature, Memory and Reuse
+  start the model they were on again.
+- **⇅ Unload & load says when the NAS is at work.** "Not enough NPU room" names the running job and what unloading
+  means for it. ■ Unload did already.
+- **Nothing stays behind after a stopped test.** A model still loading at that moment was overlooked and stayed on the
+  NPU, where it took the room of your own models.
+- **Taken out of the queue means deleted.** The NAS agent's log said that answers "are kept"; it now says that they go
+  with the job.
 
 ## What's new in 5.8.103 (with NAS agent 2.9.41)
 
