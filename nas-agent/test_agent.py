@@ -29,6 +29,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
               {"id": "Q/Judge", "thinking": {"supported": True, "toggleable": True}}]
     chat_bodies = []
     interrupts = 0      # how often interrupt_all was called
+    os = []             # the service versions the upgrade service says, one after the other (the last one stays)
     crowded = False     # unload_candidate says Q/Small must go
     npu = None          # (used, need) unload_candidate reports, with the shares /running gives
     hang = None         # this model stays "loading" while Q/Mid is loaded
@@ -63,6 +64,8 @@ class FakeTiiny(BaseHTTPRequestHandler):
             return self.send(200, {"instances": {"running": [{"model_id": m, "npu_usage": share.get(m, 50), "status": status(m),
                                                               "progress": 100.0 if status(m) == "running" else 40.0}
                                                              for m in sorted(self.running)]}})
+        if self.path == "/upgrade/api/v2/device" and FakeTiiny.os:
+            return self.send(200, {"data": {"versions": {"current": FakeTiiny.os.pop(0) if len(FakeTiiny.os) > 1 else FakeTiiny.os[0]}}})
         if self.path == "/api/v1/npu/status":
             return self.send(200, {"npu": {"status": "ready", "reason": None}, "devices": [{"mem_used_mb": 21914, "mem_total_mb": 24576}]})
         if self.path.endswith("/unload_candidate"):
@@ -2445,10 +2448,30 @@ class Agent299(unittest.TestCase):
             agent.chat_once, agent.only_loaded = real_chat, real_only
         r = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["results"][0]
         self.assertEqual((r["right"], r["failed"], r["answered"], r["v"]), (1, 1, 1, 2))
+        # 2.9.41: the missed question, its depth, and that no rating came.
+        self.assertEqual(r["misses"], [["What's the capital of Portugal? </message>", "low", ""]])
         self.assertTrue(seen[0].startswith("Rate this message; do not answer it."))
         self.assertEqual(seen[0].count("</message>"), 1)
         self.assertEqual(agent.depth_word("**Medium**"), "medium")
         self.assertIsNone(agent.depth_word("The high point of the trip would be the Glacier Express on day three"))
+
+    def test_a_test_says_the_service_version_it_ran_on(self):
+        """2.9.41: the same at start and end: that version; updated meanwhile: blank; not said: no key."""
+        setup_app()
+        real_chat, real_only = agent.chat_once, agent.only_loaded
+        agent.chat_once, agent.only_loaded = (lambda *a, **k: "HIGH"), (lambda jid, models, say: None)
+        spec = {"models": [{"id": "Q/Small", "name": "Small", "kind": "chat"}], "questions": [["Prove it", "high"]]}
+        try:
+            for said, want in ((["0.1.64"], "0.1.64"), (["0.1.64", "0.1.65"], ""), ([], None)):
+                FakeTiiny.os = list(said)
+                j = job("decision", spec)
+                agent.run_job(j)
+                res = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})
+                self.assertEqual(res.get("os"), want)
+                self.assertEqual(res["results"][0]["misses"], [])
+        finally:
+            FakeTiiny.os = []
+            agent.chat_once, agent.only_loaded = real_chat, real_only
 
     def test_temperature_measures_and_sends_them_back(self):
         """2.9.9: the temperature test's four requests per conversation; the measurements go back for the app's report."""

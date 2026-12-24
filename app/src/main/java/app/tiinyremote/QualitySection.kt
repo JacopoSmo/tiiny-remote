@@ -119,7 +119,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 val on = m.id in chosen
                 WideMenuItem(
                     text = {
-                        MarkedModel(m.testKey in gradedHere, on, m.name + (if (m.id in recMains) "  👍" else ""))
+                        MarkedModel(m.testKey in gradedHere, on, m.name, marks = if (m.id in recMains) "\u00A0\u00A0👍" else "")
                     },
                     enabled = on || chosen.size < QUALITY_MOST, modifier = Modifier.whyOff(off((!on && chosen.size >= QUALITY_MOST) to "At most $QUALITY_MOST models: take one off first.")),
                     onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setQualitySet(chosen) },
@@ -495,7 +495,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + (if (t.id in it.cut) " ⋯" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + (if (t.id in it.cut) " ⋯" else "") + (if (it.oldToolMark(t.id)) " °" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] })
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
@@ -534,7 +534,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     "🏆" to "the best of a column", "—" to "not answered or not graded", "=" to "the same answer as last time",
                     "≠" to "another answer than last time", "◆" to "answered only with twice the room to think",
                     "✱" to "answered without thinking", "⋯" to "the answer stopped at the task's length limit and was graded as it was",
-                    "⚠" to "an NPU fault or a hot Tiiny during the test",
+                    "°" to "marked by the rule until 5.8.102", "⚠" to "an NPU fault or a hot Tiiny during the test",
                 )
                 Explain("Grade: 1–10, the average of the tasks. — not answered or not graded (a failed request in a task " +
                         "the app checks is \"not answered\", not a 1: it's offered again under the test; an answer lost to an NPU fault " +
@@ -543,6 +543,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "model or TiinyOS update is expected). ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
                         "thinking ran out of room twice, so it was asked once more with thinking off. ⋯ the answer stopped at the task's length limit (a model " +
                         "that doesn't think, or one asked again without thinking, has only that room) and was graded as it was: a low grade there may be half an answer, not a poor one. " +
+                        "° Choosing a tool, marked until 5.8.102: arguments in a block of their own lost points; they are right too now, from a model's next test on. " +
                         "Grades compare only within one set of tasks and " +
                         "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
                         "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
@@ -573,7 +574,7 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
             append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
                 .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
             append("   ").append(set.tasks.joinToString(" · ") { t ->
-                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + (if (t.id in r.noThink) " ✱ (without thinking)" else if (t.id in r.doubleRoom) " ◆ (twice the room)" else "") + (if (t.id in r.cut) " ⋯ (stopped at the length limit)" else "")
+                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + (if (t.id in r.noThink) " ✱ (without thinking)" else if (t.id in r.doubleRoom) " ◆ (twice the room)" else "") + (if (t.id in r.cut) " ⋯ (stopped at the length limit)" else "") + if (r.oldToolMark(t.id)) " ° (marked by the rule until 5.8.102)" else ""
             }).append('\n')
         }
         append('\n')
@@ -634,11 +635,13 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
  * itself (with the box and mark kept beside it) instead of pushing the box onto a line of its own.
  */
 @Composable
-internal fun MarkedModel(known: Boolean, on: Boolean, name: String, color: Color = Color.Unspecified) {
+internal fun MarkedModel(known: Boolean, on: Boolean, name: String, color: Color = Color.Unspecified, marks: String = "") {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TestedMark(known)
         Text(if (on) "☑" else "☐", color = color, modifier = Modifier.padding(end = 6.dp))
         Text(name, color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        // Its own text (5.8.103): a long name is cut, what stands after it (*, 👍, "loaded only", the share) never.
+        if (marks.isNotEmpty()) Text(marks, color = color, maxLines = 1, softWrap = false)
     }
 }
 

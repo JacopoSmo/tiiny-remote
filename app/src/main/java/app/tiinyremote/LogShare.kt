@@ -134,7 +134,8 @@ internal fun recentEntries(at: Long = 0L): List<LogEntry> {
  * GitHub issue): how many models are loaded, not which.
  */
 object StateLine {
-    @Volatile var tiinyOs: String? = null
+    /** The TiinyOS service version seen last ([OsSeen]). */
+    val tiinyOs: String? get() = OsSeen.now
     @Volatile var agent: String? = null
 
     fun build(ctx: Context, s: UiState, public: Boolean = false): String {

@@ -37,6 +37,8 @@ class StatCol<T>(
     val value: ((T) -> Double?)? = null,
     val higherBetter: Boolean = true,
     val cap: Int = 0,
+    /** Rows that can be the best of the column (the others show and sort by their number, but get no 🏆). */
+    val counts: (T) -> Boolean = { true },
 ) {
     /** The row's text as shown: cut to [cap] characters, the last of them "…". */
     fun shown(row: T): String = text(row).let { t ->
@@ -88,7 +90,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
     // The best of each column (only when more than one row has a value: one alone isn't "best").
     val best = cols.map { c ->
         val v = c.value ?: return@map null
-        val vals = rows.mapNotNull { v(it).real() }
+        val vals = rows.filter(c.counts).mapNotNull { v(it).real() }
         if (vals.size < 2) null else if (c.higherBetter) vals.max() else vals.min()
     }
     // Each column as wide as its widest cell (names and numbers are never cut); the heading may take more lines.
@@ -99,7 +101,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
     val widthsPx = remember(rows, best, density, cellStyle, cols.map { it.title to it.cap }) { cols.mapIndexed { i, c ->
         fun w(t: String, bold: Boolean) = measurer.measure(t, cellStyle.copy(fontWeight = if (bold) FontWeight.Bold else null), softWrap = false, maxLines = 1).size.width
         val cells = rows.maxOfOrNull { r ->
-            val top = best[i] != null && c.value?.invoke(r).real() == best[i]
+            val top = best[i] != null && c.counts(r) && c.value?.invoke(r).real() == best[i]
             w(if (top) "🏆 " + c.shown(r) else c.shown(r), top)
         } ?: 0
         // The heading: its longest word, or half of it on two lines, plus room for the sort arrow.
@@ -136,7 +138,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
             HorizontalDivider()
             for (r in sorted) Row {
                 for ((i, c) in cols.withIndex()) {
-                    val top = best[i] != null && c.value?.invoke(r).real() == best[i]
+                    val top = best[i] != null && c.counts(r) && c.value?.invoke(r).real() == best[i]
                     TableCell(if (top) "🏆 " + c.shown(r) else c.shown(r), widths[i], bold = top, centred = centred(i))
                 }
             }

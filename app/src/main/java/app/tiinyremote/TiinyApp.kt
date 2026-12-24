@@ -25,6 +25,7 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         Sampling.init(this) // each model's own sampling values (5.8.27)
         Learnt.init(this) // what the Tiiny told the app about a model, kept across starts (5.8.57)
         FitsLearnt.init(this) // the free NPU memory at which a model's start failed (5.8.84)
+        OsSeen.init(this) // the TiinyOS service version, for the statistics (5.8.103)
         ModelFresh.init(this) // a model's kept measurements start afresh when it was updated (5.8.96)
         CodeSeal.init(this) // Code and project files sealed while the app lock is on (5.8.21)
         Pace.init(this)

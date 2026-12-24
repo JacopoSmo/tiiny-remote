@@ -509,6 +509,7 @@ class Tests(
     internal fun keepDecision(list: List<DecisionRecord>, at: Long = System.currentTimeMillis(), by: String = "phone") {
         if (list.isEmpty()) return
         noteOs("decision")
+        DecisionTest.missed(list).takeIf { it.isNotBlank() }?.let { ApiLog.add("Decision test, missed questions:\n$it", "Test", isProblem = false) }
         // The versions they were measured with (a NAS result: as the phone sees the models now).
         noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "decision:${it.testKey}" to it.versionLabel } }.toMap())
         synchronized(_decisionHistory) {
@@ -693,6 +694,32 @@ class Tests(
                 TranslateTop.ids = TranslateTest.top(fixed)
                 ApiLog.add("Translate statistics: the marks of the Spanish hard-case text are taken out, because its wording changed; all other marks stay.", "Test")
             }
+        }
+    }
+
+    init { scope.launch { OsSeen.seen.collect { l -> if (l.isNotEmpty()) withContext(Dispatchers.IO) { fillOs(l) } } } }
+
+    /**
+     * Results kept without the TiinyOS service version ("?") get it where the version was the same before and after
+     * them (5.8.103); the others keep the "?".
+     */
+    internal fun fillOs(l: List<OsSeen.Seen>) {
+        fun of(os: String, at: Long) = os.ifBlank { OsSeen.at(at, l) }
+        synchronized(_memHistory) {
+            val new = _memHistory.value.map { it.copy(os = of(it.os, it.at)) }
+            if (new != _memHistory.value) { prefs.edit().putString("mem_history", JSONArray(new.map { it.json() }).toString()).apply(); _memHistory.value = new }
+        }
+        synchronized(_reuseHistory) {
+            val new = _reuseHistory.value.map { it.copy(os = of(it.os, it.at)) }
+            if (new != _reuseHistory.value) { prefs.edit().putString("reuse_history", JSONArray(new.map { it.json() }).toString()).apply(); _reuseHistory.value = new }
+        }
+        synchronized(_tempHistory) {
+            val new = _tempHistory.value.map { it.copy(os = of(it.os, it.at)) }
+            if (new != _tempHistory.value) { prefs.edit().putString("temp_history", JSONArray(new.map { it.json() }).toString()).apply(); _tempHistory.value = new }
+        }
+        synchronized(_translateHistory) {
+            val new = _translateHistory.value.map { it.copy(os = of(it.os, it.at)) }
+            if (new != _translateHistory.value) { prefs.edit().putString("translate_history", JSONArray(new.map { it.json() }).toString()).apply(); _translateHistory.value = new }
         }
     }
 

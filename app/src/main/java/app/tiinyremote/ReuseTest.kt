@@ -65,7 +65,7 @@ object ReuseTest {
     fun fromNas(res: JSONObject, at: Long): List<ReuseRecord> {
         val a = res.optJSONArray("results") ?: return emptyList()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("error").isBlank() }.map { o ->
-            ReuseRecord(at, o.optString("id"), o.optString("name"), StateLine.tiinyOs.orEmpty(), "nas", o.optInt("prompt"), o.optInt("cached"),
+            ReuseRecord(at, o.optString("id"), o.optString("name"), OsSeen.of(res, at), "nas", o.optInt("prompt"), o.optInt("cached"),
                 o.optDouble("cold_s"), o.optDouble("warm_s"), o.optDouble("took"))
         }
     }

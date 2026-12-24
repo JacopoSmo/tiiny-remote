@@ -76,6 +76,9 @@ object QualityCheck {
         }
     }
 
+    /** What models call the block of a tool's arguments. */
+    private val ARGS = listOf("arguments", "args", "parameters", "params", "input")
+
     /** Exact JSON: [want]'s keys with their values (texts compared without case; lists as sets); 2 off per wrong key. */
     private fun json(t: String, want: String): Pair<Int, String> {
         val start = t.indexOf('{')
@@ -87,6 +90,13 @@ object QualityCheck {
             return 2 to "JSON that doesn't parse (checked by the app)"
         }
         val w = JSONObject(want)
+        // A tool's arguments in a block of their own ({"tool": …, "arguments": {…}}), as models are taught to call
+        // tools, are as right as beside the name (5.8.103: 10 of 13 models got 4 or 5 in the Reference of 24 Dec).
+        if (w.has("tool")) ARGS.firstOrNull { !w.has(it) && o.opt(it) is JSONObject }?.let { k ->
+            val args = o.getJSONObject(k)
+            o.remove(k)
+            for (a in args.keys()) if (!o.has(a)) o.put(a, args.opt(a))
+        }
         fun norm(v: Any?): Any? = when (v) {
             is JSONArray -> (0 until v.length()).map { norm(v.opt(it)) }.toSet()
             is Number -> v.toDouble()

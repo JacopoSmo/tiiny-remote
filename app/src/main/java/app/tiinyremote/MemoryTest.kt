@@ -261,7 +261,7 @@ object MemoryTest {
             val m = models.firstOrNull { it.id == o.optString("id") }
             val refused = o.optString("refused")
             MemRecord(
-                at, o.optString("id"), o.optString("name"), StateLine.tiinyOs.orEmpty(), "nas", o.optDouble("total"), o.optDouble("base"),
+                at, o.optString("id"), o.optString("name"), OsSeen.of(res, at), "nas", o.optDouble("total"), o.optDouble("base"),
                 o.optDouble("loaded"), o.optDouble("work"), o.optDouble("work2"), o.optDouble("after"), o.optDouble("load_s"),
                 o.optDouble("work_s"), o.optDouble("work2_s"), o.optDouble("took"), m?.npuUsage ?: Double.NaN,
                 listOf(when {
@@ -430,7 +430,7 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
             for (m in candidates) {
                 val on = m.id in picked
                 WideMenuItem(
-                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name + if (MemoryTest.loadedOnly(m) != null) " · loaded only" else "") },
+                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name, marks = if (MemoryTest.loadedOnly(m) != null) "\u00A0· loaded only" else "") },
                     onClick = { picked = if (on) picked - m.id else picked + m.id; t.setMemorySet(picked) },
                 )
             }
@@ -499,7 +499,7 @@ internal fun MemStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     listOf(
                         StatCol<MemRecord>("Model", { it.name }, cap = NAME_CAP),
                         StatCol("Registers", { pct(it.registered) }, { it.registered.takeIf { v -> !v.isNaN() } }, higherBetter = false),
-                        StatCol("Really", { pct(it.realPct) }, { it.realPct.takeIf { v -> !v.isNaN() } }, higherBetter = false),
+                        StatCol("Really", { pct(it.realPct) }, { it.realPct.takeIf { v -> !v.isNaN() } }, higherBetter = false, counts = { it.worked }),
                         StatCol("Loaded", { it.gb(it.loadedMb) }),
                         StatCol("At work", { it.gb(it.workMb) }),
                         StatCol("At work, 2nd", { it.gb(it.work2Mb) }),
@@ -516,7 +516,7 @@ internal fun MemStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatSort("Newest", compareByDescending<MemRecord> { it.at }),
                     ),
                 )
-                MarksKey("🏆" to "the best of a column", "—" to "not read", "?" to "TiinyOS service version not known")
+                MarksKey("🏆" to "the best of a column (Really: of the models measured at work)", "—" to "not read", "?" to "TiinyOS service version not known")
                 Explain("One row per model and TiinyOS service version. Registers: the share the Tiiny goes by when it checks whether a " +
                     "model fits. Really: the most the model took of the NPU's memory, alone on the NPU. Loaded, At work, After: " +
                     "the memory over the empty NPU after loading, while its request ran (the highest reading), and afterwards. " +

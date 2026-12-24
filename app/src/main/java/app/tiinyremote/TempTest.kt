@@ -244,7 +244,7 @@ object TempTest {
                 Phase(p.optString("name"), Run.from(p.optJSONObject("one")), Run.from(p.optJSONObject("a")), Run.from(p.optJSONObject("b")), Run.from(p.optJSONObject("h")))
             }
             val failed = o.optString("error")
-            build(o.optString("id"), o.optString("name"), o.optDouble("think"), o.optDouble("answer"), phases, o.optBoolean("stopped"), "nas", at).copy(took = o.optDouble("took")).let { r ->
+            build(o.optString("id"), o.optString("name"), o.optDouble("think"), o.optDouble("answer"), phases, o.optBoolean("stopped"), "nas", at).copy(took = o.optDouble("took"), os = OsSeen.of(res, at)).let { r ->
                 if (failed.isBlank()) r else r.copy(verdict = "none", report = r.report.lineSequence().first() + "\nCouldn't be tested: $failed")
             }
         }
@@ -440,7 +440,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 val on = m.id in picked
                 val own = Sampling.own(m.id)
                 WideMenuItem(
-                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name + if (own != null) " *" else if (m.id in gains) " 🎛" else "") },
+                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name, marks = if (own != null) "\u00A0*" else if (m.id in gains) "\u00A0🎛" else "") },
                     onClick = {
                         if (!on && picked.size >= TempTest.MAX_MODELS) WhyOff.say(ctx, "Up to ${TempTest.MAX_MODELS} models at a time.")
                         else { picked = if (on) picked - m.id else picked + m.id; t.setTemperatureSet(picked) }
