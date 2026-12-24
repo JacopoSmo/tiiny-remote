@@ -28,13 +28,16 @@ object AskedOnce {
 
     private val SAFE = Regex("[A-Za-z0-9_.-]{1,24}")
 
+    /** A field's name as a program writes one (lower case, underscores). Anything else may be a name or an address used as a key: "…". */
+    private val FIELD = Regex("[a-z][a-z0-9_]{0,31}")
+
     /** The shape of [v]: field names and kinds of value, to [depth] levels; see the class note for what is shown. */
     internal fun shape(v: Any?, key: String = "", depth: Int = 4): String = when {
         v == null || v == JSONObject.NULL -> "none"
         v is Boolean || v is Number -> v.toString()
         v is String -> if (key.lowercase() in SHOWN && SAFE.matches(v)) "\"$v\"" else if (v.isEmpty()) "empty text" else "text"
         v is JSONObject -> if (depth <= 0) "{…}" else v.keys().asSequence().toList().sorted().take(40)
-            .joinToString(", ", "{", "}") { k -> "$k: " + shape(v.opt(k), k, depth - 1) }
+            .joinToString(", ", "{", "}") { k -> (if (FIELD.matches(k)) k else "…") + ": " + shape(v.opt(k), k, depth - 1) }
         v is JSONArray -> if (v.length() == 0) "[]" else "[" + shape(v.opt(0), key, depth - 1) + " ×${v.length()}]"
         else -> "other"
     }

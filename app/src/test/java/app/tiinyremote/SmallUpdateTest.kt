@@ -985,10 +985,12 @@ class Step105Test {
             .put("account", JSONObject().put("login_name", "someone@example.com")).put("ipv4", org.json.JSONArray().put("100.101.102.103"))
             .put("api_key", "sk-tiiny-0123456789abcdef").put("device_name", "tiiny-pocket").put("operation", JSONObject.NULL)
             .put("state", "sk-tiiny-0123456789abcdef0123456789")
+            .put("peers", JSONObject().put("jakubs-phone.tail1234.ts.net", JSONObject().put("online", true)))
         val line = AskedOnce.line("Tailscale", "/api/v1/sys/tailscale", 200, answer.toString())
         assertTrue("authenticated: true" in line && "enabled: false" in line && "backend_state: \"NeedsLogin\"" in line)
         assertTrue("account: {login_name: text}" in line && "ipv4: [text ×1]" in line && "operation: none" in line)
-        for (secret in listOf("someone", "example.com", "100.101", "sk-tiiny", "tiiny-pocket")) assertFalse(secret, secret in line)
+        assertTrue("peers: {…: {online: true}}" in line)   // a name used as a key isn't a field's name
+        for (secret in listOf("someone", "example.com", "100.101", "sk-tiiny", "tiiny-pocket", "jakubs", "ts.net")) assertFalse(secret, secret in line)
         assertTrue("state: text" in line)   // too long for a state: not shown, whatever the field is called
         assertEquals("Asked once for a planned part of the app (only read, nothing changed): Disk clean-up, GET /x -> HTTP 404 (9 characters, not JSON)",
             AskedOnce.line("Disk clean-up", "/x", 404, "Not Found"))
