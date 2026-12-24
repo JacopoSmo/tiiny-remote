@@ -10,6 +10,27 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.42** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.107 (NAS agent stays 2.9.42)
+
+Groundwork for the planned parts (disk clean-up, the TiinyOS update notice, Tailscale, upload once), and small fixes
+from a re-reading of the app.
+
+- **Five more questions to the Tiiny, each asked once per TiinyOS version.** As in 5.8.105, only the form of each
+  answer goes into the log (field names, yes/no, numbers, a state or version word), never names, addresses or keys:
+  - disk clean-up again, this time with the Tiiny's own serial number sent along (without it the Tiiny refused: "invalid
+    device target"); the number goes only back to the Tiiny and not into the log;
+  - the update check as Tiiny's developer pages describe it (it looks for a newer TiinyOS; nothing is downloaded or
+    installed);
+  - the hours and the model of the Tiiny's own daily summary (two plain reads);
+  - an upload: a tiny image the app draws is uploaded, shown to a seeing chat model that is loaded already, and
+    deleted again. It is not tried while the app is at work, a model loads, or the NAS runs a job.
+- **Gaps: no count without a job.** Translate gaps showed as open when no grader for Translate was known, though
+  nothing could be sent for them.
+- **Memory test: the model menu's rows are A to Z** ("All but video, 3D and music" before "Clear the list"), as in the
+  other tests.
+- **Six explanations in shorter sentences** (Quality "three levels", the legend's ↻ row, "really about …" under a
+  model's NPU share, Apply temperature settings, what the speed test measures).
+
 ## What's new in 5.8.106 (NAS agent stays 2.9.42)
 
 - **A new Quality set is checked, or it isn't kept.** On 24 December the check of a new set failed twice: between the

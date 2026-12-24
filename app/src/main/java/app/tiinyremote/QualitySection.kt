@@ -617,14 +617,13 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 PromptBox(QualityMath.freshPrompt(set.tasks))
                 Text("Before its tasks are used, the best other model checks them", style = MaterialTheme.typography.titleSmall)
                 PromptBox(QualityMath.CHECK_HEAD.trim() + "\n[the writer's reply]")
-                Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer (arithmetic, reasoning, reading code, a tool " +
-                        "call, a long text, staying on task, saying what isn't there, data extraction, following instructions, a long document, " +
-                        "choosing a tool, no tool fits, conversation memory, reading an image), checked by the " +
-                        "app's code, so no grader is loaded. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
+                Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer, checked by the app's code, so no grader is loaded. " +
+                        "They are arithmetic, reasoning, reading code, a tool call, a long text, staying on task, saying what isn't there, data extraction, " +
+                        "following instructions, a long document, choosing a tool, no tool fits, conversation memory and reading an image. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
                         "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
                         "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
-                        "writes 4 harder graded tasks, and the app adds 13 harder ones with one right answer it makes itself (since 5.8.102 also choosing a tool, no tool fits, staying on task and not in the text; since 5.8.104 an image it draws), so their " +
-                        "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
+                        "writes 4 harder graded tasks. The app adds 13 harder ones with one right answer it makes itself, so their answers are right by construction (the best among the strong). " +
+                        "Since 5.8.102 they include choosing a tool, no tool fits, staying on task and not in the text; since 5.8.104 an image it draws. A new Quality set replaces the one before: when " +
                         "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
                         "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
             }

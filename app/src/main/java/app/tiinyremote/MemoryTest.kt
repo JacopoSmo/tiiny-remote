@@ -420,10 +420,10 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
             MenuTop("Models to measure") { open = false }
             if (candidates.isEmpty()) DropdownMenuItem(text = { Text("No model is on the Tiiny") }, onClick = { open = false })
             // The list stays open after each of these, as in the other tests.
-            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { picked = emptyList(); t.setMemorySet(picked) })
             DropdownMenuItem(text = { Text("All but video, 3D and music") }, onClick = {
                 picked = candidates.filter { !MemoryTest.offByDefault(it) }.map { it.id }; t.setMemorySet(picked)
             })
+            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { picked = emptyList(); t.setMemorySet(picked) })
             DropdownMenuItem(text = { Text("Not measured on this TiinyOS yet") }, onClick = {
                 picked = candidates.filter { it.id !in tested && !MemoryTest.offByDefault(it) }.map { it.id }; t.setMemorySet(picked)
             })

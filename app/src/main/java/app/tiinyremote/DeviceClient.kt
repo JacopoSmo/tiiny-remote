@@ -122,8 +122,8 @@ class DeviceClient(url: String, private val key: String) {
         all.forEach { runCatching { it.disconnect() } }
     }
 
-    private fun open(method: String, path: String, timeoutSec: Int): HttpURLConnection {
-        val u = URL(base + path)
+    private fun open(method: String, path: String, timeoutSec: Int, port: Int = 0): HttpURLConnection {
+        val u = URL(base + path).let { if (port > 0) URL(it.protocol, it.host, port, it.file) else it }
         Net.check(u, "The Tiiny's address")
         HomeGuard.refusal(u)?.let { throw MediaException(it) }
         val conn = Direct.open(u) as HttpURLConnection
@@ -249,6 +249,32 @@ class DeviceClient(url: String, private val key: String) {
             throw e
         } catch (e: Exception) {
             throw lost(method, path, e, log && !quiet)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * A request to one of the Tiiny's other services (5.8.107): with the [headers] Tiiny's developer pages name for it
+     * (a "Host" of its own, say) and, when [port] is given, on that port of the same address. The same checks of the
+     * address as every request. Nothing is logged: the caller says what came back.
+     */
+    fun plain(method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 10, headers: Map<String, String> = emptyMap(), port: Int = 0): Reply {
+        val conn = open(method, path, timeoutSec, port)
+        try {
+            for ((k, v) in headers) conn.setRequestProperty(k, v)
+            if (body != null) {
+                val bytes = body.toString().toByteArray(Charsets.UTF_8)
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setFixedLengthStreamingMode(bytes.size)
+                conn.outputStream.use { it.write(bytes) }
+            }
+            return finish(conn, method, path, log = false, quiet = true)
+        } catch (e: MediaException) {
+            throw e
+        } catch (e: Exception) {
+            throw lost(method, path, e, log = false)
         } finally {
             conn.disconnect()
         }
