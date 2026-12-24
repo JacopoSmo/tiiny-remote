@@ -95,7 +95,7 @@ def run_decision(j, say):
             continue
         right = failed = answered = 0
         logged = False
-        secs, sent = [], []
+        secs, sent, misses = [], [], []
         for k, (q, want) in enumerate(qs):
             check_stop(j["id"])
             say_m(f"{m.get('name')}: question {k + 1} of {len(qs)}")
@@ -118,6 +118,8 @@ def run_decision(j, say):
                 failed += 1
             elif got == want:
                 right += 1
+            if got != want:
+                misses.append([q[:300], want, got or ""])  # 2.9.41: the question, its depth, the one given
         low = [k for k, (_q, w) in enumerate(qs) if w == "low"]
         r = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": right, "asked": len(qs),
              "median": sorted(secs)[len(secs) // 2], "failed": failed, "answered": answered,
@@ -125,6 +127,7 @@ def run_decision(j, say):
              "v": int(s.get("method", 1)) if isinstance(s.get("depth_user"), str) else 1,
              "easy": sum(1 for k in low if sent[k]) if kind == "classify" else -1,
              "wrong": sum(1 for k, (_q, w) in enumerate(qs) if w != "low" and sent[k]) if kind == "classify" else -1}
+        r["misses"] = misses
         if isinstance(m.get("npu"), (int, float)):
             r["npu"] = m["npu"]
         r["took"] = round(time.time() - began, 1)  # loading included (2.9.31): what the app's estimates rest on

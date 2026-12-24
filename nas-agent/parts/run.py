@@ -105,6 +105,20 @@ def run_job(j):
         RUN_LOCK.release()
 
 
+# The tests: their results carry the TiinyOS service version they ran on (2.9.41).
+TEST_KINDS = {"decision", "memory", "quality", "reuse", "speed", "temperature", "translate"}
+
+
+def service_version():
+    """The TiinyOS service version, as the Tiiny's upgrade service says it (data.versions.current); "" if it doesn't."""
+    try:
+        o = tiiny("/upgrade/api/v2/device", timeout=8, retries=False)
+        v = ((o.get("data") or {}).get("versions") or {}).get("current")
+        return v.strip()[:40] if isinstance(v, str) else ""
+    except Exception:  # noqa: BLE001 (a version is never worth a test)
+        return ""
+
+
 def _run_job(j):
     jid, app = j["id"], j.get("app", "normal")
     CTX.app = app
@@ -126,6 +140,7 @@ def _run_job(j):
         night = cur.get("when") == "night"
     PROGRESS[jid] = "starting"
     status, summary, result, fault = "failed", "The agent stopped this job unexpectedly.", {}, None
+    began_on = ""
     if night:
         NIGHT_JOBS[jid] = app
     try:
@@ -168,6 +183,10 @@ def _run_job(j):
         try:
             cooled = cool_down(jid, say)
             j = dict(j, spec=load_spec(j))
+            if j["kind"] in TEST_KINDS:
+                # From its first start: a test that goes on another night may have begun on an older version.
+                began_on = cur["os"] if isinstance(cur.get("os"), str) else service_version()
+                job_update(jid, os=began_on)
             result, summary = RUNNERS[j["kind"]](j, say)
             status = "done"
             partial_drop(jid)
@@ -193,6 +212,10 @@ def _run_job(j):
         fault = npu_fault(started)
         if fault:
             result["fault"] = fault
+        if status != "queued" and began_on:
+            # The same at its end: that version; updated meanwhile: blank (not known for each result). Not said at the
+            # end (the Tiiny is busy): as at the start.
+            result["os"] = began_on if service_version() in ("", began_on) else ""
         # How hot the Tiiny got meanwhile: a slow test on a hot Tiiny says little about the model.
         heat, JOB_HEAT["max"] = JOB_HEAT["max"], None
         if heat is not None:

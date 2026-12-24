@@ -132,7 +132,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             while (true) {
                 val s = _state.value
+                if (s.device == DeviceState.LOCKED) OsSeen.askAgain()
                 if (s.device == DeviceState.ONLINE && s.settings.tiinyConfigured) {
+                    if (OsSeen.due()) withContext(Dispatchers.IO) { runCatching { OsSeen.ask(DeviceClient(s.settings.tiinyUrl, s.settings.apiKey)) } }
                     val base = TiinyApi.normalize(s.settings.tiinyUrl)
                     NpuFeed.keep(base, s.settings.apiKey)
                     // The WebSocket look waits half a minute (5.8.21): the start needs only the models and the status.

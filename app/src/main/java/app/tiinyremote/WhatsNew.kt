@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.103" to listOf(
+            Item("🔀", "Decision test: the missed questions", "Statistics and log name each question a model got wrong, with the depth expected and the one given.", "test", "Test"),
+            Item("🎓", "Choosing a tool, marked fairly", "Arguments in a block of their own are right too. Marks from before carry a ° until the model is tested again.", "test", "Test"),
+            Item("📊", "Statistics know the TiinyOS version", "The Service column said \"?\": the app now remembers the version, and fills it in for earlier results where it is certain.", "test", "Test"),
+            Item("🏠", "NAS agent 2.9.41", "Sends the missed questions and the version each test ran on. Update the agent: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.102" to listOf(
             Item("🎓", "The best two of the hardest test", "Writer, checker and graders come from the hardest test with results for two models. A result from before a model's update doesn't count.", "test", "Test"),
             Item("🎓", "Quality sets: four more kinds", "Choosing a tool, no tool fits, staying on task, not in the text: made fresh by the app for every set.", "test", "Test"),

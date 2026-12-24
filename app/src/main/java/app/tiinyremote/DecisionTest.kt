@@ -133,6 +133,7 @@ object DecisionTest {
         val secs = ArrayList<Double>()
         val easySent = ArrayList<Boolean>()
         var logged = false
+        val misses = ArrayList<DecisionMiss>()
         for ((i, qa) in QUESTIONS.withIndex()) {
             if (stop()) throw MediaException("Stopped")
             show("${m.name}: question ${i + 1} of ${QUESTIONS.size}")
@@ -156,6 +157,7 @@ object DecisionTest {
             }
             secs += (System.nanoTime() - t0) / 1e9
             if (got == null) failed++ else if (got == qa.second) right++
+            if (got != qa.second) misses += DecisionMiss(qa.first, qa.second, got.orEmpty())
         }
         val easy = QUESTIONS.indices.filter { QUESTIONS[it].second == "low" }
         return DecisionRecord(
@@ -163,7 +165,7 @@ object DecisionTest {
             m.npuUsage ?: Double.NaN,
             if (kind == "classify") easy.count { easySent.getOrElse(it) { false } } else -1,
             if (kind == "classify") QUESTIONS.indices.count { QUESTIONS[it].second != "low" && easySent.getOrElse(it) { false } } else -1,
-            answered = answered, v = METHOD,
+            answered = answered, v = METHOD, misses = misses,
         )
     }
 
@@ -186,6 +188,9 @@ object DecisionTest {
         .thenBy { if (it.medianSec.isNaN()) Double.MAX_VALUE else it.medianSec }
         .thenBy { if (it.npu.isNaN()) Double.MAX_VALUE else it.npu }
 
+    /** The missed questions of [list], model by model, for the log and to share; blank: none noted. */
+    fun missed(list: List<DecisionRecord>): String = list.sortedWith(RANK).filter { !it.misses.isNullOrEmpty() }.joinToString("\n") { "${it.name}:\n${it.missed()}" }
+
     /** A finished batch in words, best first. */
     fun summary(list: List<DecisionRecord>): String = if (list.isEmpty()) "Decision test: no model answered." else
         list.sortedWith(RANK).let { l ->
@@ -193,6 +198,14 @@ object DecisionTest {
             "Decision test of ${l.size} model${if (l.size != 1) "s" else ""}: best ${l[0].line()}\n" +
                 l.mapIndexed { i, r -> "${i + 1}. ${r.line()}" }.joinToString("\n")
         }
+}
+
+/** A question a model got wrong: the depth it should get and the one it gave (blank: no rating). */
+data class DecisionMiss(val question: String, val want: String, val got: String) {
+    fun line() = question.replace(Regex("\\s+"), " ").let { if (it.length > 90) it.take(89) + "…" else it } + " → " + cap(want) + " expected, " +
+        if (got.isBlank()) "no rating given" else cap(got) + " given"
+
+    private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
 }
 
 /**
@@ -210,6 +223,8 @@ data class DecisionRecord(
     val v: Int = 1,
     /** How long the model's test took, loading included (seconds; NaN before 5.8.88): what the estimates rest on. */
     val took: Double = Double.NaN,
+    /** The questions it got wrong (5.8.103, on the NAS from agent 2.9.41); null: not noted. */
+    val misses: List<DecisionMiss>? = null,
 ) {
     val current get() = v >= DecisionTest.METHOD || kind == "classify"
 
@@ -217,20 +232,25 @@ data class DecisionRecord(
 
     fun line() = "$name: $right of $asked right, " + (if (medianSec.isNaN()) "" else "${SpeedMath.f(medianSec)} s per question, ") +
         (if (npu.isNaN()) "NPU ?" else "${Math.round(npu)}% of the NPU") +
-        (if (!fits) " (too big to keep loaded)" else "") +
+        (if (!fits) " (too big for a decision model)" else "") +
         (if (answered > 0) ", answered the question instead of rating it: $answered" else "") +
         (if (failed - answered > 0) ", ${failed - answered} without an answer" else "") +
         if (easySent >= 0) "; easy ones to the helper: $easySent of ${asked / 3}" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""
 
+    /** Its missed questions, one a line; blank: none, or not noted. */
+    fun missed(): String = misses.orEmpty().joinToString("\n") { "• " + it.line() }
+
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("kind", kind).put("right", right)
         .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by).put("answered", answered).put("v", v)
         .apply { if (!medianSec.isNaN()) put("median", medianSec); if (!npu.isNaN()) put("npu", npu) }.putNum("took", took)
+        .apply { misses?.let { l -> put("misses", org.json.JSONArray(l.map { org.json.JSONArray(listOf(it.question, it.want, it.got)) })) } }
 
     companion object {
         fun from(o: JSONObject) = DecisionRecord(
             o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("kind", "chat"), o.optInt("right"),
             o.optInt("asked", DecisionTest.QUESTIONS.size), o.optDouble("median"), o.optInt("failed"), o.optDouble("npu"),
             o.optInt("easy", -1), o.optInt("wrong", -1), o.optString("by", "phone"), o.optInt("answered", 0), o.optInt("v", 1), o.optDouble("took"),
+            o.optJSONArray("misses")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { DecisionMiss(it.optString(0), it.optString(1), it.optString(2)) } },
         )
     }
 }

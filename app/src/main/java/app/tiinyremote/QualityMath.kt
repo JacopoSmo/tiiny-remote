@@ -93,7 +93,12 @@ data class QualityRecord(
     val differ: Set<String> = emptySet(),
     /** The tasks whose answer stopped at the task's length limit and was graded as it was (5.8.60). */
     val cut: Set<String> = emptySet(),
+    /** "Choosing a tool" was marked by the rule of 5.8.103 (arguments in a block of their own are right too). */
+    val toolRule: Boolean = false,
 ) {
+    /** Marked down by the rule until 5.8.102, perhaps only for where the arguments stood. */
+    fun oldToolMark(task: String): Boolean = !toolRule && task in QualityMath.TOOL_TASKS && perTask[task].let { it != null && it < 10 }
+
     fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).putNum("average", average)
         .putNum("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
         .put("tasks", JSONObject().apply { perTask.forEach { (k, v) -> if (!v.isNaN()) put(k, v) } })
@@ -102,6 +107,7 @@ data class QualityRecord(
         .apply { if (same.isNotEmpty()) put("same", JSONArray(same.toList())) }
         .apply { if (differ.isNotEmpty()) put("differ", JSONArray(differ.toList())) }
         .apply { if (cut.isNotEmpty()) put("cut", JSONArray(cut.toList())) }
+        .apply { if (toolRule) put("tool_rule", 2) }
 
     companion object {
         fun from(o: JSONObject): QualityRecord {
@@ -115,12 +121,16 @@ data class QualityRecord(
                 o.optJSONArray("same")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optJSONArray("differ")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optJSONArray("cut")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
+                o.optInt("tool_rule") >= 2,
             )
         }
     }
 }
 
 object QualityMath {
+    /** The tasks about choosing a tool: the Reference's and Quick check's, and the Quality sets'. */
+    val TOOL_TASKS = setOf("tools", "q_tools")
+
     /** Does a task written anew at [at] still rest at [now]? For [days] days, the time between automatic renewals. */
     fun rests(at: Long, now: Long, days: Int): Boolean = at > 0 && now - at < days * 86_400_000L
 
@@ -475,7 +485,7 @@ object QualityMath {
     }
 
     fun records(raw: QualityRaw, at: Long, by: String, tasks: List<QualityTask> = TASKS): List<QualityRecord> =
-        graded(raw, tasks).map { (s, judge) -> QualityRecord(at, s.model, judge, s.average, s.secs, s.perTask, by, set = raw.set) }
+        graded(raw, tasks).map { (s, judge) -> QualityRecord(at, s.model, judge, s.average, s.secs, s.perTask, by, set = raw.set, toolRule = true) }
 
     /**
      * Each model's grades and who graded them: the grader's own answers by the second grader where there is one

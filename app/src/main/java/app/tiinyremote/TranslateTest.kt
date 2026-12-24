@@ -101,7 +101,7 @@ object TranslateTest {
             val m = o.optJSONArray("marks") ?: JSONArray()
             val t = o.optJSONArray("texts") ?: JSONArray()
             val w = o.optJSONArray("whys") ?: JSONArray()
-            TranslateRecord(at, o.optString("id"), o.optString("name"), StateLine.tiinyOs.orEmpty(), "nas", o.optString("from"), o.optString("to"),
+            TranslateRecord(at, o.optString("id"), o.optString("name"), OsSeen.of(res, at), "nas", o.optString("from"), o.optString("to"),
                 (0 until m.length()).map { m.optDouble(it) }, o.optString("judge"), o.optString("judge_id"), o.optDouble("took"), o.optDouble("graded_s"),
                 (0 until t.length()).map { t.optString(it) }, (0 until w.length()).map { w.optString(it) })
         }

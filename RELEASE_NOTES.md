@@ -7,8 +7,30 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.40** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.41** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.103 (with NAS agent 2.9.41)
+
+What the first full round of tests on 5.8.102 showed.
+
+- **Decision test: the missed questions.** 📊 Statistics, Share and the log now name each question a model got wrong,
+  with the depth expected and the one given. Noted from the next test on (on the NAS from agent 2.9.41). "Too big to
+  keep loaded" is now "too big for a decision model": it also stood on models you do keep loaded, such as a helper.
+- **Choosing a tool, marked fairly.** The task asks for the arguments beside the tool's name; a model that puts them
+  into a block of their own, as models are taught to call tools, lost 5 points with every value right. Both are
+  right now, in the Quick check, the Reference and the Quality sets. A wrong tool, city or date still costs. The
+  answers of earlier tests aren't kept, so their marks stay and carry a ° until the model is tested again.
+- **The Service column knows the TiinyOS version.** It said "?" in the Memory, Reuse, Temperature and Translate
+  statistics: only Settings → About read the version, and the next start forgot it. The app now asks at its start,
+  after a restart of the Tiiny and every six hours, and remembers it; the NAS agent notes it with each test. Earlier
+  results get their version where it was the same before and after them, also by the System tests still in the log;
+  the others keep the "?". The automatic Temperature test no longer waits for a visit to About.
+- **Last three tests: the test's own time.** When only a grader's own answers were graded again, the whole test
+  moved to the time of the grading. It now keeps its own. A test moved before stays where it is.
+- **Marks stay visible in the model menus.** A long name is cut with "…", what stands after it no longer is: * and
+  🎛 (Temperature), 👍 (Quality, Speed), "loaded only" (Memory), the NPU share and notes (Decision).
+- **Memory statistics: 🏆 only for a measured model.** Under Really, a model that was only loaded could win with 0%.
 
 ## What's new in 5.8.102 (NAS agent stays 2.9.40)
 

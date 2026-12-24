@@ -91,12 +91,12 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             }
         }
     }
-    // Warnings: too big to keep loaded, or no room left for the biggest chat model beside it.
+    // Warnings: too big for a decision model, or no room left for the biggest chat model beside it.
     val pick = chosenM ?: active
     val biggestChat = s.models.filter { it.isChat }.maxOfOrNull { it.npuUsage ?: 0.0 } ?: 0.0
     when {
         pick != null && !DecisionTest.fits(pick.npuUsage) -> Text(
-            "${pick.name} takes ${Math.round(pick.npuUsage ?: 0.0)}% of the NPU: more than ${DecisionTest.NPU_LIMIT.toInt()}%, so it's too big to keep loaded beside the chat model.",
+            "${pick.name} takes ${Math.round(pick.npuUsage ?: 0.0)}% of the NPU: more than ${DecisionTest.NPU_LIMIT.toInt()}%, so it's too big for a decision model, which stays loaded beside the chat model.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
         pick != null && (pick.npuUsage ?: 0.0) + biggestChat > 100 - NPU_MARGIN -> Text(
@@ -156,9 +156,9 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
                     text = {
                         MarkedModel(
                             m.id in latest, on,
-                            m.name + " · ${Math.round(m.npuUsage ?: 0.0)}%" + (if (m.isClassifier) " · classifies" else "") +
-                                if (big) " · too big" else "",
+                            m.name,
                             if (big) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f) else androidx.compose.ui.graphics.Color.Unspecified,
+                            marks = "\u00A0· ${Math.round(m.npuUsage ?: 0.0)}%" + (if (m.isClassifier) " · classifies" else "") + if (big) " · too big" else "",
                         )
                     },
                     onClick = { picked = if (on) picked - m.id else picked + m.id; t.setDecisionSet(picked) },
@@ -245,6 +245,14 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Smallest", compareBy<DecisionRecord> { if (it.npu.isNaN()) Double.MAX_VALUE else it.npu }),
                         ), centre = true,
                     )
+                    val noted = latest.filter { it.misses != null }
+                    if (noted.isNotEmpty()) {
+                        Text("Missed questions", style = MaterialTheme.typography.titleMedium)
+                        for (r in noted) {
+                            Text(r.name, style = MaterialTheme.typography.labelLarge)
+                            Text(r.missed().ifBlank { "None" }, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     if (earlier.isNotEmpty()) StatsTable(
                         "Until 5.8.27 (asked differently: not comparable)", earlier,
                         listOf(
@@ -283,12 +291,13 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "those earlier results stand apart. s per question: the median. NPU: its " +
                         "share when loaded; fits = at most ${DecisionTest.NPU_LIMIT.toInt()}%, as a decision model stays loaded beside " +
                         "the chat model. Easy to helper (classification models): how many of the easy questions (a third of them) it would send to " +
-                        "the helper; (+n) harder ones it would send too, the mistake that counts. Ranked: fitting first, then right " +
+                        "the helper; (+n) harder ones it would send too, the mistake that counts. Missed questions: of each model's latest test, " +
+                        "noted since 5.8.103 (on the NAS from agent 2.9.41). Ranked: fitting first, then right " +
                         "answers, time and size.")
             }
         },
         confirmButton = {
-            StatsActions("Decision statistics", { DecisionTest.summary(latest) + if (earlier.isEmpty()) "" else "\n\nUntil 5.8.27 (asked differently: not comparable):\n" + earlier.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearDecisionHistory() }, onClose)
+            StatsActions("Decision statistics", { DecisionTest.summary(latest) + DecisionTest.missed(latest).let { if (it.isBlank()) "" else "\n\nMissed questions:\n$it" } + if (earlier.isEmpty()) "" else "\n\nUntil 5.8.27 (asked differently: not comparable):\n" + earlier.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearDecisionHistory() }, onClose)
         },
     )
 }

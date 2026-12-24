@@ -191,7 +191,8 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     if (r.code == 502) { locked502 = true; return@check SysCheck("TiinyOS service", "fail", "locked after a restart", "Open Tiiny Remote at home: it unlocks the Tiiny") }
                     // TiinyOS's own version is data.versions.current (as Activity's Tiiny stats read it); other
                     // "…version" values there belong to single packages, so only named when that one is missing.
-                    val os = if (r.ok) runCatching { r.json().optJSONObject("data")?.optJSONObject("versions")?.optString("current") }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" } else null
+                    val os = if (r.ok) runCatching { OsSeen.versionIn(r.json()) }.getOrNull() else null
+                    os?.let { OsSeen.learn(it) }
                     val v = if (r.ok && os == null) runCatching { versionIn(r.json()) }.getOrNull() else null
                     // A newer TiinyOS ready to install (5.8.21): marked, as an older NAS agent is.
                     val newer = runCatching {

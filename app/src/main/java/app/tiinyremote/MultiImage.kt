@@ -38,8 +38,7 @@ object MultiImage {
     fun checkOs(ctx: Context, c: DeviceClient) {
         val r = c.request("GET", "/upgrade/api/v2/device", null, 10, log = false)
         if (!r.ok) return
-        val now = r.json().optJSONObject("data")?.optJSONObject("versions")?.optString("current")
-            ?.takeIf { it.isNotBlank() && it != "null" } ?: return
+        val now = OsSeen.versionIn(r.json()) ?: return
         val p = prefs(ctx)
         val before = p.getString("os", "") ?: ""
         if (before.isNotEmpty() && before != now && p.getStringSet("one", emptySet())!!.isNotEmpty()) {

@@ -297,7 +297,13 @@ fun Tests.keepQuality(
     val tasks = taskSet(raw1.set).tasks.ifEmpty { QualityMath.TASKS }.let { t -> if (gapTest) t.filter { it.id in gaps } else t }
     val raw = QualityCheck.apply(raw1, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
     // When the test ran (a NAS job's end), not when it was brought in: "latest" follows the tests' order.
-    val at = ranAt.takeIf { it > 0 } ?: System.currentTimeMillis()
+    // Only graded again, no new answer (5.8.103): the test keeps its own time (24 Dec: all 12 models of a test that
+    // ended at 07:41 stood at 11:14, when DaisyRose's own answers were graded by the second grader).
+    val before = if (replaces > 0) _incomplete.value.firstOrNull { it.at == replaces }?.raw else null
+    fun news(r: QualityRaw) = r.answers.filter { a ->
+        a.text.isNotBlank() && before?.answers.orEmpty().none { it.task == a.task && it.model == a.model && it.text.isNotBlank() }
+    }
+    val at = if (before != null && news(raw).isEmpty()) replaces else ranAt.takeIf { it > 0 } ?: System.currentTimeMillis()
     // The same answer as last time? The seed is fixed (5.8.27), so a model should repeat itself word for word; where
     // it doesn't, the model, the Tiiny or its thinking changed (5.8.28). Only a mark of each answer is kept, not its text.
     val marks = json("quality_answer_marks")
@@ -329,6 +335,7 @@ fun Tests.keepQuality(
                 noThink = (last.noThink - gaps) + r.noThink,
                 doubleRoom = (last.doubleRoom - gaps) + r.doubleRoom,
                 cut = (last.cut - gaps) + r.cut,
+                toolRule = last.toolRule || r.perTask.any { (k, v) -> k in QualityMath.TOOL_TASKS && !v.isNaN() },
                 same = (last.same - gaps) + r.same, differ = (last.differ - gaps) + r.differ,
                 note = listOf(last.note, note, if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
             )
@@ -347,10 +354,7 @@ fun Tests.keepQuality(
     val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
     val list = (recs + earlier).take(200)
     // Asked again: which models got answers they lacked, for the first line (the log shows only that one).
-    val before = _incomplete.value.firstOrNull { it.at == replaces }?.raw
-    val newly = if (before == null) emptyList() else raw.answers.filter { a ->
-        a.text.isNotBlank() && before.answers.none { it.task == a.task && it.model == a.model && it.text.isNotBlank() }
-    }.map { it.model }.distinct()
+    val newly = if (before == null) emptyList() else news(raw).map { it.model }.distinct()
     // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
     // (A gap test isn't kept as incomplete: a renewed task still unanswered stays a gap and is asked next time.)
     setIncomplete((if (gapTest) emptyList() else listOf(LastQuality(raw, at, by))) + _incomplete.value.filter { it.at != replaces })

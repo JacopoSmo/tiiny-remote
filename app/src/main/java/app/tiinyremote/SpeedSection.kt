@@ -206,8 +206,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     WideMenuItem(
                         text = {
                             MarkedModel(
-                                m.testKey in tested, on, m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),
+                                m.testKey in tested, on, m.name,
                                 if (alsoHelper) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else Color.Unspecified,
+                                marks = if (m.id in recd) "\u00A0\u00A0👍" else "",
                             )
                         },
                         enabled = on || chosen.size < most, modifier = Modifier.whyOff(off((!on && chosen.size >= most) to "At most $most models: take one off first.")),
