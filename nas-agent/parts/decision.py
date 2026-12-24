@@ -96,8 +96,11 @@ def run_decision(j, say):
         right = failed = answered = 0
         logged = False
         secs, sent, misses = [], [], []
-        for k, (q, want) in enumerate(qs):
+        k = 0
+        while k < len(qs):
+            q, want = qs[k]
             check_stop(j["id"])
+            phone_first(j["id"], say_m)
             say_m(f"{m.get('name')}: question {k + 1} of {len(qs)}")
             t0 = time.monotonic()
             try:
@@ -106,12 +109,15 @@ def run_decision(j, say):
                 raise
             except Exception as e:
                 check_stop(j["id"], False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+                if not isinstance(e, NoRating) and taken_away(j["id"], [m["id"]], say_m):
+                    continue  # the same question once more (2.9.42)
                 answered += isinstance(e, NoRating)
                 # Said once a model (12 lines of the same say nothing more).
                 if not logged:
                     logged = True
                     log(f"Decision test, {m.get('name')}: {e}")
                 got, easy = None, False
+            k += 1
             secs.append(time.monotonic() - t0)
             sent.append(easy)
             if got is None:
@@ -260,10 +266,15 @@ def run_temperature(j, say):
         def say_m(msg, i=i, m=m):
             say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
         r = {"id": m["id"], "name": m.get("name", m["id"]), "think": m.get("think", 0.93), "answer": m.get("answer", 0.7), "phases": []}
-        began = time.time()
         try:
-            only_loaded(j["id"], [m["id"]], say_m)
-            r["phases"] = temp_model(j["id"], m, s, say_m)
+            while True:
+                began = time.time()
+                only_loaded(j["id"], [m["id"]], say_m)
+                r["phases"] = temp_model(j["id"], m, s, say_m)
+                # Its model unloaded from outside meanwhile (2.9.42): this model from its start again.
+                if not (any(isinstance(x, dict) and x.get("why") for ph in r["phases"] for x in ph.values())
+                        and taken_away(j["id"], [m["id"]], say_m, reload=False)):
+                    break
             r["took"] = round(time.time() - began, 1)  # loading included (2.9.31): what the app's estimates rest on
         except (Stopped, NightOver):
             # The model it was on has no verdict: not kept (it is tested from its start when the job goes on).
@@ -438,10 +449,24 @@ def run_memory(j, say):
 
         def say_m(msg, i=i, m=m):
             say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
-        r = {"id": m["id"], "name": m.get("name", m["id"])}
-        began = time.time()
         try:
-            r.update(mem_model(j["id"], m, say_m))
+            while True:
+                r = {"id": m["id"], "name": m.get("name", m["id"])}
+                began = time.time()
+                broke = None
+                try:
+                    r.update(mem_model(j["id"], m, say_m))
+                except (Stopped, NightOver):
+                    raise
+                except Exception as e:  # noqa: BLE001
+                    check_stop(j["id"], False)
+                    broke = e
+                # Its model unloaded from outside meanwhile (2.9.42): measured from the start again.
+                if (broke or r.get("refused")) and taken_away(j["id"], [m["id"]], say_m, reload=False):
+                    continue
+                if broke:
+                    raise broke
+                break
         except (Stopped, NightOver):
             raise
         except Exception as e:  # noqa: BLE001
@@ -472,9 +497,10 @@ def run_reuse(j, say):
             say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
         r = {"id": m["id"], "name": m.get("name", m["id"])}
         began = time.time()
-        try:
+
+        def two_requests():
             only_loaded(j["id"], [m["id"]], say_m)
-            head = f"Run {j['id']}-{i}-{int(began)}. " + str(s.get("filler", "")) + "\n\n"
+            head = f"Run {j['id']}-{i}-{int(time.time())}. " + str(s.get("filler", "")) + "\n\n"
             say_m("the first request")
             a, _ = temp_ask(j["id"], m["id"], [{"role": "user", "content": head + str(s.get("q1", ""))}], 0.0, False, more={"max_tokens": 200})
             if a.get("why"):
@@ -484,6 +510,18 @@ def run_reuse(j, say):
             if b.get("why"):
                 raise RuntimeError(b["why"])
             r.update({"prompt": b.get("prompt", 0), "cached": b.get("cached", 0), "cold_s": round(a.get("secs", 0.0), 1), "warm_s": round(b.get("secs", 0.0), 1)})
+        try:
+            while True:
+                try:
+                    began = time.time()
+                    two_requests()
+                    break
+                except (Stopped, NightOver):
+                    raise
+                except Exception:  # noqa: BLE001
+                    check_stop(j["id"], False)
+                    if not taken_away(j["id"], [m["id"]], say_m, reload=False):
+                        raise
         except (Stopped, NightOver):
             raise
         except Exception as e:  # noqa: BLE001
@@ -580,13 +618,17 @@ def run_translate(j, say):
                 check_stop(j["id"])
                 say_m(f"{a} to {b} ({k + 1} of {len(todo)})")
                 began, got, why = time.time(), [], ""
-                for t in texts[a]:
+                phone_first(j["id"], say_m)
+                while len(got) < len(texts[a]):
+                    t = texts[a][len(got)]
                     try:
                         got.append(chat_once(m["id"], str(systems[b]), str(t.get("text", "")), TRANSLATE_ROOM, timeout=300, seed=seed, temperature=0))
                     except (Stopped, NightOver):
                         raise
                     except Exception as e:  # noqa: BLE001
                         check_stop(j["id"], False)
+                        if taken_away(j["id"], [m["id"]], say_m):
+                            continue  # the same text once more (2.9.42)
                         got.append("")
                         why = str(e)[:200]
                 if not any(got):
@@ -625,14 +667,19 @@ def run_translate(j, say):
             got = answers[m["id"]][f"{a}>{b}"]
             asked = [n for n, x in enumerate(got) if x]
             prompt = translate_grade_prompt(a, b, [(str(texts[a][n].get("text", "")), str(texts[a][n].get("key", "")), got[n]) for n in asked], str(s.get("grade_scale", "")))
-            began, marks, why = time.time(), [], ""
-            for _ in range(2):  # an answer without one readable mark is asked for once more
+            phone_first(j["id"], say_g)
+            began, marks, why, tries = time.time(), [], "", 0
+            while tries < 2:  # an answer without one readable mark is asked for once more
+                tries += 1
                 try:
                     marks = translate_marks(chat_once(g["id"], str(s.get("grade_system", "")), prompt, TRANSLATE_ROOM, timeout=300, seed=seed, temperature=0), len(asked))
                 except (Stopped, NightOver):
                     raise
                 except Exception as e:  # noqa: BLE001
                     check_stop(j["id"], False)
+                    if taken_away(j["id"], [g["id"]], say_g):
+                        tries -= 1
+                        continue
                     marks, why = [], str(e)[:200]
                 if any(x[0] is not None for x in marks):
                     break

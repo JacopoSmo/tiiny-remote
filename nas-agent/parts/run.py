@@ -228,7 +228,11 @@ def _run_job(j):
         # One line, with the job's name; a stop reads as a stop, not as a failure.
         took = int(time.time() - started)
         name = j.get("title") or j.get("kind") or jid
-        if status == "stopped":
+        TAKEN.pop(jid, None)
+        if status == "stopped" and JOB_STOP.get(jid) == "delete":
+            # Taken out of the queue (✕, 2.9.42): its files go with it, so nothing "is kept".
+            log(f"\"{name}\": taken out of the queue by you after {took} s; what it had so far is deleted with it")
+        elif status == "stopped":
             log(f"\"{name}\": stopped by you after {took} s" + (f"; {kept_words(j.get('kind'), result)}" if kept_words(j.get("kind"), result) else ""))
         else:
             log(f"Job {jid} (\"{name}\"): {status} ({took} s): {summary[:200]}")

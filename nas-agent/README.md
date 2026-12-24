@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.41
+# Tiiny Remote NAS agent 2.9.42
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,19 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.41#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.42#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.42 changes (with app 5.8.104):
+
+- **A test makes way for the phone.** While the phone uses the Tiiny, a test waits before its next question, model or
+  grade, and goes on once the phone has been quiet for 5 minutes. It no longer unloads a model the phone is using.
+- **A test's model unloaded from outside** is loaded again once the Tiiny is free, and what was lost is asked again
+  (up to five times in a test). An NPU fault keeps its own rules.
+- **Models still loading are cleared too.** After a stopped test, one that was still loading stayed on the NPU.
+- **Taken out of the queue:** the log no longer says that answers are kept; they are deleted with the job.
 
 What 2.9.41 changes (with app 5.8.103):
 

@@ -158,13 +158,13 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
                             m.id in latest, on,
                             m.name,
                             if (big) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f) else androidx.compose.ui.graphics.Color.Unspecified,
-                            marks = "\u00A0· ${Math.round(m.npuUsage ?: 0.0)}%" + (if (m.isClassifier) " · classifies" else "") + if (big) " · too big" else "",
+                            marks = "\u00A0· ${Math.round(m.npuUsage ?: 0.0)}%" + (if (m.isClassifier) " 🔀" else "") + if (big) " !" else "",
                         )
                     },
                     onClick = { picked = if (on) picked - m.id else picked + m.id; t.setDecisionSet(picked) },
                 )
             }
-            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested already", "?" to "not yet", "☑" to "chosen") }
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested already", "?" to "not yet", "☑" to "chosen", "🔀" to "a classification model, made for deciding", "!" to "too big for a decision model") }
         }
     }
     var stats by remember { mutableStateOf(false) }

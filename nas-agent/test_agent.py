@@ -582,6 +582,192 @@ class KeptAsItComes(unittest.TestCase):
         self.assertEqual(len(agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raws"]), 2)
 
 
+class PhoneFirst(unittest.TestCase):
+    """2.9.42: a test makes way for the phone, and what the phone unloaded under it comes back (24 Dec: an image broken
+    off, five answers lost, two models left on the NPU)."""
+
+    TASKS = [{"id": f"t{i}", "title": f"T{i}", "prompt": f"Do {i}", "rubric": "R", "max_tokens": 100} for i in (1, 2, 3)]
+
+    def setUp(self):
+        setup_app()
+        agent.HOLD.clear()
+        FakeTiiny.running = {"Q/Small"}
+        for k, v in (("PHONE_QUIET_S", 0.3), ("PHONE_POLL_S", 0.05)):
+            p = mock.patch.object(agent, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(agent.HOLD.clear)
+        self.said = []
+        real = agent.log
+        p = mock.patch.object(agent, "log", lambda m: (self.said.append(m), real(m)))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def spec(self):
+        return {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": self.TASKS,
+                "answer_system": "Be helpful.", "grade": {"intro": "You are grading answers.\n\n", "outro": "JSON"}, "order": {t["id"]: ["Big"] for t in self.TASKS}}
+
+    def swap_at(self, at, times=1):
+        """The phone swaps the test's model for its image model at the [at]th chat request, and draws for a moment."""
+        real, n = agent.chat_streamed_retry, {"n": 0, "swaps": 0}
+
+        def chat(*a, **k):
+            n["n"] += 1
+            if n["n"] >= at and n["swaps"] < times:
+                n["swaps"] += 1
+                FakeTiiny.running = {"Q/Image"}
+                agent.HOLD["normal"] = time.time() + 0.5
+            elif "Q/Image" in FakeTiiny.running:
+                self.fail("asked while the phone's model was loaded")
+            return real(*a, **k)
+        return mock.patch.object(agent, "chat_streamed_retry", chat)
+
+    def raw(self, j):
+        return agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+
+    def test_a_lost_answer_is_asked_again(self):
+        j = job("quality", self.spec())
+        held_when_gone = []
+        real = agent.call
+
+        def spy(method, path, *a, **k):
+            if path.endswith("/stop") and "Image" in path:
+                held_when_gone.append(agent.held())
+            return real(method, path, *a, **k)
+        with self.swap_at(2), mock.patch.object(agent, "call", spy):
+            agent.run_job(j)
+        self.assertEqual([(a["task"], bool(a["text"])) for a in self.raw(j)["answers"]], [("t1", True), ("t2", True), ("t3", True)])
+        self.assertEqual(held_when_gone, [False])   # the phone's model goes only once the phone is done
+        self.assertTrue(any("Big: unloaded from outside" in x for x in self.said))
+        self.assertEqual(FakeTiiny.running, {"Q/Small"})
+
+    def test_a_lost_grade_is_given_again(self):
+        j = job("quality", self.spec())
+        with self.swap_at(5):                       # 3 answers, then the second grade
+            agent.run_job(j)
+        self.assertEqual({k: bool(v) for k, v in self.raw(j)["verdicts"].items()}, {"t1": True, "t2": True, "t3": True})
+
+    def test_not_for_ever(self):
+        j = job("quality", self.spec())
+        with self.swap_at(1, times=99), mock.patch.object(agent, "TAKEN_MOST", 2):
+            agent.run_job(j)
+        self.assertEqual(finished(j["id"])["status"], "done")
+        self.assertEqual(sum("unloaded from outside" in x for x in self.said), 2)
+        self.assertNotIn(j["id"], agent.TAKEN)
+
+    def test_a_pause_can_be_stopped(self):
+        agent.HOLD["normal"] = time.time() + 60
+        j = job("quality", self.spec())
+        threading.Timer(0.4, lambda: agent.JOB_STOP.__setitem__(j["id"], "now")).start()
+        began = time.time()
+        agent.run_job(j)
+        self.assertLess(time.time() - began, 10)
+        self.assertEqual(finished(j["id"])["status"], "stopped")
+        self.assertIn("Q/Small", FakeTiiny.running)  # nothing of the phone's was unloaded
+
+    def test_an_npu_fault_keeps_its_own_rules(self):
+        agent.CURRENT_JOB["id"] = "x1"
+        try:
+            with mock.patch.object(agent, "npu_fault", return_value={"at": 1, "code": "c"}):
+                self.assertFalse(agent.taken_away("x1", ["Q/Big"], lambda m: None))
+            self.assertFalse(agent.taken_away("x1", ["Q/Small"], lambda m: None))  # still loaded: another failure
+        finally:
+            agent.CURRENT_JOB["id"] = None
+
+    def swapping_once(self, name, lost):
+        """[name] of the agent fails once as if its model had been unloaded; the real one afterwards."""
+        real, n = getattr(agent, name), {"n": 0}
+
+        def fn(*a, **k):
+            n["n"] += 1
+            if n["n"] == 2:
+                FakeTiiny.running = {"Q/Image"}
+                return lost()
+            return real(*a, **k)
+        return mock.patch.object(agent, name, fn)
+
+    @staticmethod
+    def not_loaded():
+        raise RuntimeError("Q/Big is not loaded.")
+
+    def result(self, j):
+        return agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})
+
+    def test_decision_translate_and_reuse_ask_again(self):
+        m = [{"id": "Q/Big", "name": "Big", "kind": "chat"}]
+        with mock.patch.object(agent, "chat_once", lambda *a, **k: "HIGH"), self.swapping_once("chat_once", self.not_loaded):
+            j = job("decision", {"models": m, "questions": [["a", "high"], ["b", "high"], ["c", "high"]]})
+            agent.run_job(j)
+        r = self.result(j)["results"][0]
+        self.assertEqual((r["right"], r["failed"], r["misses"]), (3, 0, []))
+        FakeTiiny.running = {"Q/Small"}
+        mark = '{"1": {"mark": 9, "why": ""}, "2": {"mark": 9, "why": ""}}'
+        with mock.patch.object(agent, "chat_once", lambda *a, **k: mark), self.swapping_once("chat_once", self.not_loaded):
+            j = job("translate", {"models": m, "judge": {"id": "Q/Judge", "name": "Judge"}, "langs": ["A", "B"], "systems": {"A": "a", "B": "b"},
+                                  "texts": {"A": [{"text": "x", "key": "k"}, {"text": "y", "key": "k"}], "B": [{"text": "z", "key": "k"}, {"text": "w", "key": "k"}]}})
+            agent.run_job(j)
+        self.assertEqual([x["marks"] for x in self.result(j)["results"]], [[9.0, 9.0], [9.0, 9.0]])
+        FakeTiiny.running = {"Q/Small"}
+        ok = lambda *a, **k: ({"prompt": 100, "cached": 50, "secs": 1.0}, "")
+        with mock.patch.object(agent, "temp_ask", ok), self.swapping_once("temp_ask", lambda: ({"why": "HTTP 404"}, "")):
+            j = job("reuse", {"models": m, "filler": "f", "q1": "1", "q2": "2"})
+            agent.run_job(j)
+        r = self.result(j)["results"][0]
+        self.assertEqual((r.get("error"), r["cached"]), (None, 50))
+
+    def test_temperature_and_memory_start_their_model_again(self):
+        m = [{"id": "Q/Big", "name": "Big", "request": {"path": "/v1/x"}}]
+        good = [{"name": "P", "one": {"right": True}}]
+        for kind, fn, lost, done in (("temperature", "temp_model", [{"name": "P", "one": {"why": "HTTP 404"}}], good),
+                                     ("memory", "mem_model", {"refused": "HTTP 404"}, {"loaded": 5})):
+            FakeTiiny.running = {"Q/Small"}
+            n = {"n": 0}
+
+            def one(*a, **k):
+                n["n"] += 1
+                FakeTiiny.running = {"Q/Image"} if n["n"] == 1 else {"Q/Big"}
+                return lost if n["n"] == 1 else done
+            with mock.patch.object(agent, fn, one):
+                j = job(kind, {"models": m})
+                agent.run_job(j)
+            r = self.result(j)["results"][0]
+            self.assertEqual(n["n"], 2)
+            self.assertNotIn("refused", r)
+            self.assertEqual(r.get("phases", r.get("loaded")), good if kind == "temperature" else 5)
+
+    def test_a_lost_speed_run_is_run_again(self):
+        spec = {"runs": 2, "texts": TEXTS, "pairs": [{"big": {"id": "Q/Big", "name": "Big"}, "small": {"id": "Q/Small", "name": "Small"}}]}
+        with self.swapping_once("speed_one", self.not_loaded):
+            j = job("speed", spec)
+            agent.run_job(j)
+        raw = self.result(j)["raws"][0]
+        self.assertEqual((len(raw["runs"]), raw["left"]), (2, 0))
+
+    def test_models_still_loading_go_too(self):
+        said = {"instances": {"running": [{"model_id": "Q/Small"}], "pending": [{"model_id": "Q/Big"}]}, "pending": ["Q/Mid"]}
+        stops = []
+        with mock.patch.object(agent, "tiiny", return_value=said), mock.patch.object(agent, "call", lambda me, p, *a, **k: stops.append(urllib.parse.unquote(p.split("/")[-2]))):
+            agent.load_back(["Q/Small"])
+            self.assertEqual(sorted(stops), ["Q/Big", "Q/Mid"])
+            stops.clear()
+            agent.only_loaded("j", ["Q/Small"], lambda m: None)
+        self.assertEqual(sorted(stops), ["Q/Big", "Q/Mid"])
+
+    def test_taken_out_keeps_nothing_and_says_so(self):
+        j = job("quality", self.spec())
+
+        def out(job_, say):
+            agent.partial_keep(j["id"], {"raw": {"answers": [{"task": "t1", "model": "Big", "text": "x"}], "verdicts": {}}})
+            agent.JOB_STOP[j["id"]] = "delete"
+            raise agent.Stopped()
+        with mock.patch.dict(agent.RUNNERS, {"quality": out}):
+            agent.run_job(j)
+        line = [x for x in self.said if "by you" in x]
+        self.assertEqual(len(line), 1)
+        self.assertIn("deleted with it", line[0])
+        self.assertNotIn("kept", line[0])
+
+
 class LoadsPending(unittest.TestCase):
     """2.9.13: a model just started sits in the Tiiny's "pending" list; that isn't "dropped"."""
 

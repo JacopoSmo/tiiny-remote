@@ -860,6 +860,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // doesn't see the queue).
         tests.nasRunning = { nasRunningNow()?.title }
         NasNow.ask = { nasRunningNow()?.title }
+        NasNow.pauses = {
+            nasRunningNow()?.kind in setOf("decision", "memory", "quality", "reuse", "speed", "temperature", "translate") &&
+                NasAgent.featuresKnown(NightShift.connectors(getApplication()))?.contains("pause") == true
+        }
     }
     /** When the NAS's queue was last read with success: a queue not read for a while says nothing about now. */
     @Volatile private var nasQueueAt = 0L

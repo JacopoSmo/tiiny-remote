@@ -188,7 +188,12 @@ object TempTest {
             val took = b.why == null && !b.thought
             continues = (continues ?: true) && took
             if (!took && whyNot.isEmpty()) whyNot = b.why ?: "it started thinking again"
-            if (b.prompt > 0) { reuse = "${b.cached} of ${b.prompt} prompt tokens reused in the second request"; cached = b.cached; prompt = b.prompt }
+            // The long conversation's figure, where reading again costs time (5.8.104); another task's only when there
+            // is none. Since 5.8.101 the last task's stood here, a short one: "0 of 600" beside 99% in the long one.
+            if (b.prompt > 0 && (p.name == LONG || prompt < 0)) {
+                reuse = "${b.cached} of ${b.prompt} prompt tokens reused in the second request" + if (p.name == LONG) " of the long conversation" else ""
+                cached = b.cached; prompt = b.prompt
+            }
             val h = p.h ?: continue
             fun part(what: String, r: Run, total: Double) = if (r.why != null && r.why != "wrote on") "$what: failed (${r.why})"
                 else "$what ${secs(total)} (${if (total >= one.seconds) "+" else "−"}${secs(Math.abs(total - one.seconds))}, ${if (r.right) "right" else "wrong"})"
