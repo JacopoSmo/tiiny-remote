@@ -1,6 +1,7 @@
 package app.tiinyremote
 
 import org.json.JSONArray
+import org.json.JSONObject
 
 // Gaps: results out of date or incomplete, found and tried once each (the switch on the Test page), and the tests kept
 // with missing answers or self-graded. Part of Tests, in its own file.
