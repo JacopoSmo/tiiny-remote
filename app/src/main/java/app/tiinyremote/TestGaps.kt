@@ -1,6 +1,7 @@
 package app.tiinyremote
 
 import org.json.JSONArray
+import org.json.JSONObject
 
 // Gaps: results out of date or incomplete, found and tried once each (the switch on the Test page), and the tests kept
 // with missing answers or self-graded. Part of Tests, in its own file.
@@ -56,7 +57,91 @@ internal fun Tests.gaps(models: List<ModelInfo>): Tests.Gaps {
         (big to small).takeIf { why != null && !tried.has(why) }
     }.sortedBy { (b, sm) -> minOf(rank.getValue(b.testKey), rank.getValue(sm.testKey)) }
     noteVersions(seed)
-    return Tests.Gaps(reference, quality, pairs)
+    return Tests.Gaps(reference, quality, pairs, updatedGaps(models, GapFacts(
+        seen = { k -> seen.optString(k).takeIf { seen.has(k) } }, tried = { tried.has(it) }, updatedAt = { ModelFresh.updated(it) },
+        translate = _translateHistory.value.map { it.id }.toSet(), temperature = _tempHistory.value.map { it.id }.toSet(),
+        decision = _decisionHistory.value.map { it.id }.toSet(),
+        reuse = _reuseHistory.value.groupBy { it.id }.mapValues { (_, l) -> l.maxOf { it.at } },
+        memory = _memHistory.value.groupBy { it.id }.mapValues { (_, l) -> l.maxOf { it.at } },
+    )))
+}
+
+/** The five kinds of test whose results Gaps runs again after a model update (5.8.105), in the order they're sent. */
+internal val GAP_KINDS = listOf("decision", "memory", "reuse", "temperature", "translate")
+
+/** How many models go into one job of [kind] (Translate and Temperature take minutes a model). */
+internal fun gapBlock(kind: String) = when (kind) { "translate", "temperature" -> 4; "decision" -> 9; else -> 8 }
+
+/**
+ * What [updatedGaps] goes by. [seen]: the model version kept with a result ("translate:<model>"), null when none was.
+ * [translate], [temperature], [decision]: the models (ids) with a result. [reuse], [memory]: each model's newest
+ * result (ms); these two carry no version, so they go by when the model was seen updated ([updatedAt], 0: never).
+ */
+internal class GapFacts(
+    val seen: (String) -> String?, val tried: (String) -> Boolean, val updatedAt: (String) -> Long,
+    val translate: Set<String>, val temperature: Set<String>, val decision: Set<String>,
+    val reuse: Map<String, Long>, val memory: Map<String, Long>,
+)
+
+/** "Translate", as the kinds are called on the Test page. */
+internal fun gapWord(kind: String) = kind.replaceFirstChar { it.uppercase() }
+
+internal fun gapTitle(kind: String, n: Int) = "Gaps · ${gapWord(kind)} ${if (kind == "reuse") "check" else "test"}, " + count(n, "updated model")
+
+/** One job of an updated-model gap: its kind, title, what the NAS is sent, and the models in it. */
+internal class GapJob(val kind: String, val title: String, val spec: JSONObject, val models: List<ModelInfo>)
+
+/**
+ * The jobs for the models updated since their result ([Tests.Gaps.updated]), in blocks of [gapBlock]. Translate: each
+ * model again in the languages its own results are in (else the ones chosen on the Test page), marked by the
+ * Translate test's grader; without a grader no Translate job.
+ */
+internal fun Tests.updatedJobs(models: List<ModelInfo>, g: Tests.Gaps): List<GapJob> {
+    val out = ArrayList<GapJob>()
+    for (kind in GAP_KINDS) {
+        val l = g.updated[kind].orEmpty()
+        if (kind == "translate") {
+            val judge = translateGrader(models) ?: continue
+            val byLangs = l.groupBy { m ->
+                _translateHistory.value.filter { it.id == m.id }.flatMap { listOf(it.from, it.to) }.distinct()
+                    .filter { it in TranslateTexts.TEXTS }.sorted().take(TranslateTest.MOST).takeIf { it.size >= 2 } ?: translateLangs()
+            }
+            for ((langs, ms) in byLangs) for (b in ms.chunked(gapBlock(kind))) {
+                out += GapJob(kind, gapTitle(kind, b.size), TranslateTest.spec(b, judge, secondGrader(models, judge, b) ?: translateSecond(models, judge, b), langs), b)
+            }
+        } else for (b in l.chunked(gapBlock(kind))) out += GapJob(kind, gapTitle(kind, b.size), when (kind) {
+            "decision" -> DecisionTest.spec(b)
+            "memory" -> MemoryTest.spec(b)
+            "reuse" -> ReuseTest.spec(b)
+            else -> TempTest.spec(b)
+        }, b)
+    }
+    return out
+}
+
+/** The key a gap of [kind] is tried under: once per version of the model. */
+internal fun gapKey(kind: String, m: ModelInfo) = "ver:$kind:${m.testKey}:${m.versionLabel}"
+
+/**
+ * The models with a result of each kind from before their update, not tried again yet (5.8.105; until then only the
+ * Reference, the Quality set and the speed pairs were run again, and Qwen4-35B-A3B-Uncensored, Z-Image-Turbo and
+ * VoxCPM2, updated on 24 Dec 2026, kept their old Translate, Temperature, Reuse and Memory results). A model the list
+ * gives no version for is never a gap: unknown isn't old. Memory is every kind of model; the others chat models, the
+ * Decision test also the classifiers that still fit beside a chat model.
+ */
+internal fun updatedGaps(models: List<ModelInfo>, f: GapFacts): Map<String, List<ModelInfo>> {
+    fun byVersion(kind: String, m: ModelInfo) = f.seen("$kind:${m.testKey}").let { it != null && it != m.versionLabel }
+    fun byTime(at: Long?, m: ModelInfo) = at != null && at < f.updatedAt(m.id)
+    val chats = models.filter { it.isChat }
+    return GAP_KINDS.associateWith { kind ->
+        when (kind) {
+            "translate" -> chats.filter { it.id in f.translate && byVersion(kind, it) }
+            "temperature" -> chats.filter { it.id in f.temperature && byVersion(kind, it) }
+            "decision" -> DecisionTest.candidates(models).filter { it.id in f.decision && DecisionTest.fits(it.npuUsage) && byVersion(kind, it) }
+            "reuse" -> chats.filter { byTime(f.reuse[it.id], it) }
+            else -> models.filter { byTime(f.memory[it.id], it) }
+        }.filter { it.versionLabel.isNotBlank() && !f.tried(gapKey(kind, it)) }.sortedBy { it.name.lowercase() }
+    }.filterValues { it.isNotEmpty() }
 }
 
 /** The gaps sent: each tried once (the same reasons as [gaps]). Returns the keys, so a job taken out gives them back. */
@@ -76,6 +161,7 @@ internal fun Tests.gapsTried(models: List<ModelInfo>, g: Tests.Gaps, which: Stri
             tried.put("ver:speed:${b.testKey}+${sm.testKey}:${b.versionLabel}|${sm.versionLabel}", now)
             tried.put("cols:${b.testKey}+${sm.testKey}", now)
         }
+        else -> for (m in g.updated[which].orEmpty()) tried.put(gapKey(which, m), now)
     }
     prefs.edit().putString("gaps_tried", tried.toString()).apply()
     return tried.keys().asSequence().filter { it !in before }.toList()
@@ -170,8 +256,10 @@ internal fun Tests.renewOwed(models: List<ModelInfo>): Pair<QualitySet, List<Mod
 data class GapPlan(
     val renewed: Int = 0, val incomplete: Int = 0, val room: Int = 0, val reference: Int = 0, val quality: Int = 0,
     val pairs: Int = 0, val blocks: Int = 0, val seconds: Long = 0,
+    /** 5.8.105: models updated since their result, by kind of test ([GAP_KINDS]). */
+    val updated: Map<String, Int> = emptyMap(),
 ) {
-    val open get() = renewed + incomplete + room + reference + quality + pairs
+    val open get() = renewed + incomplete + room + reference + quality + pairs + updated.values.sum()
 
     fun summary(): String = if (open == 0) "No gaps open." else "$open open in ${count(blocks, "block")}: " + listOfNotNull(
         renewed.takeIf { it > 0 }?.let { "$it renewed" },
@@ -180,6 +268,7 @@ data class GapPlan(
         reference.takeIf { it > 0 }?.let { "$it Reference" },
         quality.takeIf { it > 0 }?.let { "$it Quality" },
         pairs.takeIf { it > 0 }?.let { "$it speed pair${if (it != 1) "s" else ""}" },
+        *GAP_KINDS.mapNotNull { k -> updated[k]?.takeIf { it > 0 }?.let { "$it ${gapWord(k)}" } }.toTypedArray(),
     ).joinToString(", ") + "; about ${Tools.fmtDuration(seconds)}."
 }
 
@@ -231,11 +320,14 @@ fun Tests.gapPlan(models: List<ModelInfo>): GapPlan {
         g.reference.size * QualityMath.REFERENCE_SET.tasks.size * perQ + g.quality.size * (q?.tasks?.size ?: 8) * perQ +
         g.pairs.size * runs * JobTime.per(app, "speed")
     fun blocks(n: Int, size: Int) = (n + size - 1) / size
+    // The other tests of models updated since (5.8.105): each job's time as the queue reckons it.
+    val more = updatedJobs(models, g)
+    val moreSeconds = more.sumOf { j -> JobTime.units(j.kind, j.spec).let { (key, units) -> units * JobTime.per(app, key) } }
     return GapPlan(
         renewedModels?.second?.size ?: 0, inc, rooms.sumOf { it.second.size }, g.reference.size, g.quality.size, g.pairs.size,
         blocks(renewedModels?.second?.size ?: 0, 4) + inc + rooms.sumOf { blocks(it.second.size, 4) } +
-            blocks(g.reference.size, 8) + blocks(g.quality.size, 4) + blocks(g.pairs.size, 8),
-        seconds.toLong(),
+            blocks(g.reference.size, 8) + blocks(g.quality.size, 4) + blocks(g.pairs.size, 8) + more.size,
+        (seconds + moreSeconds).toLong(), g.updated.mapValues { it.value.size },
     )
 }
 
@@ -340,4 +432,12 @@ private fun Tests.sendAllGapsInner(models: List<ModelInfo>, judge: ModelInfo, wh
         gapsSent(job.id, gapsTried(models, g.copy(reference = emptyList(), quality = emptyList(), pairs = l), "speed"))
         counted()
     }
+    // The other tests of models updated since their result: Decision, Memory, Reuse, Temperature, Translate.
+    for (j in updatedJobs(models, g)) { sendUpdated(j, models, whenToRun); counted() }
+}
+
+/** One updated-model job to the NAS; its gaps count as tried once it's sent (taken out of the queue, they're gaps again). */
+internal fun Tests.sendUpdated(j: GapJob, models: List<ModelInfo>, whenToRun: String) {
+    val job = NightShift.submit(app, j.kind, whenToRun, j.title, j.spec)
+    gapsSent(job.id, gapsTried(models, Tests.Gaps(emptyList(), emptyList(), emptyList(), mapOf(j.kind to j.models)), j.kind))
 }

@@ -897,8 +897,12 @@ class Tests(
     data class Renewal(val at: Long, val owed: Set<String>)
 
     /** What Gaps would do tonight: one job, the first kind with something to do, the recommended models first. */
-    data class Gaps(val reference: List<ModelInfo>, val quality: List<ModelInfo>, val pairs: List<Pair<ModelInfo, ModelInfo>>) {
-        val count get() = reference.size + quality.size + pairs.size
+    data class Gaps(
+        val reference: List<ModelInfo>, val quality: List<ModelInfo>, val pairs: List<Pair<ModelInfo, ModelInfo>>,
+        /** 5.8.105: the other tests' results of models updated since, by kind ([GAP_KINDS]). */
+        val updated: Map<String, List<ModelInfo>> = emptyMap(),
+    ) {
+        val count get() = reference.size + quality.size + pairs.size + updated.values.sumOf { it.size }
     }
 
 

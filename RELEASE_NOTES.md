@@ -10,6 +10,19 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.42** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.105 (NAS agent stays 2.9.42)
+
+- **Gaps: an updated model is run again in every kind of test.** Until now only the Reference, the Quality set and
+  the speed pairs were run again after a model update. Now also the Decision, Memory, Reuse, Temperature and
+  Translate results: ⟳ Check for gaps counts them by kind, ▶ All gaps now and 🌙 All gaps tonight send them in blocks
+  (4 models for Translate and Temperature, 9 for Decision, 8 for Memory and Reuse), and the night's own Gaps sends
+  one such job a night when nothing else is open. Each is tried once per version of the model. Translate runs in
+  the languages the model's results are in; Memory covers every kind of model, not only chat models.
+- **Three questions to your Tiiny, asked once.** For parts that are planned (a disk clean-up, a notice of TiinyOS
+  updates, Tailscale for those without WireGuard), the app asks the Tiiny once per TiinyOS version what it answers
+  to three read-only requests. Nothing on the Tiiny changes. The log gets only the answer's shape: field names and
+  kinds of value, no texts, addresses or names.
+
 ## What's new in 5.8.104 (with NAS agent 2.9.42)
 
 On 24 December an image made during a Reference test on the NAS cost both: five answers were lost, the image broke off.

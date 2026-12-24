@@ -219,7 +219,14 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                         Triple("Gaps · Speed test, " + count(l.size, "pair") + " again",
                             NightShift.speedSpec(l, Store(app).load().speedRuns), "speed")
                     }
-                    else -> return@launch
+                    else -> {
+                        // Last the other tests of a model updated since its result (5.8.105), one job a night.
+                        val j = updatedJobs(models, g).firstOrNull() ?: return@launch
+                        sendUpdated(j, models, "night")
+                        prefs.edit().putString("auto_night_day", today).apply()
+                        ApiLog.add("${j.title}: ${queuedSaid()} (${j.models.joinToString(", ") { it.name }})", "Test")
+                        return@launch
+                    }
                 }
                 val sent = when (which) {
                     "reference" -> g.copy(reference = ref, quality = emptyList(), pairs = emptyList())

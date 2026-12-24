@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.105" to listOf(
+            Item("📊", "Gaps: every kind of test", "A model updated since its result is run again in the Decision, Memory, Reuse, Temperature and Translate tests too.", "test", "Test"),
+        ),
         "5.8.104" to listOf(
             Item("🌙", "A NAS test makes way for the phone", "While you use the Tiiny, a running test pauses, and goes on 5 minutes after you're done. A model you unloaded under it is loaded again and the lost question asked once more.", "automations", "Automate"),
             Item("⇅", "Unload & load names the NAS's job", "\"Not enough NPU room\" says when a job is running on the NAS, and what unloading means for it.", "models", "Models"),
