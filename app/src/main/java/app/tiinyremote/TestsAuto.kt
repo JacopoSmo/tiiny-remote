@@ -47,8 +47,12 @@ internal fun Tests.untested(models: List<ModelInfo>, set: String): List<ModelInf
     val done = QualityMath.complete(_qualityHistory.value.filter { it.set == set && !it.average.isNaN() }, tasks) +
         sent.keys().asSequence().filter { sent.optLong(it) > recent }.toSet()
     val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
+    // 5.8.106: a Quick check whose tool tasks were marked by the rule until 5.8.102 (°) is run again once; nothing
+    // renewed those marks (the Reference got new ones only from a run by hand).
+    val oldRule = if (set != QualityMath.QUICK) emptySet() else QualityMath.oldRule(_qualityHistory.value.filter { it.set == set && !it.average.isNaN() }) -
+        sent.keys().asSequence().filter { sent.optLong(it) > recent }.toSet()
     return testable(models).filter { m ->
-        m.testKey !in done || set == QualityMath.QUICK && versions.optString(m.id, m.versionLabel) != m.versionLabel
+        m.testKey !in done || m.testKey in oldRule || set == QualityMath.QUICK && versions.optString(m.id, m.versionLabel) != m.versionLabel
     }
 }
 

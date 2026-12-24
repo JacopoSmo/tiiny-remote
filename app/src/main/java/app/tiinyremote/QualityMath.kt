@@ -672,6 +672,28 @@ object QualityMath {
         sets.firstNotNullOfOrNull { s -> of(s).takeIf { it.size >= 2 }?.let { s to it } }
 
     /** Said where a new Quality set can't be made yet: its writer and its checker come from test results. */
+    /**
+     * Who checks a writer's tasks, in order (5.8.106): for tasks written one by one the best others at each task
+     * ([atTask], best first, per task), then the best others overall ([best]); never the writer, each once, two at most.
+     */
+    fun checkers(writer: String, atTask: List<List<String>>, best: List<String>): List<String> =
+        (atTask.mapNotNull { l -> l.firstOrNull { it != writer } } + best).filter { it != writer }.distinct().take(2)
+
+    /** What follows a check that failed, for the log: once more, or on to the next model. */
+    fun checkNext(again: Boolean) = if (again) "; asked once more" else "; the next best model is asked, if there is one"
+
+    /** Why tasks nobody checked aren't used. */
+    fun unchecked(by: String, checker: String): String =
+        "$by's new tasks aren't used: " + (if (checker.isBlank()) "there was no second model to check them" else "$checker couldn't check them") +
+            ". Nothing changed; try again (on the NAS this needs agent 2.9.40 or later)."
+
+    /** The models whose newest result of a set still has a tool task marked by the rule until 5.8.102. */
+    fun oldRule(records: List<QualityRecord>): Set<String> =
+        records.groupBy { it.model }.values.map { l -> l.maxBy { it.at } }.filter { r -> TOOL_TASKS.any { r.oldToolMark(it) } }.map { it.model }.toSet()
+
+    /** Did [said], what [Tests.keepFresh] answers, keep something new? */
+    fun freshKept(said: String) = said.startsWith("A new Quality set") || " anew and grades " in said
+
     const val NEEDS_TWO = "A new Quality set needs two tested models: the best writes it and the second best checks it. " +
         "Run a Reference test of the models you want results from first."
 

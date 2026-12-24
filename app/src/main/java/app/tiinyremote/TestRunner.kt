@@ -752,7 +752,7 @@ class Tests(
     /** "Translates" from the results that count: reckoned again when results come in and when the model list does. */
     internal fun translateTopNow(models: List<ModelInfo> = installedModels + knownModels) {
         val old = translateOld(models)
-        TranslateTop.ids = TranslateTest.top(_translateHistory.value.filter { it.id !in old })
+        TranslateTop.ids = TranslateTest.top(TranslateTest.counting(_translateHistory.value) { ModelFresh.updated(it) }.filter { it.id !in old })
     }
 
     fun clearTranslateHistory() {
