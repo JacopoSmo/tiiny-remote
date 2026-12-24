@@ -39,7 +39,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   floor: 14 checked tasks, no grader; the image task only for models that see images), Reference (those 14 and 4 graded; fixed, comparable over months; renewed once in
   5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties; the writer sees the last results per task, and the best other model checks its tasks before they are used; both come from the hardest test with results for at least two models, and a result from before a model's update doesn't count). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
-  out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
+  out of date or incomplete: updated models (in every kind of test), another grader, speed pairs with "—" columns, the kept tests' missing
   answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
   parts fold (Settings' too), each with a line of where it stands.
   📊 Statistics keeps every result (Installed on Tiiny: only the models on it now; Quality: the last three tests), the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every

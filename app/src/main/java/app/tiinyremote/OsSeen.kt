@@ -81,6 +81,9 @@ object OsSeen {
         nextAsk = System.currentTimeMillis() + AGAIN_MS
         val r = c.request("GET", "/upgrade/api/v2/device", null, 10, log = false)
         val os = if (r.ok) versionIn(r.json()) else null
-        if (os != null) { learn(os); nextAsk = System.currentTimeMillis() + EVERY_MS }
+        if (os != null) {
+            learn(os); nextAsk = System.currentTimeMillis() + EVERY_MS
+            runCatching { AskedOnce.ask(c, os, prefs()) }
+        }
     }
 }

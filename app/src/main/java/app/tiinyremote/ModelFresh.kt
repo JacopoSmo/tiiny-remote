@@ -33,6 +33,9 @@ object ModelFresh {
     /** When [id]'s figures last started afresh (ms; 0: never): what the NAS agent measured before doesn't come back. */
     fun since(id: String): Long = store?.let { maxOf(it.getLong("at|$id", 0L), it.getLong("at|*", 0L)) } ?: 0L
 
+    /** When [id] itself was last seen updated (ms; 0: not since 5.8.96): a result from before is out of date (Gaps). */
+    fun updated(id: String): Long = store?.getLong("at|$id", 0L) ?: 0L
+
     /** The installed models as the Tiiny lists them now (every reading of the list comes through here). */
     @Synchronized
     fun seen(models: List<ModelInfo>) {
