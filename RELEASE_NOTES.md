@@ -48,6 +48,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the waits by chat length, which the tables showed and the text left out; the note under Your chats says the
   waits come from every answer, the speeds from answers of 50 tokens or more.
 - **Start settings** (⚙ on Start) has a ✕ in its title: it was the one window that closed only by a tap beside it.
+- **Settings read after a hiccup of the phone's key store:** a read in which the API key or a password couldn't be
+  opened is no longer kept in memory; it had stood for "not set up" until a setting changed or the app started again.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

@@ -123,7 +123,6 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
     }
 }
 
-/** What the store says a model can do, in a few words. */
 /** A Store model's abilities, as Installed shows them (the same words, so the same pictos), then the Store's others. */
 private fun storeAbilities(m: StoreModel): List<String> = buildList {
     if (m.thinksToo) add("Thinks")
@@ -172,10 +171,10 @@ private fun storeSearch(query: String, all: List<StoreModel>): List<StoreModel> 
         .sortedBy { m -> if (words.all { it in (m.name + " " + m.id).lowercase() }) 0 else 1 }
 }
 
-/** The Model Store: search, every model with its size, NPU share and an ⓘ, and Download. */
 /** Models' 🧭 (top right): Chat opens with this, you add what you want to do. */
 const val HELP_CHOOSE_DRAFT = "Which model, on my Tiiny or in the Store, fits best for this: "
 
+/** The Model Store: search, every model with its size, NPU share and an ⓘ, and Download. */
 @Composable
 internal fun StoreList(
     s: UiState, vm: MainViewModel, freeGb: Double?, types: Set<String> = emptySet(),
