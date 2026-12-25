@@ -63,6 +63,31 @@ Download the .apk below on your phone and open it to install or update (or in th
   figures too; its reads were never noted.
 - **Create → 3D:** a result is named by what was made. Where the 3D model offers no texture or no simplify step,
   the step was left out but the result still read "Textured 3D model · PBR texture" or gave the polygon budget.
+- **One order for every row of buttons (your decision of 25 Dec).** A to Z with the button that leaves things as they
+  are (✕) last, now also on pages and cards: Activity's chosen entries, the Gallery's and Results' marked rows,
+  Connectors (email, NAS agent, the guides), the chat's "Make more with it?" and stopped-answer cards, an automation's
+  Edit and Run now, the Quality gaps row, Quick edits' painting row, a 3D result's two buttons, the statistics' foot,
+  NPU faults, a guide's Copy and Share. In every Stop question "Keep going" stands last. A check keeps new rows in order.
+- **Automate:** the same automation is no longer started twice at once on the phone. Run now says "running already"
+  when its schedule has just started it; a scheduled start that falls into a Run now is skipped, and the log says so.
+  Before, the run that ended first loaded your models back under the other and took its Stop away.
+- **Chat, several files attached together:** they share the 60,000 characters, so the start of each goes along (two long
+  files: half each; a short one whole, its unused share to the others). A file that is cut says so. Before, the first
+  file could fill the room alone and nothing of the second went along.
+- **Small faults.** Deleting results twice within the Undo time no longer lets the first lot show again for a moment,
+  and a delete is carried out when the page is closed for good meanwhile. A restore whose data has to be copied into
+  place is copied beside it first and moved in whole. Dictation started from a tile or widget waits like the button
+  while the helper works. "What do you have?" opened from Settings can be left with ✕. A backup's log line about
+  sealed files over 64 MB is said only for sealed ones.
+- **Harmonised.** Plurals come from one place (41 texts). Start settings' order choices, Settings → Web search →
+  "Search with" and the sort chips of the Quality and Translate statistics stand A to Z (each table opens sorted as
+  before). The status panel writes the NPU memory as the status bar does (one decimal under 10 GB) and marks free
+  storage red under 20 GB, as Models and the Store do (10 before). The Unlock section's Save shows after a change, as
+  in the other sections. Always ready's model menu keeps each name on one line. The quiet status bar's signs have a
+  long-press note. A model's Load note gives its own loading time where known. The legend's ↓ names sort direction.
+- **Verified and mended.** Telemetry → Share summary lists the phone's own NPU faults too, as the graph does. Always
+  ready no longer counts a load as "dropped by the Tiiny" when the Tiiny wasn't reached or was locked. The Memory
+  test's note tells a refused second request from a refused first.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
