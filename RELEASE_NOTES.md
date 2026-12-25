@@ -28,6 +28,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   see it). In Code's file window Copy has its word, and "Keep editing" carries ✕ as everywhere.
   Connectors: the NAS agent's buttons (Save, Test, New key, Forget certificate) wrap onto a second line instead of
   being squeezed.
+  ■ Stop while a chat or Code request waits for a busy Tiiny is heard at once (the question was sent once more after
+  up to 20 seconds).
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
