@@ -166,7 +166,12 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, fileKey: Str
     }
     val pickImage = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(MultiImage.MAX)) { uris ->
         if (uris.isNotEmpty()) load {
-            for (u in uris.take(MultiImage.MAX)) onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, u, 2048) })
+            // Each on its own, as the files below (5.8.112): one that can't be read no longer stops the others.
+            for (u in uris.take(MultiImage.MAX)) try {
+                onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, u, 2048) })
+            } catch (e: Exception) {
+                onError(e.message ?: "Couldn't read one of the images.")
+            }
         }
     }
     val camera = rememberCamera(onError, onImage)
@@ -344,6 +349,8 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
     val quick by Nav.dictate.collectAsState()
     LaunchedEffect(quick, hasAsr) {
         if (quick > 0 && System.currentTimeMillis() - quick > 15_000) Nav.dictate.value = 0L
+        // As the button itself (5.8.112): not while it is switched off (the helper still at work); said, not started.
+        else if (quick > 0 && hasAsr && !recording && !enabled) { Nav.dictate.value = 0L; WhyOff.say(ctx, "Dictating waits: ${WhyOff.HELPER} Tap the microphone when it's done.") }
         else if (quick > 0 && hasAsr && !recording) {
             Nav.dictate.value = 0L
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==

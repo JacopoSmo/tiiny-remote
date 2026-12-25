@@ -224,12 +224,12 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Text("${pickedEntries.size} chosen", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
                 TextButton(onClick = { st.analyseLog(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) { BtnLabel("Analyse", symbol = "🔬", note = "A model looks into the chosen entries (project Log analysis)") }
-                TextButton(onClick = { picked = emptySet() }) { BtnLabel("Cancel", symbol = "✕", note = "Unchoose the entries") }
                 TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(buildReport(ctx, s, picked = pickedEntries))); picked = emptySet() }) {
                     BtnLabel("Copy", symbol = "⧉", note = "Copy the chosen entries as a report")
                 }
                 TextButton(onClick = { noteAsk = true }) { BtnLabel("Note", symbol = "✍", note = "What you know about these entries, for Analyse") }
                 TextButton(onClick = { shareLog(ctx, s, picked = pickedEntries) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the chosen entries to another app") }
+                TextButton(onClick = { picked = emptySet() }) { BtnLabel("Cancel", symbol = "✕", note = "Unchoose the entries") }
             }
         }
         // While choosing: what to do now (always). Otherwise an explanation (Settings → Display → Explanations).

@@ -381,14 +381,14 @@ fun StudioViewModel.analyseLog(report: String) {
     _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report, cut), ANALYSE_LOG_PROMPT, shared = true)
 }
 
+/** How much of the log 🔬 Analyse sends (characters, newest first). */
+internal const val ANALYSE_MAX = 80_000
+
 /**
  * The log for 🔬 Analyse, without the bulk that says nothing about problems: each Store listing becomes one line, and
  * of the model lists and WebSocket looks only the newest stays (the others repeat it). The characters a model
  * reads then cover hours more of the log (on 9 Dec, two Store lists alone took about 20,000).
  */
-/** How much of the log 🔬 Analyse sends (characters, newest first). */
-internal const val ANALYSE_MAX = 80_000
-
 internal fun forAnalysis(report: String): String {
     // An entry starts at its time; a day's line ("== Sat 19 Dec 2026 ==", 5.8.85) is a part of its own, so it stays
     // when the entry before it is left out.

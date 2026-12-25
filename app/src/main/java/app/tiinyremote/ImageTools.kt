@@ -64,7 +64,8 @@ import org.json.JSONObject
  */
 
 private val CREATE_CHIPS = listOf("35mm photo", "cinematic lighting", "golden hour", "isometric 3D", "studio product shot", "watercolour")
-private val EDIT_CHIPS = listOf("Change the background to ", "Make it night time", "Turn it into a watercolour painting", "Remove the ", "Add ", "Change the colour of the ")
+// A to Z, as every row of chips (5.8.112).
+private val EDIT_CHIPS = listOf("Change the background to ", "Make it night time", "Turn it into a watercolour painting", "Remove the ", "Add ", "Change the colour of the ").sorted()
 
 // ---------------- size math (Tiiny Studio's) ----------------
 
@@ -452,7 +453,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(Space.gap))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }, modifier = Modifier.hint("New seed")) { Text("🎲") }
+                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") } // as in Loop and Song
                     Spacer(Modifier.width(Space.gap))
                     OutlinedButton(onClick = { seedLocked = !seedLocked }, modifier = Modifier.hint(if (seedLocked) "Seed kept: tap to change it each time" else "Seed changes: tap to keep it")) { Text(if (seedLocked) "🧷" else "🌀") }
                 }
@@ -583,7 +584,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Pages -> {
-            Text("${s.name} · ${s.pages.size} page${if (s.pages.size == 1) "" else "s"}" + (if (s.total > s.pages.size) " of ${s.total} (the first ${DocText.MAX_PAGES} are read)" else ""))
+            Text("${s.name} · ${count(s.pages.size, "page")}" + (if (s.total > s.pages.size) " of ${s.total} (the first ${DocText.MAX_PAGES} are read)" else ""))
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Document -> {

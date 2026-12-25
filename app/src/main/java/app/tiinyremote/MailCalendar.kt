@@ -115,7 +115,7 @@ object Mail {
         val note = if (failed.isEmpty()) "" else "\n\n(Couldn't read ${failed.joinToString()}.)"
         val list = found.sortedByDescending { it.first }.take(max)
         if (list.isEmpty()) return "No ${if (unreadOnly) "unread " else ""}emails in the last $hours hours.$note"
-        return "${list.size} email${if (list.size == 1) "" else "s"} from the last $hours hours (newest first):\n\n" +
+        return "${count(list.size, "email")} from the last $hours hours (newest first):\n\n" +
             list.joinToString("\n\n---\n\n") { it.second } + note
     }
 

@@ -341,6 +341,16 @@ def is_reasoning(task):
 THINK_ROOM = 16384
 
 
+def graded_by_words(names):
+    """Who graded, for a job's finished line: [names] holds each graded task's own grader (the set's grader where a
+    task names none). One name: that one. 2.9.44: with every task graded by the same model of its own, the line
+    named the set's stand-in grader, which had graded nothing (25 Dec: "graded by Sage" for a set DaisyRose graded)."""
+    who = list(dict.fromkeys(n for n in names if n))
+    if not names:
+        return "checked by the app"
+    return "graded per task by the model best at it" if len(who) > 1 else f"graded by {who[0]}" if who else "graded"
+
+
 def run_quality(j, say):
     """A quality test from a clean slate, as the speed test (2.7.5): only the model answering, or the one grading, is
     loaded; everything else (the helper, the decision, embedding, OCR, voice models…) is unloaded meanwhile. The models
@@ -628,8 +638,7 @@ def quality_job(j, say):
     if judge2 or verdicts2:
         raw.update({"judge2": judge2["name"] if judge2 else "", "verdicts2": verdicts2})
     graded = [t for t in tasks if not t.get("check")]
-    by = (("graded per task by the model best at it" if len(set(per_task.values()) | ({judge["name"]} if len(per_task) < len(graded) else set())) > 1
-           else f"graded by {judge['name']}") if graded else "checked by the app")
+    by = graded_by_words([per_task.get(t["id"], judge["name"]) for t in graded])
     if graded and judge2:
         by += f" (its own answers by {judge2['name']})"
     if graded and len(graded) < len(tasks):
@@ -694,6 +703,11 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
             # without thinking, which writes the grades straight away.
             log(f"Quality test: grading {t['title']}: empty reply; graded again without thinking")
             thinking_off(body, judge["id"])
+            if "qwen" in judge["id"].lower():
+                # Qwen's own values for a round without thinking (2.9.44; the thinking ones stayed).
+                body.pop("temperature", None)
+                body.pop("top_p", None)
+                qwen_sampling(body, judge["id"], False)
             verdict, _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
             if not verdict:
                 log(f"Quality test: grading {t['title']}: empty again, left ungraded")

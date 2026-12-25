@@ -401,7 +401,7 @@ data class PairStats(
             PairStats(
                 k.first, k.second, big, small, avg(l.map { it.bothGain }), avg(l.map { it.helperGain }),
                 avg(l.map { it.smallJob }), avg(l.map { it.bigJob }),
-                !big.isNaN() && !small.isNaN() && small >= big * 1.25, l.size,
+                !big.isNaN() && !small.isNaN() && small >= big * SpeedMath.PAGE_RULE, l.size,
                 l.maxByOrNull { it.at }?.note.orEmpty(), l.any { it.outliers > 0 }, avg(l.map { it.bigCodeRate }),
                 avg(l.map { it.bigDecode }), avg(l.map { it.bigCodeDecode }), l.maxOf { it.at },
             ).apply {

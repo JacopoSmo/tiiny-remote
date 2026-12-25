@@ -14,11 +14,6 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The speed and quality tests of the Test page: run on the phone, or on the NAS agent (which measures the same and
- * sends back the raw values; SpeedMath and QualityMath turn them into results either way). Owned by the
- * StudioViewModel, sharing its guard on the Tiiny's models ([deviceBusy]) so a test never swaps models under a job.
- */
-/**
  * Room for the grader per task, as on the NAS (agent grade_room): 16,000 let one task run 14 minutes for nothing.
  * Measured 29 Nov with one model's answers (Qwen3.8 grading): 387 to 2,941 tokens. So 6,000 for one answer, 1,500
  * more for each further answer side by side, at most 16,000; the log keeps measuring, to tune it with nine.
@@ -70,10 +65,16 @@ internal const val RECS_TITLE = "Recommended models"
 
 /** "1 model", "3 models". */
 internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
+internal fun count(n: Long, word: String) = "$n $word" + if (n != 1L) "s" else ""
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
 internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
 
+/**
+ * The speed and quality tests of the Test page: run on the phone, or on the NAS agent (which measures the same and
+ * sends back the raw values; SpeedMath and QualityMath turn them into results either way). Owned by the
+ * StudioViewModel, sharing its guard on the Tiiny's models ([deviceBusy]) so a test never swaps models under a job.
+ */
 class Tests(
     internal val app: Application,
     internal val scope: CoroutineScope,
@@ -94,13 +95,13 @@ class Tests(
     var followedJob: String? = null
         private set
 
+    private val SENDING = "Sending it to the NAS…"
+
     /**
      * Sends a test to the NAS agent. [night]: queued for the night shift. Else it runs now on the NAS, followed here
      * in [flow] like a phone test (and Stop reaches it); the models stay untouched by the phone meanwhile. When the
      * NAS can't take it (unreachable, older than 2.0), [fallback] runs it on the phone.
      */
-    private val SENDING = "Sending it to the NAS…"
-
     private fun onNas(
         flow: MutableStateFlow<String?>, kind: String, title: String, spec: JSONObject, night: Boolean,
         /** Told the NAS job's id once it's sent (to know later what it was asked). */
@@ -428,7 +429,7 @@ class Tests(
     val speed: StateFlow<String?> = _speed.asStateFlow()
 
     internal val _speedHistory = MutableStateFlow(loadSpeedHistory())
-    /** Every speed test, newest first (the last 100). */
+    /** Every speed test, newest first (the last 400). */
     val speedHistory: StateFlow<List<SpeedRecord>> = _speedHistory.asStateFlow()
 
     /** The client of the running speed test, for Cancel now. */

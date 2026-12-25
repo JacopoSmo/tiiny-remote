@@ -114,7 +114,7 @@ object StreamSpeech {
                     player?.write(samples, 0, samples.size)
                     pcm.write(samples)
                     got++
-                    p.update("Speaking (streamed, ${got} piece${if (got != 1) "s" else ""})", null)
+                    p.update("Speaking (streamed, ${count(got, "piece")})", null)
                     if (o != null && (o.optBoolean("done") || o.optBoolean("is_final") || o.optString("type") in DONE)) { done = true; break }
                 }
                 if (pcm.size() == 0) return give("no audio came")

@@ -81,14 +81,14 @@ fun Tools.rerank(c: DeviceClient, store: ResultStore, model: String, query: Stri
     return ResultEntry(id, "rerank", "Ranked: ${query.take(50)}", emptyList(), text.trim(), model, System.currentTimeMillis())
 }
 
-/**
- * Asks a classification model typed questions about a text (POST /v1/systemone): yes/no ("noul"),
- * pick one ("choice") or a score on a scale ("score"). The answers are probabilities, not generated text.
- */
 /** A score level's name: the Tiiny's own ([said]), else the level at that place in [levels] (counted from 0), else its number. */
 internal fun scoreLevel(key: String, said: String, levels: List<String>): String =
     said.ifBlank { key.toIntOrNull()?.let { levels.getOrNull(it) } ?: key }
 
+/**
+ * Asks a classification model typed questions about a text (POST /v1/systemone): yes/no ("noul"),
+ * pick one ("choice") or a score on a scale ("score"). The answers are probabilities, not generated text.
+ */
 fun Tools.classify(c: DeviceClient, store: ResultStore, model: String, state: String, questions: List<Question>, p: Progress): ResultEntry {
     p.update("Classifying", null)
     val qs = JSONObject()

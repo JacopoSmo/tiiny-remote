@@ -253,7 +253,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↔" to "Tour: open and browse (Gallery)",
         "▤" to "Tour: the status bar",
         "↑" to "Move up; sort direction; the previous search match",
-        "↓" to "Move down; the next search match",
+        "↓" to "Move down; sort direction; the next search match",
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now, Translate now: don't wait for what's running (asks first: it may time out, and slows that work)",
         "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code). With pictograms only it shows as ↻ ×2, and Ask again as plain ↻. Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
         "⤒" to "Up a long page: one message, entry or result; twice quickly, to the top (bottom right in Chat, Code, the log, Translate, results, Automate, the models; in Translate in the text box until there is a translation)",
@@ -571,7 +571,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Spacer(Modifier.width(Space.gap))
                 OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "🔄", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
-            Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.")
+            Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (by the app itself where Unlocking after a restart is set up for it); after power off, its power button starts it again.")
             CleanUpCard(s)
             powerAsk?.let { restart ->
                 val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
@@ -581,8 +581,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     text = {
                         Text(
                             (if (running) "Something is still running on it (a model at work or a download): it will be stopped. " else "") +
-                                if (restart) "The loaded models are unloaded. It's back in a few minutes, locked until unlocked " +
-                                    "(the app does that by itself with the saved password)."
+                                if (restart) "The loaded models are unloaded. It's back in a few minutes, locked until unlocked" +
+                                    (if (cur.autoUnlock && vm.canUnlock(cur)) " (the app does that by itself, as set under Unlocking after a restart)." else ": unlock it on the Activity page.")
                                 else "The loaded models are unloaded and it switches off in about 10 seconds. " +
                                     "To switch it on again, press the power button on the Tiiny.",
                         )
@@ -648,7 +648,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             )
             TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { BtnLabel("Reset unlock command", symbol = SIGN_REFRESH, note = "Put the standard command back") }
 
-            Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
             OutlinedButton(
                 onClick = {
                     vm.saveSettings(current())
@@ -738,9 +738,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             ) { searxGuide = false }
             Text("Search with", style = MaterialTheme.typography.labelLarge)
             for ((v, label) in listOf(
-                "auto" to "SearXNG, else phone",
+                // A to Z (5.8.112).
                 "searx" to "Only SearXNG",
                 "phone" to "Only the phone",
+                "auto" to "SearXNG, else phone",
             )) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     RadioButton(selected = searchMode == v, onClick = { searchMode = v; searxTest = null })
@@ -881,7 +882,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
         }
         val secReady: @Composable () -> Unit = {
-            Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false,
+            Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "${count(keptN, "small model")} kept loaded", open = false,
                 modifier = Modifier.bringIntoViewRequester(readyAt), openNow = readyFocus == "ready") {
             Explain("Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
                     "Nothing is unloaded for them; they come back by themselves once there's room again, the largest first. Unloading a kept one yourself " +
@@ -893,8 +894,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             for (slot in listOf(
                 Slot("🔀 Decision model (chosen in Test → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
                 Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
-                Slot("$SIGN_OCR Read text (OCR): text from photos", cur.keepOcr, "ocr") { it.isOcr },
                 Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },
+                Slot("$SIGN_OCR Read text (OCR): text from photos", cur.keepOcr, "ocr") { it.isOcr },
                 Slot("🥇 Reranker (sorts what projects' search found)", cur.keepRerank, "rerank") { it.isReranker },
                 Slot("👂 Transcribe (ASR): dictation, Translate speech", cur.keepAsr, "transcribe") { it.isAsr },
             )) {
@@ -918,11 +919,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                                 color = if (m != null && mine.size > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = if (mine.size > 1) Modifier.clickable { menu = true } else Modifier,
                             )
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            ScaledDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 // Recommended first (in their order), then the rest alphabetically.
                                 for (o in mine.sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))) {
-                                    DropdownMenuItem(
-                                        text = { Text((if (o.id in recIds) "👍 " else "") + "${o.name} · ${Math.round(o.npuUsage ?: 0.0)}%" + if (o.id == m?.id) " ✓" else "") },
+                                    WideMenuItem(
+                                        text = { Text((if (o.id in recIds) "👍 " else "") + "${o.name} · ${Math.round(o.npuUsage ?: 0.0)}%" + if (o.id == m?.id) " ✓" else "", maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                         onClick = {
                                             menu = false
                                             // Choosing the first 👍 one again goes back to following the recommendations.
@@ -1034,7 +1035,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         // What you have: sections for what you don't have are left out (unless set up already).
         var haveAsk by remember { mutableStateOf(false) }
         var haveTick by remember { mutableStateOf(0) }
-        if (haveAsk) HaveDialog { haveAsk = false; haveTick++ }
+        if (haveAsk) HaveDialog(canLeave = true) { haveAsk = false; haveTick++ }
         val hasNas = remember(haveTick) { Have.nas(ctx) || AutoStore(ctx).connectors().nasReady } || cur.nightShift
         val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1123,7 +1124,11 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutHead("Built with")
                 AboutBody("Kotlin and Jetpack Compose (Android), AndroidX WorkManager, Kotlin coroutines (Apache 2.0), Conscrypt (Apache 2.0) for the " +
                     "quantum-safe TLS, JSch (BSD) with Bouncy Castle (MIT) for SSH, PdfBox-Android (Apache 2.0) for PDFs, " +
-                    "and JavaMail (EPL 2.0 / GPL 2.0 with Classpath Exception) for reading email. The NAS agent is Python's standard library only. " +
+                    "and JavaMail (EPL 2.0 / GPL 2.0 with Classpath Exception) for reading email. " +
+                    // 5.8.112: four parts the app has carried for a while were not named here.
+                    "AndroidX Media3 (Apache 2.0) plays videos, AndroidSVG (Apache 2.0) draws a vectorised image, and Google's model-viewer (Apache 2.0) shows 3D models. " +
+                    "The typefaces Inter, Inter Tight, Manrope, Newsreader, Fraunces and Lora come under the SIL Open Font License. " +
+                    "The NAS agent is Python's standard library only. " +
                     "The Tiiny's disk clean-up requests were learnt from tiiny-control-panel by 0xStian (MIT). " +
                     "Made by JacopoSmo, built with Claude (Anthropic), supported by his home Tiiny AI.")
             }

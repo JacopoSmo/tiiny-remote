@@ -171,9 +171,6 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
                 }
             }
             androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") }
-                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { BtnLabel("Clear", symbol = "🧹", note = "Wipe what you drew and start again") }
-                Spacer(Modifier.weight(1f))
                 Button(enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Draw over the part to change first.")).hint("Send the image with the marked part to the model"), onClick = {
                     val out = src.copy(Bitmap.Config.ARGB_8888, true)
                     val c = Canvas(out)
@@ -187,6 +184,9 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
                     }
                     onDone(out)
                 }) { BtnLabel("Apply", symbol = "✓") }
+                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { BtnLabel("Clear", symbol = "🧹", note = "Wipe what you drew and start again") }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") }
             }
         }
     }

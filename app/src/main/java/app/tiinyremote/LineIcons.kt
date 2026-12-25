@@ -68,7 +68,6 @@ private fun line(name: String, d: String): ImageVector = ImageVector.Builder(nam
     )
 }.build()
 
-/** Each colour emoji the app uses, and its line pictogram (drawn for this app). */
 /**
  * Download, save to the phone, Pull from GitHub (5.8.68): the character that stands for the cloud pictogram in the
  * app's texts. Unlike the other characters here it is drawn in both pictogram styles ([ALWAYS_DRAWN]).
@@ -78,6 +77,7 @@ const val SIGN_DOWNLOAD = "⇓"
 /** The pictograms the app's Text and SignText draw whatever Settings → Display → Pictograms says. */
 val ALWAYS_DRAWN: Map<String, ImageVector> by lazy { mapOf(SIGN_DOWNLOAD to LINE_ICONS.getValue(SIGN_DOWNLOAD)) }
 
+/** Each colour emoji the app uses, and its line pictogram (drawn for this app). */
 val LINE_ICONS: Map<String, ImageVector> by lazy {
     mapOf(
         "🧊" to "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",

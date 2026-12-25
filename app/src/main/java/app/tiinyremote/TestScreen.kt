@@ -94,7 +94,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val memLog by t.memHistory.collectAsState()
         Fold("memory", "Memory test", when {
             mem?.startsWith("Testing") == true -> "Running…"
-            memLog.isNotEmpty() -> memLog.map { it.id }.distinct().size.let { "$it model${if (it != 1) "s" else ""} measured" } + " · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
+            memLog.isNotEmpty() -> memLog.map { it.id }.distinct().size.let { "${count(it, "model")} measured" } + " · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
             else -> "Nothing measured yet"
         }, open = false, openNow = focus == "memory") {
             MemorySection(s, st)
@@ -111,7 +111,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val reuseLog by t.reuseHistory.collectAsState()
         Fold("reuse", "Reuse check", when {
             reuse?.startsWith("Testing") == true -> "Running…"
-            reuseLog.isNotEmpty() -> reuseLog.map { it.id }.distinct().size.let { "$it model${if (it != 1) "s" else ""} checked" } + " · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
+            reuseLog.isNotEmpty() -> reuseLog.map { it.id }.distinct().size.let { "${count(it, "model")} checked" } + " · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
             else -> "Nothing checked yet"
         }, open = false, openNow = focus == "reuse") {
             ReuseSection(s, st)
@@ -292,18 +292,18 @@ internal fun FaultSection() {
     for ((pair, v) in pairs) {
         val (n, last) = v
         Text(
-            "$pair: $n fault${if (n != 1) "s" else ""}, last ${java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).format(fmt)}" +
+            "$pair: ${count(n, "fault")}, last ${java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).format(fmt)}" +
                 (FaultMath.hottestFor(faults, pair)?.let { " · hottest then ${Math.round(it)} °C" } ?: "") +
                 if (pair in silenced) " · not warned" else "",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
     val alone = faults.count { it.models.size < 2 }
-    if (alone > 0) Text("$alone fault${if (alone != 1) "s" else ""} with one or no big model on the NPU.", style = MaterialTheme.typography.bodySmall)
+    if (alone > 0) Text("${count(alone, "fault")} with one or no big model on the NPU.", style = MaterialTheme.typography.bodySmall)
     if (faults.isNotEmpty()) Explain("From two faults on, loading such a pair asks first: unload one first (they then work one after the other), load anyway, or don't warn again.")
     if (silenced.isNotEmpty() || faults.isNotEmpty()) Row {
-        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again", symbol = "⚠", note = "Ask again before loading a pair that faulted together") }
         if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true, note = "Delete the record of NPU faults; tap twice")
+        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again", symbol = "⚠", note = "Ask again before loading a pair that faulted together") }
     }
 }
 

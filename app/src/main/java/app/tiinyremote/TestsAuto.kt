@@ -403,14 +403,14 @@ internal fun Tests.onlyLoaded(c: DeviceClient, keep: List<ModelInfo>, show: (Str
     }
 }
 
+/** The seed every quality answer is asked with, on the phone and on the NAS. */
+internal const val QUALITY_SEED = 20261210
+
 /**
  * One answer to a task, as the model answers in a chat (its own thinking), and the seconds it took. Streamed: a
  * long think outlasts the Tiiny's 10-minute wait for a silent request; room for the thinking on top. Ran out of room
  * (no answer, or one cut off at the cap): once more with twice the room, then once without thinking (each marked).
  */
-/** The seed every quality answer is asked with, on the phone and on the NAS. */
-internal const val QUALITY_SEED = 20261210
-
 internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thinkRoom: Int = THINK_ROOM): QualityAnswer {
     val mode = Tools.thinkingMode(c, model)
     val thinks = mode != "none"
@@ -776,7 +776,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             val n = kept?.answers?.count { it.text.isNotBlank() } ?: 0
             val g = kept?.verdicts?.size ?: 0
             _quality.value = when {
-                out != null -> "$head. Kept: $n answer${if (n != 1) "s" else ""} and $g grade${if (g != 1) "s" else ""}; the rest can be asked from the note below.\n$out"
+                out != null -> "$head. Kept: ${count(n, "answer")} and ${count(g, "grade")}; the rest can be asked from the note below.\n$out"
                 again != null -> "$head. The earlier results stay as they were."
                 else -> "$head. Nothing was finished yet, so nothing is kept."
             }

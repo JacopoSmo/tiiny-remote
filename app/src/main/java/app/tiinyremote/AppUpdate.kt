@@ -99,7 +99,11 @@ object AppUpdate {
     private fun fromFeed(ctx: Context): AppRelease? {
         val exp = experimental(ctx)
         val feed = get("https://github.com/$REPO/releases.atom")
-        val tags = Regex("https://github\\.com/$REPO/releases/tag/([A-Za-z0-9._-]+)").findAll(feed).map { it.groupValues[1] }.distinct()
+        val tags = Regex("https://github\\.com/$REPO/releases/tag/([A-Za-z0-9._-]+)").findAll(feed).map { it.groupValues[1] }.distinct().toList()
+        // The feed holds only the newest ten releases (seen 25 Dec 2026: ten betas, the newest release for everyone 31
+        // places further back). With none of this channel among them the feed can't say whether there is an update:
+        // said as "couldn't check" (5.8.112), where it said "is the newest".
+        if (feedSilent(tags) { mine(ctx, it) }) throw IllegalStateException(FEED_SILENT)
         // The highest version of this channel (a beta and its later "v" twin have the same number).
         val tag = tags.filter { mine(ctx, it) }.maxWithOrNull { a, b -> if (newer(versionOf(a), versionOf(b))) 1 else if (newer(versionOf(b), versionOf(a))) -1 else 0 } ?: return null
         val version = versionOf(tag)
@@ -164,6 +168,11 @@ object AppUpdate {
         }
     }
 }
+
+/** GitHub's releases feed lists releases, but none of this app's channel: it can't say whether an update is out. */
+internal fun feedSilent(tags: List<String>, mine: (String) -> Boolean): Boolean = tags.isNotEmpty() && tags.none(mine)
+
+internal const val FEED_SILENT = "GitHub is limiting requests from this internet address, and its short list of the newest releases holds none for this app's channel. Try again later."
 
 /** The daily check: a notification when a newer version is out (once per version). */
 class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {

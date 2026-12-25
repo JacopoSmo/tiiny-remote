@@ -17,9 +17,11 @@ object Work {
     /** The name the live image preview's requests carry (kept as it always was; the token count lists it apart). */
     const val IMAGE_APP_ID = "tiinyremote"
 
-    /** A request of this app the Tiiny is working on: for which model, what for, since when. */
-    /** [step]: how far a long job is ("rendering, 50%"), as the job itself last said. */
-    /** [who]: whose line it is ("This app", or "Agent" / "Process" for an automation); [go]: the page it runs on, for "Go to job". */
+    /**
+     * A request of this app the Tiiny is working on: for which model, what for, since when. [step]: how far a long job
+     * is ("rendering, 50%"), as the job itself last said. [who]: whose line it is ("This app", or "Agent" / "Process"
+     * for an automation); [go]: the page it runs on, for "Go to job".
+     */
     data class Running(val model: String, val what: String, val since: Long, val step: String = "", val who: String = "This app", val go: String = "")
 
     private val label = ThreadLocal<String?>()

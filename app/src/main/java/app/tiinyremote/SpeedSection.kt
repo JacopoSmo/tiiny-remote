@@ -55,11 +55,11 @@ import androidx.compose.ui.unit.dp
 import android.content.Context
 import java.util.Locale
 
-/** The speed test with its helper model (chosen here), the decision test and "Easy questions to the helper". */
 /** The speed test's batch: helpers × main models, each pair tested in turn (5.8.31: 12 main models, was 9). */
 internal const val SPEED_HELPERS_MOST = 3
 internal const val SPEED_MAINS_MOST = 12
 
+/** Test → Speed test: the helper model (chosen here), what it is used for, and the speed test of one pair or several. */
 @Composable
 internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
@@ -229,7 +229,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     Text(
         when {
             batch && pairs == 0 -> "Choose at least one helper and one other main model."
-            batch -> (if (nas) "On the NAS: " else "") + "Tests $pairs pair${if (pairs != 1) "s" else ""} one after the other, ${if (cur.speedRuns == 1) "once" else "${cur.speedRuns} times"} each: " +
+            batch -> (if (nas) "On the NAS: " else "") + "Tests ${count(pairs, "pair")} one after the other, ${if (cur.speedRuns == 1) "once" else "${cur.speedRuns} times"} each: " +
                 "only that pair is loaded for its test, your models are loaded back at the end. " +
                 TestTime.speed(ctx, pairList().map { (b, h) -> TestTime.pair(b.testKey, h.testKey) }, cur.speedRuns).said("pair") + "; it keeps going in the background. Each pair goes to 📊 Statistics."
             helper.isBlank() -> "Choose a helper first."

@@ -195,7 +195,7 @@ object DecisionTest {
     fun summary(list: List<DecisionRecord>): String = if (list.isEmpty()) "Decision test: no model answered." else
         list.sortedWith(RANK).let { l ->
             // The first line says the outcome (the NAS's report shows only it), then each model ranked.
-            "Decision test of ${l.size} model${if (l.size != 1) "s" else ""}: best ${l[0].line()}\n" +
+            "Decision test of ${count(l.size, "model")}: best ${l[0].line()}\n" +
                 l.mapIndexed { i, r -> "${i + 1}. ${r.line()}" }.joinToString("\n")
         }
 }

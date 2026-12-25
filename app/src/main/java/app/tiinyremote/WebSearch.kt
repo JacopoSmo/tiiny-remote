@@ -520,7 +520,6 @@ object WebSearch {
             .map { it.address.copyOfRange(0, 8) }
     }.getOrDefault(emptyList())
 
-    /** The host's address when every address it has is public (the first); else refused. */
     /**
      * A link in a model's answer that points into your own network (a router's page, say, by IP or a local name):
      * shown as text, not opened with a tap. Checked without looking the name up (it runs while drawing).
@@ -547,6 +546,7 @@ object WebSearch {
     /** A web address whose site is public (looked up): may be asked about (the chat's open_page, 5.8.21). */
     fun isPublicUrl(url: String): Boolean = runCatching { checkPublic(URL(url)) }.isSuccess
 
+    /** The host's address when every address it has is public (the first); else refused. */
     internal fun checkPublic(u: URL): java.net.InetAddress {
         if (u.protocol != "http" && u.protocol != "https") throw MediaException("Only web addresses (http/https) can be opened.")
         val host = u.host.trim('[', ']')
@@ -607,8 +607,7 @@ object WebSearch {
         return out.toString()
     }
 
-    /** A web page as plain text, cut to `max` characters. */
-    /** A page's text, part [part] of parts of [max] characters (5.8.22: a long page could be read only to its first 8,000). */
+    /** A web page as plain text: part [part] of parts of [max] characters (5.8.22: a long page could be read only to its first 8,000). Public addresses only. */
     fun read(url: String, max: Int = 8000, sameHost: Boolean = false, part: Int = 1): String {
         if (!url.startsWith("http://") && !url.startsWith("https://")) throw MediaException("Only web addresses (http/https) can be opened.")
         val (code, res) = get(url, 25, 3_000_000, publicOnly = true, sameHost = sameHost)

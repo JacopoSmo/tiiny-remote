@@ -613,12 +613,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Deletes a chat at once; the Undo bar brings it back (its file is read first, kept for the Undo). */
     /** A chat's delete waiting for its answer: what it made is in the Gallery (ChatDelete.kt, 5.8.84). */
     internal val _chatDelete = MutableStateFlow<ChatDeleteAsk?>(null)
     val chatDelete: StateFlow<ChatDeleteAsk?> = _chatDelete.asStateFlow()
 
-    /** Deletes the chat, and [with] it those of its results (5.8.84); Undo brings back both. */
+    /**
+     * Deletes the chat at once, and [with] it those of its results (5.8.84); the Undo bar brings back both (the chat's
+     * file is read first, kept for the Undo).
+     */
     fun deleteChat(id: String, with: List<ResultEntry> = emptyList()) {
         val info = _chatList.value.firstOrNull { it.id == id }
         val title = info?.title ?: "Chat"
@@ -878,7 +880,6 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** The jobs waiting or running on the NAS agent (night shift and tests), as last seen. */
     val nasQueue: StateFlow<List<NasAgent.NasJob>> = _nasQueue.asStateFlow()
 
-    /** Brings in what the NAS agent finished (the night's work, tests that ran on while the app was away). */
     /**
      * The queue's lines read again (a running job's step), cheaply: only the job list. When a job has left it
      * (finished), the full [syncNas] brings it in.
@@ -959,6 +960,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var syncAgain = false
 
     /**
+     * Brings in what the NAS agent finished (the night's work, tests that ran on while the app was away).
      * One reading of the NAS at a time (5.8.29): asked for while one is under way, one more follows it, however often
      * it was asked. Before, each ask queued its own; behind a NAS slow to answer ten piled up, and each brought the
      * agent's log in again.
@@ -1016,7 +1018,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val text = lines.joinToString("\n") { (t, m) ->
             java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()).format(fmt) + "  " + m
         }
-        ApiLog.add("The NAS agent's log (${lines.size} line${if (lines.size != 1) "s" else ""}):\n$text", "Automate")
+        ApiLog.add("The NAS agent's log (${count(lines.size, "line")}):\n$text", "Automate")
         prefs.edit().putLong("nas_log_since_ms", Math.ceil(lines.last().first * 1000).toLong()).apply()
     }
 
@@ -1149,8 +1151,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         return partStarts(key, text).size
     }
 
-    /** A message as the chat model receives it (with its images, if any). */
-    /** [readable]: this message's long file is the one read_attachment reads (the chat's newest long file). */
+    /**
+     * A message as the chat model receives it (with its images, if any).
+     * [readable]: this message's long file is the one read_attachment reads (the chat's newest long file).
+     */
     private fun asMessage(m: ChatMsg, latest: Boolean = true, readable: Boolean = false): JSONObject {
         // An attached file goes along as text, marked as the file's content (data, not instructions). After its first
         // answer, a long file goes as its summary (the whole text again with every question would slow each answer).
@@ -1162,7 +1166,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             !latest && m.fileSummary != null ->
                 "${m.text}\n\n" + Safety.wrap("${m.fileName} (condensed; the whole file was read for the first answer)", m.fileSummary)
             else -> "${m.text}\n\n" + Safety.wrap(m.fileName ?: "document", m.fileText) +
-                if (m.fileFull != null && readable) "\n\n(Only the start of this file is above (part 1" + (partsOf(m)?.let { " of $it" } ?: "") +
+                // Several files (5.8.112): the start of EACH is above, so what is above isn't "part 1" of the whole; told
+                // that it was, the model read on from part 2 and never saw the rest of the first file.
+                if (m.fileFull != null && readable && Docs.isBundle(m.fileName)) "\n\n(Several files: only the start of each is above, cut where it says so. " +
+                    "read_attachment reads them whole, one after the other, in parts" + (partsOf(m)?.let { " (1 to $it)" } ?: "") +
+                    ": for what is cut, begin at part 1; for a later file or the end, read that part directly.)"
+                else if (m.fileFull != null && readable) "\n\n(Only the start of this file is above (part 1" + (partsOf(m)?.let { " of $it" } ?: "") +
                     "): read_attachment reads on. For a question about the end or a later part, read that part directly.)"
                 else if (m.fileFull != null) "\n\n(Only the start of this file is above; a later file is the one that can be read on.)" else ""
         }.trim()
@@ -1459,7 +1468,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     // Deeper thinking needs room: the reasoning comes out of the same budget as the answer.
                     // The room this model needed at this depth so far (ThinkRoom: learnt from its own answers), else the
-                    // fixed one: 4096, High 8192, Max 24576.
+                    // fixed one (ThinkRoom.default: 4k, 8k, 16k, 24k, 48k by depth).
                     val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
                     var maxTokens = learntRoom
                     var learntBy = learntFrom

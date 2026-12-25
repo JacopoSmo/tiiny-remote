@@ -563,11 +563,12 @@ def mem_learn(used, total, loaded=None, now=None):
     if not at_work:
         done = MEM_NOW.pop(key, None)
         if done and done[1] > 0:
-            kept = load(MEM_F, {})
-            e = kept.get(done[0]) if isinstance(kept.get(done[0]), dict) else {}
-            kept[done[0]] = {"rises": ([round(done[1])] + [x for x in e.get("rises") or [] if isinstance(x, (int, float))])[:MEM_KEEP],
-                             "total": round(float(total)), "at": int(now * 1000)}
-            save(MEM_F, kept)
+            with KEPT_LOCK:
+                kept = load(MEM_F, {})
+                e = kept.get(done[0]) if isinstance(kept.get(done[0]), dict) else {}
+                kept[done[0]] = {"rises": ([round(done[1])] + [x for x in e.get("rises") or [] if isinstance(x, (int, float))])[:MEM_KEEP],
+                                 "total": round(float(total)), "at": int(now * 1000)}
+                save(MEM_F, kept)
         MEM_IDLE[key] = (float(used), loaded, now)
         return
     idle = MEM_IDLE.get(key)
@@ -620,21 +621,24 @@ def versions_check(now=None):
         return []
     kept = load(VERSIONS_F, None)
     if not isinstance(kept, dict):
-        save(LOADS_F, {})
-        save(MEM_F, {})
+        with KEPT_LOCK:
+            save(LOADS_F, {})
+            save(MEM_F, {})
         save(VERSIONS_F, listed)
         log("Kept loading times and memory figures start afresh once (2.9.37): none of them had its model's version with it. "
             "From now on a model's figures start afresh when the Tiiny lists another version of it.")
         return []
     changed = versions_changed(kept, listed)
     if changed:
-        loads, mem = load(LOADS_F, {}) or {}, load(MEM_F, {}) or {}
+        with KEPT_LOCK:
+            loads, mem = load(LOADS_F, {}) or {}, load(MEM_F, {}) or {}
+            for m in changed:
+                loads.pop(m, None)
+                mem.pop(m, None)
+            save(LOADS_F, loads)
+            save(MEM_F, mem)
         for m in changed:
-            loads.pop(m, None)
-            mem.pop(m, None)
             log(f"{m.split('/')[-1]} was updated (version {kept[m]} → {listed[m]}): its loading times and memory figures start afresh")
-        save(LOADS_F, loads)
-        save(MEM_F, mem)
     if changed or any(m not in kept for m in listed):
         save(VERSIONS_F, {**kept, **listed})
     return changed

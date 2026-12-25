@@ -210,8 +210,8 @@ fun Tools.song(
 
 // ---------------- helpers: a chat model writes tags or lyrics ----------------
 
-/** One short answer from a chat model, with thinking off where it can be switched off. */
 /**
+ * One short answer from a chat model, with thinking off where it can be switched off.
  * [low]: the Tiiny may break this request off for any ordinary chat request (its "priority": "low"; nothing is queued
  * or slowed). Only for work nobody waits for that runs on the chat model itself (5.8.92): beside a helper it disturbs
  * nothing, and marked low it would be broken off all the same. A request broken off is asked again for 35 s (busy).

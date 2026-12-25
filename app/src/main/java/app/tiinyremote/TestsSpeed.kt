@@ -61,7 +61,7 @@ fun Tests.clearSpeedHistory() {
 
 /**
  * Measures how fast the chat model and the helper write alone, then at the same time, and the helper twice at
- * once (how pages are condensed), [runs] times (1–4), and averages: one run can be off by several percent. Both
+ * once (how pages are condensed), [runs] times (1–5), and averages: one run can be off by several percent. Both
  * must be loaded; nothing is swapped. Tells whether parallel work pays off.
  */
 fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {

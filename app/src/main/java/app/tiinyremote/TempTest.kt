@@ -359,7 +359,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                 }
                 keepTemp(done)
                 for (r in done) ApiLog.add(r.report, "Test", isProblem = false)
-                (if (temperatureStop) "Temperature test: stopped by you. Kept: the ${done.size} model${if (done.size != 1) "s" else ""} already through.\n" else "") +
+                (if (temperatureStop) "Temperature test: stopped by you. Kept: the ${count(done.size, "model")} already through.\n" else "") +
                     (if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + TempTest.summary(done)
             }
         } catch (e: Exception) {
@@ -602,8 +602,9 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 Explain("One row per model and TiinyOS service version. Split works: the Tiiny stops at the end of the thinking when asked " +
                         "(Stops) and goes on from a started answer without thinking again (Continues). One request: the short " +
                         "question asked as today. Split, short and long: what the two requests took more (+) or less (−) than one, " +
-                        "after a short and a long conversation. Reused: prompt tokens the second request didn't have to read " +
-                        "again. Temperatures: thinking / answer. Status \"to test again\": the TiinyOS has changed since, or the " +
+                        "after a short and a long conversation. Longer task and Split, task: the same two figures for the task with several steps. " +
+                        "Right: right answers of one request / continued / handed over. Reused: prompt tokens the second request didn't have to read " +
+                        "again. Temperatures: thinking / answer. Took: the model's whole test, loading included. Status \"to test again\": the TiinyOS has changed since, or the " +
                         "test gave no verdict." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
             }
         },

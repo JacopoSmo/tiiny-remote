@@ -138,8 +138,12 @@ class Store(context: Context) {
         val gen = generation
         return loadAll().also {
             Decider.chosen = it.decisionModel
+            // 5.8.112: a read in which a stored secret couldn't be opened (the phone's key store failed for a moment) isn't
+            // kept: it would have stood for "no API key" until a setting changed or the app started again.
+            val whole = listOf("api_key" to it.apiKey, "nas_password" to it.nasPassword, "tiiny_password" to it.tiinyPassword, "tavily_key" to it.tavilyKey)
+                .none { (k, v) -> v.isEmpty() && !prefs.getString(k, null).isNullOrEmpty() }
             // Kept only if nothing changed while it was read (else an older read could stay in memory).
-            synchronized(Store) { if (generation == gen) cached = it }
+            synchronized(Store) { if (whole && generation == gen) cached = it }
         }
     }
 

@@ -64,6 +64,11 @@ def main():
     bad = n = 0
     for f, line, blk in dialogs(sys.argv[1]):
         n += 1
+        # A slot written as anything but "= {" (an if, a variable) can't be read here: not allowed (5.8.112).
+        hid = re.search(r'\b(confirmButton|dismissButton) = (?!\{|null\b)', blk)
+        if hid:
+            bad += 1
+            print(f"{f}:{line}: {hid.group(1)} isn't written as a block, so its buttons can't be checked")
         b = buttons(slot(blk, 'confirmButton') or '') + buttons(slot(blk, 'dismissButton') or '')
         if 'buttons A–Z:' not in blk:
             words = [w.lower() for w, x in b if not x]

@@ -60,10 +60,10 @@ import java.util.Locale
 
 // The quality test: models, tasks and grader, the tests still to finish, the switches, statistics.
 
-/** Four values in one, for a list of rows. */
 /** How many models one quality test takes (5.8.31: 12, was 9; the grader's room grows with them, see gradeRoom). */
 internal const val QUALITY_MOST = 12
 
+/** Four values in one, for a list of rows. */
 internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 /** The quality test: which models, who grades, start or stop, the latest result and 📊 Quality statistics. */
@@ -305,8 +305,8 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
     val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
     val missing = listOfNotNull(
-        answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""}" },
-        grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
+        answers.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "answer")}" },
+        grades.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "grade")}" },
     ).joinToString(" and ")
     Row(verticalAlignment = Alignment.Top) {
         Text(
@@ -392,8 +392,8 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     val newSaid = remember(s.models, newOpen) { newModelsSaid(newOpen, t.helperModel(s.models) != null, t.translateGrader(s.models) != null) }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
-        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 14 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
-        Quad(QualityMath.REFERENCE, "Reference", "The 13 fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
+        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's ${QualityMath.QUICK_SET.tasks.size} tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
+        Quad(QualityMath.REFERENCE, "Reference", "The ${QualityMath.TASKS.size} fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
         Quad("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \u201c—\u201d columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models, and Translate results without a prose mark. Each gap is tried once. ${gapCount} open.", true),
@@ -439,9 +439,9 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         }
     }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
-        TextButton(onClick = { check() }, enabled = !checking, modifier = Modifier.whyOff(off(checking to "Checking already…"))) { BtnLabel("Check for gaps", symbol = "⟳", note = "Count what's missing or out of date in the results") }
         TextButton(onClick = { check { if (it.open > 0) confirm = "now" } }, enabled = nas && !checking, modifier = Modifier.whyOff(off(!nas to WhyOff.NAS, checking to "Checking already…"))) { BtnLabel("All gaps now", Icons.Filled.PlayArrow, note = "The NAS fills every gap, starting now; asks first") }
         TextButton(onClick = { check { if (it.open > 0) confirm = "night" } }, enabled = tonight && !checking, modifier = Modifier.whyOff(off(!tonight to "Needs the NAS agent and the night shift (Settings).", checking to "Checking already…"))) { BtnLabel("All gaps tonight", symbol = "🌙", note = "The NAS fills every gap in tonight's night shift; asks first") }
+        TextButton(onClick = { check() }, enabled = !checking, modifier = Modifier.whyOff(off(checking to "Checking already…"))) { BtnLabel("Check for gaps", symbol = "⟳", note = "Count what's missing or out of date in the results") }
     }
     if (checking) Text("Checking for gaps…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else plan?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -536,9 +536,10 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
                         ),
                         listOf(
-                            StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
                             StatSort("By model", compareBy<QualityRecord> { it.model.lowercase() }.thenByDescending { it.at }),
+                            StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
                         ),
+                        start = 1, // Newest, as before
                     )
                 }
                 MarksKey(

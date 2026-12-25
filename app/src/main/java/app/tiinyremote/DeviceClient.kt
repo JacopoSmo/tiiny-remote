@@ -362,7 +362,13 @@ class DeviceClient(url: String, private val key: String) {
                 } catch (e: Busy) {
                     if (++tries > 3 || stop()) throw MediaException(e.message ?: "The Tiiny is busy.")
                     ApiLog.add("/v1/chat/completions: the Tiiny is busy; trying again in ${wait / 1000} s")
-                    Thread.sleep(wait)
+                    // Stop is heard within a quarter of a second here too (5.8.112, as other requests since 5.8.83): the
+                    // wait slept through it (up to 20 s) and then sent the question once more. Stopped: an empty answer,
+                    // as a stream stopped before its first word gives.
+                    if (!busyWait(wait) { stop() }) {
+                        ApiLog.add("/v1/chat/completions: stopped while waiting for the Tiiny; not sent again")
+                        return@track Completion("", "", emptyList(), "")
+                    }
                     wait *= 2
                 }
             }

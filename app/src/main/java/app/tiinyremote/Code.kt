@@ -143,7 +143,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val roundsBytes by androidx.compose.runtime.produceState(0L) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoBytes() }
         }
-        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
+        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", SCREEN) }
         ScaledAlertDialog(
             scrollText = false,
             onDismissRequest = { undoOpen = false },
@@ -163,7 +163,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                     // What the copies cost, and a way to drop them (each round is a copy of the whole project).
                     if (rounds.isNotEmpty()) {
-                        Text("${rounds.size} round${if (rounds.size == 1) "" else "s"} kept: " + (if (roundsBytes < 1_000_000) "under 1 MB" else "${roundsBytes / 1_000_000} MB") + " on the phone.",
+                        Text("${count(rounds.size, "round")} kept: " + (if (roundsBytes < 1_000_000) "under 1 MB" else "${roundsBytes / 1_000_000} MB") + " on the phone.",
                             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                         DangerButton("Forget all rounds", onClick = { undoOpen = false; cv.forgetRounds() }, twice = true, asks = "Forget: tap again",
                             note = "Delete the kept copies to free room; the project's files stay, and ↶ Undo has nothing to go back to until the next Build")
@@ -390,6 +390,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         var queued by remember(current) { mutableStateOf(false) }
         fun doSend(now: Boolean = false) {
             val m = model ?: return
+            if (!canSend) return // as in Chat (5.8.112): "Send now" on the waiting line skipped this check
             if (s.device == DeviceState.UNREACHABLE && canSend) { queued = true; return }
             if (!now && waitWhy != null && canSend) { waitQueued = true; return }
             if (m.running) {
@@ -605,7 +606,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         title = { Text("Close without saving?") },
         text = { Text("What you changed in this file isn't saved yet.") },
         confirmButton = { DangerButton("Discard changes", onClick = { askLeave = false; onClose() }, note = "Close the file; your changes are lost") },
-        dismissButton = { TextButton(onClick = { askLeave = false }) { BtnLabel("Keep editing", symbol = "✎", note = "Back to the file, nothing is lost") } },
+        dismissButton = { TextButton(onClick = { askLeave = false }) { BtnLabel("Keep editing", symbol = "✕", note = "Back to the file, nothing is lost") } },
     )
     ScaledAlertDialog(
         onDismissRequest = leave,
@@ -629,7 +630,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         },
         confirmButton = {
             // A–Z (5.8.111): Copy, Delete, Save.
-            if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
+            if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy the file's text") }
             if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true, note = "Delete this file from the project; tap twice")
             if (original != null || path.isEmpty()) TextButton(
                 onClick = { if (cv.write(name, text, isNew = path.isEmpty())) onClose() },
@@ -910,7 +911,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                 SecretField(token, { token = it }, "Token")
                 Explain("A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
                         "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.")
-                TextButton(onClick = { uri.openUri("https://github.com/settings/personal-access-tokens/new") }) { BtnLabel("Make a token", symbol = SIGN_WEB, note = "Opens GitHub's page for a new fine-grained token") }
+                TextButton(onClick = { runCatching { uri.openUri("https://github.com/settings/personal-access-tokens/new") }.onFailure { otherAppFailed(it) } }) { BtnLabel("Make a token", symbol = SIGN_WEB, note = "Opens GitHub's page for a new fine-grained token") }
                 if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = SIGN_SAVE, note = "Keep it encrypted on this phone") }
                 HorizontalDivider()
                 if (project != null) {

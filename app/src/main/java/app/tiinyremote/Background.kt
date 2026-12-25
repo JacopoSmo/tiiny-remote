@@ -258,7 +258,7 @@ object Notifier {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 NotificationCompat.Builder(app, "automations").setSmallIcon(R.drawable.ic_stat_tiiny)
-                    .setContentTitle("Tiiny Remote: an automation finished").build(),
+                    .setContentTitle("${AppUpdate.appName(app)}: an automation finished").build(),
             )
             .build()
         // Its own number per run: each run starts the app afresh, and a counter from 100 made the evening's result

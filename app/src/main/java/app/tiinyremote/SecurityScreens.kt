@@ -197,7 +197,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         TextButton(onClick = { autoAsk = true }) { BtnLabel("New password", symbol = "🔐", note = "Set a new backup password, for the weekly backup") }
     }
     if (autoOn) {
-        val fmt = remember { java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()) }
+        val fmt = remember { java.text.SimpleDateFormat("EEE d MMM, HH:mm", SCREEN) }
         val last = AutoBackup.last(ctx)
         Text(
             (if (last > 0) "Last weekly backup: ${fmt.format(java.util.Date(last))}." else "No weekly backup yet.") +
@@ -213,7 +213,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     list?.let { l ->
         if (l.isEmpty()) Text("No backups on the NAS yet: 📦 Back up now makes the first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", java.util.Locale.getDefault()) }
+        val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", SCREEN) }
         // The date keeps its width; the buttons go on the next line when they don't fit beside it (5.8.76).
         for (e in l) TextWithButtons(text = {
             Column {
@@ -285,7 +285,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             text = {
                 // Its date from inside the backup (5.8.22), not from the NAS's list.
                 val made = remember(stage) { Backup.made(stage) }
-                val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", java.util.Locale.getDefault()) }
+                val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", SCREEN) }
                 Text((made?.let { (t, phone) -> "Made ${fmt.format(java.util.Date(t))}" + (if (phone.isNotBlank()) " on $phone" else "") + ".\n\n" } ?: "") +
                     "The backup is checked. Tiiny Remote puts it in place and closes; open it again: everything is as it was in the backup.")
             },
@@ -404,7 +404,7 @@ internal fun passwordStrength(pw: String): String {
     val kinds = listOf(pw.any { it.isLowerCase() }, pw.any { it.isUpperCase() }, pw.any { it.isDigit() }, pw.any { !it.isLetterOrDigit() }).count { it }
     val words = pw.trim().split(Regex("\\s+")).size
     return when {
-        pw.length < 12 -> "Too short: ${12 - pw.length} more character${if (12 - pw.length == 1) "" else "s"}"
+        pw.length < 12 -> "Too short: ${count(12 - pw.length, "more character")}"
         pw.length >= 20 || (pw.length >= 16 && (kinds >= 3 || words >= 4)) -> "Strength: strong"
         kinds >= 3 || words >= 3 -> "Strength: good (longer is stronger)"
         else -> "Strength: fair: mix in capitals, digits or signs, or use a few words"

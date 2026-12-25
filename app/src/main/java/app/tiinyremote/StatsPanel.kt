@@ -147,7 +147,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 // 🛡 and 🌙 as in the standard bar (5.8.28: the quiet one lacked both, though the legend names them).
-                if (s.vpn.active) Text("🛡", style = MaterialTheme.typography.labelMedium, modifier = Modifier.clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() })
+                if (s.vpn.active) Text("🛡", style = MaterialTheme.typography.labelMedium, modifier = Modifier.hint("The VPN is on: tap to switch it off").clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() })
                 val quietQueue by studio.nasQueue.collectAsState()
                 var quietNas by remember { mutableStateOf(false) }
                 // Shown whenever the NAS agent is set up, "🌙 0" with an empty queue (5.8.31): the way to the queue was
@@ -157,7 +157,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 if (quietQueue.isNotEmpty() || quietSet) Text(
                     "🌙 ${quietQueue.size}", style = MaterialTheme.typography.labelMedium,
                     color = if (quietQueue.any { it.status == "failed" }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClickLabel = "The NAS's queue") { quietNas = true },
+                    modifier = Modifier.hint("The NAS's queue: what runs there and what waits").clickable(onClickLabel = "The NAS's queue") { quietNas = true },
                 )
                 if (quietNas) NasDialog(s, studio) { quietNas = false }
                 if (online) {
@@ -233,7 +233,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     if (s.vpn.active) Text(
                         " 🛡",
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() },
+                        modifier = Modifier.hint("The VPN is on: tap to switch it off").clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() },
                     )
                 }
                 if (online) {
@@ -246,7 +246,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                         val helperModel = s.models.firstOrNull { it.id == s.settings.helperModel }
                         if (helperState == " · helper off" && helperModel != null) Text(
                             " · helper off ▸", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
-                            modifier = Modifier.clickable(onClickLabel = "Load the helper") {
+                            modifier = Modifier.hint("The fast helper isn't loaded: tap to load it").clickable(onClickLabel = "Load the helper") {
                                 if (!s.settings.helperOn) vm.setDisplay(s.settings.copy(helperOn = true))
                                 HelperPause.pausedFor = null // a tap is a wish: not "unloaded by you" any more
                                 if (!helperModel.running && helperModel.status != "loading") vm.load(helperModel)
@@ -303,7 +303,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 "🌙 ${queue.size}",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (queue.any { it.status == "failed" }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.clickable { nasOpen = true }.padding(4.dp),
+                modifier = Modifier.hint("The NAS's queue: what runs there and what waits").clickable { nasOpen = true }.padding(4.dp),
             )
             if (nasOpen) NasDialog(s, studio) { nasOpen = false }
             Text(if (open) "▴" else "▾", style = MaterialTheme.typography.labelMedium)
@@ -382,7 +382,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                 color = if (on) Color(0xFF2E7D32) else Color(0xFFC62828),
                 modifier = Modifier.weight(1f),
             )
-            if (on) Text("$loadedN model${if (loadedN == 1) "" else "s"} loaded", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            if (on) Text("${count(loadedN, "model")} loaded", style = MaterialTheme.typography.labelLarge, maxLines = 1)
             androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close").then(Modifier.size(36.dp))) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
             }
@@ -505,7 +505,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         LinearProgressIndicator(progress = { ((st?.npuUtil ?: 0.0) / 100).toFloat().coerceIn(0f, 1f) }, color = loadColor(st?.npuUtil), modifier = Modifier.fillMaxWidth())
                         val mu = st?.npuMemUsedMb
                         val mt = st?.npuMemTotalMb
-                        val memGb = if (mu != null && mt != null) "${Math.round(mu / 1024)} / ${Math.round(mt / 1024)} GB" else "—"
+                        val memGb = if (mu != null && mt != null) "${gbText(mu / 1024)} / ${gbText(mt / 1024)} GB" else "—"
                         // Short values in pairs, so nothing wraps or gets cut; power and temperature only when reported.
                         Row {
                             Stat("NPU memory", memGb, Modifier.weight(1f))
@@ -515,8 +515,8 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         val dt = st?.diskTotalGb
                         Row {
                             Stat("CPU RAM", st?.ramUsedGb?.let { u -> st?.ramTotalGb?.let { t -> "${gbText(u)} / ${gbText(t)} GB" } } ?: fmt(st?.memPct, "%"), Modifier.weight(1f))
-                            // Beside it, the Tiiny's storage: what's free of all (under 10 GB free in red).
-                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), heat = if (df < 10) Color(0xFFE53935) else null)
+                            // Beside it, the Tiiny's storage: what's free of all (under 20 GB free in red, as in Models and the Store: 5.8.112).
+                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), heat = if (df < 20) Color(0xFFE53935) else null)
                             else Spacer(Modifier.weight(1f))
                         }
                         if (st?.npuTempC != null || st?.npuPowerW != null) Row {

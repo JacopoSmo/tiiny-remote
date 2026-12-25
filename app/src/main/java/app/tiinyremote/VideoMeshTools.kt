@@ -82,11 +82,9 @@ import java.util.Locale
 import kotlin.random.Random
 
 // Create → Video and 3D.
-/** Tiiny Studio's estimate, measured on TiinyOS service 0.1.38: ~5 min per clip, then ~1 min per second at 480p; more pixels and steps cost more. */
 /** The estimate is MiniMax-H3-Turbo's: said for it (and before a model is chosen), for no other video model. */
 internal fun videoTimed(modelId: String?): Boolean = modelId == null || modelId.contains("MiniMax-H3", ignoreCase = true)
 
-/** The lengths offered, and the saved one among them when it is another: it is used, so it shows as chosen. */
 /** What is known of a model without asking: its name and size → the frames it takes (the Tiiny's own message, 16 Dec 2026). */
 internal val KNOWN_VIDEO_RULES = mapOf("MiniMax-H3-Turbo|832x480" to VideoRule(124, 192, 17))
 
@@ -128,8 +126,10 @@ internal fun videoSecondsLabel(frames: Int, fps: Int): String {
     return if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
 }
 
+/** The lengths offered, and the saved one among them when it is another: it is used, so it shows as chosen. */
 internal fun videoLengths(saved: Int): List<Int> = (listOf(2, 3, 5, 7) + saved).filter { it > 0 }.distinct().sorted()
 
+/** Tiiny Studio's estimate, measured on TiinyOS service 0.1.38: ~5 min per clip, then ~1 min per second at 480p; more pixels and steps cost more. */
 internal fun videoEstimate(size: String, seconds: Int, steps: Int): Double {
     val (w, h) = size.split("x").map { it.toDoubleOrNull() ?: 0.0 }.let { (it.getOrElse(0) { 832.0 }) to (it.getOrElse(1) { 480.0 }) }
     return (314 + 60.4 * seconds * Math.pow(w * h / (832.0 * 480.0), 1.75)) * Math.pow(steps / 4.0, 1.4)

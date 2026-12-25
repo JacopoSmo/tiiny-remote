@@ -222,10 +222,10 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, stoppa
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Change what it does, when, and with which model") }
                 // A run has the red ■ Stop: on the phone (5.8.83), on the NAS with agent 2.9.29 (5.8.86).
                 if (doing != null && stoppable && doing != STOPPING) StopAsking("this run", "Nothing of it is kept. Models unloaded for it are loaded back.", onStop = onStop)
                 else TextButton(onClick = onRun, enabled = doing == null, modifier = Modifier.whyOff(off((doing != null) to WhyOff.WORKING))) { BtnLabel("Run now", symbol = "▶", note = "Run it once now, outside its schedule") }
-                TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Change what it does, when, and with which model") }
             }
         }
     }
@@ -280,7 +280,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     undo?.let { n ->
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$n result${if (n != 1) "s" else ""} deleted", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text("${count(n, "result")} deleted", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { av.undoDelete() }) { BtnLabel("Undo", symbol = "↶", note = "Bring the deleted results back") }
             }
         }
@@ -290,8 +290,8 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark every result") }
-        TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked results to another app") }
         TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked results (Undo brings them back)") }
+        TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked results to another app") }
         TextButton(onClick = { selected = emptySet() }) { BtnLabel("Done", symbol = "✕", note = "Done choosing: nothing stays marked") }
     } else if (all0.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -315,7 +315,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         }
         if (budgetOpen) Column(Modifier.padding(start = 12.dp)) {
             for ((name, v) in perName) Text(
-                "$name: ${fmtTokens(v.first)} in ${v.second} run${if (v.second == 1) "" else "s"}",
+                "$name: ${fmtTokens(v.first)} in ${count(v.second, "run")}",
                 style = MaterialTheme.typography.bodySmall,
             )
             Explain("Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.")
@@ -516,7 +516,9 @@ private fun AutomationEditor(
                 }
             }
         },
+        // Delete, Save: A to Z, both in one slot (5.8.112: Save stood first, and the check could not read the other slot).
         confirmButton = {
+            if (start.id.isNotBlank()) TextButton(onClick = { confirmDelete = true }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.hint("Delete this automation; its results stay")) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
             val valid = a.name.isNotBlank() && a.instruction.isNotBlank() &&
                 (!timed || normTime(a.time) != null && a.days.isNotEmpty()) &&
                 (a.kind != "agent" || a.tools.isNotEmpty()) && (a.where != "nas" || conn.nasReady)
@@ -531,7 +533,6 @@ private fun AutomationEditor(
                     ),
                 )) { BtnLabel("Save", symbol = "✓", note = "Keep the changes") }
         },
-        dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.hint("Delete this automation; its results stay")) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) } }) else null,
     )
 }
 
@@ -566,5 +567,5 @@ private fun normTime(t: String): String? {
     return if (h in 0..23 && min in 0..59) String.format(java.util.Locale.ROOT, "%02d:%02d", h, min) else null
 }
 
-/** A token count, with the phone's thousands marks (12’345 in Switzerland). */
+/** A token count with English thousands marks (12,345), as every number in the app. */
 internal fun fmtTokens(n: Int): String = "%,d".format(java.util.Locale.ENGLISH, n)

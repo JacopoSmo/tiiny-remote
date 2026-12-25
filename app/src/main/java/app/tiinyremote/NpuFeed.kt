@@ -328,10 +328,10 @@ object NpuFeed {
         return b
     }
 
-    /** A client frame (masked, as the protocol requires). */
     /** One text message from the client (masked, as the protocol asks). */
     internal fun sendText(out: OutputStream, text: String) = frame(out, 0x1, text.toByteArray(Charsets.UTF_8))
 
+    /** A client frame (masked, as the protocol requires). */
     private fun frame(out: OutputStream, op: Int, data: ByteArray) {
         val m = ByteArray(4).also { SecureRandom().nextBytes(it) }
         val h = java.io.ByteArrayOutputStream()

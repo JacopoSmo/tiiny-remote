@@ -483,6 +483,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.IO) { api().launch(m.id) }
                 } catch (e: Exception) {
                     ApiLog.add("Always ready: loading ${m.name} failed: ${e.message}", "Models")
+                    // The Tiiny wasn't reached, or is locked (5.8.112): nothing started there, so it isn't counted as a
+                    // load the Tiiny dropped (two of those make the model wait 30 minutes).
+                    if (e is TiinyException && e.kind in setOf(TiinyException.Kind.UNREACHABLE, TiinyException.Kind.LOCKED, TiinyException.Kind.UNAUTHORIZED) && readyLastId == m.id) readyLastId = null
                 }
             }
             return
@@ -800,7 +803,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val more = realExtra(model.id, asked)
                 val plan = asked.withReal(more)
                 if (more > 0 && plan.unloadRequired && !asked.unloadRequired) ApiLog.add(
-                    "${model.name}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, and flux-3-image-klein takes about 36%, says Tiiny support): it doesn't fit as it is", "Models")
+                    "${model.name}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, flux-3-image-klein takes about 36%, says Tiiny support, and the Memory test may have seen a model take more on this Tiiny): it doesn't fit as it is", "Models")
                 if (plan.unloadRequired) {
                     val room = roomFor(model.id, plan)
                     if (plan.candidateId != null || room.isNotEmpty()) {
@@ -824,6 +827,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     toast(e.message ?: "Loading failed")
                 }
+            } catch (e: Exception) {
+                // Anything else on the way (the wait for another load losing its network, say): said, not a crash.
+                ApiLog.add("Loading ${model.id} failed: ${e.message ?: e.javaClass.simpleName}")
+                toast(e.message ?: "Loading failed")
             } finally {
                 setWorking(model.id, false)
                 refresh()
@@ -831,11 +838,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * What to unload so [targetId] fits, from the loaded models' known shares: the smallest single model that frees
-     * enough, else the fewest models together (largest first). The Tiiny's own suggestion is just one model, often too
-     * small, so it took several questions and unloaded models for nothing. Empty when the shares aren't known.
-     */
     /**
      * The helper (when on) and the d3 decision model (Thinking on Auto kept loaded), and with them the roles the one
      * room order goes by (5.8.65): who the helper is, which are decision models, which are chat models.
@@ -851,6 +853,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return setOfNotNull(helper) + deciders
     }
 
+    /**
+     * What to unload so [targetId] fits, from the loaded models' known shares: the smallest single model that frees
+     * enough, else the fewest models together (largest first). The Tiiny's own suggestion is just one model, often too
+     * small, so it took several questions and unloaded models for nothing. Empty when the shares aren't known.
+     */
     private fun roomFor(targetId: String, plan: Plan): List<ModelInfo> {
         Tools.KeepLoaded.ids = keepIds()
         // With NPU_MARGIN to spare, as Tools.makeRoom and the NAS agent: filled to exactly 100%, a load hangs.
@@ -939,6 +946,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     Tools.waitForOtherLoads(DeviceClient(settings.tiinyUrl, settings.apiKey), model.id,
                         Progress({ msg, _ -> if (msg.startsWith("Waiting for")) toast(msg) }, { false }), patient = true)
                 }
+            } catch (e: Exception) {
+                // The wait itself broke off: the load is still tried, and says what it finds.
+                ApiLog.add("${sw.targetName}: the wait broke off (${e.message ?: e.javaClass.simpleName}); trying the load", "Models")
             } finally {
                 setWorking(model.id, false)
             }
@@ -998,7 +1008,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
     /** The answer to "the NAS is running a job: unload all the same?". */
     fun answerNasUnload(yes: Boolean) {
         val ask = _state.value.nasUnload ?: return
@@ -1006,6 +1015,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (yes) { if (ask.model != null) unload(ask.model, sure = true) else unloadAll(sure = true) }
     }
 
+    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
     fun unloadAll(sure: Boolean = false) {
         NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(null, job)) }; return }
         // One at a time (5.8.57): on 17 Dec it went out twice in the same second, and the second answer listed a
@@ -1057,7 +1067,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ApiLog.add(if (restart) "Tiiny restarting (asked from the app)" else "Tiiny switching off (asked from the app)", "Device")
                 toast(
                     if (restart) "The Tiiny is restarting: it's back in a few minutes" +
-                        (if (settings.autoUnlock && canUnlock(settings)) ", then the app unlocks it." else ". Then unlock it (Unlock screen).")
+                        (if (settings.autoUnlock && canUnlock(settings)) ", then the app unlocks it." else ". Then unlock it on the Activity page.")
                     else "The Tiiny switches off in about 10 seconds. To switch it on again, press its power button.",
                 )
                 lastAutoUnlock = 0L // after a restart, unlock as soon as it answers

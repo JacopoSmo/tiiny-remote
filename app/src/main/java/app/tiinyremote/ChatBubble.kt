@@ -83,6 +83,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material3.SmallFloatingActionButton
 
 // One message in the chat, and a quick result (a translation, a summary).
+/** How much was thought so far: "850", then "3k" (5.8.112: under 1,000 it said "0k"). */
+internal fun thoughtSize(chars: Int) = if (chars < 1000) "$chars" else "${chars / 1000}k"
+
 @Composable
 internal fun ChatBubble(
     m: ChatMsg, live: Boolean, st: StudioViewModel, question: String? = null, onTranslate: ((String) -> Unit)? = null,
@@ -145,7 +148,7 @@ internal fun ChatBubble(
                     androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
                         TextButton(onClick = { showThinking = !showThinking }, modifier = Modifier.hint("Show or hide what the model thought before answering")) {
                             SignText("💭 " + if (showThinking) "Hide thinking" else if (thinkingNow)
-                                "Thinking… %d:%02d · %dk characters".format(secs / 60, secs % 60, m.reasoning.length / 1000) +
+                                "Thinking… %d:%02d · %s characters".format(secs / 60, secs % 60, thoughtSize(m.reasoning.length)) +
                                     (hot?.let { " · 🌡 ${Math.round(it)} °C" } ?: "")
                             else "Show thinking")
                         }
@@ -346,11 +349,12 @@ internal fun MakeMoreCard(hold: MakeHold, onYes: () -> Unit, onNo: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                OutlinedButton(onClick = onNo) {
-                    BtnLabel(if (hold.kept) "Done" else "No", symbol = "✕", note = "Unload $name and load the others back")
-                }
+                // The ✕ button last, as everywhere (5.8.112).
                 if (!hold.kept) OutlinedButton(onClick = onYes) {
                     BtnLabel("Yes", symbol = "♻", note = "Keep $name loaded for the next one; the others stay unloaded until then")
+                }
+                OutlinedButton(onClick = onNo) {
+                    BtnLabel(if (hold.kept) "Done" else "No", symbol = "✕", note = "Unload $name and load the others back")
                 }
             }
         }
@@ -387,11 +391,11 @@ internal fun StoppedButStill(chat: String) {
                 dismissButton = { TextButton(onClick = { askNas = false }) { BtnLabel("Cancel", symbol = "✕", note = "Leave the Tiiny as it is") } },
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                TextButton(onClick = { StopCheck.dismiss() }) { BtnLabel("Hide", symbol = "✕", note = "Hide this line; the Tiiny finishes by itself") }
                 if (secs >= 60 && nasJob != null) DangerButton("Interrupt on the Tiiny", onClick = { askNas = true }, symbol = "■",
                     note = "Stop it on the Tiiny now; asks first, as the NAS is running a job there")
                 else if (secs >= 60) DangerButton("Interrupt on the Tiiny", onClick = { StopCheck.interrupt(ctx) }, symbol = "■", twice = true,
                     asks = "Tap again: ends every chat answer on the Tiiny", note = "Stop it on the Tiiny now; ends every chat answer running there")
+                TextButton(onClick = { StopCheck.dismiss() }) { BtnLabel("Hide", symbol = "✕", note = "Hide this line; the Tiiny finishes by itself") }
             }
         }
     }

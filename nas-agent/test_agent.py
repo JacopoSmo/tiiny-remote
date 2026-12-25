@@ -591,6 +591,38 @@ class KeptAsItComes(unittest.TestCase):
         self.assertEqual(len(agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raws"]), 2)
 
 
+class Batch2944(unittest.TestCase):
+    """2.9.44: the light points of the line-by-line reading of 25 Dec 2026."""
+
+    def test_hours_of_takes_the_first_number(self):
+        self.assertEqual(agent.hours_of("24"), 24)
+        self.assertEqual(agent.hours_of("24h"), 24)
+        self.assertEqual(agent.hours_of("the last 48 hours"), 48)
+        self.assertEqual(agent.hours_of(12), 12)
+        self.assertEqual(agent.hours_of("a day"), 24)
+        self.assertEqual(agent.hours_of(None), 24)
+        self.assertEqual(agent.hours_of(""), 24)
+
+    def test_on_npu_is_the_listed_models(self):
+        setup_app()
+        FakeTiiny.running = {"Q/Small", "Q/Mid"}
+        self.assertEqual(agent.on_npu(), agent.listed_ids())
+        self.assertEqual(agent.on_npu(), {"Q/Small", "Q/Mid"})
+
+    def test_a_page_with_an_unknown_charset_is_read_as_utf8(self):
+        self.assertEqual(agent.text_of("Grüße".encode("utf-8"), "x-nobody-knows"), "Grüße")
+
+    def test_the_kept_figures_have_one_lock(self):
+        self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
+        self.assertEqual(agent.VERSION, "2.9.44")
+
+    def test_finished_line_names_who_really_graded(self):
+        g = agent.graded_by_words
+        self.assertEqual(g([]), "checked by the app")
+        self.assertEqual(g(["DaisyRose", "DaisyRose", "DaisyRose"]), "graded by DaisyRose")
+        self.assertEqual(g(["DaisyRose", "Sage"]), "graded per task by the model best at it")
+        self.assertEqual(g(["Sage"]), "graded by Sage")
+
 class SummaryFirst(unittest.TestCase):
     """2.9.43: a test waits while the Tiiny writes its own daily summary; read from the field names alone."""
 
@@ -3905,6 +3937,35 @@ class Agent2929(unittest.TestCase):
             self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
         self.assertIn(agent.config()["tiiny"]["url"], agent.IMAGE_STREAM_MISSING)
         agent.IMAGE_STREAM_MISSING.clear()
+
+    def test_a_streamed_image_that_breaks_off_leaves_it_to_the_plain_route(self):
+        # 2.9.44: a break while sending or while reading ended the job before the plain route was asked.
+        setup_app()
+        agent.IMAGE_STREAM_MISSING.clear()
+
+        def lost(*a, **k):
+            raise agent.Lost("Lost the connection to the Tiiny (reset).")
+        with mock.patch.object(agent, "call", lost):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
+
+        class Breaks(self.FakeResp):
+            def __iter__(self):
+                yield b"event: progress"
+                raise ConnectionResetError("reset by peer")
+        r = Breaks([])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, r)):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
+        self.assertTrue(r.closed)
+
+        # A Stop still goes through.
+        class Stops(self.FakeResp):
+            def __iter__(self):
+                raise agent.Stopped()
+                yield b""
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, Stops([]))):
+            with self.assertRaises(agent.Stopped):
+                agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"})
+        self.assertNotIn(agent.config()["tiiny"]["url"], agent.IMAGE_STREAM_MISSING)
 
     def test_stop_now_of_an_image_job_unloads_its_model(self):
         setup_app()

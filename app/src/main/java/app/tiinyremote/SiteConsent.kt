@@ -64,10 +64,10 @@ object SiteConsent {
     private val perChat = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
     private fun inChat(chat: String, host: String) = perChat[chat]?.contains(host) == true
 
-    /** Blocks the tool (not the screen) until you answer, at most 2 minutes; true when you allowed the site. */
     /** One question at a time (5.8.22): pages read side by side ask in turn, instead of one answering the other "no". */
     private val asking = java.util.concurrent.Semaphore(1, true)
 
+    /** Blocks the tool (not the screen) until you answer, at most 2 minutes; true when you allowed the site. */
     fun askChat(ctx: Context, chat: String, url: String, cancelled: () -> Boolean = { false }): Boolean {
         val h = host(url)
         if (h.isBlank()) return false
@@ -102,8 +102,8 @@ object SiteConsent {
         }
     }
 
-    /** The answer to the request that was shown ([a]); a newer request meanwhile isn't answered by it. */
     /**
+     * The answer to the request that was shown ([a]); a newer request meanwhile isn't answered by it.
      * [always] false (5.8.28): the site is allowed for the chat that asked, until the app closes. Before, one OK held for
      * every chat for good, so a page read months later in another chat could send that chat's text to the same site unasked.
      */

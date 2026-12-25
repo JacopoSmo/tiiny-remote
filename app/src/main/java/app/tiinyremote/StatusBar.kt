@@ -134,7 +134,7 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (s.device == DeviceState.ONLINE) {
                 val loaded = s.models.count { it.running }
-                Text("NPU in use: ${pct(s.npuUsed)} · $loaded model${if (loaded == 1) "" else "s"} loaded")
+                Text("NPU in use: ${pct(s.npuUsed)} · ${count(loaded, "model")} loaded")
             }
             if (s.deviceMessage.isNotBlank()) Text(s.deviceMessage, style = MaterialTheme.typography.bodyMedium)
             // Offline with the VPN off and not at home: the fix offered right here.

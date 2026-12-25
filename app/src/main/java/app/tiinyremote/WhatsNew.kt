@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.112" to listOf(
+            Item("✕", "One order for every row of buttons", "A to Z on pages and cards too, the button that leaves things as they are last: Activity, Gallery, Results, Connectors, the chat's cards. In a Stop question, Keep going stands last."),
+            Item("📄", "Several files share the room", "Attached together, the start of each goes along (two long ones: half each). Before, the first could fill the 60,000 characters alone.", "chat", "Chat"),
+            Item(SIGN_AUTOMATE, "An automation isn't started beside itself", "Run now says so when its schedule has just started it; a scheduled start during a Run now is skipped and logged.", "automations", "Automate"),
+            Item("🔎", "The whole code, read line by line", "Some forty small faults mended, among them: the update check without Beta, a 3D result named by what was made, Telemetry's shared summary with the phone's faults too. Release notes list them all."),
+            Item("🏠", "NAS agent 2.9.44", "Small faults mended there too; a streamed image that breaks off is asked for once more the plain way. Update the agent: Automate → Connectors.", "automations", "Automate"),
+        ),
         "5.8.111" to listOf(
             Item("✕", "Dialogs fit the screen", "No dialog is taller than the screen: its text scrolls and the buttons stay on it. Buttons stand side by side, A to Z, with Cancel always last."),
             Item("🌙", "New models: a seventh switch", "A model without a result gets the Memory, Reuse, Translate and Speed tests, all queued for tonight at once.", "test", "Test"),
@@ -679,7 +686,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                 }
                 if (!older && items.size > WhatsNew.NEWEST) {
                     val n = items.size - WhatsNew.NEWEST
-                    Text("$n older version${if (n == 1) "" else "s"} since your last one ${if (n == 1) "has" else "have"} changes too.", style = MaterialTheme.typography.bodySmall)
+                    Text("${count(n, "older version")} since your last one ${if (n == 1) "has" else "have"} changes too.", style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { older = true }) { BtnLabel("Show older", symbol = "▾", note = "The changes of the versions before these three") }
                 }
             }

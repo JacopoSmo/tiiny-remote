@@ -45,7 +45,11 @@ object Have {
 }
 
 @Composable
-fun HaveDialog(onClose: () -> Unit) {
+fun HaveDialog(
+    /** Opened from Settings to look or change (5.8.112): it can be left with ✕, nothing saved. After the tour it is answered once. */
+    canLeave: Boolean = false,
+    onClose: () -> Unit,
+) {
     val ctx = LocalContext.current
     var nas by remember { mutableStateOf(Have.nas(ctx)) }
     var vpn by remember { mutableStateOf(Have.vpn(ctx)) }
@@ -53,8 +57,8 @@ fun HaveDialog(onClose: () -> Unit) {
     var calendar by remember { mutableStateOf(Have.calendar(ctx)) }
     ScaledAlertDialog(
         scrollText = false,
-        onDismissRequest = {},
-        title = { Text("What do you have?") },
+        onDismissRequest = { if (canLeave) onClose() },
+        title = { if (canLeave) ClosableTitle(onClose) { Text("What do you have?") } else Text("What do you have?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
                 Explain("Besides the Tiiny. What you don't have is hidden or left out of Start's set-up checklist, so it doesn't sit there greyed out. Change it any time: Settings → What you have.")

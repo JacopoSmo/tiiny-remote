@@ -71,7 +71,6 @@ object Timings {
         save()
     }
 
-    /** The middle and quartiles of [values] (quartiles between two figures by their distance); null: no figure. */
     /** [model] was updated (5.8.96): its runs of every kind go; what the NAS agent told before doesn't come back. */
     fun forget(model: String) {
         for (k in runs.keys.filter { it.substringAfter('|') == model }) { runs.remove(k); late.remove(k) }
@@ -79,6 +78,7 @@ object Timings {
         save()
     }
 
+    /** The middle and quartiles of [values] (quartiles between two figures by their distance); null: no figure. */
     fun spread(values: List<Double>): Spread? {
         val v = values.filter { it.isFinite() }.sorted()
         if (v.isEmpty()) return null
@@ -111,6 +111,7 @@ object Timings {
      * run stays out of the baseline, so one slow day isn't the new usual. [NEW_USUAL] slow runs in a row are: they
      * become the baseline, and that one returns null.
      */
+    @Synchronized
     fun note(work: String, model: String, value: Double): Slow? {
         if (model.isBlank() || !value.isFinite() || value <= 0) return null
         val k = key(work, model)
@@ -148,6 +149,7 @@ object Timings {
     fun made(work: String, model: String, est: Double, seconds: Double): Slow? = if (est > 0) note(work, model, seconds / est) else null
 
     /** The NAS agent's loading times (its /status, "loads": model → [[when, seconds], …]): each taken over once. */
+    @Synchronized
     fun fromNas(o: JSONObject?) {
         o ?: return
         var new = false

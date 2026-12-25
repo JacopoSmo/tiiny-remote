@@ -30,10 +30,6 @@ import app.tiinyremote.StudioViewModel.ChatSpeed
 
 fun StudioViewModel.stopReview() { recStop = true }
 
-/**
- * The Store reviewed by the most capable chat model on the Tiiny (loaded for it, others put back afterwards), in
- * the background: it goes on when you leave the page, and a notice says when it's done.
- */
 /** The NPU shares of the models on the Tiiny, as it reports them (for the review's budget). */
 internal fun StudioViewModel.shares(models: List<ModelInfo>): Map<String, Double> =
     models.mapNotNull { m -> m.npuUsage?.let { m.id to it } }.toMap()
@@ -48,6 +44,10 @@ internal fun StudioViewModel.alsoKept(models: List<ModelInfo>): List<String> =
 internal fun StudioViewModel.measuredNames(): Set<String> =
     (tests.speedHistory.value.flatMap { listOf(it.big, it.small) } + tests.qualityHistory.value.map { it.model }).toSet()
 
+/**
+ * The Store reviewed by the most capable chat model on the Tiiny (loaded for it, others put back afterwards), in
+ * the background: it goes on when you leave the page, and a notice says when it's done.
+ */
 fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<ModelInfo>) {
     if (_recBusy.value != null) return
     val m = Recs.reviewer(models) ?: run { _recResult.value = "No chat model on the Tiiny to do the review."; return }
@@ -117,8 +117,10 @@ internal fun workTitle(task: String, about: String): String {
     return if (a.isEmpty()) task else "$task: " + if (a.length > 40) a.take(40).trimEnd() + "…" else a
 }
 
-/** Runs a tool in the background; its result lands in the library. */
-/** [about]: what it's made from (the start of the prompt or text), said when ⏳ is tapped. */
+/**
+ * Runs a tool in the background; its result lands in the library.
+ * [about]: what it's made from (the start of the prompt or text), said when ⏳ is tapped.
+ */
 fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, ResultStore, Progress, RemoteJob) -> ResultEntry) {
     // A job writes its result on the Tiiny first: under 2 GB free it can fail half-way (as Tiiny Studio checks).
     Stats.freeGb?.let { free ->

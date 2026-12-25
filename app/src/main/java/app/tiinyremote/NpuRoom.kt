@@ -4,19 +4,6 @@ import android.content.Context
 import java.util.Locale
 
 /**
- * What the NPU's memory really holds beside what the loaded models register (5.8.55). On 17 Dec 2026 a set of
- * models that had loaded together several times that day (99% registered) was refused three times running: the
- * Tiiny accepted each load and dropped it after about 35 s. After Unload all and loading the same models again it
- * worked. Whether memory of unloaded models stays behind wasn't known: the app never set the measured memory beside
- * the registered sum. Now it does, at every change on the NPU and at every dropped load.
- *
- * What the measurements showed the same afternoon (5.8.57): nothing stays behind. d3-lite (3.1 GB) was dropped five
- * times as the last model into 42.6 of 47.9 GB, with 5.3 GB free; the same eight models loaded when d3-lite went in
- * first and DaisyRose-27B-Turbo last (45.7 GB, the sum of their parts both times). So the order of loading matters,
- * and Unload all helped by changing it. Why (Tiiny's developer pages, 19 Dec 2026): short of NPU memory, a new load
- * unloads other models itself, one still loading first, then idle ones, the least recently used first.
- */
-/**
  * What the app itself unloaded lately (a model's id, or "*" for all): such a load didn't stop by itself, so it isn't
  * reported as dropped by the Tiiny. For a minute. Kept here for the whole app (5.8.85): the Models page alone knew
  * of its own unloads, not of a job's (Tools.stop).
@@ -30,6 +17,19 @@ internal object AppStops {
     internal fun forget() = at.clear()
 }
 
+/**
+ * What the NPU's memory really holds beside what the loaded models register (5.8.55). On 17 Dec 2026 a set of
+ * models that had loaded together several times that day (99% registered) was refused three times running: the
+ * Tiiny accepted each load and dropped it after about 35 s. After Unload all and loading the same models again it
+ * worked. Whether memory of unloaded models stays behind wasn't known: the app never set the measured memory beside
+ * the registered sum. Now it does, at every change on the NPU and at every dropped load.
+ *
+ * What the measurements showed the same afternoon (5.8.57): nothing stays behind. d3-lite (3.1 GB) was dropped five
+ * times as the last model into 42.6 of 47.9 GB, with 5.3 GB free; the same eight models loaded when d3-lite went in
+ * first and DaisyRose-27B-Turbo last (45.7 GB, the sum of their parts both times). So the order of loading matters,
+ * and Unload all helped by changing it. Why (Tiiny's developer pages, 19 Dec 2026): short of NPU memory, a new load
+ * unloads other models itself, one still loading first, then idle ones, the least recently used first.
+ */
 object NpuRoom {
     /** The log's line when you agree to "Unload & load" in the window "Not enough NPU room" (5.8.85). */
     fun swapSaid(names: List<String>, target: String): String =
@@ -38,13 +38,13 @@ object NpuRoom {
     /** From this registered fill on (the dropped model counted in), a dropped load is put down to a full NPU. */
     const val NEARLY_FULL = 95.0
 
-    /** "46.1 of 48.0 GB (96%)", or null when the Tiiny doesn't measure it. */
     /** A measured figure older than this isn't "now" any more (the status is read every few seconds while the app is open). */
     const val MEM_FRESH_MS = 60_000L
 
     /** [mem], measured [at], if that was at [since] or later; null for an older figure or none. */
     fun since(mem: Pair<Double, Double>?, at: Long, since: Long): Pair<Double, Double>? = mem?.takeIf { at >= since }
 
+    /** "46.1 of 48.0 GB (96%)", or null when the Tiiny doesn't measure it. */
     fun measured(mem: Pair<Double, Double>?): String? {
         val (used, total) = mem ?: return null
         if (total <= 0) return null

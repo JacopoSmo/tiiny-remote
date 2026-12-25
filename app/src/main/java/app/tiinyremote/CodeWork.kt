@@ -385,7 +385,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     z.closeEntry()
                 }
             }
-            if (left > 0) _note.value = "$left file${if (left == 1) "" else "s"} couldn't be read and ${if (left == 1) "was" else "were"} left out of the .zip."
+            if (left > 0) _note.value = "${count(left, "file")} couldn't be read and ${if (left == 1) "was" else "were"} left out of the .zip."
             out
         }.getOrElse { e -> out.delete(); _note.value = "Couldn't pack the project: ${e.message}"; null }
     }
@@ -1242,7 +1242,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // GitHub has changes the project doesn't (5.8.22): pushing would undo them there. ⇓ Pull first.
         if (t.head != null && t.head != head && t.base.isNotEmpty()) {
             val theirs = (remote.keys + t.base.keys).count { remote[it] != t.base[it] }
-            if (theirs > 0) return@github "GitHub has newer changes on ${t.branch} ($theirs file${if (theirs == 1) "" else "s"}) that this project doesn't. " +
+            if (theirs > 0) return@github "GitHub has newer changes on ${t.branch} (${count(theirs, "file")}) that this project doesn't. " +
                 "⇓ Pull them first (🐙 GitHub → Pull), then push."
         }
         // A project attached by hand to a repository it never met (no Pull, no push yet): files of the same name there
@@ -1293,7 +1293,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (!moved.ok) return@github "Couldn't push: ${why(moved)}"
         saveTarget(p, t.copy(known = here, default = def ?: t.default, base = syncedBase(p, t, remote, pushed), head = commit.json().optString("sha")))
         ApiLog.add("Pushed $p to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
-        "Pushed to ${t.owner}/${t.repo}: $changed file${if (changed == 1) "" else "s"} changed" + (if (gone.isNotEmpty()) ", ${gone.size} deleted." else ".") +
+        "Pushed to ${t.owner}/${t.repo}: ${count(changed, "file")} changed" + (if (gone.isNotEmpty()) ", ${gone.size} deleted." else ".") +
             leftNote(held, unread)
     }
 
@@ -1406,7 +1406,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         _conflicts.value = clash
         ApiLog.add("Code: ⇓ pulled ${t.owner}/${t.repo} (${t.branch}): $got changed, $gone deleted, ${clash.size} in conflict" +
             if (skipped > 0) ", $skipped left out (large or binary)" else "", "Code")
-        "Pulled from ${t.owner}/${t.repo}: $got file${if (got == 1) "" else "s"} changed" + (if (gone > 0) ", $gone deleted" else "") +
+        "Pulled from ${t.owner}/${t.repo}: ${count(got, "file")} changed" + (if (gone > 0) ", $gone deleted" else "") +
             (if (skipped > 0) ", $skipped left out (large or binary)" else "") +
             (if (clash.isNotEmpty()) ". ${clash.size} changed both here and on GitHub: choose for each." else ".") +
             if (roundDir != null) " ↶ Undo a round brings back the project as it was." else " (Over 50 MB: no copy was kept to undo it.)"

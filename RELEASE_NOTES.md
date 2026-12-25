@@ -7,8 +7,88 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.43** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.112 (with NAS agent 2.9.44)
+
+- **NAS agent 2.9.44: small faults found by reading the whole agent line by line.** The email tool takes "24h" or
+  "the last 48 hours" for its hours (it answered with an error for anything but a bare number). One of several images
+  that fails after others were made is named in the log. A web page with an unknown charset is read as UTF-8 instead
+  of failing. The kept loading times and memory figures can no longer lose a change when two parts of the agent write
+  at once. A Qwen grader asked again without thinking gets Qwen's own values for that. The encryption report no longer fails
+  on a setup without its Tiiny part.
+- **Found by reading the app line by line.** The language menus of Voice, Transcribe and Song are A to Z after
+  "Auto", as every menu. An automation's window shows Delete, then Save (A to Z; Save stood first, and the check
+  of dialog buttons could not see it: it can now).
+  A backup file cut short says "This backup is incomplete." (it showed "EOFException"). Of several photos
+  attached at once, one that can't be read no longer stops the others. The thinking line counts under 1,000
+  characters as they are (it said "0k"). An agent's email tool on the phone takes "24h" too, as on the NAS.
+  "Send now" on the waiting line no longer sends what Send itself would refuse (an image to a model that can't
+  see it). In Code's file window Copy has its word, and "Keep editing" carries ✕ as everywhere.
+  Connectors: the NAS agent's buttons (Save, Test, New key, Forget certificate) wrap onto a second line instead of
+  being squeezed.
+  ■ Stop while a chat or Code request waits for a busy Tiiny is heard at once (the question was sent once more after
+  up to 20 seconds).
+  Disk clean-up: one missed answer while the Tiiny looks or cleans no longer leaves the card at "Looking…" with
+  both buttons greyed; it asks again.
+- **Update check: no false "is the newest".** When GitHub limits its normal answer, the app reads GitHub's list of the
+  newest ten releases instead. With ten betas in it and Beta switched off, the app found no release for everyone and
+  said its own version was the newest. It now says that it couldn't check, and the daily check tries again.
+- **Test page: the Reference switch names its 18 tasks** (it still said 13).
+- **Models: Types lists the Store's kinds too**, not only the kinds of your installed models.
+- **Loading a model: an unusual error on the way is said**, where it could close the app.
+- **Store: Sort is A to Z** (Name, Newest, NPU load; it began with NPU load). **Always ready:** Read aloud stands
+  before Read text.
+- **Restart the Tiiny:** the question says who unlocks it afterwards by what is set up; it promised the app would,
+  also with automatic unlocking off.
+- **About → Built with** names four parts it had left out: Media3 (videos), AndroidSVG (vectorised images),
+  Google's model-viewer (3D) and the six typefaces.
+- **Speed statistics:** the sort chips are A to Z (Fastest at code before Fastest main); Share also gives Helper ×2
+  and the waits by chat length, which the tables showed and the text left out; the note under Your chats says the
+  waits come from every answer, the speeds from answers of 50 tokens or more.
+- **Start settings** (⚙ on Start) has a ✕ in its title: it was the one window that closed only by a tap beside it.
+- **Settings read after a hiccup of the phone's key store:** a read in which the API key or a password couldn't be
+  opened is no longer kept in memory; it had stood for "not set up" until a setting changed or the app started again.
+- **System test → App updates:** when GitHub limits requests and its short list holds nothing for your channel, the
+  line is — (not checked), not ✗. **Temperature statistics:** the note under the table now explains Longer task,
+  Split, task, Right and Took as well.
+- **NAS agent 2.9.44, images:** when the connection breaks off while the agent asks the Tiiny for an image by the
+  streamed route, the plain route is asked once before the job fails (it ended the job at once). A second image
+  may be made on the Tiiny in that case.
+- **A model update the Tiiny doesn't start:** the message gave "it says the model is already downloaded" as the
+  reason whatever the Tiiny had answered; it now gives the Tiiny's own answer. **"Not enough NPU room":** the note on
+  why a model counts for more than it registers also names the Memory test, the third source of such figures.
+- **Test → Timings:** a reading model the Tiiny answers through its chat route (GLM-OCR) now gets its Reading
+  figures too; its reads were never noted.
+- **Create → 3D:** a result is named by what was made. Where the 3D model offers no texture or no simplify step,
+  the step was left out but the result still read "Textured 3D model · PBR texture" or gave the polygon budget.
+- **One order for every row of buttons (your decision of 25 Dec).** A to Z with the button that leaves things as they
+  are (✕) last, now also on pages and cards: Activity's chosen entries, the Gallery's and Results' marked rows,
+  Connectors (email, NAS agent, the guides), the chat's "Make more with it?" and stopped-answer cards, an automation's
+  Edit and Run now, the Quality gaps row, Quick edits' painting row, a 3D result's two buttons, the statistics' foot,
+  NPU faults, a guide's Copy and Share. In every Stop question "Keep going" stands last. A check keeps new rows in order.
+- **Automate:** the same automation is no longer started twice at once on the phone. Run now says "running already"
+  when its schedule has just started it; a scheduled start that falls into a Run now is skipped, and the log says so.
+  Before, the run that ended first loaded your models back under the other and took its Stop away.
+- **Chat, several files attached together:** they share the 60,000 characters, so the start of each goes along (two long
+  files: half each; a short one whole, its unused share to the others). A file that is cut says so. Before, the first
+  file could fill the room alone and nothing of the second went along. The model is told that it holds the start of
+  each and reads what is cut from the first part on.
+- **Small faults.** Deleting results twice within the Undo time no longer lets the first lot show again for a moment,
+  and a delete is carried out when the page is closed for good meanwhile. A restore whose data has to be copied into
+  place is copied beside it first and moved in whole. Dictation started from a tile or widget waits like the button
+  while the helper works. "What do you have?" opened from Settings can be left with ✕. A backup's log line about
+  sealed files over 64 MB is said only for sealed ones.
+- **Harmonised.** Plurals come from one place (41 texts). Start settings' order choices, Settings → Web search →
+  "Search with" and the sort chips of the Quality and Translate statistics stand A to Z (each table opens sorted as
+  before). The status panel writes the NPU memory as the status bar does (one decimal under 10 GB) and marks free
+  storage red under 20 GB, as Models and the Store do (10 before). The Unlock section's Save shows after a change, as
+  in the other sections. Always ready's model menu keeps each name on one line. The quiet status bar's signs have a
+  long-press note. A model's Load note gives its own loading time where known. The legend's ↓ names sort direction.
+- **Verified and mended.** Telemetry → Share summary lists the phone's own NPU faults too, as the graph does. Always
+  ready no longer counts a load as "dropped by the Tiiny" when the Tiiny wasn't reached or was locked. The Memory
+  test's note tells a refused second request from a refused first.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

@@ -216,6 +216,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            // row order: Previous on the left, Next on the right, as the pages turn.
                             TextButton(onClick = { page = (page - 1 + e.files.size) % e.files.size }) { BtnLabel("Previous", symbol = "‹", note = "The image before this one") }
                             Text("${page + 1} / ${e.files.size}")
                             TextButton(onClick = { page = (page + 1) % e.files.size }) { BtnLabel("Next", symbol = "›", note = "The image after this one") }

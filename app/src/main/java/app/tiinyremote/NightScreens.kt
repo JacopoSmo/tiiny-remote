@@ -184,7 +184,7 @@ internal fun LoadAheadLine(s: UiState, vm: MainViewModel) {
 @Composable
 internal fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    val time = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
+    val time = java.text.SimpleDateFormat("EEE HH:mm", SCREEN)
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,
@@ -224,7 +224,7 @@ internal fun NightQueue(st: StudioViewModel) {
         while (true) { kotlinx.coroutines.delay(5000); st.refreshQueue() }
     }
     SignText(
-        if (queue.isEmpty()) "Queue on the NAS: empty." else "Queue on the NAS: ${queue.size} job${if (queue.size != 1) "s" else ""}" +
+        if (queue.isEmpty()) "Queue on the NAS: empty." else "Queue on the NAS: ${count(queue.size, "job")}" +
             queue.count { it.status == "failed" }.let { n -> if (n > 0) " ($n failed: $SIGN_REFRESH tries one again)" else "" },
         style = MaterialTheme.typography.bodyMedium,
     )

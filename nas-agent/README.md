@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.43
+# Tiiny Remote NAS agent 2.9.44
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,21 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.43#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.44#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.43 changes (with app 5.8.110):
+What 2.9.44 changes (with app 5.8.112): small faults found by reading the whole agent line by line.
+
+- The email tool's hours: the first number in what the model gives ("24h", "the last 48 hours"), else 24.
+- One of several images that fails after others were made is named in the log.
+- A web page with an unknown charset is read as UTF-8.
+- The kept loading times and memory figures are read, changed and written in one step.
+- A Qwen grader asked again without thinking gets Qwen's values for a round without thinking.
+- The encryption report takes a setup without its Tiiny part.
+
+What 2.9.43 changed (with app 5.8.110):
 
 - **A test waits for the Tiiny's own daily summary.** TiinyOS writes a daily summary in hours of its own (yours are
   read from the Tiiny: `GET /kb/memory/schedule` and `/kb/memory/model` with `Host: kb.tiiny.local`, both only read).

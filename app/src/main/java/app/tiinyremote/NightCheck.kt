@@ -77,7 +77,7 @@ object NightCheck {
         if (bad.isEmpty()) return
         // Locked after a restart is the cause, not a fault: said as such (5.8.23).
         val lockedOnly = bad.size == 1 && bad[0].name == "Tiiny (address, API key)" && "locked after a restart" in bad[0].reason
-        Notifier.nightCheck(ctx, if (lockedOnly) "Tiiny locked after a restart" else "System test each night: ${bad.size} problem${if (bad.size == 1) "" else "s"}",
+        Notifier.nightCheck(ctx, if (lockedOnly) "Tiiny locked after a restart" else "System test each night: ${count(bad.size, "problem")}",
             bad.joinToString("\n") { it.line() }, r.at)
     }
 

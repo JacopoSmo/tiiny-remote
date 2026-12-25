@@ -42,6 +42,8 @@ def temp_pause():
     except Exception:  # noqa: BLE001
         pass
     return TEMP_EVERY_S
+
+
 TEMP_KEEP_S = 24 * 3600
 # What the key may do on the Tiiny: one line per sensor, "chip device label millidegrees".
 TEMP_COMMAND = ("for f in /sys/class/hwmon/hwmon*/temp*_input; do d=${f%/*}; printf '%s %s %s %s\\n' "
@@ -407,7 +409,7 @@ def tls_report():
     links = [("App ↔ agent (this agent's encrypted link)", pool.submit(pq_probe, "127.0.0.1", PORT))]
     cfg = config()
     for name, url in (("ntfy", cfg.get("ntfy_url", "")), ("SearXNG", cfg.get("searx_url", "")),
-                      ("Tiiny API", cfg.get("tiiny", {}).get("url", ""))):
+                      ("Tiiny API", (cfg.get("tiiny") or {}).get("url", ""))):
         u = urllib.parse.urlparse(str(url or "").strip())
         if not u.hostname:
             continue

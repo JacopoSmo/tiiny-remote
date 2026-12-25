@@ -389,7 +389,7 @@ object Tools {
                 // What the target and the loaded models take beyond what they register (5.8.49): the Tiiny reckons with
                 // the registered shares only, and let flux-3-image-klein load into an NPU too full for it to work.
                 val more = RealShare.extra(target, o.optDouble("npu_required").takeIf { !it.isNaN() }) + RealShare.extra(loaded)
-                if (more > 0 && round == 0) ApiLog.add("${short(target)}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, and flux-3-image-klein takes about 36%, says Tiiny support)", "Models")
+                if (more > 0 && round == 0) ApiLog.add("${short(target)}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, flux-3-image-klein takes about 36%, says Tiiny support, and the Memory test may have seen a model take more on this Tiiny)", "Models")
                 // Fits only with NPU_MARGIN to spare: filled to exactly 100%, the load hangs.
                 val spare = o.optDouble("npu_available") - o.optDouble("npu_required") - more
                 if (!o.optBoolean("unload_required", false) && !(spare < NPU_MARGIN)) break
@@ -669,12 +669,6 @@ object Tools {
 
     /** Each image model's own step count, as its live route tells it ("… between 1 and steps (40)"). */
     internal val modelSteps = java.util.concurrent.ConcurrentHashMap<String, Int>()
-
-    /**
-     * One image through the streaming route, with a preview every `every` steps (TiinyPaint's way: each preview is
-     * a decode of the image so far, ~2.5 s per megapixel, so it makes the image slower). Returns the image as
-     * base64, or null when that route can't make it (then the normal one is used).
-     */
 
     data class VoiceCaps(
         val clone: Boolean,

@@ -21,22 +21,54 @@ object Docs {
     const val MAX_CHARS = 60_000
     const val MAX_FILES = 5
 
+    /** Several files sent as one are named "3 files: a.txt, b.pdf…" (see [combine]): known by that. */
+    fun isBundle(name: String?) = name != null && Regex("^\\d+ files: ").containsMatchIn(name)
+
     /**
-     * Several files for one message, as one: each under its own heading, at most twice [MAX_CHARS] together (cut at
-     * the end, marked). One file goes as it is; none gives null.
+     * How [total] characters are shared among texts of [sizes] (5.8.112): evenly, and what a short one doesn't need
+     * goes to the others. Two long files get half each, five a fifth each; a short one goes along whole.
+     */
+    internal fun shares(sizes: List<Int>, total: Int): List<Int> {
+        val out = IntArray(sizes.size)
+        var left = total.coerceAtLeast(0)
+        var open = sizes.indices.filter { sizes[it] > 0 }
+        while (open.isNotEmpty() && left > 0) {
+            val each = left / open.size
+            if (each == 0) break
+            val fits = open.filter { sizes[it] <= each }
+            if (fits.isEmpty()) {
+                open.forEach { out[it] = each }
+                break
+            }
+            fits.forEach { out[it] = sizes[it]; left -= sizes[it] }
+            open = open - fits.toSet()
+        }
+        return out.toList()
+    }
+
+    /**
+     * Several files for one message, as one: each under its own heading, [MAX_CHARS] together. The start of each goes
+     * along, by [shares] (until 5.8.112 the first [MAX_CHARS] of them all in a row: two long files, and nothing of the
+     * second went along). A file that is cut says so under its part; the whole is kept, so the model can read on.
+     * One file goes as it is; none gives null.
      */
     fun combine(files: List<PickedFile>): PickedFile? = when (files.size) {
         0 -> null
         1 -> files[0]
         else -> {
-            val all = files.joinToString("\n\n") { "=== ${it.name} ===\n${it.text}" }
             val names = files.joinToString(", ") { it.name }
             val whole = files.joinToString("\n\n") { "=== ${it.name} ===\n${it.full ?: it.text}" }
-            // As for one file (5.8.22): the start goes along, and the whole is kept whenever more exists, so the model can
-            // read on (before, a 70k file beside a small one lost its end).
-            val sent = all.take(MAX_CHARS)
+            val heads = files.sumOf { "=== ${it.name} ===\n".length + 2 }
+            val share = shares(files.map { it.text.length }, MAX_CHARS - heads)
+            val sent = files.indices.joinToString("\n\n") { k ->
+                val f = files[k]
+                val all = (f.full ?: f.text).length
+                "=== ${f.name} ===\n" + f.text.take(share[k]) +
+                    if (share[k] < all) "\n[… the first ${"%,d".format(java.util.Locale.ENGLISH, share[k])} of ${"%,d".format(java.util.Locale.ENGLISH, all)} characters of ${f.name}]" else ""
+            }
             PickedFile("${files.size} files: " + names.take(160) + if (names.length > 160) "…" else "", sent,
-                whole.length > sent.length, whole.takeIf { it.length > sent.length })
+                whole.length > sent.length || files.indices.any { share[it] < (files[it].full ?: files[it].text).length },
+                whole.takeIf { files.indices.any { k -> share[k] < (files[k].full ?: files[k].text).length } })
         }
     }
     val MIMES = arrayOf(

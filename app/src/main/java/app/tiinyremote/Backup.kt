@@ -38,6 +38,7 @@ object Backup {
     /** What a backup may ask for: under 100,000 it is damaged; over 2,000,000 a made-up file would only keep the phone working for minutes (5.8.84: 5,000,000). */
     internal fun roundsOk(rounds: Int) = rounds in 100_000..2_000_000
     private const val PIECE = 1 shl 20
+    internal const val INCOMPLETE = "This backup is incomplete."
 
     /** The secrets, by preference file and key, that only this phone's key can read. */
     private val SECRETS = mapOf(
@@ -87,10 +88,17 @@ object Backup {
             private set
         private fun next(): Boolean {
             if (ended) return false
-            val last = inp.readByte().toInt() == 1
-            val len = inp.readInt()
-            if (len < 16 || len > PIECE + 16) throw MediaException("This backup is damaged.")
-            val ct = ByteArray(len).also { inp.readFully(it) }
+            // The file ends before its sealed end (5.8.112): said as that; it showed as a bare "EOFException".
+            val last: Boolean
+            val ct: ByteArray
+            try {
+                last = inp.readByte().toInt() == 1
+                val len = inp.readInt()
+                if (len < 16 || len > PIECE + 16) throw MediaException("This backup is damaged.")
+                ct = ByteArray(len).also { inp.readFully(it) }
+            } catch (e: java.io.EOFException) {
+                throw MediaException(INCOMPLETE)
+            }
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, base + java.nio.ByteBuffer.allocate(4).putInt(index).array()))
             c.updateAAD(head + java.nio.ByteBuffer.allocate(5).putInt(index).put(if (last) 1 else 0).array())
@@ -207,7 +215,7 @@ object Backup {
                 // Read to the sealed end: a backup cut short (pieces missing at the end) is refused, not half restored.
                 val rest = ByteArray(1 shl 16)
                 while (open.read(rest, 0, rest.size) >= 0) Unit
-                if (!open.ended) throw MediaException("This backup is incomplete.")
+                if (!open.ended) throw MediaException(INCOMPLETE)
             }
         } catch (e: Exception) {
             stage.deleteRecursively()
@@ -239,9 +247,17 @@ object Backup {
             val aside = File(root, "$top.before_restore").apply { deleteRecursively() }
             val moved = !to.exists() || to.renameTo(aside)
             if (!moved) to.deleteRecursively()
+            // Where a move is refused it is copied beside its place first and moved in whole (5.8.112): copied straight
+            // into place, a copy cut short by the app's end looked like the new data at the next start, and the old
+            // data kept aside was deleted.
+            val half = File(root, "$top.restoring").apply { deleteRecursively() }
             try {
-                if (!from.renameTo(to)) from.copyRecursively(to, overwrite = true)
+                if (!from.renameTo(to)) {
+                    from.copyRecursively(half, overwrite = true)
+                    if (!half.renameTo(to)) throw java.io.IOException("The restored data couldn't be put in place.")
+                }
             } catch (e: Exception) {
+                half.deleteRecursively()
                 to.deleteRecursively()
                 if (aside.exists()) aside.renameTo(to)   // back as it was
                 throw e
@@ -261,6 +277,8 @@ object Backup {
     fun applySecrets(ctx: Context) {
         // A restore that ended between "old aside" and "new in": the old data comes back.
         for (top in listOf("files", "shared_prefs")) {
+            // A copy that didn't finish (see swap): gone, so the old data comes back below.
+            File(data(ctx), "$top.restoring").takeIf { it.exists() }?.deleteRecursively()
             val aside = File(data(ctx), "$top.before_restore")
             if (aside.exists()) { val to = File(data(ctx), top); if (!to.exists()) aside.renameTo(to) else aside.deleteRecursively() }
         }

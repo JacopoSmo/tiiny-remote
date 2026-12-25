@@ -15,7 +15,7 @@ package app.tiinyremote
  *    copyright, taken letter for letter from the Project Gutenberg e-book named with it (old spelling included),
  *    never written from memory. It tests whether the voice arrives: register, the sentence's arc, the images. Its
  *    marks have a column of their own and stay out of the mark that decides "Translates": a model judges "is the
- *    meaning right" far more reliably than "does it sound like 1840". Eight languages have no passage yet.
+ *    meaning right" far more reliably than "does it sound like 1840". Every language has a passage since 5.8.110.
  *
  * [Text.reviewed] false: an idiom or hard-case text in a language where the app's author couldn't have it confirmed
  * by a speaker or a second source, or a prose passage typed from a page that no text could be compared with; shown as "unreviewed" beside its marks.

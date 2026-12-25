@@ -240,15 +240,16 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     }
 }
 
-/**
- * Cards in [cols] equal columns; every card in a row as tall as the tallest one in it (measured by its natural
- * height first), so rows line up. One parent for all cards: a card dragged to another row keeps its gesture.
- */
+/** The grid's places by position, and where the grid is on the screen (set by [TileGrid] and Start). */
 private class Slots {
     var rects: List<Rect> = emptyList()
     var origin = Offset.Zero
 }
 
+/**
+ * Cards in [cols] equal columns; every card in a row as tall as the tallest one in it (measured by its natural
+ * height first), so rows line up. One parent for all cards: a card dragged to another row keeps its gesture.
+ */
 @Composable
 private fun TileGrid(cols: Int, gap: androidx.compose.ui.unit.Dp, slots: Slots, modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content, modifier) { items, c ->
@@ -281,17 +282,27 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val look by StartLook.look.collectAsState()
     fun put(l: StartLook.Look) = StartLook.set(ctx, l)
+    // Asked in a window of its own, over this one.
+    var learnt by remember { mutableStateOf(StartLook.learnt(ctx)) }
+    var askForget by remember { mutableStateOf(false) }
+    if (askForget) ScaledAlertDialog(
+        onDismissRequest = { askForget = false },
+        title = { Text("⊘ Forget learning?") },
+        text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
+        confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘", note = "Forget it now") } },
+        dismissButton = { TextButton(onClick = { askForget = false }) { BtnLabel("Cancel", symbol = "✕") } },
+    )
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,
-        title = { Text("Start settings") },
+        title = { ClosableTitle(onClose) { Text("Start settings") } }, // 5.8.112: the one window of the app without a ✕
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Order of the tiles", style = MaterialTheme.typography.titleSmall)
                 for ((k, l, d) in listOf(
-                    Triple("own", "Your order", "As you drag them (long-press a tile)."),
                     Triple("az", "A–Z by tile", "Alphabetical by the tiles' names."),
                     Triple("type", "A–Z by type", "Automate, Chat, Code, Create (3D, Audio, Image, Text, Video), Test, Translate; each type's tiles alphabetical."),
+                    Triple("own", "Your order", "As you drag them (long-press a tile)."),
                 )) Row(
                     Modifier.fillMaxWidth().clickable { put(look.copy(order = k)) }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -309,16 +320,7 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                         "back to Start.",
                 ) { put(look.copy(learn = it)) }
                 // Forgets what was learnt; asks first (it can't be undone).
-                var learnt by remember { mutableStateOf(StartLook.learnt(ctx)) }
-                var askForget by remember { mutableStateOf(false) }
                 TextButton(onClick = { askForget = true }, enabled = learnt, modifier = Modifier.whyOff(off(!learnt to "Nothing learnt yet."))) { BtnLabel("Forget learning", symbol = "⊘", note = "Forget which tasks you use most; asks first") }
-                if (askForget) ScaledAlertDialog(
-                    onDismissRequest = { askForget = false },
-                    title = { Text("⊘ Forget learning?") },
-                    text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
-                    confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘", note = "Forget it now") } },
-                    dismissButton = { TextButton(onClick = { askForget = false }) { BtnLabel("Cancel", symbol = "✕") } },
-                )
                 Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
                 StartSwitch("On Start", look.colourStart, "Each type its colour; Create's kinds as shades of Create's.") { put(look.copy(colourStart = it)) }
                 StartSwitch("Elsewhere", look.colourElse, "The same colours in the bottom bar, Create's kinds and the page titles.") { put(look.copy(colourElse = it)) }

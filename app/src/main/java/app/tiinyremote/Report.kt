@@ -147,7 +147,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
                 val left = kept.size - parts.lines.size
                 if (struck.isNotEmpty() || left > 0) Explain(
                     listOfNotNull(
-                        "${struck.size} line${if (struck.size == 1) "" else "s"} left out by you (struck through; not posted, not copied)".takeIf { struck.isNotEmpty() },
+                        "${count(struck.size, "line")} left out by you (struck through; not posted, not copied)".takeIf { struck.isNotEmpty() },
                         "$left more don't fit into the issue's address; they are in the copied log".takeIf { left > 0 },
                     ).joinToString(". ") + ".",
                 )

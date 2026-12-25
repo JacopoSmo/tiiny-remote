@@ -110,7 +110,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             chosenM != null -> "${chosenM.name} decides when it's loaded; otherwise the helper (or the app's own rule)."
             chosen.isNotBlank() -> "The chosen model isn't on the Tiiny any more: none decides until you choose another."
             active != null -> "Automatic: ${active.name} decides when it's loaded."
-            else -> "Automatic: no d3 model on the Tiiny. Choose a model that did well in the test, or download d3-lite (Models → Store)."
+            else -> "Automatic: no decision model (d3) on the Tiiny, so the helper or the app's own rule decides. Download d3-lite (Models → Store) to have one."
         },
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

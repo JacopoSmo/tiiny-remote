@@ -646,7 +646,7 @@ fun AppRoot(vm: MainViewModel) {
                     "${sw.targetName} needs ${pct(sw.plan.npuRequired)} of the NPU, but only " +
                         "${pct(sw.plan.npuAvailable)} is free" +
                         // Said, or the figures don't add up against the list (5.8.55).
-                        (if (sw.real > 0) " (reckoned with ${pct(sw.real)} more than the Tiiny registers: the Store lists newer shares, and flux-3-image-klein takes about 36%)" else "") +
+                        (if (sw.real > 0) " (reckoned with ${pct(sw.real)} more than the Tiiny registers: the Store lists a newer share, Tiiny support measured it (flux-3-image-klein: about 36%), or this Tiiny was seen to take more in Test → Memory test)" else "") +
                         ". Unload $victimText to make room?" +
                         // Said (5.8.86): on 21 Dec agreeing broke off DaisyRose-27B-Turbo's load twice, unsaid.
                         (if (sw.stillLoading.isNotEmpty()) "\n\n${sw.stillLoading.joinToString(" and ")} ${if (sw.stillLoading.size > 1) "are" else "is"} still loading: " +
@@ -699,7 +699,8 @@ internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
 internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")
 
 /** The Store sorts as Installed does, and by Newest (only the Store gives each model a date). */
-internal val STORE_SORTS = (SORTS + ("new" to "Newest")).sortedBy { it.second } // A–Z, as the menus
+// A–Z, as the menus, whatever the case: by the letters' codes "NPU load" came before "Name" (capital P before small a).
+internal val STORE_SORTS = (SORTS + ("new" to "Newest")).sortedBy { it.second.lowercase() }
 
 /** "👍 only the recommended": a filter key beside FILTERS'. */
 internal const val REC_FILTER = "rec"

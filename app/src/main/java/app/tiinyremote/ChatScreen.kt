@@ -387,8 +387,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             // Share (as text or PDF), as in the compact menu (5.8.22: the wide row had none).
             var shareOpen by remember { mutableStateOf(false) }
             Box {
-                TextButton(onClick = { shareOpen = true }, enabled = msgs.isNotEmpty() && current !in locked,
-                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "The whole chat as text or PDF, to another app") }
+                TextButton(onClick = { shareOpen = true }, enabled = msgs.isNotEmpty() && !busy,
+                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "The whole chat as text or PDF, to another app") }
                 ScaledDropdownMenu(expanded = shareOpen, onDismissRequest = { shareOpen = false }) {
                     for ((pdf, label) in listOf(false to "As text", true to "As PDF"))
                         DropdownMenuItem(text = { Text(label) }, onClick = { shareOpen = false; shareChat(pdf) })
@@ -708,6 +708,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         var waitQueued by remember(current) { mutableStateOf(false) }
         fun doSend(now: Boolean = false) {
             val m = chosen ?: return
+            // Nothing that may go (5.8.112): "Send now" on the waiting line sent an image to a model that can't see it.
+            if (!hasMessage) return
             // The Tiiny can't be reached (the VPN dozing, say): the message waits and goes once it answers again.
             if (s.device == DeviceState.UNREACHABLE && hasMessage) { queued = true; return }
             if (!now && waitWhy != null && hasMessage) { waitQueued = true; return }

@@ -10,9 +10,9 @@ import org.json.JSONObject
  * tasks and returns what it got). No Android in this file: the automated tests check it on every build.
  */
 
-/** One task: what the models are asked, and what the grader checks ([rubric], with the right answer where there is one). */
 /**
- * One task of the quality test. [check]: graded by the app's own code instead of the grader (a task with one right
+ * One task of the quality test: what the models are asked, and what the grader checks ([rubric], with the right
+ * answer where there is one). [check]: graded by the app's own code instead of the grader (a task with one right
  * answer: "math153", "extract", "bullets3"; see QualityCheck); blank: the grader grades it.
  */
 data class QualityTask(
@@ -671,7 +671,6 @@ object QualityMath {
     fun <T> hardest(sets: List<String>, of: (String) -> List<T>): Pair<String, List<T>>? =
         sets.firstNotNullOfOrNull { s -> of(s).takeIf { it.size >= 2 }?.let { s to it } }
 
-    /** Said where a new Quality set can't be made yet: its writer and its checker come from test results. */
     /**
      * Who checks a writer's tasks, in order (5.8.106): for tasks written one by one the best others at each task
      * ([atTask], best first, per task), then the best others overall ([best]); never the writer, each once, two at most.
@@ -694,6 +693,7 @@ object QualityMath {
     /** Did [said], what [Tests.keepFresh] answers, keep something new? */
     fun freshKept(said: String) = said.startsWith("A new Quality set") || " anew and grades " in said
 
+    /** Said where a new Quality set can't be made yet: its writer and its checker come from test results. */
     const val NEEDS_TWO = "A new Quality set needs two tested models: the best writes it and the second best checks it. " +
         "Run a Reference test of the models you want results from first."
 
