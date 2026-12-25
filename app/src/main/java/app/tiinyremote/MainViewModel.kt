@@ -998,6 +998,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Said in the log too: a NAS test using it then fails, and the log should say why (4 Dec).
                 ApiLog.add("${model.name} unloaded by you", "Models")
                 toast("${model.name} unloaded")
+                // Shown as unloaded at once (5.8.113): on a bad connection the list read after it timed out, the model
+                // went on showing "Loaded" and was unloaded a second time 40 s later (25 Dec 2026, 22:49). The next
+                // list that arrives says how it really stands.
+                _state.update { st -> st.copy(models = st.models.map { if (it.id == model.id && it.running) it.copy(status = "stopped") else it }) }
             } catch (e: TiinyException) {
                 ApiLog.add("Unloading ${model.id} failed: ${e.message}")
                 toast(e.message ?: "Unloading failed")

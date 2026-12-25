@@ -36,6 +36,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   back for one gate, so the newest number is the wrong one. No tool fits: near misses that sound like a tool's subject.
   Not in the text: three tempting years instead of one. The app still checks each by itself. The Reference set is
   unchanged.
+- **Models:** a model you unload shows as unloaded at once. On a bad connection the list read after the unload
+  could time out; the model then went on showing "Loaded" and was unloaded a second time (25 Dec, away on a slow
+  line).
 
 ## What's new in 5.8.112 (with NAS agent 2.9.44)
 
