@@ -311,11 +311,13 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     val picks = set.recs.filter { it.task == r.task }
                     // Chat and code: the first pick for quality, the second the faster one (as the review is told).
                     val i = picks.indexOf(r)
-                    val role = if (task.key in setOf("chat", "chatfast") && picks.size > 1) (if (i == 0) " (best quality)" else " (faster, slight quality cost)") else ""
+                    // Only for a reviewed set (5.8.113): the built-in set of 25 Dec orders its picks by this Tiiny's figures, and its
+                    // second chat pick isn't the faster one; a pick the tests put first says so itself.
+                    val role = if (task.key in setOf("chat", "chatfast") && picks.size > 1 && !Recs.isBuiltIn(set) && picks.none { it.tested }) (if (i == 0) " (best quality)" else " (faster, slight quality cost)") else ""
                     Text(task.label + (if (picks.size > 1) " · pick ${i + 1} of ${picks.size}$role" else ""), style = MaterialTheme.typography.titleSmall)
                     Text("What it's for: ${task.what}." + if (task.kept) " Kept loaded in the background beside the main models, so a small NPU share counts most, then quality and speed; a useless one is skipped however small, and one needing 1–2% more wins if clearly better or faster." else if (task.key in setOf("chat", "chatfast")) " Quality first, speed a close second: of two of comparable quality, the faster one is the second pick." else " Normal use, one model at a time: quality counts most, then speed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Why: \u201c${r.why}\u201d — " + if (Recs.isBuiltIn(set)) "${set.by}, ${set.asOf}." else "${set.by}'s review, ${set.asOf}.",
+                        "Why: \u201c${r.why}\u201d — " + if (r.tested) "this Tiiny's own tests." else if (Recs.isBuiltIn(set)) "${set.by}, ${set.asOf}." else "${set.by}'s review, ${set.asOf}.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     // The other pick(s) for the same task, with their numbers, to compare.
