@@ -42,7 +42,6 @@ object Guides {
     val request = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
 }
 
-/** The welcome tour, shown once at the first start (Settings → 👋 Welcome tour shows it again). */
 /** ⤒ ⤓ on a long page (5.8.67), told on every page that has them; [what] is the page's section, [where] says it for this page. */
 private fun jumpStep(what: String, where: String) = GuideStep("⤒", "Up and down a long page",
     "Once there is more above or below, ⤒ and ⤓ show at the bottom right. One press: one $what up or down. Two quick presses: to the top, or to the end. $where A single press acts a moment later (about a third of a second), so two presses can be told from one.", "Bottom right")
@@ -57,6 +56,7 @@ val GUIDE_MODELS = listOf(
     "Qwen3-ASR", "Qwen3-Embedding-0.6B", "Unlimited-Ocr", "VibeVoice-1.5B",
 )
 
+/** The welcome tour, shown once at the first start (Settings → 👋 Welcome tour shows it again). */
 val WELCOME_TOUR = listOf(
     GuideStep("👋", "Welcome to Tiiny Remote", "Use your Tiiny AI at home from this phone: chat, create images, sound and video, translate, code and automate. The models run on your own Tiiny, not in a cloud. Web search, email, calendars, pushes and updates go only where you set them up: Settings → About → Your data lists each."),
     GuideStep(SIGN_SETTINGS, "First: connect your Tiiny", "In Settings → Tiiny, 🔎 \"Find on my Wi-Fi\" fills in your Tiiny's address; add its API key (TiinyOS → Settings → API Key). For use away from home, add your WireGuard tunnel: the app switches it on and off by itself. Settings' parts fold: tap a title to open it; each shows a line of where it stands.", "Sidebar → Settings"),
