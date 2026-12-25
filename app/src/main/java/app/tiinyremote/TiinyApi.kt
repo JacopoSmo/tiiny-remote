@@ -359,9 +359,9 @@ object ApiLog {
     private val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)
     private val problem = Regex("-> HTTP [45]\\d\\d|Exception|failed|didn't|refused|not reachable|not reached|can't be reached|error|\\bfault", RegexOption.IGNORE_CASE) // \\b: "default" isn't a fault (5.8.26)
 
-    /** Email addresses, login keys and device attestations never reach the log, so a shared log stays private. */
     private val phoneAddress = Regex("from /[0-9A-Fa-f.:%a-z]+ \\(port \\d+\\)")
 
+    /** Email addresses, login keys and device attestations never reach the log, so a shared log stays private. */
     fun redact(text: String): String {
         var t = email.replace(text, "***@***")
         t = pem.replace(t, "[private key]")
@@ -391,7 +391,6 @@ object ApiLog {
         else -> "Device"
     }
 
-    /** [isProblem] decides the ⚠ when the caller knows better than the wording (e.g. "0 errors" isn't one). */
     private val nextId = java.util.concurrent.atomic.AtomicLong()
 
     /** Entries kept (in memory, newest first; the newest LogKeep.KEEP also across a restart, unless turned off). 1,200 until 5.8.97. */
@@ -416,6 +415,7 @@ object ApiLog {
     /** What [once] said under [key] is over (the problem cleared): the next time it's said again. */
     fun cleared(key: String) { lastSaid.remove(key) }
 
+    /** [isProblem] decides the ⚠ when the caller knows better than the wording (e.g. "0 errors" isn't one). */
     fun add(line: String, type: String? = null, isProblem: Boolean? = null) {
         val text = redact(line)
         val e = LogEntry(System.currentTimeMillis(), type ?: classify(text), text, isProblem ?: problem.containsMatchIn(text), clock.format(java.time.LocalTime.now()), nextId.incrementAndGet())
@@ -612,8 +612,8 @@ class TiinyApi(private val url: String, private val key: String) {
         }
     }
 
-    /** Installed models with live status: running, loading (pending) or stopped. */
     /**
+     * Installed models with live status: running, loading (pending) or stopped.
      * One answer shared (5.8.21): asked twice within 2 seconds (the Models page, the chat, a helper check), the
      * Tiiny is asked once. A load or unload is a few seconds at least, so nothing that waits for one misses it.
      */
@@ -874,7 +874,9 @@ class TiinyApi(private val url: String, private val key: String) {
             if (!already && res.first != 404 && res.first != 405) break
         }
         ApiLog.add("Update $id: the Tiiny started no update (tried: ${answers.joinToString("; ")})", "Models", isProblem = true)
-        throw IllegalStateException("The Tiiny didn't start the update (it says the model is already downloaded). Updating it in TiinyOS works meanwhile.")
+        // Why, by what it answered (5.8.112: every such end said "already downloaded", also after an HTTP 500 or four 404s).
+        val why = if (answers.any { "already downloaded" in it }) "it says the model is already downloaded" else "its answer: ${answers.last().substringAfter(": ")}"
+        throw IllegalStateException("The Tiiny didn't start the update ($why). Updating it in TiinyOS works meanwhile.")
     }
 
     fun pauseDownload(id: String) {

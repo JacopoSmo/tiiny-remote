@@ -56,6 +56,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **NAS agent 2.9.44, images:** when the connection breaks off while the agent asks the Tiiny for an image by the
   streamed route, the plain route is asked once before the job fails (it ended the job at once). A second image
   may be made on the Tiiny in that case.
+- **A model update the Tiiny doesn't start:** the message gave "it says the model is already downloaded" as the
+  reason whatever the Tiiny had answered; it now gives the Tiiny's own answer. **"Not enough NPU room":** the note on
+  why a model counts for more than it registers also names the Memory test, the third source of such figures.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

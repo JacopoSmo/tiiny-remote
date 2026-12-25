@@ -800,7 +800,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val more = realExtra(model.id, asked)
                 val plan = asked.withReal(more)
                 if (more > 0 && plan.unloadRequired && !asked.unloadRequired) ApiLog.add(
-                    "${model.name}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, and flux-3-image-klein takes about 36%, says Tiiny support): it doesn't fit as it is", "Models")
+                    "${model.name}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, flux-3-image-klein takes about 36%, says Tiiny support, and the Memory test may have seen a model take more on this Tiiny): it doesn't fit as it is", "Models")
                 if (plan.unloadRequired) {
                     val room = roomFor(model.id, plan)
                     if (plan.candidateId != null || room.isNotEmpty()) {
