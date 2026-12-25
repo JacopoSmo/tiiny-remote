@@ -196,12 +196,18 @@ def image_stream_body(body):
 def image_streamed(jid, body):
     """One image by the streamed route: (its base64, None), or (None, the reason it gave or None) for the plain
     route. Nothing is raised for a failure here: how the Tiiny takes this request isn't tested, so the plain route,
-    which made every image until 2.9.28, is always asked before a job fails."""
+    which made every image until 2.9.28, is always asked before a job fails. That holds for a connection that breaks
+    off too (2.9.44: a break while sending or reading ended the job before the plain route was asked); only a Stop
+    goes through."""
     target = (config().get("tiiny") or {}).get("url", "")
     b = image_stream_body(body)
     if b is None or target in IMAGE_STREAM_MISSING:
         return None, None
-    code, r = call("POST", "/v1/image/generate/stream", dict(b, app_id=APP_ID), 3600, stream=True)
+    try:
+        code, r = call("POST", "/v1/image/generate/stream", dict(b, app_id=APP_ID), 3600, stream=True)
+    except (OSError, httpclient.HTTPException, Lost) as e:
+        log(f"Streamed image route: the request broke off ({str(e)[:160]}); the plain route is asked")
+        return None, None
     image, failed, event = None, None, "message"
     try:
         if code in (404, 405):
@@ -232,6 +238,11 @@ def image_streamed(jid, body):
                 failed = (e.get("message") if isinstance(e, dict) else None) or (e if isinstance(e, str) and not e.startswith("{") else None) \
                     or o.get("message") or o.get("detail") or "unknown"
                 log(f"Streamed image route said: {line[5:].strip()[:300]}")
+    except (OSError, httpclient.HTTPException) as e:
+        # Broken off while it was read: the plain route is asked once (it may make the image a second time).
+        if not image:
+            log(f"Streamed image route: the answer broke off ({str(e)[:160]}); the plain route is asked")
+            return None, (str(failed) if failed and "backend fail" not in str(failed).lower() else None)
     finally:
         r.close()
         r.tr_conn.close()

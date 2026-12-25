@@ -3938,6 +3938,35 @@ class Agent2929(unittest.TestCase):
         self.assertIn(agent.config()["tiiny"]["url"], agent.IMAGE_STREAM_MISSING)
         agent.IMAGE_STREAM_MISSING.clear()
 
+    def test_a_streamed_image_that_breaks_off_leaves_it_to_the_plain_route(self):
+        # 2.9.44: a break while sending or while reading ended the job before the plain route was asked.
+        setup_app()
+        agent.IMAGE_STREAM_MISSING.clear()
+
+        def lost(*a, **k):
+            raise agent.Lost("Lost the connection to the Tiiny (reset).")
+        with mock.patch.object(agent, "call", lost):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
+
+        class Breaks(self.FakeResp):
+            def __iter__(self):
+                yield b"event: progress"
+                raise ConnectionResetError("reset by peer")
+        r = Breaks([])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, r)):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
+        self.assertTrue(r.closed)
+
+        # A Stop still goes through.
+        class Stops(self.FakeResp):
+            def __iter__(self):
+                raise agent.Stopped()
+                yield b""
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, Stops([]))):
+            with self.assertRaises(agent.Stopped):
+                agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"})
+        self.assertNotIn(agent.config()["tiiny"]["url"], agent.IMAGE_STREAM_MISSING)
+
     def test_stop_now_of_an_image_job_unloads_its_model(self):
         setup_app()
         jid = "img-stop-1"

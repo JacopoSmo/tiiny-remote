@@ -53,6 +53,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **System test → App updates:** when GitHub limits requests and its short list holds nothing for your channel, the
   line is — (not checked), not ✗. **Temperature statistics:** the note under the table now explains Longer task,
   Split, task, Right and Took as well.
+- **NAS agent 2.9.44, images:** when the connection breaks off while the agent asks the Tiiny for an image by the
+  streamed route, the plain route is asked once before the job fails (it ended the job at once). A second image
+  may be made on the Tiiny in that case.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
