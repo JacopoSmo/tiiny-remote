@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
@@ -340,7 +342,7 @@ internal fun CleanUpCard(s: UiState) {
                                 }
                             }
                         }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                            BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Delete, note = "Remove these kinds now")
+                            BtnLabel("Remove", Icons.Filled.Delete, note = "Remove these kinds now")
                         }
                     },
                     dismissButton = { TextButton(onClick = { confirm = false }) { BtnLabel("Cancel", symbol = "✕", note = "Nothing is removed") } },
