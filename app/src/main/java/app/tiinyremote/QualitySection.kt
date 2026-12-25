@@ -455,11 +455,14 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
             confirmButton = {
                 Button(onClick = {
                     confirm = null
-                    scope.launch {
-                        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.sendAllGaps(sNow.models, whenToRun) } }
+                    // Sent in the tests' own scope (5.8.108): in the page's scope, leaving the page stopped the sending
+                    // after 6 blocks (25 Dec: "couldn't send them all (rememberCoroutineScope left the composition)").
+                    val models = sNow.models
+                    val sending = t.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { t.sendAllGaps(models, whenToRun) }
                             .onFailure { ApiLog.add("Gaps: couldn't send them all (${it.message})", "Test", isProblem = true) }
-                        check()
                     }
+                    scope.launch { sending.join(); check() }
                 }, modifier = Modifier.hint("Send these jobs to the NAS")) { BtnLabel(if (whenToRun == "night") "Tonight" else "Run now", symbol = if (whenToRun == "night") "🌙" else null, icon = if (whenToRun == "night") null else Icons.Filled.PlayArrow) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", symbol = "✕") } },

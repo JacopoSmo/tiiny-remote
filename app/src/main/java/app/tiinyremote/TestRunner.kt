@@ -206,7 +206,8 @@ class Tests(
                 else if (unsure) "The NAS didn't answer, so it isn't known whether it took the test. It isn't run on the phone as well: two tests at once would spoil each other. Look at the queue (🌙) in a moment, or start it again."
                 else "The NAS couldn't take the test (${e.message}): it runs on the phone instead."
                 // A test that was sent and then lost sight of is in the log too (5.8.31: only the screen said so).
-                if (sent) ApiLog.add("$title on the NAS: ${e.message ?: "no longer followed"}", "Test")
+                // A message that names the test already isn't given its name twice (5.8.108).
+                if (sent) ApiLog.add((e.message ?: "no longer followed").let { m -> if (m.startsWith("$title:")) m else "$title on the NAS: $m" }, "Test")
                 if (!sent) ApiLog.add(if (unsure) "$title: the NAS didn't answer the sending nor the question whether it arrived (${e.message}); not run on the phone as well" else "$title: the NAS couldn't take it (${e.message}); running on the phone", "Test", isProblem = true)
             } finally {
                 followedJob = null

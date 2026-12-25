@@ -34,22 +34,30 @@ object AskedOnce {
     )
     internal val KB = mapOf("Host" to "kb.tiiny.local")
     internal val SUMMARY = listOf(
-        "Daily summary, its hours" to "/kb/memory/schedule",
+        // Asked again in 5.8.108 under a new name: its last outcome and its times are shown now (state words and
+        // times only), since the hours alone (23:00 to 05:00 on 25 Dec) don't say whether it ever ran.
+        "Daily summary, its hours and last outcome" to "/kb/memory/schedule",
         "Daily summary, its model" to "/kb/memory/model",
     )
     internal const val CLEANUP_NAME = "Disk clean-up, with the Tiiny's id"
-    internal const val UPDATE_NAME = "TiinyOS update check"
+    // "at home" since 5.8.108: from away (WireGuard) the first try got no connection on port 5555, which says nothing
+    // about the Tiiny: the tunnel may not carry that port. Asked only on the home network, and asked again there.
+    internal const val UPDATE_NAME = "TiinyOS update check, at home"
     internal const val UPLOAD_NAME = "Upload once"
 
     /** Fields whose short values say a state or a version, never who or where. */
     internal val SHOWN = setOf(
         "current", "latest", "version", "target_version", "state", "status", "backend_state", "code", "type", "kind", "category", "channel",
+        "last_outcome", "pending_outcome", "pending_outcome_reason",
     )
 
     private val SAFE = Regex("[A-Za-z0-9_.-]{1,24}")
 
     /** Two more fields shown, each in its own form: a model's id (no person's choice of words) and a time of day. */
-    internal val SHOWN_AS = mapOf("model_id" to Regex("[A-Za-z0-9_./-]{1,80}"), "schedule_time" to Regex("\\d{1,2}:\\d{2}"))
+    internal val SHOWN_AS = mapOf("model_id" to Regex("[A-Za-z0-9_./-]{1,80}"), "schedule_time" to Regex("\\d{1,2}:\\d{2}")) +
+        // When the summary last tried and will try next (5.8.108): a date and a time, nothing else.
+        listOf("last_attempt_at", "next_attempt_at", "last_deferred_until", "pending_day", "run_started_at", "run_deadline_at")
+            .associateWith { Regex("\\d{4}-\\d{2}-\\d{2}([T ][0-9:.]{5,15}(Z|[+-]\\d{2}:?\\d{2})?)?") }
 
     /** A field that may name a person, a place or a device: its number isn't shown either (a serial number, a port, an address). */
     private val WHO = Regex("(?i)(^|_)(sn|serial|id|mac|ip|ipv4|ipv6|address|port|key|token|secret|password|mail|email|user|account|name|owner)($|_)")
@@ -145,7 +153,7 @@ object AskedOnce {
     }
 
     /** One question; null: no answer now (asked again at the next version check). */
-    private fun answer(c: DeviceClient, name: String): String? = when (name) {
+    private fun answer(c: DeviceClient, name: String, atHome: Boolean): String? = when (name) {
         CLEANUP_NAME -> {
             val info = c.request("GET", "/api/v1/sys/device_info", null, 8, log = false, quiet = true)
             val id = if (info.ok) runCatching { idOf(info.json()) }.getOrNull() else null
@@ -155,7 +163,7 @@ object AskedOnce {
                 else -> c.plain("GET", CLEANUP, headers = mapOf("X-Device-Id" to id)).takeIf { it.code > 0 }?.let { line(CLEANUP_NAME, CLEANUP, it.code, it.text) }
             }
         }
-        UPDATE_NAME -> try {
+        UPDATE_NAME -> if (!atHome) null else try {
             c.plain("POST", "/api/upgrade/check", null, 15, mapOf("Host" to "upgrade.api.tiiny:5555"), 5555).takeIf { it.code > 0 }
                 ?.let { line(UPDATE_NAME, ":5555/api/upgrade/check", it.code, it.text, "POST", CHECK) }
         } catch (e: MediaException) {
@@ -176,10 +184,11 @@ object AskedOnce {
     /** Off the main thread, after the Tiiny said its version [os]: each question once per version. */
     fun ask(c: DeviceClient, os: String, prefs: android.content.SharedPreferences?) {
         prefs ?: return
+        val atHome = HomeGuard.app?.let { runCatching { Vpn.onHomeNetwork(it, c.base) }.getOrNull() } == true
         val done = done(os, prefs.getString("asked_once", "").orEmpty(), prefs.getString("asked_done", "").orEmpty()).toMutableSet()
         for (name in ALL) {
             if (name in done) continue
-            val said = runCatching { answer(c, name) }.getOrNull() ?: continue
+            val said = runCatching { answer(c, name, atHome) }.getOrNull() ?: continue
             ApiLog.add(said, "Device")
             done += name
             // Kept after each answer: a Tiiny out of reach half-way is asked only the rest next time.

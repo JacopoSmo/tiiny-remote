@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.108" to listOf(
+            Item("📊", "All gaps: sent in full", "Leaving the page no longer stops the sending after a few blocks.", "test", "Test"),
+        ),
         "5.8.107" to listOf(
             Item(SIGN_ACTIVITY, "Five questions to the Tiiny, asked once", "For the planned clean-up, update notice and upload: the log gets the form of each answer, never names, addresses or keys.", "activity", "Activity"),
             Item("📊", "Gaps: no count without a job", "Translate gaps no longer show as open while no grader for Translate is known.", "test", "Test"),
