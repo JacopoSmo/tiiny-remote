@@ -212,13 +212,13 @@ private fun UndoInline() {
     }
 }
 
+/** The widest a drop-down menu gets: the width of the model menu in Create and Chat. A longer line is cut with "…". */
+val MENU_MAX = 330.dp
+
 /**
  * DropdownMenu at the app's scale. The menu is placed in the phone's own scale while its items are drawn larger, so a
  * long list could run past the top and bottom of the screen: it's held to 70 % of the screen's height, and scrolls.
  */
-/** The widest a drop-down menu gets: the width of the model menu in Create and Chat. A longer line is cut with "…". */
-val MENU_MAX = 330.dp
-
 @Composable
 fun ScaledDropdownMenu(
     expanded: Boolean,
