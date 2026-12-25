@@ -102,8 +102,9 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var storeView by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var typeSel by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }
     var typesOpen by remember { mutableStateOf(false) }
-    val typeOrder = remember(s.models) {
-        s.models.map { it.type }.filter { it.isNotBlank() }.distinct().sorted()
+    // The Store's kinds too: one that no installed model has could not be chosen for the Store's list.
+    val typeOrder = remember(s.models, s.store) {
+        (s.models.map { it.type } + s.store.orEmpty().map { it.type }).filter { it.isNotBlank() }.distinct().sorted()
     }
     val stats by vm.stats.collectAsState()
     var sortOpen by remember { mutableStateOf(false) }
@@ -646,9 +647,6 @@ internal fun ModelCard(
         }
     }
 }
-
-/** The Models page's 👍 chip: only the recommended models. */
-
 
 /** A share button for a list: [text] builds what's sent (the list as shown), handed to Android's share sheet. */
 @Composable

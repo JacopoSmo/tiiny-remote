@@ -100,13 +100,13 @@ object NasAgent {
     private const val CHANGED = "The NAS agent's certificate has changed, so the app stopped (someone could be posing as your NAS). " +
         "If you set the agent up again, or made a 🔑 New key in another app, tap \"Forget certificate\" under Automate → Connectors → NAS agent."
 
+    /** One instance for every request: connections are pooled by it, so a new one each time meant a new handshake each time. */
+    private val ANY_NAME = javax.net.ssl.HostnameVerifier { _, _ -> true }
+
     /**
      * A connection to the agent: always encrypted with its pinned certificate. (Agents before 1.7, without TLS, were
      * asked plainly until 5.6; that fallback could be forced by someone in between and is gone.)
      */
-    /** One instance for every request: connections are pooled by it, so a new one each time meant a new handshake each time. */
-    private val ANY_NAME = javax.net.ssl.HostnameVerifier { _, _ -> true }
-
     private fun open(c: Connectors, method: String, path: String, timeoutSec: Int): HttpURLConnection {
         if (!c.nasReady) throw MediaException("The NAS agent isn't set up: Automate → Connectors → NAS agent.")
         // Spaces or a line break copied along with the address or the token would break the request.
@@ -541,14 +541,14 @@ object NasAgent {
     // What the agent can do beyond the basics (its "features", 2.9.0), asked now and then, not on every use.
     private val known = java.util.concurrent.ConcurrentHashMap<String, Pair<Set<String>, Long>>()
 
-    /**
-     * The agent's features ("wait", "rotate"…); empty for an older agent, null when it couldn't be reached now. A
-     * refused token or a changed certificate is thrown (the caller waits longer then).
-     */
     /** Why the last [features] came back with nothing (5.8.64: the reason was thrown away), or null. */
     @Volatile var featuresWhy: String? = null
         private set
 
+    /**
+     * The agent's features ("wait", "rotate"…); empty for an older agent, null when it couldn't be reached now. A
+     * refused token or a changed certificate is thrown (the caller waits longer then).
+     */
     fun features(c: Connectors): Set<String>? {
         val key = c.nasUrl.trim()
         known[key]?.let { (f, at) -> if (System.currentTimeMillis() - at < 10 * 60_000) return f }
