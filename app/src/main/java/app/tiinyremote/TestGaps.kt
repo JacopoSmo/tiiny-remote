@@ -327,7 +327,8 @@ fun Tests.gapPlan(models: List<ModelInfo>): GapPlan {
         renewedModels?.second?.size ?: 0, inc, rooms.sumOf { it.second.size }, g.reference.size, g.quality.size, g.pairs.size,
         blocks(renewedModels?.second?.size ?: 0, 4) + inc + rooms.sumOf { blocks(it.second.size, 4) } +
             blocks(g.reference.size, 8) + blocks(g.quality.size, 4) + blocks(g.pairs.size, 8) + more.size,
-        (seconds + moreSeconds).toLong(), g.updated.mapValues { it.value.size },
+        // Counted from the jobs (5.8.107): Translate gaps without a grader have no job, and showed as open for good.
+        (seconds + moreSeconds).toLong(), more.groupBy { it.kind }.mapValues { (_, l) -> l.sumOf { it.models.size } },
     )
 }
 

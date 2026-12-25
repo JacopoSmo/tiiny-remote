@@ -472,7 +472,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         }
                         // Said where it shows (5.8.55): what "really about" under a share means.
                         if (running.any { RealShare.note(it.id, it.npuUsage) != null }) Text(
-                            "\"really about …\" or \"the Store now lists …\": this model takes more of the NPU than it registered (Tiiny support measured it, the Store lists a newer share, or this Tiiny was seen to take more: Test → Memory test); the total and the bar above count the larger one. " +
+                            "\"really about …\" or \"the Store now lists …\": this model takes more of the NPU than it registered. Tiiny support measured it, the Store lists a newer share, or this Tiiny was seen to take more (Test → Memory test). The total and the bar above count the larger one. " +
                                 // Not for the protected embedding model alone: the app offers no delete for it (5.8.87).
                                 (if (running.any { !it.protected && RealShare.note(it.id, it.npuUsage) != null }) "Deleting it and installing it again from the Store makes the Tiiny register the new share." else ""),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

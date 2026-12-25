@@ -205,9 +205,9 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "helper can name a chat and suggest follow-ups beside the chat model at no cost: so far every pair " +
                         "came out faster together. From 10% the test calls it \"worth it\". " +
                         "The same model twice brings nothing: the Tiiny takes a model's requests in turn.\n\n" +
-                        "3. How fast the main model writes code. The Tiiny's speculative decoding (a small draft model " +
-                        "guesses ahead, the model checks the guesses) gets about 6 tokens accepted per round for code against " +
-                        "2 to 3 for prose (Tiiny support), so a 27B Turbo can write code much faster than it chats: the speed " +
+                        "3. How fast the main model writes code. In the Tiiny's speculative decoding a small draft model " +
+                        "guesses ahead and the model checks the guesses. About 6 tokens are accepted per round for code against " +
+                        "2 to 3 for prose (Tiiny support). So a 27B Turbo can write code much faster than it chats: the speed " +
                         "for Code.\n\n" +
                         "4. The model's own figures, where the Tiiny sends them: its writing speed alone, without the wait " +
                         "for the first word. From them: First word (how long a 300-token answer waits before it starts: " +

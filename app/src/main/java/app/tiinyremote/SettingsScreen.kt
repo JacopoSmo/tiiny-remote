@@ -255,7 +255,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↑" to "Move up; sort direction; the previous search match",
         "↓" to "Move down; the next search match",
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now, Translate now: don't wait for what's running (asks first: it may time out, and slows that work)",
-        "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code; with pictograms only it shows as ↻ ×2, and Ask again as plain ↻); Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
+        "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code). With pictograms only it shows as ↻ ×2, and Ask again as plain ↻. Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
         "⤒" to "Up a long page: one message, entry or result; twice quickly, to the top (bottom right in Chat, Code, the log, Translate, results, Automate, the models; in Translate in the text box until there is a translation)",
         "⤓" to "Down a long page: one message, entry or result; twice quickly, to the end (bottom right, beside ⤒)",
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⇓ Pull), a changed or deleted automation, a removed project file, an edited question",

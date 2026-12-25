@@ -512,8 +512,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx.applicationContext) } }
         }) { BtnLabel("Undo", symbol = "↶", note = "Take the settings just applied back: the model card's values again") }
     }
-    Explain("Apply temperature settings: for each ticked model marked \"🎛 split works\" the long-task profile is set (thinking ${Sampling.num(Sampling.LONG.think)} · answer ${Sampling.num(Sampling.LONG.answer)}, " +
-            "for Automate, Code's Build and jobs on the NAS; chats keep the model card's values). Models with values of their own stay as they are. " +
+    Explain("Apply temperature settings: each ticked model marked \"🎛 split works\" gets the long-task profile (thinking ${Sampling.num(Sampling.LONG.think)} · answer ${Sampling.num(Sampling.LONG.answer)}). " +
+            "It holds for Automate, Code's Build and jobs on the NAS; chats keep the model card's values. Models with values of their own stay as they are. " +
             "The profile is there to keep long tasks from going round in circles, not to save time: 📊 Statistics shows what the split cost or saved per model. " +
             "One model at a time: Models → ⓘ → Sampling.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
