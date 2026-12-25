@@ -383,7 +383,7 @@ private fun AutomationEditor(
         onDelete = { confirmDelete = false; onDelete(start) }, onCancel = { confirmDelete = false },
     )
     // Recommended (👍) first, then alphabetically, as in the other model menus.
-    val recIds = Recs.forTasks(Recs.tasksFor("chat")).map { it.id }.distinct()
+    val recIds = Recs.forTasks(listOf("tools") + Recs.tasksFor("chat")).map { it.id }.distinct() // 5.8.113: the picks for using tools first
     val chatModels = models.filter { it.isChat }
         .sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))
     val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")

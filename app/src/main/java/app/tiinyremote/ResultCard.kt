@@ -203,6 +203,14 @@ fun ResultCard(
                     TextButton(onClick = { clipboard.setText(AnnotatedString(e.text)) }) { BtnLabel("Copy", symbol = "⧉", note = if (e.kind in TEXT_KINDS) "Copy this text" else "Copy its text (the prompt, the lyrics, what was said); Share sends the file alone") }
                 }
                 DangerButton("Delete", onClick = { st.delete(e) }, note = "Delete it; Undo at the bottom brings it back") // the Undo bar brings it back
+                // Your own mark (5.8.113), kept per model: the figure for what no test can rank. The chosen one is filled in.
+                if (e.model.isNotBlank()) {
+                    val rctx = androidx.compose.ui.platform.LocalContext.current
+                    val tick by Ratings.changes.collectAsState()
+                    val mine = androidx.compose.runtime.remember(e.id, tick) { Ratings.of(rctx, e.id) }
+                    TextButton(onClick = { Ratings.mark(rctx, e.id, e.model, e.kind, 1) }) { BtnLabel(if (mine > 0) "Good ✓" else "Good", symbol = "👍", tag = if (mine > 0) "✓" else null, note = "Your mark: this came out well. Counted for its model; tap again to take it back") }
+                    TextButton(onClick = { Ratings.mark(rctx, e.id, e.model, e.kind, -1) }) { BtnLabel(if (mine < 0) "Not good ✓" else "Not good", symbol = "👎", tag = if (mine < 0) "✓" else null, note = "Your mark: this didn't come out well. Counted for its model; tap again to take it back") }
+                }
                 if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save a copy where the phone's own apps find it") }
                 if (st.canSendToChat(e)) TextButton(onClick = { st.sendToChat(e) }) { BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about") }
                 TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send it to another app") }

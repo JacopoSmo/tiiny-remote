@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.113" to listOf(
+            Item("👍", "Recommendations follow your tests", "For chat, code, translating, tools, long documents, the helper and the decision model, a tested model that clearly beats the set's pick stands first, marked 🏆. Models → 👍 says where each pick is from."),
+            Item("👍", "32 functions, a new built-in set", "Code, Translate, Describe an image, Uses tools, Long documents and more are functions of their own. The chat picks name what your Tiiny measured on 25 Dec."),
+            Item("👎", "Your own mark on what was made", "👍 Good or 👎 Not good under a result, counted per model (a model's 📊 shows it): your figure for images, speech, music, video and 3D."),
+            Item("🎓", "Harder checked tasks", "Five kinds every model got right are harder in the next Quality set: two-leg journeys, a leaking tank, a correction taken back, near-miss tool requests, more tempting years.", "test", "Test"),
+        ),
         "5.8.112" to listOf(
             Item("✕", "One order for every row of buttons", "A to Z on pages and cards too, the button that leaves things as they are last: Activity, Gallery, Results, Connectors, the chat's cards. In a Stop question, Keep going stands last."),
             Item("📄", "Several files share the room", "Attached together, the start of each goes along (two long ones: half each). Before, the first could fill the 60,000 characters alone.", "chat", "Chat"),

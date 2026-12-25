@@ -208,7 +208,9 @@ internal fun PickRecommendedOnOpen(
     LaunchedEffect(tool, s.models.isNotEmpty(), recSet) {
         if (done || s.models.isEmpty() || !s.settings.showRecs) return@LaunchedEffect
         val prefs = ctx.getSharedPreferences("recs_applied", android.content.Context.MODE_PRIVATE)
-        val stamp = "${recSet.asOf}|${recSet.by}|${recSet.recs.hashCode()}"
+        // By this tool's own picks (5.8.113): the set now changes whenever a test puts another model first somewhere, and
+        // a change for one function must not set every other tool's model back to its recommended one.
+        val stamp = "${recSet.asOf}|${recSet.by}|${Recs.forTasks(Recs.tasksFor(tool)).map { it.id }.hashCode()}"
         if (oncePerSet && prefs.getString(tool, null) == stamp) { done = true; return@LaunchedEffect }
         val best = bestRecommended(tool, s.models.filter { fits(it) && it.id !in s.unavailable }) ?: return@LaunchedEffect
         if (st.pick(tool) != best.id) st.setPick(tool, best.id)

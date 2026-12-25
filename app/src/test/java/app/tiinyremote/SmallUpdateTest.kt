@@ -872,8 +872,12 @@ class Step102Test {
             assertEquals(3, QualityCheck.score(on.check, "The customer wrote to us about an order.")!!.first)
 
             val absent = tasks.getValue("q_absent")
-            val opens = absent.check.removePrefix("absent=")
-            assertTrue(opens in absent.prompt)
+            // 5.8.113: three years stand in the text (the opening, the last renovation, the council's hall): each may be named.
+            val years = absent.check.removePrefix("absent=").split(',')
+            assertEquals(3, years.toSet().size)
+            for (y in years) assertTrue(y in absent.prompt)
+            val opens = years[0]
+            assertEquals(1, QualityCheck.score(absent.check, "It was built in ${years[1]}.")!!.first)
             assertEquals(10, QualityCheck.score(absent.check, "Not stated.")!!.first)
             assertEquals(10, QualityCheck.score(absent.check, "Not stated ($opens is when the new one opens).")!!.first)
             assertEquals(5, QualityCheck.score(absent.check, "Not stated, but probably around 1975.")!!.first)

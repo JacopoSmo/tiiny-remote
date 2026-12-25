@@ -83,7 +83,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "♻", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "⤓", "✎", "📄", "↓" -> "Chat"
     "⤴", "⇥", "🐙", "🧹", "📚", "📁", "🌐", "📟", "↳" -> "Code"
-    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "🧷", "🌀", "🎼", "↕", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣", "✒" -> "Create and Gallery"
+    "🧊", "🎬", "◩", "✦", "🗃", "👎", "🎲", "🧷", "🌀", "🎼", "↕", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣", "✒" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
     "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
@@ -141,7 +141,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         MicIcon to "Dictate a message (needs a Transcribe (ASR) model)",
         SaveIcon to "Chat: green, chats are saved; red, incognito",
         "🧭" to "Models: help me choose a model (asks the chat)",
-        "👍" to "Recommended model (Models → 👍 at the top: the whole set, and why; beside a model: for what it's recommended; the 👍 chip: only the recommended)",
+        "👍" to "Recommended model (Models → 👍 at the top: the whole set, and why; beside a model: for what it's recommended; the 👍 chip: only the recommended); Good: your mark under something made",
+        "👎" to "Not good: your mark under something made; counted for its model, like 👍 Good",
         "🧊" to "A 3D model: opens in the app's 3D viewer",
         "🎬" to "A video",
         "🔒" to "An encrypted chat (Chat options → Encrypt)",
@@ -196,7 +197,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
         "✨" to "Start: what you can do, as tasks",
-        "🏆" to "Statistics: the best of a column (fastest, quickest, best grade)",
+        "🏆" to "Statistics: the best of a column (fastest, quickest, best grade); Recommended models: the pick your own tests put first",
         "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a new Quality set",
         "🔎" to "Find (Settings: the Tiiny on your Wi-Fi)",
         "📦" to "Back up now (Settings → Privacy and backup)",

@@ -82,6 +82,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
             // Use: hours it was used in the last four weeks (Load ahead's record keeps that long, at most one per hour).
             val since = System.currentTimeMillis() - LoadAheadMath.WINDOW_DAYS * 86_400_000L
             val hours = uses.count { mine(it.model) && it.at >= since }
+            Ratings.said(ctx, m.id)?.let { add("Your marks" to "$it (👍 👎 under what it made)") }
             add("Used" to if (hours == 0) "not in the last ${LoadAheadMath.WINDOW_DAYS} days" else "in ${count(hours, "hour")} of the last ${LoadAheadMath.WINDOW_DAYS} days")
         }
     }

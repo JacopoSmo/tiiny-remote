@@ -89,6 +89,7 @@ internal fun Tests.versionOf(testKey: String) = knownModels.firstOrNull { it.tes
 fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = false) {
     // With the model list in hand: which Translate results still count (5.8.102; a model updated since doesn't).
     translateTopNow(models)
+    recsNow(models) // 5.8.113: the recommendations follow the tests that still count
     if (!NightShift.ready(app)) {
         if (asked) note("Tests by themselves need the NAS agent (Automate → Connectors).")
         return

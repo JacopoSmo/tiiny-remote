@@ -917,6 +917,8 @@ class Tests(
 
     /** Every model on the Tiiny as the Test page last saw it: statistics' "Installed on Tiiny" goes by these. */
     @Volatile internal var installedModels: List<ModelInfo> = emptyList()
+    /** What the tests last put first among the recommendations (TestsRecs): said in the log once per change. */
+    @Volatile internal var recsSaid: String? = null
 
     fun knownIds(): Set<String> = (installedModels + knownModels).map { it.id }.toSet()
 }
