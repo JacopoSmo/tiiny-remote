@@ -516,7 +516,9 @@ private fun AutomationEditor(
                 }
             }
         },
+        // Delete, Save: A to Z, both in one slot (5.8.112: Save stood first, and the check could not read the other slot).
         confirmButton = {
+            if (start.id.isNotBlank()) TextButton(onClick = { confirmDelete = true }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.hint("Delete this automation; its results stay")) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
             val valid = a.name.isNotBlank() && a.instruction.isNotBlank() &&
                 (!timed || normTime(a.time) != null && a.days.isNotEmpty()) &&
                 (a.kind != "agent" || a.tools.isNotEmpty()) && (a.where != "nas" || conn.nasReady)
@@ -531,7 +533,6 @@ private fun AutomationEditor(
                     ),
                 )) { BtnLabel("Save", symbol = "✓", note = "Keep the changes") }
         },
-        dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.hint("Delete this automation; its results stay")) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) } }) else null,
     )
 }
 
@@ -566,5 +567,5 @@ private fun normTime(t: String): String? {
     return if (h in 0..23 && min in 0..59) String.format(java.util.Locale.ROOT, "%02d:%02d", h, min) else null
 }
 
-/** A token count, with the phone's thousands marks (12’345 in Switzerland). */
+/** A token count with English thousands marks (12,345), as every number in the app. */
 internal fun fmtTokens(n: Int): String = "%,d".format(java.util.Locale.ENGLISH, n)

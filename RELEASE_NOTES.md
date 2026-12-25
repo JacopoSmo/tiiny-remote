@@ -18,6 +18,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   of failing. The kept loading times and memory figures can no longer lose a change when two parts of the agent write
   at once. A Qwen grader asked again without thinking gets Qwen's own values for that. The encryption report no longer fails
   on a setup without its Tiiny part.
+- **Found by reading the app line by line.** The language menus of Voice, Transcribe and Song are A to Z after
+  "Auto", as every menu. An automation's window shows Delete, then Save (A to Z; Save stood first, and the check
+  of dialog buttons could not see it: it can now).
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

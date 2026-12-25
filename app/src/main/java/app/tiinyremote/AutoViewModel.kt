@@ -228,7 +228,7 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         Background.set(getApplication(), "auto-${a.id}", "Running \"${a.name.take(40)}\"")
         viewModelScope.launch {
             try {
-                AutoRunner.run(getApplication(), a) { what -> _running.update { if (it[a.id] == "Stopping…") it else it + (a.id to what) } }
+                AutoRunner.run(getApplication(), a) { what -> _running.update { if (it[a.id] == STOPPING) it else it + (a.id to what) } }
             } finally {
                 Background.set(getApplication(), "auto-${a.id}", null)
                 _running.update { it - a.id }

@@ -46,17 +46,20 @@ import kotlin.random.Random
 
 // ---------------- vocabularies (from Tiiny Studio) ----------------
 
-private val VOICE_LANGS = listOf(
+/** A language menu: "Auto" stays first, the languages after it A to Z (5.8.112), as every menu. */
+private fun autoFirst(l: List<Pair<String, String>>) = l.take(1) + l.drop(1).sortedBy { it.second.lowercase() }
+
+private val VOICE_LANGS = autoFirst(listOf(
     "" to "Auto", "en" to "English", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
     "german" to "German", "french" to "French", "spanish" to "Spanish", "italian" to "Italian",
     "pt" to "Portuguese", "russian" to "Russian", "beijing_dialect" to "Beijing dialect", "sichuan_dialect" to "Sichuan dialect",
-)
+))
 
-private val ASR_LANGS = listOf(
+private val ASR_LANGS = autoFirst(listOf(
     "" to "Auto-detect", "en" to "English", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
     "de" to "German", "fr" to "French", "es" to "Spanish", "it" to "Italian", "pt" to "Portuguese",
     "ru" to "Russian", "ar" to "Arabic", "hi" to "Hindi", "vi" to "Vietnamese", "th" to "Thai", "id" to "Indonesian",
-)
+))
 
 private val STYLE_CHIPS = listOf("Calm and warm", "Excited and upbeat", "Whispering", "Like a news anchor", "Slow and clear", "Sad, quiet").sorted()
 private val DESIGN_CHIPS = listOf(
@@ -85,10 +88,10 @@ private val SONG_CHIPS = listOf(
     "pop", "rock", "lofi", "edm", "jazz", "folk", "cinematic", "hip hop", "male vocals", "female vocals",
     "upbeat", "melancholic", "chill", "energetic", "piano", "acoustic guitar", "synth",
 ).sorted()
-private val ACE_LANGS = listOf(
+private val ACE_LANGS = autoFirst(listOf(
     "" to "Auto", "en" to "English", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean", "es" to "Spanish",
     "fr" to "French", "de" to "German", "it" to "Italian", "pt" to "Portuguese", "ru" to "Russian",
-)
+))
 private val TIME_SIGS = listOf("" to "Auto", "2" to "2/4", "3" to "3/4", "4" to "4/4", "6" to "6/8")
 
 // ---------------- small pieces ----------------
@@ -343,7 +346,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
     }
 
     val langs = c?.languages?.filter { it.lowercase() !in setOf("auto", "na") }.orEmpty()
-    val langOptions = if (langs.isNotEmpty()) listOf("" to "Auto") + langs.map { it to langName(it) } else VOICE_LANGS
+    val langOptions = if (langs.isNotEmpty()) autoFirst(listOf("" to "Auto") + langs.map { it to langName(it) }) else VOICE_LANGS
     Dropdown("Language", langOptions, language) { language = it }
 
     val why = notReady ?: when {
