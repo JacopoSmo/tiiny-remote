@@ -43,7 +43,10 @@ object AskedOnce {
     // "at home" since 5.8.108: from away (WireGuard) the first try got no connection on port 5555, which says nothing
     // about the Tiiny: the tunnel may not carry that port. Asked only on the home network, and asked again there.
     internal const val UPDATE_NAME = "TiinyOS update check, at home"
-    internal const val UPLOAD_NAME = "Upload once"
+    // "on a free Tiiny" since 5.8.110: on 25 Dec the trial ran twice while the NAS ran a test, right after an app start,
+    // when the app didn't yet know the NAS's queue ([NasNow] says "nothing" for "not known"). Asked again, and only once
+    // the NAS itself says it runs nothing.
+    internal const val UPLOAD_NAME = "Upload once, on a free Tiiny"
 
     /** Fields whose short values say a state or a version, never who or where. */
     internal val SHOWN = setOf(
@@ -96,9 +99,10 @@ object AskedOnce {
         .replace(Regex("[?#].*$"), "?…").replace(Regex("[^A-Za-z0-9_./:<>…?-]"), "_")
 
     /** What the chat model made of the uploaded image, for the log: [number] is what the image shows. */
-    internal fun readSaid(code: Int, content: String, number: Int, error: String): String = when {
+    internal fun readSaid(code: Int, content: String, number: Int, error: String, cut: Boolean = false): String = when {
         code !in 200..299 -> "HTTP $code (${error.replace(Regex("\\s+"), " ").take(200)})"
         number.toString() in content.filter { it.isDigit() } -> "HTTP $code, and it read the image right: an uploaded file's address works in a chat request"
+        cut -> "HTTP $code, but the answer was cut off before a number came (${content.length} characters): this try says nothing either way"
         else -> "HTTP $code, but its answer doesn't hold the number in the image (${content.length} characters): the address was taken and the image not read"
     }
 
@@ -112,6 +116,15 @@ object AskedOnce {
     /** May the upload be tried now? Not while this app works, a load holds the room, or the NAS runs a job. */
     internal fun quiet(): Boolean = !Work.jobRunning() && !RoomHold.on() && NasNow.running == null
 
+    /** Is the NAS running nothing? [set]: a NAS agent is set up; [jobs]: its jobs' states as it just said them, null: no answer. */
+    internal fun nasFree(set: Boolean, jobs: List<String>?): Boolean = !set || jobs != null && "running" !in jobs
+
+    private fun nasFreeNow(): Boolean {
+        val ctx = HomeGuard.app ?: return false
+        if (!NightShift.ready(ctx)) return true
+        return nasFree(true, runCatching { NasAgent.jobs(NightShift.connectors(ctx), log = false).map { it.status } }.getOrNull())
+    }
+
     /** A loaded chat model that sees images, as the Tiiny lists it; null: none. */
     private fun seeing(c: DeviceClient): String? {
         val list = c.request("GET", "/api/v1/models/running", null, 10, log = false, quiet = true).takeIf { it.ok }?.json()
@@ -124,6 +137,7 @@ object AskedOnce {
     private fun upload(c: DeviceClient): String? {
         if (!quiet()) return null
         val model = seeing(c) ?: return null
+        if (!nasFreeNow()) return null
         val number = 4172
         val up = c.multipart("/v1/files", listOf("purpose" to "user_data"),
             listOf(DeviceClient.Part("file", "tiiny-remote-trial.png", "image/png", QualityImage.png(number, 2, 3))), 30)
@@ -133,7 +147,7 @@ object AskedOnce {
         val first = line(UPLOAD_NAME, "/v1/files", up.code, up.text, "POST", TRIED)
         if (!up.ok || url.isBlank()) return "$first. No address came back: nothing was sent to a model."
         try {
-            val body = JSONObject().put("model", model).put("max_tokens", 800).put("stream", false).put("messages", JSONArray().put(JSONObject()
+            val body = JSONObject().put("model", model).put("max_tokens", 3000).put("stream", false).put("messages", JSONArray().put(JSONObject()
                 .put("role", "user").put("content", JSONArray()
                     .put(JSONObject().put("type", "text").put("text", "Which number is written in this image? Answer with the number only."))
                     .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", url))))))
@@ -144,7 +158,8 @@ object AskedOnce {
                     ?.let { m -> listOf("content", "reasoning_content", "reasoning").joinToString(" ") { k -> m.text(k).orEmpty() } }
             }.getOrNull().orEmpty() else ""
             return "$first. Its address (${addressForm(url)}) in a chat request to ${model.substringAfterLast('/')} -> " +
-                readSaid(r.code, content, number, if (r.ok) "" else r.error())
+                readSaid(r.code, content, number, if (r.ok) "" else r.error(),
+                    cut = r.ok && runCatching { r.json().optJSONArray("choices")?.optJSONObject(0)?.optString("finish_reason") == "length" }.getOrDefault(false))
         } finally {
             val gone = if (id.isBlank()) 0 else runCatching { c.plain("DELETE", "/v1/files/${c.quote(id)}").code }.getOrDefault(0)
             if (gone !in 200..299 && gone != 404)

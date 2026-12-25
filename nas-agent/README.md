@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.42
+# Tiiny Remote NAS agent 2.9.43
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,21 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.42#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.43#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.42 changes (with app 5.8.104):
+What 2.9.43 changes (with app 5.8.110):
+
+- **A test waits for the Tiiny's own daily summary.** TiinyOS writes a daily summary in hours of its own (yours are
+  read from the Tiiny: `GET /kb/memory/schedule` and `/kb/memory/model` with `Host: kb.tiiny.local`, both only read).
+  While the Tiiny reports a summary run (its summary model listed as running, or a run started whose deadline is still
+  ahead), a test pauses before its next question, model or grade, and goes on 5 minutes after. One pause lasts an hour
+  at most, and the same run is then not waited for again. The reading comes from the field names alone, so the log
+  gets those fields whenever they change: names, times and state words, never an outcome's text.
+
+What 2.9.42 changed (with app 5.8.104):
 
 - **A test makes way for the phone.** While the phone uses the Tiiny, a test waits before its next question, model or
   grade, and goes on once the phone has been quiet for 5 minutes. It no longer unloads a model the phone is using.

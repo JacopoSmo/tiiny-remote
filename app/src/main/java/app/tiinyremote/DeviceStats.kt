@@ -30,6 +30,8 @@ data class DeviceStats(
     val npuFaultNew: String? = null,
     /** [npuIssue] is an earlier fault the Tiiny keeps in its status until it restarts, not one happening now (5.8.86). */
     val npuIssueOld: Boolean = false,
+    /** The NPU's state in plain words while it isn't ready ([NpuState], 5.8.110); null: ready, or not said. */
+    val npuState: String? = null,
     val gateway: Boolean = false,
     val dashboard: Boolean = false,
     val time: Long = System.currentTimeMillis(),
@@ -81,6 +83,7 @@ object Stats {
     /** Whether [lastIssue] is an earlier fault, kept in the status (5.8.86). */
     @Volatile
     private var lastIssueOld = false
+    private var lastState: String? = null
 
     /** The status was read without a fault since the app started: a fault that shows up after that is a new one. */
     @Volatile
@@ -246,8 +249,15 @@ object Stats {
                 }
                 // Gone from the status: the same words coming back are a new fault (5.8.28: said only once ever).
                 if (issue == null) { newFault = null; lastIssue = null; lastIssueOld = false; sawClean = true }
+                // The NPU's state while it isn't ready (5.8.110): shown, and logged when it changes.
+                val state = NpuState.words(npu?.optString("status"))
+                if (state != lastState) {
+                    ApiLog.add(state ?: NpuState.READY, "Device")
+                    lastState = state
+                }
                 s = s.copy(
                     npuIssue = issue,
+                    npuState = state,
                     npuFaultNew = newFault,
                     npuIssueOld = issue != null && lastIssueOld,
                     gateway = true,
@@ -368,7 +378,7 @@ object TiinyInfo {
         val newer = upd?.takeIf { it.optBoolean("update_available") }?.optString("available_version")?.takeIf { it.isNotBlank() && it != "null" }
         return listOfNotNull(
             v("tiiny_os")?.let { "TiinyOS" to it },
-            (v("version") ?: current)?.let { "Service version" to it },
+            (v("version") ?: current)?.let { "TiinyOS service" to it },
             newer?.let { "Update" to "$it available: install it from the TiinyOS app on your PC" },
             listOfNotNull(v("device_model_name"), v("device_model_version")).joinToString(" ").ifBlank { null }?.let { "Model" to it },
             v("dnpu")?.let { "NPU" to it },
@@ -450,5 +460,25 @@ object TiinyInfo {
             if (withErrors.isNotEmpty()) append("\nFailed requests:\n").append(withErrors.joinToString("\n") { "• " + line(it) })
             if (slowest.isNotEmpty()) append("\nSlowest:\n").append(slowest.joinToString("\n") { "• " + line(it) })
         } to (errors > 0)
+    }
+}
+
+/**
+ * The NPU's state in plain words (5.8.110). Tiiny's developer pages name four: ready, scheduled, resetting, verifying.
+ * What "scheduled" stands for isn't said there, so it is shown as the Tiiny says it, like any state not known here.
+ */
+object NpuState {
+    const val READY = "The NPU is ready again."
+
+    /** What to show for [status]; null: ready, nothing said, or a fault (that has its own line). */
+    fun words(status: String?): String? {
+        val s = status?.trim()?.lowercase().orEmpty()
+        return when {
+            s.isEmpty() || s == "null" || s == "ready" -> null
+            "error" in s || "fail" in s || "fault" in s -> null
+            s == "resetting" -> "The NPU is restarting (the Tiiny says: resetting)."
+            s == "verifying" -> "The NPU is being checked (the Tiiny says: verifying)."
+            else -> "NPU state, as the Tiiny says it: ${s.filter { it.isLetterOrDigit() || it == '_' || it == '-' || it == ' ' }.take(40)}."
+        }
     }
 }

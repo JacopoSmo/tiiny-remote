@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.110" to listOf(
+            Item(SIGN_TRANSLATE, "Literary prose in all 19 languages", "Eight more passages for the Translate test: Arabic, Czech, Hindi, Korean, Polish, Russian, Turkish and Ukrainian.", "test", "Test"),
+            Item("🌙", "A night test waits for the Tiiny's daily summary", "With NAS agent 2.9.43: it pauses while the Tiiny reports its own summary as running, for an hour at most.", "automations", "Automate"),
+            Item("📁", "Same name? The project asks", "Adding a file whose name a project already has asks first: Replace, or Keep the old."),
+            Item("🩺", "The NPU's state in words", "The status panel and the log say when the NPU is restarting or being checked."),
+        ),
         "5.8.109" to listOf(
             Item("🧹", "Disk clean-up", "Settings → Tiiny: the Tiiny says what is left over on its disk; you tick the kinds and it removes them after asking.", "settings", "Settings"),
         ),

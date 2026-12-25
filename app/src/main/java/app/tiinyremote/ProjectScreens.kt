@@ -66,6 +66,15 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
     var note by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var same by remember { mutableStateOf<Triple<List<PickedFile>, List<String>, List<String>>?>(null) }
+    fun addAll(files: List<PickedFile>, problems: List<String>) {
+        if (files.isEmpty()) { busy = null; note = problems.joinToString("\n").ifBlank { null }; return }
+        busy = "Adding…"
+        st.addProjectFiles(p.id, files) { more ->
+            busy = null
+            note = (problems + more).joinToString("\n").ifBlank { null }
+        }
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
@@ -79,11 +88,20 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     problems.add(e.message ?: "A file couldn't be read.")
                 }
             }
-            st.addProjectFiles(p.id, read) { more ->
-                busy = null
-                note = (problems + more).joinToString("\n").ifBlank { null }
-            }
+            // A name the project already has: asked before the old copy is replaced (5.8.110; it was replaced silently).
+            val has = withContext(Dispatchers.IO) { st.projects.docs(p.id) }.map { it.name }
+            if (SameName.names(read.map { it.name }, has).isNotEmpty()) { busy = null; same = Triple(read, problems.toList(), has) }
+            else addAll(read, problems)
         }
+    }
+    same?.let { (files, problems, has) ->
+        val names = SameName.names(files.map { it.name }, has)
+        ConfirmDelete(
+            SameName.title(names), SameName.text(names, files.count { it.name !in names }),
+            onDelete = { same = null; addAll(files, problems) },
+            onCancel = { same = null; addAll(files.filter { it.name !in names }, problems) },
+            deleteText = "Replace", cancelText = "Keep the old", cancelNote = "The project keeps its file; the new one of that name is skipped",
+        )
     }
     if (renaming) ProjectNameDialog(p.name) { n -> renaming = false; if (n != null) st.renameProject(p.id, n) }
     if (deleting) ConfirmDelete(

@@ -1069,14 +1069,14 @@ internal const val REPO = "https://github.com/JacopoSmo/tiiny-remote"
 @Composable
 internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    // What the Tiiny says about itself: TiinyOS and service versions, hardware (asked when About opens).
+    // What the Tiiny says about itself: TiinyOS and TiinyOS service versions, hardware (asked when About opens).
     var tiiny by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(Unit) { tiiny = withContext(kotlinx.coroutines.Dispatchers.IO) { TiinyInfo.about(settings) } }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val exp = AppUpdate.experimental(ctx)
     val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})"
-    val os = tiiny?.filter { it.first in setOf("TiinyOS", "Service version") }?.joinToString(" · ") { "${it.first} ${it.second}" }
+    val os = tiiny?.filter { it.first in setOf("TiinyOS", "TiinyOS service") }?.joinToString(" · ") { "${it.first} ${it.second}" }
     val info = "Tiiny Remote $version${if (exp) " (experimental)" else ""} · ${ctx.packageName} · $device" + (os?.ifBlank { null }?.let { " · $it" } ?: "")
     fun open(url: String) { runCatching { uri.openUri(url) } }
     ScaledAlertDialog(
