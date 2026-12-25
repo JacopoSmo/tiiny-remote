@@ -24,6 +24,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   A backup file cut short says "This backup is incomplete." (it showed "EOFException"). Of several photos
   attached at once, one that can't be read no longer stops the others. The thinking line counts under 1,000
   characters as they are (it said "0k"). An agent's email tool on the phone takes "24h" too, as on the NAS.
+  "Send now" on the waiting line no longer sends what Send itself would refuse (an image to a model that can't
+  see it). In Code's file window Copy has its word, and "Keep editing" carries ✕ as everywhere.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
