@@ -55,11 +55,11 @@ import androidx.compose.ui.unit.dp
 import android.content.Context
 import java.util.Locale
 
-/** The speed test with its helper model (chosen here), the decision test and "Easy questions to the helper". */
 /** The speed test's batch: helpers × main models, each pair tested in turn (5.8.31: 12 main models, was 9). */
 internal const val SPEED_HELPERS_MOST = 3
 internal const val SPEED_MAINS_MOST = 12
 
+/** Test → Speed test: the helper model (chosen here), what it is used for, and the speed test of one pair or several. */
 @Composable
 internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings

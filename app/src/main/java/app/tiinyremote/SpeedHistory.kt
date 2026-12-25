@@ -64,7 +64,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Shortest wait", compareBy<ChatStats> { it.firstWord.real() ?: Double.MAX_VALUE }),
                         ), centre = true
                     )
-                    Explain("Every chat answer of 50 tokens or more is measured; the middle value is shown, so one odd answer doesn't count much. " +
+                    Explain("The speeds come from chat answers of 50 tokens or more, the waits from every answer; the middle value is shown, so one odd answer doesn't count much. " +
                             "Alone / Beside: tokens per second with no other model writing, and beside another. First word: seconds until anything " +
                             "appears, thinking included; Answer starts: until the answer itself. Reused: how much of the chat the Tiiny kept from " +
                             "the answer before (its own count, chats of ${ChatWaits.REUSE_FROM}+ tokens); high is good. Qwen3.5, 3.6 and 3.8 keep a chat " +
@@ -100,8 +100,8 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     ),
                     listOf(
                         StatSort("Best together", compareByDescending<PairStats> { it.together.real() ?: -1e9 }),
-                        StatSort("Fastest main", compareByDescending<PairStats> { it.bigRate.real() ?: -1.0 }),
                         StatSort("Fastest at code", compareByDescending<PairStats> { it.bigCode.real() ?: -1.0 }),
+                        StatSort("Fastest main", compareByDescending<PairStats> { it.bigRate.real() ?: -1.0 }),
                         StatSort("Fastest reader", compareByDescending<PairStats> { it.bigReads.real() ?: -1.0 }),
                         StatSort("Newest", compareByDescending<PairStats> { it.last }),
                         StatSort("Quickest helper", compareBy<PairStats> { it.smallJob.real() ?: Double.MAX_VALUE }.thenByDescending { it.smallRate.real() ?: -1.0 }),
@@ -179,16 +179,16 @@ internal fun speedText(all: List<SpeedRecord>, chats: List<StudioViewModel.ChatS
     fun p(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)}%"
     val mine = ChatStats.of(chats)
     if (mine.isNotEmpty()) {
-        append("Your chats (model: alone t/s, beside t/s, first word s, answer starts s, reused, answers)\n")
+        append("Your chats (model: alone t/s, beside t/s, first word s, answer starts s, reused, answers; by chat length where known)\n")
         for (c in mine.sortedByDescending { it.alone.real() ?: -1.0 }) append(c.model).append(": ")
             .append(t(c.alone)).append(", ").append(t(c.beside)).append(", ").append(t(c.firstWord)).append(", ")
-            .append(t(c.answerStarts)).append(", ").append(p(c.reused)).append(", ").append(c.answers).append('\n')
+            .append(t(c.answerStarts)).append(", ").append(p(c.reused)).append(", ").append(c.answers).append(if (c.bands.isBlank()) "" else "; ${c.bands}").append('\n')
         append('\n')
     }
-    append("Speed tests (main + helper: main t/s, main code t/s, main writes (own figure), first word s, draft gain, helper t/s, together, helper job s, main job s, condenses pages, tests; long prompt: main's first word s, main reads, helper reads)\n")
+    append("Speed tests (main + helper: main t/s, main code t/s, main writes (own figure), first word s, draft gain, helper t/s, together, helper ×2, helper job s, main job s, condenses pages, tests; long prompt: main's first word s, main reads, helper reads)\n")
     for (r in PairStats.of(all).sortedByDescending { it.together.real() ?: -1e9 }) append(r.big).append(" + ").append(r.small).append(": ")
         .append(t(r.bigRate)).append(", ").append(t(r.bigCode)).append(", ").append(t(r.bigDecode)).append(", ")
-        .append(t(r.firstWait)).append(", ").append(if (r.draftGain.isNaN()) "—" else t(r.draftGain) + "×").append(", ").append(t(r.smallRate)).append(", ").append(p(r.together)).append(", ")
+        .append(t(r.firstWait)).append(", ").append(if (r.draftGain.isNaN()) "—" else t(r.draftGain) + "×").append(", ").append(t(r.smallRate)).append(", ").append(p(r.together)).append(", ").append(p(r.helperTwice)).append(", ")
         .append(t(r.smallJob)).append(", ").append(t(r.bigJob)).append(", ").append(if (r.condenses) "yes" else "no").append(", ")
         .append(r.tests).append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "")
         .append(if (r.longStart.isNaN()) "" else "; long prompt: ${t(r.longStart)}, ${SpeedMath.readsText(r.bigReads)}, ${SpeedMath.readsText(r.smallReads)}").append('\n')
