@@ -88,11 +88,10 @@ internal fun WaitingLine(why: String, what: String = "It goes out", nowText: Str
         text = { Text(waitNowWarning(why)) },
         confirmButton = {
             // buttons A–Z: one word is handed in, so the two are put in order when drawn (5.8.111).
-            val all = listOf<Pair<String, @Composable () -> Unit>>(
-                nowText to { TextButton(onClick = { ask = false; onNow() }) { BtnLabel(nowText, symbol = "⏩", note = "Start it now, beside what's running") } },
-                "Keep waiting" to { TextButton(onClick = { ask = false }) { BtnLabel("Keep waiting", symbol = "⏳", note = "It starts by itself when that's done") } },
-            )
-            for ((_, button) in all.sortedBy { it.first.lowercase() }) button()
+            for (now in if (nowText.lowercase() < "keep waiting") listOf(true, false) else listOf(false, true)) {
+                if (now) TextButton(onClick = { ask = false; onNow() }) { BtnLabel(nowText, symbol = "⏩", note = "Start it now, beside what's running") }
+                else TextButton(onClick = { ask = false }) { BtnLabel("Keep waiting", symbol = "⏳", note = "It starts by itself when that's done") }
+            }
         },
     )
 }
