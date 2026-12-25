@@ -22,6 +22,11 @@ import app.tiinyremote.Tools.MeshOptions
 @Volatile
 private var imageWhy: String? = null
 
+/**
+ * One image through the streaming route, with a preview every `every` steps (TiinyPaint's way: each preview is
+ * a decode of the image so far, ~2.5 s per megapixel, so it makes the image slower). Returns the image as
+ * base64, or null when that route can't make it (then the normal one is used).
+ */
 internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?, every: Int, p: Progress, again: Boolean = true): String? {
     val steps = steps0 ?: modelSteps[body.optString("model")] ?: Learnt.steps(body.optString("model")) ?: ImageFacts.steps(body.optString("model"))
     val (w, h) = body.optString("size").split("x").mapNotNull { it.trim().toIntOrNull() }.let { if (it.size == 2) it[0] to it[1] else return null }
@@ -312,7 +317,9 @@ private fun Tools.ocrOne(c: DeviceClient, model: String, image: String, p: Progr
     // its refusal and a second wait. Only "this model doesn't do chat" sends it back to the usual way.
     if (Learnt.ocrByChat(model)) {
         try {
-            return ocrByChat(c, model, image)
+            val began = System.currentTimeMillis()
+            // Its time is kept too (5.8.112): a model read this way had no "Reading" figures in Test → Timings.
+            return ocrByChat(c, model, image).also { Timings.note("ocr", model, (System.currentTimeMillis() - began) / 1000.0) }
         } catch (e: MediaException) {
             if (!e.message.orEmpty().contains("does not support", ignoreCase = true)) throw e
             Learnt.setOcrByChat(model, false)

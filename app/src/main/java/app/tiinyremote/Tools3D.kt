@@ -48,13 +48,13 @@ internal fun meshRefFor(name: String, optional: Boolean, own: JSONObject?, mesh:
 /** A result that carries the model in some form: not a preview, a material, a texture, an image or a projection. */
 internal fun modelKind(kind: String) = kind.isNotBlank() && listOf("_preview", "material", "texture", "image", "projection", "condition").none { kind.contains(it) }
 
-/** A 3D task the Tiiny answers 404 for, [times] in a row: it no longer has it (three, as one 404 can be a hiccup). */
 /** The free places for a 3D task as the Tiiny's concurrency-status says (0: one is running); null: it doesn't say. */
 internal fun meshSlots(o: JSONObject?): Int? {
     val limiters = o?.optJSONObject("concurrency_limiters") ?: o?.optJSONObject("data")?.optJSONObject("concurrency_limiters")
     return limiters?.optJSONObject("runtime")?.takeIf { it.has("available_slots") && !it.isNull("available_slots") }?.optInt("available_slots", -1)?.takeIf { it >= 0 }
 }
 
+/** A 3D task the Tiiny answers 404 for, [times] in a row: it no longer has it (three, as one 404 can be a hiccup). */
 internal fun taskGone(code: Int, times: Int) = code == 404 && times >= 3
 
 /** A result that is a model, whatever the Tiiny calls it ("mesh_glb", "shape_mesh", "glb"); never a preview image. */

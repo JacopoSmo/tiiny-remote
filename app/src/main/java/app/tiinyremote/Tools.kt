@@ -670,12 +670,6 @@ object Tools {
     /** Each image model's own step count, as its live route tells it ("… between 1 and steps (40)"). */
     internal val modelSteps = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
-    /**
-     * One image through the streaming route, with a preview every `every` steps (TiinyPaint's way: each preview is
-     * a decode of the image so far, ~2.5 s per megapixel, so it makes the image slower). Returns the image as
-     * base64, or null when that route can't make it (then the normal one is used).
-     */
-
     data class VoiceCaps(
         val clone: Boolean,
         val speakers: List<String>,

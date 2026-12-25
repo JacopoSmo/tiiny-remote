@@ -59,6 +59,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **A model update the Tiiny doesn't start:** the message gave "it says the model is already downloaded" as the
   reason whatever the Tiiny had answered; it now gives the Tiiny's own answer. **"Not enough NPU room":** the note on
   why a model counts for more than it registers also names the Memory test, the third source of such figures.
+- **Test → Timings:** a reading model the Tiiny answers through its chat route (GLM-OCR) now gets its Reading
+  figures too; its reads were never noted.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
