@@ -639,6 +639,7 @@ private fun CharacterDialog(ch: PicCharacter, taken: Set<String>, onClose: () ->
     var desc by remember { mutableStateOf(ch.description) }
     var seed by remember { mutableStateOf(ch.seed.toString()) }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { Text(if (ch.name.isBlank()) "New character" else "Character") },
         text = {

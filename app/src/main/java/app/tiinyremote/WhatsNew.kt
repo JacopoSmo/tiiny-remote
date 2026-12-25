@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.111" to listOf(
+            Item("✕", "Dialogs fit the screen", "No dialog is taller than the screen: its text scrolls and the buttons stay on it. Buttons stand side by side, A to Z, with Cancel always last."),
+            Item("🌙", "New models: a seventh switch", "A model without a result gets the Memory, Reuse, Translate and Speed tests, all queued for tonight at once.", "test", "Test"),
+            Item("🧩", "Gaps counts missing prose marks", "Translate results from the eight languages that got a passage in 5.8.110 are run again once.", "test", "Test"),
+        ),
         "5.8.110" to listOf(
             Item(SIGN_TRANSLATE, "Literary prose in all 19 languages", "Eight more passages for the Translate test: Arabic, Czech, Hindi, Korean, Polish, Russian, Turkish and Ukrainian.", "test", "Test"),
             Item("🌙", "A night test waits for the Tiiny's daily summary", "With NAS agent 2.9.43: it pauses while the Tiiny reports its own summary as running, for an hour at most.", "automations", "Automate"),
@@ -658,6 +663,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
     var older by remember { mutableStateOf(false) }
     val shown = if (older) items else items.take(WhatsNew.NEWEST)
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("What's new") } },
         text = {

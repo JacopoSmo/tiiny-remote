@@ -395,6 +395,7 @@ private fun AutomationEditor(
         onDelete = { discardAsk = false; onClose() }, onCancel = { discardAsk = false }, deleteText = "Discard", cancelText = "Keep editing",
     )
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = close,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 640.dp),
@@ -537,6 +538,7 @@ private fun AutomationEditor(
 @Composable
 private fun AgentInfo(onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

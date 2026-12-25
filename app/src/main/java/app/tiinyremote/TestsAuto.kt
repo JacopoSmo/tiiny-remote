@@ -100,6 +100,8 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
         try {
             val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
             if (autoNasLost) { autoNasLost = false; ApiLog.add("Tests by themselves: the NAS answers again.", "Test") }
+            // New models (5.8.111): every open job into tonight's queue at once, before the one-at-a-time rule below.
+            if (nightOn && autoOn("newmodels")) sendNewModels(models, jobs.filter { it.active || it.status == "done" }.map { it.kind }.toSet())
             // One of ours already waiting or running: nothing new until it's done.
             // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
             // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).

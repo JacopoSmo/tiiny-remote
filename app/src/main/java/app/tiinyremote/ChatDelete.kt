@@ -70,6 +70,7 @@ internal fun ChatDeleteDialog(st: StudioViewModel, ask: ChatDeleteAsk) {
     val close = { st.chatDeleteAnswered() }
     fun go(with: List<ResultEntry>) { close(); st.deleteChat(ask.id, with) }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = close,
         title = { ClosableTitle(close) { Text("Delete \"${ask.title.take(40)}\"?") } },
         text = {

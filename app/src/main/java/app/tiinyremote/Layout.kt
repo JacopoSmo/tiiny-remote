@@ -199,12 +199,13 @@ fun StopAsk(
         title = { ClosableTitle(onClose) { Text("Stop $what?") } },
         text = { Text(detail) },
         confirmButton = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                extra?.let { (label, act) -> androidx.compose.material3.TextButton(onClick = { act(); onClose() }) { BtnLabel(label, symbol = "⏸", note = "The gentler way: it ends cleanly instead of being cut off") } }
-                StopButton(onClick = { onStop(); onClose() }, text = stopText, note = "Stop it now, as described above")
+            // buttons A–Z: their words are handed in, so they are put in order when drawn (5.8.111).
+            for ((_, which) in listOfNotNull(extra?.let { it.first to 0 }, stopText to 1, keepText to 2).sortedBy { it.first.lowercase() }) when (which) {
+                0 -> extra?.let { (label, act) -> androidx.compose.material3.TextButton(onClick = { act(); onClose() }) { BtnLabel(label, symbol = "⏸", note = "The gentler way: it ends cleanly instead of being cut off") } }
+                1 -> StopButton(onClick = { onStop(); onClose() }, text = stopText, note = "Stop it now, as described above")
+                else -> androidx.compose.material3.TextButton(onClick = onClose) { BtnLabel(keepText, symbol = SIGN_PLAY, note = "Close this question; nothing is stopped") }
             }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { BtnLabel(keepText, symbol = SIGN_PLAY, note = "Close this question; nothing is stopped") } },
     )
 }
 
@@ -261,6 +262,7 @@ fun TerminalGuide(
 ) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 680.dp),

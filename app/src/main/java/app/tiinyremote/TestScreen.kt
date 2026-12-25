@@ -137,7 +137,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TempSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val autoOn = listOf("decision" to "Decision", "gaps" to "Gaps", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "temperature" to "Temperature")
+        val autoOn = listOf("decision" to "Decision", "gaps" to "Gaps", "newmodels" to "New models", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "temperature" to "Temperature")
             .filter { t.autoOn(it.first) }.map { it.second }
         Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
             AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }
@@ -167,6 +167,7 @@ internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "speed
 @Composable
 internal fun ModelChoiceInfo(onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

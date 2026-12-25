@@ -186,6 +186,7 @@ internal fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val time = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { SignText((if (j.whenToRun == "night") "🌙 " else "") + j.title) } },
         text = {

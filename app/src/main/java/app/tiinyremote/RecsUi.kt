@@ -231,6 +231,7 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
         Measured.summary(st.tests.speedHistory.value, st.tests.qualityHistory.value, st.chatSpeeds.value)
     }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -295,6 +296,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
         )
     }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("👍 " + (m?.name ?: shop?.nameOf(id) ?: short(id))) } },
         text = {

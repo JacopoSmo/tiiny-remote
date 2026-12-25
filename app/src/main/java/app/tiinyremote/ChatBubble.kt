@@ -240,6 +240,7 @@ internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
@@ -250,7 +251,7 @@ internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            Row {
+            run {
                 TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this text") }
                 TextButton(onClick = {
                     runCatching {

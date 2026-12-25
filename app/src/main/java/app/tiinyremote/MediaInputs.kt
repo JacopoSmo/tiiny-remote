@@ -324,6 +324,7 @@ internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: (
             .map { e to it }
     }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Your audio") } },
         text = {

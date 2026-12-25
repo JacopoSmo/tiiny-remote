@@ -254,7 +254,8 @@ internal fun GalleryImagePicker(
     val pics = results.filter { it.kind == "image" }.sortedByDescending { it.created }.flatMap { e -> e.files.map { e to it } }
     var chosen by remember { mutableStateOf<List<String>>(emptyList()) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Card {
+        // Never taller than the screen (5.8.111, as the app's dialogs): the grid takes what is left and scrolls.
+        Card(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * DIALOG_MAX_HEIGHT).dp)) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 NoteInline()
                 // The title keeps its width; the buttons go on the next line when they don't fit beside it (5.8.76).
@@ -269,7 +270,7 @@ internal fun GalleryImagePicker(
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
-                    modifier = Modifier.heightIn(max = 480.dp),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 480.dp),
                     horizontalArrangement = Arrangement.spacedBy(Space.gap),
                     verticalArrangement = Arrangement.spacedBy(Space.gap),
                 ) {

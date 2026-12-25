@@ -38,6 +38,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all = all0.filter { on(it.big) && on(it.small) }
     val chats = chats0.filter { on(it.model) }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -143,7 +144,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            StatsActions("Speed statistics", { speedText(all, chats) }, all.isNotEmpty() || chats.isNotEmpty(), { st.tests.clearSpeedHistory() }, onClose)
+            StatsActions("Speed statistics", { speedText(all, chats) }, all.isNotEmpty() || chats.isNotEmpty(), { st.tests.clearSpeedHistory() })
         },
     )
 }
@@ -154,12 +155,12 @@ private fun secs(v: Double) = if (v.isNaN()) "—" else "${n1(v)} s"
 private fun reads(v: Double) = if (v.isNaN()) "—" else "${n1(v / 1000)}k/s"
 
 /**
- * The same three at the foot of every statistics window: Share (as text), Clear history (asks first: red, tap
- * again) and Close.
+ * The same two at the foot of every statistics window: Share (as text) and Clear history (asks first: red, tap
+ * again). The window's ✕ is in its title.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, onClear: () -> Unit, onClose: () -> Unit) {
+internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, onClear: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         TextButton(onClick = {
@@ -216,13 +217,14 @@ fun LoadAheadDialog(onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val learned = remember { LoadAheadMath.describe(LoadAhead.slots(ctx)) }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Load ahead statistics") } },
         confirmButton = {
             StatsActions("Load ahead statistics", { learned.ifEmpty { listOf("Nothing learnt yet.") }.joinToString("\n") }, learned.isNotEmpty(), {
                 LoadAhead.clear(ctx)
                 onClose()
-            }, onClose)
+            })
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {

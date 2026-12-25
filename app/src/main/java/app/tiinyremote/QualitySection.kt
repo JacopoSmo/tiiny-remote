@@ -374,7 +374,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean, onRefresh: () -> Unit = {}) {
-    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps", "decision", "temperature").associateWith { t.autoOn(it) }) }
+    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps", "decision", "temperature", "newmodels").associateWith { t.autoOn(it) }) }
     val decisionLog by t.decisionHistory.collectAsState()
     val tempLog by t.tempHistory.collectAsState()
     val decisionOpen = remember(s.models, decisionLog) { t.decisionOwed(s.models).size }
@@ -387,17 +387,21 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     val others = listOf(t.decisionHistory.collectAsState().value.size, t.memHistory.collectAsState().value.size, t.reuseHistory.collectAsState().value.size,
         t.tempHistory.collectAsState().value.size, t.translateHistory.collectAsState().value.size)
     val gapCount = remember(s.models, history, speedLog, freshSets, others) { t.gaps(s.models).count }
+    // New models (5.8.111): what has no result in the Memory, Reuse, Speed or Translate test.
+    val newOpen = remember(s.models, others, speedLog, on) { t.newModels(s.models) }
+    val newSaid = remember(s.models, newOpen) { newModelsSaid(newOpen, t.helperModel(s.models) != null, t.translateGrader(s.models) != null) }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
         Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 14 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
         Quad(QualityMath.REFERENCE, "Reference", "The 13 fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
-        Quad("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \u201c—\u201d columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models. Each gap is tried once. ${gapCount} open.", true),
+        Quad("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \u201c—\u201d columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models, and Translate results without a prose mark. Each gap is tried once. ${gapCount} open.", true),
+        Quad("newmodels", "New models", "A model without a result gets the Memory test, the Reuse check, the Translate test (the Test page's languages) and the Speed test (paired with your helper). All open jobs go into tonight's queue at once. Each model is tried once per version. $newSaid", true),
         // 5.8.28: the decision and the temperature test by themselves too.
         Quad("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night. $decisionOpen to test.", true),
         Quad("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night. $tempOpen to test.", true),
-    ).sortedBy { it.second }) { // A–Z: Decision, Gaps, Quality, Quick check, Reference, Temperature
+    ).sortedBy { it.second }) { // A–Z: Decision, Gaps, New models, Quality, Quick check, Reference, Temperature
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -481,6 +485,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val on = st.tests.installedMatcher(installedOnly.value)
     val all = all0.filter { on(it.model) }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -558,7 +563,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            StatsActions("Quality statistics", { qualityText(st, all) }, all.isNotEmpty(), { st.tests.clearQualityHistory() }, onClose)
+            StatsActions("Quality statistics", { qualityText(st, all) }, all.isNotEmpty(), { st.tests.clearQualityHistory() })
         },
     )
 }
@@ -595,6 +600,7 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
 @Composable
 internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),

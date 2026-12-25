@@ -52,6 +52,7 @@ fun HaveDialog(onClose: () -> Unit) {
     var email by remember { mutableStateOf(Have.email(ctx)) }
     var calendar by remember { mutableStateOf(Have.calendar(ctx)) }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = {},
         title = { Text("What do you have?") },
         text = {

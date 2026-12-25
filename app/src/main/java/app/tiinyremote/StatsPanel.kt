@@ -614,6 +614,7 @@ private fun NasDialog(s: UiState, studio: StudioViewModel, onClose: () -> Unit) 
     }
     val c = s.settings
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("On the NAS") } },
         text = {

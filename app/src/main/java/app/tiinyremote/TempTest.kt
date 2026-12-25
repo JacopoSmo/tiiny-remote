@@ -561,6 +561,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     fun add(v: Double) = if (v.isNaN()) "—" else (if (v >= 0) "+" else "−") + Math.round(Math.abs(v)) + " s"
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -609,7 +610,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         confirmButton = {
             StatsActions("Temperature statistics", {
                 rows.joinToString("\n") { it.line() + " [" + status(it) + "]" } + "\n\n" + rows.filter { newestOf[it.id] === it }.joinToString("\n\n") { it.report }
-            }, all.isNotEmpty(), { st.tests.clearTempHistory() }, onClose)
+            }, all.isNotEmpty(), { st.tests.clearTempHistory() })
         },
     )
 }
@@ -618,6 +619,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
 @Composable
 internal fun TempInfo(onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

@@ -113,6 +113,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
     val parts = remember(title, what, struck) { Report.parts(ctx, title, what, kept, StateLine.build(ctx, s, public = true), hider) }
     val mono = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { Text("🐞 Bug reporter") },
         text = {

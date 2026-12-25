@@ -57,6 +57,8 @@ jobs:
         run: python3 .github/scripts/link_arrows.py app/src/main
       - name: Distances come from the one table
         run: python3 .github/scripts/spacing.py app/src/main
+      - name: Dialogs keep their buttons in order and a text that can scroll
+        run: python3 .github/scripts/dialogs.py app/src/main
       - name: Automated checks and compile
         run: |
           python3 -m unittest discover -s nas-agent -p "test_*.py" -v

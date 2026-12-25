@@ -390,6 +390,7 @@ internal fun StoreList(
 @Composable
 private fun StoreInfoDialog(m: StoreModel, onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text(m.name) } },
         text = {

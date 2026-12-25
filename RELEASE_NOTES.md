@@ -10,6 +10,23 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.43** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.111 (NAS agent stays 2.9.43)
+
+- **Dialogs fit the screen.** On a square screen "Shut down Tiiny Remote?" lost its Cancel below the edge when many
+  models were loaded. Every dialog is now held to 85% of the screen's height, its text scrolls when it is too long,
+  and the buttons stay on it. The image picker of a message and the tour's card give way the same way.
+- **Dialog buttons in one order.** All buttons of a dialog stand in one row, A to Z by their word, with the button
+  that leaves everything as it is (✕: Cancel, Not now, No, Keep it on…) always last. They go below each other only
+  when they don't fit side by side, whatever Settings → Labels shows. Two automatic checks keep both rules.
+- **New models: a seventh switch** in Test → Test automations. A model without a result gets the Memory test, the
+  Reuse check, the Translate test (the Test page's languages, its grader) and the Speed test (paired with your
+  helper, where the two fit on the NPU together). All open jobs go into tonight's queue at once; each model is tried
+  once per version, and ✕ in the queue gives it back. Decision, Quality, Quick check, Reference and Temperature keep
+  their own switches.
+- **Gaps counts missing prose marks.** A Translate result from a language that got its prose passage in 5.8.110 is
+  run again once, so the prose column fills.
+- Tidied: the statistics windows' row of buttons no longer takes a "close" it never used.
+
 ## What's new in 5.8.110 (with NAS agent 2.9.43)
 
 - **Translate test: literary prose in all 19 languages.** Eight more passages: Arabic (al-Manfaluti), Czech (Čapek),

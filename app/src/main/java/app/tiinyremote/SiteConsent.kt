@@ -130,6 +130,7 @@ internal fun SiteAskDialog(st: StudioViewModel) {
     val askCtx = androidx.compose.ui.platform.LocalContext.current
     siteAsk?.let { a ->
             ScaledAlertDialog(
+                scrollText = false,
                 onDismissRequest = { SiteConsent.answer(askCtx, a, false) },
                 title = { Text("🌐 Read ${a.host}?") },
                 text = {
@@ -146,10 +147,10 @@ internal fun SiteAskDialog(st: StudioViewModel) {
                 },
                 // A–Z: Always, No, This chat.
                 confirmButton = {
-                    androidx.compose.foundation.layout.FlowRow {
+                    run { // A–Z, the ✕ button last (5.8.111)
                         TextButton(onClick = { SiteConsent.answer(askCtx, a, true, always = true) }) { BtnLabel("Always", symbol = "∞", note = "Allow this site for every chat; it isn't asked again") }
-                        TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕", note = "The page isn't read") }
                         TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("This chat", symbol = "✓", note = "Allow this site for this chat only, until the app closes") }
+                        TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕", note = "The page isn't read") }
                     }
                 },
             )

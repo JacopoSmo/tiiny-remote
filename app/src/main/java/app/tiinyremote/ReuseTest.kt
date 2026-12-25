@@ -263,6 +263,7 @@ internal fun ReuseStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
     fun secs(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)} s"
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -297,7 +298,7 @@ internal fun ReuseStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            StatsActions("Reuse statistics", { rows.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearReuseHistory() }, onClose)
+            StatsActions("Reuse statistics", { rows.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearReuseHistory() })
         },
     )
 }
@@ -306,6 +307,7 @@ internal fun ReuseStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
 @Composable
 internal fun ReuseInfo(onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

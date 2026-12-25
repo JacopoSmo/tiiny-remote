@@ -487,6 +487,7 @@ internal fun MemStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
     fun pct(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)}%"
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -524,7 +525,7 @@ internal fun MemStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            StatsActions("Memory statistics", { rows.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearMemHistory() }, onClose)
+            StatsActions("Memory statistics", { rows.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearMemHistory() })
         },
     )
 }
@@ -533,6 +534,7 @@ internal fun MemStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
 @Composable
 internal fun MemInfo(onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

@@ -58,6 +58,7 @@ internal fun TimingsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val ids = st.tests.knownIds()
     val rows = remember(cleared, installedOnly.value) { timingRows(Timings.all()).filter { !installedOnly.value || it.model in ids } }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -91,7 +92,7 @@ internal fun TimingsDialog(st: StudioViewModel, onClose: () -> Unit) {
         confirmButton = {
             StatsActions("Timings", {
                 rows.joinToString("\n") { "${it.model.substringAfterLast('/')}, ${it.what}: ${count(it.spread.n, "run")}, middle ${it.shown(it.spread.median)}, quartiles ${it.shown(it.spread.q1)} and ${it.shown(it.spread.q3)}" }
-            }, rows.isNotEmpty(), { Timings.clear(); ApiLog.add("Timings: cleared by you (Clear history)", "Test"); cleared++ }, onClose)
+            }, rows.isNotEmpty(), { Timings.clear(); ApiLog.add("Timings: cleared by you (Clear history)", "Test"); cleared++ })
         },
     )
 }
