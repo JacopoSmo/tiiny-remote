@@ -1,6 +1,8 @@
 package app.tiinyremote
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 5.8.112: small faults found by reading the app line by line. */
@@ -26,5 +28,18 @@ class ReadingRound8Test {
     @Test
     fun aBackupCutShortHasItsOwnSentence() {
         assertEquals("This backup is incomplete.", Backup.INCOMPLETE)
+    }
+
+    @Test
+    fun aFeedWithoutThisChannelCantSayThereIsNoUpdate() {
+        val betas = (102..111).map { "beta-5.8.$it" }
+        // Without Beta only "v" counts: ten betas say nothing.
+        assertTrue(feedSilent(betas) { it.startsWith("v") })
+        // With Beta they are this channel's; and a feed with a "v" among them answers for everyone.
+        assertFalse(feedSilent(betas) { it.startsWith("v") || it.startsWith("beta-") })
+        assertFalse(feedSilent(betas + "v5.8.76") { it.startsWith("v") })
+        // No releases at all: nothing to update to, not a failed check.
+        assertFalse(feedSilent(emptyList()) { it.startsWith("v") })
+        assertTrue(FEED_SILENT.length <= 260)
     }
 }

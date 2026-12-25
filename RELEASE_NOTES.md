@@ -32,6 +32,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   up to 20 seconds).
   Disk clean-up: one missed answer while the Tiiny looks or cleans no longer leaves the card at "Looking…" with
   both buttons greyed; it asks again.
+- **Update check: no false "is the newest".** When GitHub limits its normal answer, the app reads GitHub's list of the
+  newest ten releases instead. With ten betas in it and Beta switched off, the app found no release for everyone and
+  said its own version was the newest. It now says that it couldn't check, and the daily check tries again.
+- **Test page: the Reference switch names its 18 tasks** (it still said 13).
+- **Models: Types lists the Store's kinds too**, not only the kinds of your installed models.
+- **Loading a model: an unusual error on the way is said**, where it could close the app.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
