@@ -17,17 +17,25 @@ object Ratings {
     /** Counts up with every mark, so what shows them is drawn again. */
     val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
 
-    private fun all(ctx: Context): JSONObject = runCatching { JSONObject(prefs(ctx).getString("marks", "{}") ?: "{}") }.getOrDefault(JSONObject())
+    /** Read once and kept (a Gallery of results asks for each card's mark at every redraw). */
+    @Volatile private var kept: JSONObject? = null
+
+    private fun all(ctx: Context): JSONObject = kept ?: synchronized(lock) {
+        kept ?: runCatching { JSONObject(prefs(ctx).getString("marks", "{}") ?: "{}") }.getOrDefault(JSONObject()).also { kept = it }
+    }
 
     /** 1: good, -1: not good, 0: no mark. */
     fun of(ctx: Context, entryId: String): Int = all(ctx).optJSONObject(entryId)?.optInt("v", 0) ?: 0
 
     /** Sets the mark of a result; the same mark again takes it back. */
     fun mark(ctx: Context, entryId: String, model: String, kind: String, value: Int) = synchronized(lock) {
-        val o = all(ctx)
+        val o = JSONObject(all(ctx).toString())
         if (o.optJSONObject(entryId)?.optInt("v", 0) == value) o.remove(entryId)
         else o.put(entryId, JSONObject().put("v", value).put("m", model).put("k", kind).put("at", System.currentTimeMillis()))
-        prefs(ctx).edit().putString("marks", trim(o).toString()).apply()
+        // A copy is kept, so a reader that holds the old one never sees it change under its hands.
+        val next = JSONObject(trim(o).toString())
+        prefs(ctx).edit().putString("marks", next.toString()).apply()
+        kept = next
         changes.value++
     }
 
