@@ -571,7 +571,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Spacer(Modifier.width(Space.gap))
                 OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "🔄", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
-            Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.")
+            Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (by the app itself where Unlocking after a restart is set up for it); after power off, its power button starts it again.")
             CleanUpCard(s)
             powerAsk?.let { restart ->
                 val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
@@ -581,8 +581,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     text = {
                         Text(
                             (if (running) "Something is still running on it (a model at work or a download): it will be stopped. " else "") +
-                                if (restart) "The loaded models are unloaded. It's back in a few minutes, locked until unlocked " +
-                                    "(the app does that by itself with the saved password)."
+                                if (restart) "The loaded models are unloaded. It's back in a few minutes, locked until unlocked" +
+                                    (if (cur.autoUnlock && vm.canUnlock(cur)) " (the app does that by itself, as set under Unlocking after a restart)." else ": unlock it on the Activity page.")
                                 else "The loaded models are unloaded and it switches off in about 10 seconds. " +
                                     "To switch it on again, press the power button on the Tiiny.",
                         )
@@ -893,8 +893,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             for (slot in listOf(
                 Slot("🔀 Decision model (chosen in Test → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
                 Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
-                Slot("$SIGN_OCR Read text (OCR): text from photos", cur.keepOcr, "ocr") { it.isOcr },
                 Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },
+                Slot("$SIGN_OCR Read text (OCR): text from photos", cur.keepOcr, "ocr") { it.isOcr },
                 Slot("🥇 Reranker (sorts what projects' search found)", cur.keepRerank, "rerank") { it.isReranker },
                 Slot("👂 Transcribe (ASR): dictation, Translate speech", cur.keepAsr, "transcribe") { it.isAsr },
             )) {
@@ -1123,7 +1123,11 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutHead("Built with")
                 AboutBody("Kotlin and Jetpack Compose (Android), AndroidX WorkManager, Kotlin coroutines (Apache 2.0), Conscrypt (Apache 2.0) for the " +
                     "quantum-safe TLS, JSch (BSD) with Bouncy Castle (MIT) for SSH, PdfBox-Android (Apache 2.0) for PDFs, " +
-                    "and JavaMail (EPL 2.0 / GPL 2.0 with Classpath Exception) for reading email. The NAS agent is Python's standard library only. " +
+                    "and JavaMail (EPL 2.0 / GPL 2.0 with Classpath Exception) for reading email. " +
+                    // 5.8.112: four parts the app has carried for a while were not named here.
+                    "AndroidX Media3 (Apache 2.0) plays videos, AndroidSVG (Apache 2.0) draws a vectorised image, and Google's model-viewer (Apache 2.0) shows 3D models. " +
+                    "The typefaces Inter, Inter Tight, Manrope, Newsreader, Fraunces and Lora come under the SIL Open Font License. " +
+                    "The NAS agent is Python's standard library only. " +
                     "The Tiiny's disk clean-up requests were learnt from tiiny-control-panel by 0xStian (MIT). " +
                     "Made by JacopoSmo, built with Claude (Anthropic), supported by his home Tiiny AI.")
             }

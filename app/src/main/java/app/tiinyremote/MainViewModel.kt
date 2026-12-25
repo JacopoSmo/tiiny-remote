@@ -1064,7 +1064,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ApiLog.add(if (restart) "Tiiny restarting (asked from the app)" else "Tiiny switching off (asked from the app)", "Device")
                 toast(
                     if (restart) "The Tiiny is restarting: it's back in a few minutes" +
-                        (if (settings.autoUnlock && canUnlock(settings)) ", then the app unlocks it." else ". Then unlock it (Unlock screen).")
+                        (if (settings.autoUnlock && canUnlock(settings)) ", then the app unlocks it." else ". Then unlock it on the Activity page.")
                     else "The Tiiny switches off in about 10 seconds. To switch it on again, press its power button.",
                 )
                 lastAutoUnlock = 0L // after a restart, unlock as soon as it answers

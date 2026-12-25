@@ -38,6 +38,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Test page: the Reference switch names its 18 tasks** (it still said 13).
 - **Models: Types lists the Store's kinds too**, not only the kinds of your installed models.
 - **Loading a model: an unusual error on the way is said**, where it could close the app.
+- **Store: Sort is A to Z** (Name, Newest, NPU load; it began with NPU load). **Always ready:** Read aloud stands
+  before Read text.
+- **Restart the Tiiny:** the question says who unlocks it afterwards by what is set up; it promised the app would,
+  also with automatic unlocking off.
+- **About → Built with** names four parts it had left out: Media3 (videos), AndroidSVG (vectorised images),
+  Google's model-viewer (3D) and the six typefaces.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
