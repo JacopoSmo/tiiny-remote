@@ -240,7 +240,7 @@ def named(path, body):
     return body
 
 
-def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
+def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False, extra=None):
     t = config().get("tiiny", {})
     url = t.get("url", "").strip().rstrip("/")
     if not url:
@@ -252,7 +252,8 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
         url = "http://" + url
     need_plain_ok(url, "The Tiiny's address")
     data = json.dumps(named(path, body)).encode() if body is not None else None
-    headers = {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json"}
+    # [extra]: more headers; the Tiiny's own services are told apart by "Host" (kb.tiiny.local for its Vault, 2.9.43).
+    headers = {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json", **(extra or {})}
     # "Busy" isn't "broken": error 150004 (the Tiiny's pages: a request broken off for one of higher priority; also seen
     # when it was already working, for the phone say; can come with HTTP 200), "xh2a backend
     # fail" just after a load, and 502/503/504 (another model loading, or the gateway tired of waiting behind a long
@@ -286,7 +287,7 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
             # that doesn't take the connection within CONNECT_S counts as not reached (2.9.17, see reach); an answer
             # that is slow in coming doesn't, so a long request is never sent twice.
             if not _other and not isinstance(e, TimeoutError) and other_address(t.get("url", "")):
-                return tiiny(path, body, timeout, method, retries, _other=True)
+                return tiiny(path, body, timeout, method, retries, _other=True, extra=extra)
             raise RuntimeError(f"The Tiiny can't be reached from the NAS ({e}).")
     o = json.loads(text) if text.startswith(("{", "[")) else {}
     if path.startswith("/v1/chat/completions"):

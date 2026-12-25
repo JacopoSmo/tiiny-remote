@@ -543,6 +543,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         if (temps.isEmpty()) Explain("Temperatures: the NAS agent can read them (Automate → Connectors → Set up temperatures).")
                         Explain("The Tiiny's 80 GB are two parts: 48 GB on the NPU, where the models run, and 32 GB beside the CPU " +
                                 "for TiinyOS and its services (shown as CPU RAM, about 33 GB as the system counts it).")
+                        st?.npuState?.let { Explain(it) }
                         st?.npuIssue?.let { issue ->
                             // An earlier one is kept in the Tiiny's status until it restarts (5.8.86): said as such, not in red.
                             if (st.npuIssueOld) Explain("An earlier NPU fault, kept in the Tiiny's status until it restarts; nothing is wrong now: $issue.")

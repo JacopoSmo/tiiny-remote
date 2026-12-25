@@ -18,7 +18,7 @@ package app.tiinyremote
  *    meaning right" far more reliably than "does it sound like 1840". Eight languages have no passage yet.
  *
  * [Text.reviewed] false: an idiom or hard-case text in a language where the app's author couldn't have it confirmed
- * by a speaker or a second source; shown as "unreviewed" beside its marks.
+ * by a speaker or a second source, or a prose passage typed from a page that no text could be compared with; shown as "unreviewed" beside its marks.
  */
 object TranslateTexts {
     class Text(val text: String, val key: String, val reviewed: Boolean = true, /** Where a prose passage is from. */ val source: String = "")
@@ -37,7 +37,7 @@ object TranslateTexts {
         "Everyday message: tone and register, the way people really write. Natural wording, not word for word.",
         "Idioms and figures: meaning over words. An idiom is carried by its meaning, unless the target language has a matching one.",
         "The hard case of that language: what it makes difficult, such as German compounds, English understatement or a Japanese subject left unsaid.",
-        "Literary prose: whether the voice arrives. A passage by an author long out of copyright, from the e-book named with it. Its own column; it stays out of the mark.",
+        "Literary prose: whether the voice arrives. A passage by an author long out of copyright, from the edition named with it. Its own column; it stays out of the mark.",
     )
 
     private const val EVERYDAY = "A polite, informal request among friends: to be told by Friday whether it suits the other person. Natural wording, not word for word."
@@ -45,7 +45,7 @@ object TranslateTexts {
         "Each sentence kept as one thought, not cut up or summarised. Every image and detail kept."
     private fun plain(city: String) = "Every fact is there: a train, to $city, at 8.15, from platform (or track) 3."
 
-    /** The prose passages, letter for letter from the e-books named (fetched 22 Dec 2026). */
+    /** The prose passages, letter for letter from the editions named (the first eleven fetched 22 Dec 2026). */
     val PROSE: Map<String, Text> = mapOf(
         "Chinese" to Text("這和尚因在山中拾柴，看見人家放的許多牛，內中有一條牛見這和尚，把兩眼睜睜的只望著他。和尚覺得心動，走到那牛跟前，那牛就兩眼拋梭的淌下淚來。和尚慌到牛眼前跪下，牛伸出舌頭來舐他的頭，舐著，那眼淚越發多了。", prose("Wu Jingzi", "about 1750"), source = "Wu Jingzi, Rulin waishi (The Scholars) (about 1750); Project Gutenberg e-book 24032"),
         "Dutch" to Text("Ik, lezer, heb u in myn verhaal dikwyls op den grooten weg gelaten, schoon 't my moeite kostte u niet meetevoeren in 't kreupelhout. Ik vreesde dat de wandeling u verdrieten zou, daar ik niet wist of ge vermaak zoudt scheppen in de bloemen of planten die ik u wyzen wilde.", prose("Multatuli", "1860"), source = "Multatuli, Max Havelaar (1860); Project Gutenberg e-book 11024"),
@@ -58,6 +58,16 @@ object TranslateTexts {
         "Portuguese" to Text("Carlos esperou, passeando lentamente no patamar. Do segundo andar vinha um barulho alegre de crianças brincando; por cima, o moço do Cruges esfregava a escada com estrondo, assobiando desesperadamente o fado. Um longo minuto arrastou-se, depois outro, infindavel.", prose("Eça de Queirós", "1888"), source = "Eça de Queirós, Os Maias (1888); Project Gutenberg e-book 40409"),
         "Spanish" to Text("Se diría que ella ignora el poder de sus ojos y no sabe que sirven más que para ver. Cuando fija en alguien la vista, es tan clara, franca y pura la dulce luz de su mirada, que, en vez de hacer nacer ninguna mala idea, parece que crea pensamientos limpios; que deja en reposo grato a las almas inocentes y castas, y mata y destruye todo incentivo en las almas que no lo son.", prose("Juan Valera", "1874"), source = "Juan Valera, Pepita Jiménez (1874); Project Gutenberg e-book 17223"),
         "Swedish" to Text("Han förstod alltsammans, men han kunde icke få fram ett ord, och han stod så under flickans förtrollning att han icke en gång kunde leta fram några ovänliga känslor mot henne. Han visste visserligen, att en kniv gått igenom hans hjärta, men smärtan hade ännu icke haft tid att infinna sig.", prose("August Strindberg", "1879"), source = "August Strindberg, Röda rummet (1879); Project Gutenberg e-book 57052"),
+        // 5.8.110: eight more, from the editions the app's author was sent on 25 Dec 2026. Three couldn't be checked
+        // by machine against a text (typed from a scan or page image, or an edition not named): unreviewed.
+        "Arabic" to Text("واما حديث القلب فهو ذلك المنثور او المنظوم الذي تسمعه فتشعر ان صاحبه قد جلس الى جانبك ليتحدث اليك كما يتحدث الجليس الى جليسه، او ليصور لك ما لا تعرف من مشاهد الكون، او سرائر القلوب، او ليفضي اليك بغرض من اغراض نفسه، او لينفس عنك كربة من كرب نفسك …", prose("Mustafa Lutfi al-Manfaluti", "about 1910"), reviewed = false, source = "Mustafa Lutfi al-Manfaluti, al-Nazarat (about 1910), introduction; complete works, Dar al-Jil, Beirut 1984, p. 43 (typed from the scan, spelling as printed; cut at the end)"),
+        "Czech" to Text("Pan Rybka se najednou zastavil: právě když chtěl přejít přes běloučkou ulici k svým vrátkům, viděl, že i ty šlépěje, které tu byly před ním, odbočují z chodníku a míří přes ulici k jeho vrátkům. Kdo by to ke mně šel? řekl si zaraženě a sledoval očima ty jasné šlépěje. Bylo jich pět; a přesně uprostřed ulice se končily ostrým otiskem levé nohy; dál už nebylo nic, jen neporušený a nedotčený sníh.", prose("Karel Čapek", "1929"), source = "Karel Čapek, Povídky z jedné kapsy (1929), \"Šlépěje\"; e-book of the Municipal Library of Prague"),
+        "Hindi" to Text("मजबूरी में हमें उन लोगों की याद आती है, जिनकी सूरत भी विस्मृत हो चुकी होती है। विदेश में हमें अपने मुहल्ले का नाई या कहार भी मिल जाए तो हम उसके गले मिल जाते हैं, चाहे देश में उससे कभी सीधे मुँह बात भी न की हो।", prose("Premchand", "1925"), reviewed = false, source = "Premchand, Rangbhoomi (1925); e-book, edition not named (typed from the page)"),
+        "Korean" to Text("거지반 집에 다 내려와서 나는 호드기 소리를 듣고 발이 딱 멈추었다. 산기슭에 널려 있는 굵은 바윗돌 틈에 노란 동백꽃이 소보록하니 깔리었다. 그 틈에 끼어 앉아서 점순이가 청승맞게시리 호드기를 불고 있는 것이다.", prose("Kim Yu-jeong", "1936"), source = "Kim Yu-jeong, Dongbaek-kkot (1936); online edition at hanabira.org"),
+        "Polish" to Text("Przestała bywać u sąsiadów, bo byli dawno znani i niezabawni; nie wychodziła na przechadzki, bo nic ciekawego ani miłego nie znajdowała w widoku nieba, ziemi i wszystkiego, co było na nich. Ogarniało ją coś bardzo podobnego do lenistwa ciała i duszy. Samo przejście z domu do ogrodowej altany nużyło ją niekiedy.", prose("Eliza Orzeszkowa", "1888"), source = "Eliza Orzeszkowa, Nad Niemnem (1888); e-book of Wolne Lektury"),
+        "Russian" to Text("У него за плечом слева тихо шагает его главный кучер Комарь, баринов друг и наперсник, давно уже утративший свое крестное имя и от всех называемый Комарем. У Комаря вовсе не было с собой ни пытальных орудий, ни двух мертвых голов, ни мешка из испачканной кровью холстины, а он просто нес под мышкой скамейку, старенький пунцовый коверчик да пару бычьих туго надутых пузырей, связанных один с другим суконною покромкой.", prose("Nikolai Leskov", "1872"), source = "Nikolai Leskov, Soboryane (1872); online edition (typed from a page of it)"),
+        "Turkish" to Text("Gümüş gibi parlayan bu güzel kaşağının dişlerine baktım. Çok keskin, çok sivriydi. Biraz körletmek için duvarın taşlarına sürtmeye başladım. Dişleri bozulunca tekrar denedim. Yine atların hiçbiri durmuyordu. Kızdım. Öfkemi sanki kaşağıdan çıkarmak istedim.", prose("Ömer Seyfettin", "1919"), reviewed = false, source = "Ömer Seyfettin, Kaşağı (1919); e-book, edition not named (today's spelling; may be lightly modernised)"),
+        "Ukrainian" to Text("За Россю під високою скелею блищав на сонці новий гарний панський млин, увесь обтесаний, обмальований, як цяцька, з покрівлею з дощок, з двома вікнами, з білими стовпами, навіть з ґанком. Четверо коліс неначе залюбки та заіграшки крутились на ясному сонці й сипали бризками на всі боки.", prose("Ivan Nechuy-Levytsky", "1878"), source = "Ivan Nechuy-Levytsky, Kaidasheva simia (1878); e-book after the Naukova Dumka edition of 1965"),
     )
 
     private val BASE: Map<String, List<Text>> = mapOf(

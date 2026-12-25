@@ -403,7 +403,7 @@ fun Fold(
  * (text), the red [deleteText] and Cancel. The same look and words everywhere (it was written out six times).
  */
 @Composable
-fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: () -> Unit, deleteText: String = "Delete", cancelText: String = "Cancel") {
+fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: () -> Unit, deleteText: String = "Delete", cancelText: String = "Cancel", cancelNote: String = "Leave everything as it is") {
     ScaledAlertDialog(
         onDismissRequest = onCancel,
         title = { Text(title) },
@@ -411,7 +411,7 @@ fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: (
         // Signs as every button (5.8.22): 🗑 for the deed, ✕ for keeping things as they are.
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete,
             colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel(deleteText, androidx.compose.material.icons.Icons.Filled.Delete, note = "Do it, as described above") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { BtnLabel(cancelText, symbol = "✕", note = "Leave everything as it is") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { BtnLabel(cancelText, symbol = "✕", note = cancelNote) } },
     )
 }
 

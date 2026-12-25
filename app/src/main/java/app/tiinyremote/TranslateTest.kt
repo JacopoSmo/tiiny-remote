@@ -393,7 +393,7 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
     val candidates = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
     val tested = remember(history) { history.map { it.id }.toSet() }
     Explain("Which models really translate well, measured on your Tiiny. Each ticked model translates short fixed texts of four " +
-        "rising levels, and a passage of literary prose where there is one, in every direction between the languages you pick.")
+        "rising levels, and a passage of literary prose, in every direction between the languages you pick.")
     Explain("A grader marks each translation from 0 to 10. Each model runs alone on the Tiiny; your models are loaded back at the end.")
     StaleNote(s, t, "translate")
     Explain("The best three by the table carry \"Translates\" in Models. Until a model has a result here, every chat model carries it.")
@@ -448,7 +448,7 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
                     onClick = { langs = (if (on) langs - l else langs + l).sorted(); t.setTranslateLangs(langs) },
                 )
             }
-            Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("☑" to "chosen", "~" to "idiom and hard-case texts unreviewed") }
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("☑" to "chosen", "~" to "idiom, hard-case or prose texts unreviewed") }
         }
     }
     if (judge != null) {
@@ -564,7 +564,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     )
                 }
                 MarksKey(SIGN_TRANSLATE to "carries \"Translates\" in Models: the best three", "🏆" to "the best of a column", "—" to "not graded",
-                    "~" to "idiom and hard-case texts of this source language are unreviewed", "?" to "TiinyOS service version not known")
+                    "~" to "idiom, hard-case or prose texts of this source language are unreviewed", "?" to "TiinyOS service version not known")
                 Explain("Mark: the mean of the first four levels, 0 to 10, over each direction's newest result. Prose has its own column and " +
                     "stays out of it. A direction a model graded itself doesn't count.")
                 Explain("Models tested with other languages aren't strictly comparable: a table is fairest when all models ran the same languages.")
@@ -599,7 +599,7 @@ internal fun TranslateInfo(langs: List<String>, onClose: () -> Unit) {
                 Text("The grader's own translations go to the best other model by quality, or else to the best other model of this test's table; graded by itself, " +
                     "they don't count in the table. A text a model gave no translation for counts 0.", style = MaterialTheme.typography.bodyMedium)
                 Text("Literary prose has a passage in ${TranslateTexts.PROSE.size} of the ${TranslateTexts.LANGUAGES.size} languages so far: " +
-                    TranslateTexts.PROSE.keys.sorted().joinToString(", ") + ". Each is taken letter for letter from the e-book named with it.", style = MaterialTheme.typography.bodyMedium)
+                    TranslateTexts.PROSE.keys.sorted().joinToString(", ") + ". Each is taken letter for letter from the edition named with it; one marked unreviewed was typed from a page or has no named edition.", style = MaterialTheme.typography.bodyMedium)
                 Text("Limits", style = MaterialTheme.typography.titleMedium)
                 Text("The texts are short and fixed, written for the app; a model that learnt them by heart isn't likely, but the marks " +
                     "are a model's opinion of another model, not a translator's verdict.", style = MaterialTheme.typography.bodyMedium)

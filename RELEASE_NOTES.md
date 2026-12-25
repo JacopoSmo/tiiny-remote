@@ -7,8 +7,28 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.42** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.43** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.110 (with NAS agent 2.9.43)
+
+- **Translate test: literary prose in all 19 languages.** Eight more passages: Arabic (al-Manfaluti), Czech (Čapek),
+  Hindi (Premchand), Korean (Kim Yu-jeong), Polish (Orzeszkowa), Russian (Leskov), Turkish (Ömer Seyfettin) and
+  Ukrainian (Nechuy-Levytsky). Each is a few sentences from the middle of a work long out of copyright, with its
+  edition named under ⓘ. Arabic, Hindi and Turkish are marked unreviewed: typed from a page, or no edition named.
+  Kept results from these languages show no prose mark until the test is run again; Gaps doesn't count that.
+- **A night test waits for the Tiiny's own daily summary** (NAS agent 2.9.43). While the Tiiny reports that its
+  summary runs, a test pauses before its next question, model or grade, and goes on 5 minutes after. One pause lasts
+  an hour at most. What "runs" looks like is read from the names of the Tiiny's fields; no run has been seen yet, so
+  the agent logs those fields whenever they change (names, times and state words only).
+- **The NPU's state in words.** While the NPU isn't ready, the status panel and the log say so: restarting
+  ("resetting") or being checked ("verifying"); any other state as the Tiiny says it.
+- **A project file of the same name asks first.** Adding a file whose name the project already has asked nothing and
+  replaced the old copy. Now: Replace, or Keep the old.
+- **About** says "TiinyOS service" for the version the Tiiny reports, as the rest of the app does.
+- **Fixed: the upload trial ran beside a NAS test.** Right after an app start the app didn't know the NAS's queue yet
+  and took that for an empty one. The trial now asks the NAS itself, runs only when it runs nothing, and is tried once
+  more. A cut-off answer is logged as saying nothing either way.
 
 ## What's new in 5.8.109 (NAS agent stays 2.9.42)
 

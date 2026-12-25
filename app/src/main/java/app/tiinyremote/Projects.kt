@@ -93,7 +93,7 @@ class Projects(filesDir: File) {
         CodeSeal.writeText(docsFile(pid), a.toString())
     }
 
-    /** Adds a file (a file of the same name is replaced). Returns why it can't go in, or null. */
+    /** Adds a file (a file of the same name is replaced: the page asks first, [SameName]). Returns why it can't go in, or null. */
     fun add(pid: String, f: PickedFile): String? {
         val now = docs(pid)
         val others = now.filter { it.name != f.name }
@@ -334,3 +334,17 @@ internal fun vecTag(model: String, version: String): String = if (version.isBlan
  */
 internal fun vecTagFits(tag: String, model: String, version: String): Boolean =
     tag == vecTag(model, version) || tag == model || (version.isBlank() && tag.startsWith("$model@"))
+
+/** A picked file whose name the project already has (5.8.110): asked before it takes the old one's place. */
+internal object SameName {
+    /** The names among [picked] that the project [has], each once, in the order picked. */
+    fun names(picked: List<String>, has: Collection<String>): List<String> = picked.filter { it in has }.distinct()
+
+    fun title(names: List<String>): String = if (names.size == 1) "Replace ${names[0].take(60)}?" else "Replace ${names.size} files?"
+
+    /** What each button does; [others]: how many picked files have a new name. */
+    fun text(names: List<String>, others: Int): String =
+        (if (names.size == 1) "This project already has a file of that name. " else "This project already has files of these names: ${names.take(5).joinToString(", ") { it.take(40) }}${if (names.size > 5) " and ${names.size - 5} more" else ""}. ") +
+            "Replace puts the new one in its place; the project's old copy goes. Keep the old leaves it and skips the new one." +
+            when (others) { 0 -> ""; 1 -> " The other file goes in either way."; else -> " The other $others files go in either way." }
+}
