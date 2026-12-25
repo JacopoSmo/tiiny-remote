@@ -146,8 +146,8 @@ fun ScaledAlertDialog(
         confirmButton = {
             AppScale {
                 androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.gap, androidx.compose.ui.Alignment.End),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.tight),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     confirmButton()
