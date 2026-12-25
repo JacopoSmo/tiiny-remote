@@ -699,7 +699,8 @@ internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
 internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")
 
 /** The Store sorts as Installed does, and by Newest (only the Store gives each model a date). */
-internal val STORE_SORTS = (SORTS + ("new" to "Newest")).sortedBy { it.second } // A–Z, as the menus
+// A–Z, as the menus, whatever the case: by the letters' codes "NPU load" came before "Name" (capital P before small a).
+internal val STORE_SORTS = (SORTS + ("new" to "Newest")).sortedBy { it.second.lowercase() }
 
 /** "👍 only the recommended": a filter key beside FILTERS'. */
 internal const val REC_FILTER = "rec"
