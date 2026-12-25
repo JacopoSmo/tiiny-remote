@@ -8,7 +8,11 @@ import org.json.JSONObject
 import java.io.File
 
 /** One recommended model for a task, and why, in a few words. */
-data class Rec(val task: String, val id: String, val why: String)
+data class Rec(
+    val task: String, val id: String, val why: String,
+    /** Put first by this Tiiny's own tests (RecRank, 5.8.113), not by the set; never saved with the set. */
+    val tested: Boolean = false,
+)
 
 /** The whole set: when it was made and by whom (the built-in one, or a model on the Tiiny that reviewed the Store). */
 data class RecSet(val asOf: String, val by: String, val recs: List<Rec>)
@@ -30,7 +34,15 @@ class RecTask(
 object Recs {
     val TASKS = listOf(
         RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
-        RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
+        RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
+        // 5.8.113: code, translating, describing an image, using tools and long documents are functions of their own
+        // (they were "chat" or "chat, fast"); this Tiiny's tests rank each of them (RecRank).
+        RecTask("code", "Code", "writing and changing code: speed at code first, the Code and Reading code marks must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider Polyglot"),
+        RecTask("translate", "Translate", "translating between languages: the meaning right and natural wording, idioms and prose included", bench = "WMT, FLORES-200, COMET"),
+        RecTask("describe", "Describe an image", "saying what an image shows and reading what stands in it", bench = "MMMU, MathVista, DocVQA, ChartQA"),
+        RecTask("tools", "Uses tools (Automate)", "automations and agents: choosing the right tool, its arguments right, none where none fits", bench = "BFCL, tau-bench, Terminal-Bench"),
+        RecTask("longdoc", "Long documents", "finding and keeping facts across a long text or a long conversation; reads on quickly when the Tiiny keeps what it read", bench = "LongBench, Michelangelo, NoCha"),
+        RecTask("decide", "Decide how to think", "picks the thinking depth for a question (Thinking on Auto) and sends easy ones to the helper: right and quick, and small enough to stay loaded", kept = true),
         RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true, bench = "IFEval, MMLU-Pro, GPQA Diamond, hallucination (AA-Omniscience), output speed"),
         RecTask("image", "Create images", "text-to-image quality, text in images", bench = "Artificial Analysis text-to-image Elo, LMArena text-to-image, GenEval, DPG-Bench"),
         RecTask("edit", "Edit images", "changing an image with words", bench = "Artificial Analysis image editing Elo, LMArena image edit, GEdit-Bench, ImgEdit"),
@@ -47,16 +59,22 @@ object Recs {
         RecTask("speechfast", "Read aloud, tiny", "a very small voice model to keep loaded; German matters", kept = true, bench = "Seed-TTS WER, TTS Arena Elo, languages, real-time factor"),
         RecTask("song", "Songs", "full songs with vocals", bench = "SongEval, SongBench, MuLan, human preference"),
         RecTask("loop", "Music loops", "short loops at a set tempo"),
+        RecTask("clone", "Voice cloning", "speaking in a voice from a short recording", bench = "Seed-TTS speaker similarity (SIM), WER"),
+        RecTask("dialogue", "Dialogue, several voices", "a conversation of up to four speakers, each with their own voice"),
+        RecTask("voicechange", "Voice change", "a recording said again in another voice"),
         RecTask("mesh", "3D models", "a 3D model from one image", bench = "user studies, ULIP, Uni3D, PBR materials"),
         RecTask("video", "Video", "short clips", bench = "VBench, Artificial Analysis video arena Elo"),
+        RecTask("vector", "Vectorise", "an image redrawn as an editable drawing (SVG)"),
         RecTask("embed", "Project search", "embedding for searching files by meaning", kept = true, bench = "MTEB, MMTEB, RTEB retrieval"),
         RecTask("rerank", "Project search order", "reranking search results", kept = true, bench = "MTEB reranking, BEIR nDCG@10"),
     )
 
     /** Which tasks a tool's model menu shows recommendations for. */
     fun tasksFor(tool: String): List<String> = when (tool) {
-        "chat", "describe", "translate" -> listOf("chat", "chatfast")
-        "code" -> listOf("chatfast", "chat")
+        "chat" -> listOf("chat", "chatfast")
+        "describe" -> listOf("describe", "chat")
+        "translate" -> listOf("translate", "chat")
+        "code" -> listOf("code", "chatfast", "chat")
         "image" -> listOf("image")
         "edit" -> listOf("edit")
         "ocr" -> listOf("ocr")
@@ -79,13 +97,26 @@ object Recs {
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "10 Dec 2026, two picks", "Claude's analysis",
+        "25 Dec 2026", "Claude's analysis",
         listOf(
-            Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "Qwen3.8 + RL on agent tasks; best in the developer's tests: 9.6 / 8.8; 56%, fits at 99%"),
-            Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; 52%: most room beside 43% kept"),
-            Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "MoE, 2.3× faster in the developer's tests; 8.6 / 8.0, SWE-bench V. 79"),
-            Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE, as fast; 8.0 / 8.0 in the developer's tests"),
-            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "helper job 11.4 s in the developer's tests (4B: 18 s), 9.0 quality; 24% NPU"),
+            // 5.8.113: the chat picks name what this Tiiny measured on 25 Dec 2026 (the Quality set of that day with 14
+            // models, the Reference set, the Speed, Translate, Decision, Memory and Reuse statistics its owner sent).
+            Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "9.9 in the Quality set of 25 Dec and in the Reference; 56% of the NPU's memory"),
+            Rec("chat", "NousResearch/Arete-27B-Turbo", "9.8 in both; translates best (9.2 over 20 directions); 56%"),
+            Rec("chatfast", "Qwen/Qwen4-35B-A3B", "9.5 at 25 tokens a second, 7 s an answer; 62% of the memory, reuses 64% of a prompt"),
+            Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "9.1 at 21.5 tokens a second; 49%, so more fits beside it; reuses 96%"),
+            Rec("code", "Qwen/Qwen4-35B-A3B", "50.7 tokens a second at code, Code 10 and Reading code 10 (25 Dec); 62%"),
+            Rec("code", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "35 tokens a second at code; 49%, so more fits beside it"),
+            Rec("translate", "NousResearch/Arete-27B-Turbo", "9.2 over 20 directions, prose 8.9 (Translate test, 25 Dec)"),
+            Rec("translate", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "9.1 over 20 directions and twice as fast; prose 7.0"),
+            Rec("describe", "RadixArk/DaisyRose-27B-Turbo", "Reading an image 10 in all three sets; the best chat model here"),
+            Rec("describe", "Qwen/Qwen4-35B-A3B", "Reading an image 10 in all three sets, and fast"),
+            Rec("tools", "RadixArk/DaisyRose-27B-Turbo", "every tool task 10, in the Reference and in the set of 25 Dec"),
+            Rec("tools", "NousResearch/Arete-27B-Turbo", "every tool task 10 in both sets too"),
+            Rec("longdoc", "RadixArk/DaisyRose-27B-Turbo", "Long document, Long text and Conversation memory all 10; reuses 96% of a prompt"),
+            Rec("longdoc", "NousResearch/Arete-27B-Turbo", "the same three all 10; reuses 96%"),
+            Rec("decide", "vllm-sr/d3-lite", "16 of 18 right at 0.1 s a question (25 Dec); 3.1 GB, the only one small enough to keep loaded"),
+            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "helper job about 10 to 13 s (the 4B: 17 to 20 s), 8.9 to 9.1 in the Quality sets; 24%"),
             Rec("image", "Qwen/Qwen-Image-2.1", "AA open-weights Elo 1046, the best the Store has"),
             Rec("image", "black-forest-labs/flux-3-image-klein", "AA open-weights Elo 1038 (Qwen-Image-2.1 1046), 22% NPU"),
             Rec("edit", "Qwen/Qwen-Image-2.1", "AA editing Elo 1074, first of the open models"),
@@ -102,11 +133,8 @@ object Recs {
             // characters of one syllable (or not at all at 99% full) and read correctly only alone on an empty NPU;
             // PP-OCRv6-Medium read the same photo in 5 s beside DaisyRose-27B-Turbo, at 72% and at 96% full.
             Rec("ocr", "PaddlePaddle/PP-OCRv6-Medium", "reads right beside loaded chat models (tried 17 Dec 2026), also away from home; 1% NPU"),
-            // 5.8.67: "it read right only when loaded alone, first" before. What counts is the memory when it is loaded:
-            // the copies loaded on 17 Dec with 45.7 of 47.9 GB used (2.2 GB free) read nonsense and went on doing so
-            // with 8.2 GB used; the ones loaded alone (twice) and with 35.1 GB used (12.8 GB free, 19 Dec) read right.
-            // Nothing was tried between 2.2 and 12.8 GB free.
-            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS service 0.1.62 load it with at least 13 GB of NPU memory free: loaded with 2 GB free it read nonsense until loaded again (tried 17 and 19 Dec 2026)"),
+            // GLM-OCR is no pick since 5.8.113 (decided 23 Dec 2026): loaded with little NPU memory free it read nonsense
+            // (17 Dec), and PP-OCRv6-Medium reads right beside loaded chat models at 0.1 GB.
             // 5.8.66: "long documents: 40+ pages in one pass" before. On TiinyOS service 0.1.62 it read 105 and 92 characters in
             // at most 62 and 43 s and never a photo of about 600 (10 reads ended by the Tiiny, 18 and 19 Dec 2026).
             Rec("ocr", "baidu/Unlimited-Ocr", "refuses a very tall image whole (too many tiles, Tiiny support 21 Dec 2026): the app sends a long screenshot in parts"),
@@ -115,6 +143,9 @@ object Recs {
             Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "won MLC-SLM 2026: speakers and times"),
             Rec("speech", "k2-fsa/OmniVoice", "9-language WER 3.25 (Qwen3-TTS 4.11), German"),
             Rec("speech", "openbmb/VoxCPM2", "best voice cloning: similarity 75.2"),
+            Rec("clone", "openbmb/VoxCPM2", "best voice cloning: similarity 75.2"),
+            Rec("dialogue", "microsoft/VibeVoice-1.5B", "the one model here that speaks a dialogue of several voices"),
+            Rec("voicechange", "FunAudioLLM/Fun-CosyVoice3-0.5B-2512", "the one model here that changes a recording's voice"),
             Rec("speechfast", "OpenMOSS-Team/MOSS-TTS-Nano-100M", "20 languages incl. German, ~0% NPU; Seed-EN WER 4.5"),
             Rec("speechfast", "Supertone/supertonic-3", "31 languages incl. German, ~0% NPU; maker's claims"),
             Rec("song", "ACE-Step/AceStep-XL-Turbo", "fast and versatile: covers, repainting"),
@@ -123,6 +154,7 @@ object Recs {
             Rec("mesh", "microsoft/TRELLIS.2-4B", "fast, PBR materials, 6% NPU"),
             Rec("mesh", "Tencent/Hunyuan3d-2.1", "highest detail at most settings, 9% NPU"),
             Rec("video", "lightx2v/MiniMax-H3-Turbo", "the Store's video model"),
+            Rec("vector", "baidu/Unlimited-SVG", "the one SVG model here; 4.7 GB at work"),
             Rec("embed", "Qwen/Qwen3-Embedding-0.6B", "small and good, 1% NPU"),
             Rec("embed", "nvidia/Nemotron-3-Embed-1B-BF16", "better retrieval (RTEB 72.4), 7% NPU"),
             Rec("rerank", "Qwen/Qwen3-Reranker-0.6B", "small and good, 2% NPU"),
@@ -130,8 +162,24 @@ object Recs {
         ),
     )
 
+    /** The set as it was made: the built-in one, or a reviewed one. The review reads and writes this one. */
+    private val _base = MutableStateFlow(BUILT_IN)
+    /** The set as it is used (5.8.113): [_base] with what this Tiiny's tests put first ([RecRank]). */
     private val _set = MutableStateFlow(BUILT_IN)
     val set: StateFlow<RecSet> = _set
+    @Volatile private var tested: Map<String, Rec> = emptyMap()
+
+    private fun refresh() { _set.value = _base.value.let { it.copy(recs = RecRank.merge(it.recs, tested)) } }
+
+    /** What the tests put first, function by function (Tests.recsNow); empty: the set as it was made. */
+    fun applyTests(picks: Map<String, Rec>) {
+        if (picks == tested) return
+        tested = picks
+        refresh()
+    }
+
+    /** The set's own picks per function, first pick first: what the tests are compared with. */
+    fun basePicks(): Map<String, List<String>> = _base.value.recs.groupBy({ it.task }, { it.id })
     private fun file(ctx: Context) = File(ctx.filesDir, "recommendations.json")
 
     fun load(ctx: Context) {
@@ -141,7 +189,8 @@ object Recs {
             if (file(ctx).delete()) ApiLog.add("Recommendations: the built-in set of ${BUILT_IN.asOf} (${BUILT_IN.by}) replaces the reviewed one; the next review starts from it", "Models")
             runCatching { mark.writeText(BUILT_IN.asOf) }
         }
-        runCatching { parse(JSONObject(file(ctx).readText())) }.getOrNull()?.let { _set.value = it.copy(recs = it.recs.filterNot { r -> uncensored(r.id) }) }
+        runCatching { parse(JSONObject(file(ctx).readText())) }.getOrNull()?.let { _base.value = it.copy(recs = it.recs.filterNot { r -> uncensored(r.id) }) }
+        refresh()
     }
 
     private fun parse(o: JSONObject): RecSet {
@@ -154,7 +203,8 @@ object Recs {
         s.recs.forEach { a.put(JSONObject().put("task", it.task).put("id", it.id).put("why", it.why)) }
         File(ctx.filesDir, "recommendations.json.tmp").also { it.writeText(JSONObject().put("as_of", s.asOf).put("by", s.by).put("recs", a).toString()) }
             .renameTo(file(ctx))
-        _set.value = s
+        _base.value = s
+        refresh()
     }
 
     /** Is [s] the built-in set (not one the Tiiny's AI reviewed)? */
@@ -163,7 +213,8 @@ object Recs {
     /** Back to the built-in set. */
     fun reset(ctx: Context) {
         file(ctx).delete()
-        _set.value = BUILT_IN
+        _base.value = BUILT_IN
+        refresh()
     }
 
     fun forTasks(tasks: List<String>): List<Rec> = _set.value.recs.filter { it.task in tasks }.sortedBy { tasks.indexOf(it.task) }
@@ -235,7 +286,7 @@ object Recs {
             "${it.key}: ${it.label} (${it.what})" + (if (it.kept) " — KEPT LOADED" else "") +
                 (if (it.bench.isNotBlank()) " — judged by: ${it.bench}" else "")
         }
-        val current = _set.value.recs.filter { it.task in keys }.joinToString("\n") { "${it.task}: ${it.id} (${it.why})" }
+        val current = _base.value.recs.filter { it.task in keys }.joinToString("\n") { "${it.task}: ${it.id} (${it.why})" }
         return "Tasks:\n$tasks\n\nCurrent recommendations (keep a pick if nothing in the store is clearly better):\n$current\n\n" +
             (if (budget.isNotBlank()) "$budget\n\n" else "") + store + (if (measured.isNotBlank()) "\n\n$measured" else "")
     }
@@ -254,7 +305,7 @@ object Recs {
         if (kept.isEmpty()) return ""
         val sum = kept.sumOf { it.third ?: 0.0 }
         val room = 100 - NPU_MARGIN
-        val chat = _set.value.recs.filter { it.task == "chat" }.mapNotNull { r -> share[r.id]?.let { r.id.substringAfterLast('/') to it } }
+        val chat = _base.value.recs.filter { it.task == "chat" }.mapNotNull { r -> share[r.id]?.let { r.id.substringAfterLast('/') to it } }
         val need = chat.maxOfOrNull { it.second }
         return "NPU budget: a load that fills the NPU to 100% hangs, so at most ${Math.round(room)}% may be used together. " +
             "The kept-loaded models take ${Math.round(sum)}% together (" +
@@ -270,9 +321,9 @@ object Recs {
      * models, 22 tasks) Qwen3.8 thought for over 20 minutes and the connection timed out before any list came.
      */
     internal val ROUNDS: List<Pair<List<String>, (StoreModel) -> Boolean>> = listOf(
-        listOf("chat", "chatfast", "helper", "pe_t2i", "pe_i2i") to { m -> m.type in setOf("Text Generation", "Image-Text-to-Text") },
+        listOf("chat", "chatfast", "code", "translate", "describe", "tools", "longdoc", "decide", "helper", "pe_t2i", "pe_i2i") to { m -> m.type in setOf("Text Generation", "Image-Text-to-Text") },
         listOf("image", "edit", "q_extend", "q_remove", "q_background", "q_zoom") to { m -> m.type == "Text-to-Image" },
-        listOf("ocr", "transcribe", "meetings", "speech", "speechfast") to { m -> m.type in setOf("Image-to-Text", "ASR", "Text-to-Speech") },
+        listOf("ocr", "transcribe", "meetings", "speech", "speechfast", "clone", "dialogue", "voicechange") to { m -> m.type in setOf("Image-to-Text", "ASR", "Text-to-Speech") },
         listOf("song", "loop", "mesh", "video", "embed", "rerank") to { m ->
             m.type in setOf("Music Generation", "Image-to-3D", "Text-to-Video", "Text Embedding", "Text Reranking")
         },
@@ -318,7 +369,7 @@ object Recs {
      * newest (by version date); at most [most].
      */
     fun candidates(part: List<StoreModel>, keys: List<String>, measured: Set<String>, most: Int): List<StoreModel> {
-        val picks = _set.value.recs.filter { it.task in keys }.map { it.id }.toSet()
+        val picks = _base.value.recs.filter { it.task in keys }.map { it.id }.toSet()
         return part.sortedWith(compareBy<StoreModel>(
             { if (it.id in picks) 0 else if (it.id.substringAfterLast('/') in measured) 1 else 2 },
             { -(it.versionLabel.filter(Char::isDigit).toLongOrNull() ?: 0L) },
@@ -609,7 +660,7 @@ object Recs {
         }
         // Every list empty (nothing better found) isn't a failure; no list at all is.
         if (got.isEmpty() && answers.none { it != null && it.length() == 0 }) throw MediaException("$by named no model from the Store. Try again, or with another model.")
-        val old = _set.value.recs.groupBy { it.task }
+        val old = _base.value.recs.groupBy { it.task }
         val merged = TASKS.flatMap { t -> got[t.key] ?: old[t.key].orEmpty() }
         val changed = TASKS.filter { t -> got[t.key]?.map { it.id } != null && got[t.key]!!.map { it.id } != old[t.key].orEmpty().map { it.id } }
         val date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))

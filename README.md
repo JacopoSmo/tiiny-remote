@@ -50,6 +50,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   about how long it takes, learnt from the jobs that finished; ✕ asks before taking one out. While a test runs on the
   NAS, the next one can be chosen and put in tonight's queue. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
   it, Automatic loads it into free room.
+- **Recommendations follow your tests:** for 32 functions; where your own Quality, Speed, Translate and Decision tests
+  clearly beat the set's pick, the tested model stands first (🏆, with its figures). 👍 Good and 👎 Not good under a
+  result are your own marks, counted per model.
 - **Recommended models:** 👍 in every model menu and beside each model, a table with why, and ✦ a review by the
   Tiiny's own AI that weighs your own speed and quality measurements, now or 🌙 tonight on the NAS. Chat, Code and Create open with theirs (one
   already loaded first).

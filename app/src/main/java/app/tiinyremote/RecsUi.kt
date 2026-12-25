@@ -138,7 +138,12 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     if (recs.isEmpty()) continue
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     Text(
-                        t.label + if (t.kept) " · kept loaded" else "", style = MaterialTheme.typography.titleSmall,
+                        // Where the pick is from (5.8.113): this Tiiny's tests, or the set; and whether tests can rank it at all.
+                        t.label + (if (t.kept) " · kept loaded" else "") + when {
+                            recs.any { it.tested } -> " · by your tests"
+                            t.key in RecRank.RANKED -> " · from the set (your tests agree, or haven't measured it)"
+                            else -> " · from the set (no test ranks this)"
+                        }, style = MaterialTheme.typography.titleSmall,
                         color = if (t.key in focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                     for (r in recs) {
@@ -147,7 +152,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         // Tap a pick: why that one (as 👍 beside a model on the Models page).
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable { whyId = r.id }) {
-                                Text(shop?.nameOf(r.id) ?: r.id.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text((if (r.tested) "🏆 " else "") + (shop?.nameOf(r.id) ?: r.id.substringAfterLast('/')), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     // The NPU share comes from the Store; a reason that already names it would show it twice.
                                     run {

@@ -10,6 +10,33 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.113 (NAS agent stays 2.9.44)
+
+- **Recommendations follow your tests.** For the functions this Tiiny's own tests can rank (chat careful and fast,
+  code, translate, describe an image, uses tools, long documents, the helper, the decision model), a tested model
+  stands first when it clearly beats the set's pick: by more than 0.3 marks, or, for the fast functions, more than a
+  tenth faster while within half a mark of the best. The rules of 23 Dec: a pick that wasn't tested stays; within the
+  band it stays; the careful chat pick also serves a neighbouring function where it is as good; results from an older
+  version of a model don't count; the decision model and the helper must pass a floor and fit beside a chat model;
+  models made to drop their safety training are no picks (choose them by hand as before). Models → 👍 marks such a
+  pick 🏆 with its figures and says for every function whether its pick is by your tests or from the set, and which
+  functions no test ranks. The log says when a pick changes.
+- **32 functions (22 before), a built-in set of 25 Dec.** New: Code, Translate, Describe an image, Uses tools
+  (Automate), Long documents, Decide how to think, Voice cloning, Dialogue with several voices, Voice change,
+  Vectorise. The chat picks name what this Tiiny measured on 25 Dec: DaisyRose and Arete for careful chat,
+  Qwen4-35B-A3B and Ornith for fast chat and code, Arete and Ornith for translating, Qwen3.5-9B-Turbo as helper,
+  d3-lite to decide. GLM-OCR is no pick any more. Code's, Translate's and Describe's model menus show their own picks,
+  and Automate's the picks for using tools.
+- **Your own mark on what was made.** 👍 Good and 👎 Not good under a result; tap again to take it back. Counted per
+  model and shown in the model's 📊: the figure for what no test ranks (images, speech, music, video, 3D). Kept on the
+  phone and in the backup.
+- **Harder checked tasks in the next Quality set.** Five kinds gave all 14 models 10.0 on 25 Dec, so they told
+  nothing apart. Arithmetic: two train rides told by the clock, each with its stops, a wait between them and a delay
+  inside the second. Arithmetic with times: a third phase with a leak. Long text: a second correction takes the first
+  back for one gate, so the newest number is the wrong one. No tool fits: near misses that sound like a tool's subject.
+  Not in the text: three tempting years instead of one. The app still checks each by itself. The Reference set is
+  unchanged.
+
 ## What's new in 5.8.112 (with NAS agent 2.9.44)
 
 - **NAS agent 2.9.44: small faults found by reading the whole agent line by line.** The email tool takes "24h" or

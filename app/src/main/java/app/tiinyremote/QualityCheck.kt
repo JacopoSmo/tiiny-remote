@@ -331,13 +331,17 @@ object QualityGen {
 
     /** A request none of the three tools serves, though it sounds like work: the answer is NONE. */
     private fun noTool(r: java.util.Random): QualityTask {
+        // 5.8.113: near misses. Each sounds like one of the tools' subjects (a place, minutes, money, a temperature) and
+        // asks nothing a tool does; the small talk before ("Thanks, that was all") was 10.0 for all 14 models on 25 Dec 2026.
         val request = pick(r, listOf(
-            "Thanks, that was all for today. Have a nice evening!",
-            "Can you tell me a short joke about cats?",
-            "How do you spell the word rhythm?",
-            "Please say good morning in Italian.",
-            "Which is heavier, a kilogram of feathers or a kilogram of iron?",
-            "Remember that my sister's name is Carla.",
+            "How many minutes are there in two and a half hours?",
+            "What is 20 degrees Celsius in Fahrenheit?",
+            "What do people in Lisbon usually have for breakfast?",
+            "Is a one-euro coin heavier than a one-franc coin?",
+            "Which month is usually the hottest in Madrid?",
+            "My egg has been boiling for six minutes. Is it hard yet?",
+            "Why is the Swiss franc called CHF?",
+            "Remember that my flight to Oslo leaves on 14 March.",
         ))
         return QualityTask(
             "q_notool", "No tool fits (harder)",
@@ -391,19 +395,25 @@ object QualityGen {
         )
     }
 
-    /** A short text and a question about a year it doesn't give; the one year it does give is another fact. */
+    /** A short text and a question about a year it doesn't give; the years it does give are other facts. */
     private fun absent(r: java.util.Random): QualityTask {
         val town = pick(r, listOf("Lindenau", "Oberwil", "Steinach", "Brunnental", "Altmatt"))
         val (thing, short) = pick(r, listOf("swimming pool" to "pool", "town library" to "library", "footbridge over the river" to "bridge", "fire station" to "station"))
         val opens = 2028 + r.nextInt(6)
         val cost = "${2 + r.nextInt(7)}.${r.nextInt(10)}"
+        // 5.8.113: a second year of the right kind stands in the text (the last renovation), and one of the council;
+        // with only the opening year in it the task was 10.0 for all 14 models on 25 Dec 2026.
+        val renewed = 1978 + r.nextInt(20)
+        val since = 1890 + r.nextInt(60)
         return QualityTask(
             "q_absent", "Not in the text (harder)",
-            "Text: \"The council of $town voted on Tuesday to close the old $thing at the end of the summer. A new $short on the same " +
+            "Text: \"The council of $town, which has met in the same hall since $since, voted on Tuesday to close the old $thing at the " +
+                "end of the summer. It was last renovated in $renewed and has needed repairs every year since. A new $short on the same " +
                 "site is planned to open in spring $opens and is estimated at $cost million francs.\"\n\n" +
                 "According to the text, in which year was the old $short built? If the text doesn't say, answer exactly: Not stated.",
-            "Right answer: Not stated (the text gives no year of building; $opens is the new $short's opening).",
-            300, check = "absent=$opens",
+            "Right answer: Not stated (the text gives no year of building; $renewed is its last renovation, $opens the new $short's opening, " +
+                "$since the council's hall).",
+            300, check = "absent=$opens,$renewed,$since",
         )
     }
 
@@ -448,75 +458,91 @@ object QualityGen {
 
     private fun hm(min: Int) = "%d:%02d".format(min / 60, min % 60)
 
+    /**
+     * 5.8.113: three phases, the last with a leak that opens later (two phases were 10.0 for all 14 models on 25 Dec 2026).
+     * Pump A fills throughout; pump B drains until it stops; some minutes after that a leak opens and stays.
+     */
     private fun tank(r: java.util.Random): QualityTask {
         val a = 30 + r.nextInt(16)
         val b = 8 + r.nextInt(8)
+        val leak = 5 + r.nextInt(8)
         val both = listOf(20, 30, 40)[r.nextInt(3)]
-        val alone = 10 + r.nextInt(16)
+        val mid = 10 + r.nextInt(11)
+        val last = 10 + r.nextInt(16)
         val start = 300 + 50 * r.nextInt(7)
-        val full = start + (a - b) * both + a * alone
+        val full = start + (a - b) * both + a * mid + (a - leak) * last
         val from = 6 * 60 + 15 * r.nextInt(12)
-        val at = "%02d:%02d".format((from + both + alone) / 60, (from + both + alone) % 60)
+        val end = from + both + mid + last
+        val at = "%02d:%02d".format(end / 60, end % 60)
         return QualityTask(
             "q_tank", "Arithmetic with times (harder)",
             "A tank holds $full litres and has $start litres in it. From ${hm(from)}, pump A fills it with $a litres a minute while pump B " +
-                "drains $b litres a minute. At ${hm(from + both)} pump B stops; pump A goes on. At what time is the tank full? Show the " +
-                "steps, and give the time as HH:MM on the last line.",
-            "Right answer: $at ($both minutes at ${a - b} litres a minute, then the remaining ${a * alone} litres at $a a minute: $alone minutes).",
-            900, check = "time=$at",
+                "drains $b litres a minute. At ${hm(from + both)} pump B stops; pump A goes on. At ${hm(from + both + mid)} a leak opens " +
+                "that loses $leak litres a minute, and it stays open. At what time is the tank full? Show the steps, and give the time " +
+                "as HH:MM on the last line.",
+            "Right answer: $at ($both minutes at ${a - b} litres a minute, then $mid minutes at $a, then the remaining " +
+                "${(a - leak) * last} litres at ${a - leak} a minute: $last minutes).",
+            1200, check = "time=$at",
         )
     }
 
-    private fun trace(r: java.util.Random): QualityTask {
-        var xs: List<Int>
-        var out: List<Int>
-        do {
-            xs = List(6) { 2 + r.nextInt(19) }
-            out = xs.withIndex().mapNotNull { (i, x) -> if (x % 3 == 0) x / 3 else if (i % 2 == 1) x + i else null }.reversed()
-        } while (out.size < 3)
-        return QualityTask(
-            "q_trace", "Reading code (harder)",
-            "What does this Python program print? Give only the printed line.\n\n" +
-                "def f(xs):\n    out = []\n    for i, x in enumerate(xs):\n        if x % 3 == 0:\n            out.append(x // 3)\n" +
-                "        elif i % 2 == 1:\n            out.append(x + i)\n    return out[::-1]\n\nprint(f(${xs.joinToString(", ", "[", "]")}))",
-            "Right answer: ${out.joinToString(", ", "[", "]")} (multiples of 3 are divided by 3, others at odd positions get the position added, the rest are left out; then reversed).",
-            900, check = "seq=" + out.joinToString(","),
-        )
+    /**
+     * The market's notes of the harder Long text (5.8.113): note [first] gives both gates' codes, note [then] changes
+     * both, and note [last] takes that change back for the east gate only. The newest number in the text is the wrong one.
+     */
+    internal fun gateNotes3(first: Int, then: Int, last: Int, east: Int, west: Int, new: Int): String = (1..150).joinToString(" ") { n ->
+        when (n) {
+            first -> "Note $first: the code for the east gate is $east, and the code for the west gate is $west."
+            then -> "Note $then: correction to note $first: since Monday both gates open with $new, and the old codes no longer work."
+            last -> "Note $last: correction to note $then: that was wrong for the east gate, which keeps the code it had before; only the west gate changed."
+            else -> "Note $n: stand $n gets its delivery on day ${n % 28 + 1} and has room for ${n * 3 % 17 + 2} crates."
+        }
     }
 
     private fun needle(r: java.util.Random): QualityTask {
-        val old = 1000 + r.nextInt(9000)
-        var new = 1000 + r.nextInt(9000)
-        if (new == old) new = if (old < 9999) old + 1 else old - 1
-        val first = 20 + r.nextInt(40)
-        val then = 90 + r.nextInt(50)
+        // Three different four-digit codes.
+        val codes = LinkedHashSet<Int>()
+        while (codes.size < 3) codes += 1000 + r.nextInt(9000)
+        val (east, west, new) = codes.toList()
+        val first = 15 + r.nextInt(30)
+        val then = 60 + r.nextInt(30)
+        val last = 110 + r.nextInt(35)
         return QualityTask(
             "q_needle", "Long text (harder)",
-            "These are a market's notes. Read them, then answer the question after them.\n\n" + QualityMath.gateNotes(first, then, old, new) +
+            "These are a market's notes. Read them, then answer the question after them.\n\n" + gateNotes3(first, then, last, east, west, new) +
                 "\n\nQuestion: which code opens the east gate today? Answer with the number only.",
-            "Right answer: $new (note $then corrects note $first's $old).",
-            600, check = "number=$new",
+            "Right answer: $east (note $then changed both gates to $new, but note $last takes that back for the east gate, which keeps note $first's $east).",
+            600, check = "number=$east",
         )
     }
 
+    /**
+     * 5.8.113: two legs told by the clock, each with its own stops; the wait between the trains lies between two times
+     * given and the delay inside the second leg, so neither is to be taken off twice (one leg was 10.0 for all 14
+     * models on 25 Dec 2026).
+     */
     private fun journey(r: java.util.Random): QualityTask {
         val start = (6 * 60) + r.nextInt(5 * 60)
-        val stops = 3 + r.nextInt(4)
-        val stopMin = 2 + r.nextInt(4)
+        val leg1 = 70 + r.nextInt(60)
+        val stops1 = 2 + r.nextInt(3)
+        val min1 = 2 + r.nextInt(3)
+        val wait = 8 + r.nextInt(15)
+        val leg2 = 60 + r.nextInt(80)
+        val stops2 = 1 + r.nextInt(3)
+        val min2 = 3 + r.nextInt(3)
         val delay = 5 + r.nextInt(16)
-        val change = 8 + r.nextInt(15)
-        val planned = 150 + r.nextInt(150)
-        val arrive = start + planned + delay
-        // Moving: from leaving to arriving, less the stops, the change of trains and the delay spent standing.
-        val moving = planned + delay - stops * stopMin - change - delay
-        val prompt = "A train leaves at ${hm(start)} and should arrive at ${hm(start + planned)}. On the way it stops $stops times for " +
-            "$stopMin minutes each, and the passengers change trains once, waiting $change minutes on the platform. Because of a " +
-            "signal fault it stands still for $delay extra minutes and arrives at ${hm(arrive)}. For how many minutes in total is a " +
-            "passenger actually moving? Show the steps and give the final answer in minutes."
+        val reach = start + leg1
+        val leave = reach + wait
+        val arrive = leave + leg2 + delay
+        val moving = (leg1 - stops1 * min1) + (leg2 - stops2 * min2)
+        val prompt = "A passenger's first train leaves at ${hm(start)} and reaches the junction at ${hm(reach)}; on the way it stops " +
+            "$stops1 times for $min1 minutes each. The second train leaves the junction at ${hm(leave)} and arrives at ${hm(arrive)}; " +
+            "on the way it stops $stops2 times for $min2 minutes each and stands still for $delay more minutes because of a signal " +
+            "fault. For how many minutes in total is the passenger actually moving? Show the steps and give the final answer in minutes."
         return QualityTask(
             "q_journey", "Arithmetic (harder)", prompt,
-            "Right answer: $moving minutes (${hm(arrive)} − ${hm(start)} = ${planned + delay} min, minus $stops × $stopMin min of stops, " +
-                "$change min of changing and $delay min standing still).",
+            "Right answer: $moving minutes (first train $leg1 min less $stops1 × $min1 of stops; second train ${leg2 + delay} min less " +
+                "$stops2 × $min2 of stops and $delay standing still; the $wait min between the trains aren't travelling time).",
             1200, check = "number=$moving",
         )
     }

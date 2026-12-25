@@ -1,0 +1,140 @@
+package app.tiinyremote
+
+/**
+ * Tests win (5.8.113, decided 23 Dec 2026): for the functions this Tiiny's own tests can rank, the recommended model
+ * follows the newest results instead of the built-in set. The rules, as decided:
+ *
+ * 1. A tested model replaces the built-in pick only if the built-in pick was tested too and lost. An untested
+ *    built-in pick stays: nothing here says it is worse.
+ * 2. A tie band: within [BAND] marks (or [SPEED_BAND] of the speed) the built-in pick stays. Small differences are
+ *    noise, and a pick that changes with every test helps nobody.
+ * 3. One model for neighbouring functions where it is as good: the pick of "Chat, careful" also serves tools, long
+ *    documents, describing and translating when it is within the band of the best there (and "Chat, fast" serves
+ *    code), so fewer models have to be loaded.
+ * 4. A result from an older version of its model doesn't count (the caller leaves those out).
+ * 5. A floor for what is kept loaded: the decision model must fit beside a chat model and be right in at least
+ *    [DECIDE_FLOOR] of its questions; the helper must reach [HELPER_FLOOR] in the hardest test and fit in [HELPER_NPU].
+ * 6. Models made to drop their safety training are no picks, as in the built-in set and the review (you can still
+ *    choose them by hand everywhere).
+ *
+ * Pure: what was measured comes in as [Tested], the picks go out as [Rec]s marked [Rec.tested].
+ */
+object RecRank {
+    const val BAND = 0.3
+    const val SPEED_BAND = 0.10
+    /** "Quality must stay close to the best" for the fast functions: at most this far behind the best mark. */
+    const val CLOSE = 0.5
+    const val DECIDE_FLOOR = 0.8
+    const val HELPER_FLOOR = 8.0
+    const val HELPER_NPU = 30.0
+
+    /** The functions the tests can rank; every other one keeps its built-in or reviewed pick ("not ranked by tests"). */
+    val RANKED = listOf("chat", "chatfast", "code", "translate", "describe", "tools", "longdoc", "decide", "helper")
+
+    /** What was measured for one installed model, with results that still count. NaN or absent: not measured. */
+    class Tested(
+        val id: String, val name: String,
+        /** The mark in the hardest test with results, and its marks per task (ids without the "q_" of a generated set). */
+        val overall: Double = Double.NaN, val tasks: Map<String, Double> = emptyMap(),
+        /** Tokens a second as the main model: chat and code (Speed tests). */
+        val chatRate: Double = Double.NaN, val codeRate: Double = Double.NaN,
+        /** The Translate table's mark. */
+        val translate: Double = Double.NaN,
+        /** The Decision test: share right (0 to 1), seconds a question, and whether it fits beside a chat model. */
+        val decideRight: Double = Double.NaN, val decideSec: Double = Double.NaN, val decideFits: Boolean = false,
+        /** Seconds for the helper's job as the small model of a pair, and its registered share of the NPU. */
+        val helperJob: Double = Double.NaN, val npu: Double = Double.NaN,
+    )
+
+    /** The task marks a function is judged by (Reference ids; a generated set's "q_…" ids are folded onto them). */
+    internal val MARKS = mapOf(
+        "code" to listOf("code", "trace"), "describe" to listOf("image"),
+        "tools" to listOf("toolcall", "tools", "notool"), "longdoc" to listOf("ledger", "needle", "memory"),
+    )
+
+    internal fun fold(perTask: Map<String, Double>): Map<String, Double> =
+        perTask.filterValues { !it.isNaN() }.entries.groupBy({ it.key.removePrefix("q_") }, { it.value }).mapValues { it.value.average() }
+
+    private fun mean(t: Tested, ids: List<String>): Double = ids.mapNotNull { t.tasks[it] }.let { if (it.isEmpty()) Double.NaN else it.average() }
+
+    /** A function's quality mark for a model; NaN: not measured for it. */
+    internal fun mark(task: String, t: Tested): Double = when (task) {
+        "chat", "chatfast", "helper" -> t.overall
+        "translate" -> t.translate
+        else -> MARKS[task]?.let { mean(t, it) } ?: Double.NaN
+    }
+
+    private fun f(v: Double) = String.format(java.util.Locale.UK, "%.1f", v)
+
+    /**
+     * The picks the tests make: function → the model that takes the first place, with why. Only functions where a
+     * tested model beat a tested built-in pick by more than the band appear; for all others the set's pick stands.
+     * [base]: the set's picks per function, first pick first. [where]: the test the marks are from, in words.
+     */
+    fun picks(all: List<Tested>, base: Map<String, List<String>>, where: String): Map<String, Rec> {
+        val models = all.filterNot { Recs.uncensored(it.id) }
+        val byId = models.associateBy { it.id }
+        val out = LinkedHashMap<String, Rec>()
+
+        /** The winner by quality: the best mark, unless the set's pick is within the band of it. */
+        fun byMark(task: String, neighbour: String?): Rec? {
+            val current = base[task]?.firstOrNull()?.let { byId[it] } ?: return null // rule 1: the set's pick wasn't tested
+            val cur = mark(task, current).takeIf { !it.isNaN() } ?: return null
+            val ranked = models.map { it to mark(task, it) }.filter { !it.second.isNaN() }.sortedWith(compareByDescending<Pair<Tested, Double>> { it.second }.thenBy { it.first.name })
+            val (best, top) = ranked.firstOrNull() ?: return null
+            if (top - cur <= BAND) return null // rule 2
+            // Rule 3: the neighbour's pick, when it is as good here.
+            val near = neighbour?.let { n -> (out[n]?.id ?: base[n]?.firstOrNull())?.let { byId[it] } }?.takeIf { it.id != current.id }
+            val nearMark = near?.let { mark(task, it) }?.takeIf { !it.isNaN() }
+            val (who, got) = if (near != null && nearMark != null && top - nearMark <= BAND) near to nearMark else best to top
+            return Rec(task, who.id, "by your tests: ${f(got)} in $where (the set's pick ${current.name}: ${f(cur)})", tested = true)
+        }
+
+        /** The winner by speed among the models close to the best mark: for the fast functions. */
+        fun bySpeed(task: String, rate: (Tested) -> Double, unit: String): Rec? {
+            val current = base[task]?.firstOrNull()?.let { byId[it] } ?: return null
+            val curRate = rate(current).takeIf { !it.isNaN() } ?: return null
+            val marked = models.filter { !mark(task, it).isNaN() && !rate(it).isNaN() }
+            val top = marked.maxOfOrNull { mark(task, it) } ?: return null
+            val best = marked.filter { top - mark(task, it) <= CLOSE }.maxWithOrNull(compareBy<Tested> { rate(it) }.thenByDescending { it.name }) ?: return null
+            // The set's pick stays when it is close in quality and within the speed band of the fastest.
+            if (best.id == current.id || (top - mark(task, current) <= CLOSE && rate(best) <= curRate * (1 + SPEED_BAND))) return null
+            return Rec(task, best.id, "by your tests: ${f(rate(best))} $unit at ${f(mark(task, best))} in $where (the set's pick ${current.name}: ${f(curRate)} at ${f(mark(task, current))})", tested = true)
+        }
+
+        byMark("chat", null)?.let { out["chat"] = it }
+        bySpeed("chatfast", { it.chatRate }, "tokens a second")?.let { out["chatfast"] = it }
+        bySpeed("code", { it.codeRate }, "tokens a second at code")?.let { out["code"] = it }
+        for (task in listOf("translate", "describe", "tools", "longdoc")) byMark(task, "chat")?.let { out[task] = it }
+
+        // The decision model: among those that fit and pass the floor, the most right, then the quickest.
+        base["decide"]?.firstOrNull()?.let { byId[it] }?.takeIf { !it.decideRight.isNaN() }?.let { current ->
+            val best = models.filter { it.decideFits && it.decideRight >= DECIDE_FLOOR }
+                .maxWithOrNull(compareBy<Tested> { it.decideRight }.thenByDescending { if (it.decideSec.isNaN()) Double.MAX_VALUE else it.decideSec })
+            if (best != null && best.id != current.id && (best.decideRight - current.decideRight > 0.05 || !current.decideFits || current.decideRight < DECIDE_FLOOR))
+                out["decide"] = Rec("decide", best.id, "by your tests: ${Math.round(best.decideRight * 100)}% right in the Decision test (the set's pick ${current.name}: ${Math.round(current.decideRight * 100)}%)", tested = true)
+        }
+
+        // The helper: quickest at its job among those that pass the floor and fit beside a main model.
+        base["helper"]?.firstOrNull()?.let { byId[it] }?.takeIf { !it.helperJob.isNaN() }?.let { current ->
+            val best = models.filter { !it.helperJob.isNaN() && it.overall >= HELPER_FLOOR && it.npu <= HELPER_NPU }.minWithOrNull(compareBy<Tested> { it.helperJob }.thenBy { it.name })
+            if (best != null && best.id != current.id && best.helperJob < current.helperJob * (1 - SPEED_BAND))
+                out["helper"] = Rec("helper", best.id, "by your tests: helper job ${f(best.helperJob)} s at ${f(best.overall)} in $where (the set's pick ${current.name}: ${f(current.helperJob)} s)", tested = true)
+        }
+        return out
+    }
+
+    /** The set as it is used: a function's tested pick first, then the set's own picks (never more than it had, and at least two). */
+    fun merge(set: List<Rec>, tested: Map<String, Rec>): List<Rec> {
+        if (tested.isEmpty()) return set
+        val order = set.map { it.task }.distinct()
+        return order.flatMap { task ->
+            val own = set.filter { it.task == task }
+            val t = tested[task] ?: return@flatMap own
+            (listOf(t) + own.filter { it.id != t.id }).take(maxOf(2, own.size))
+        }
+    }
+
+    /** The middle value; NaN for none. */
+    internal fun middle(v: List<Double>): Double = v.filter { !it.isNaN() }.sorted().let { if (it.isEmpty()) Double.NaN else if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
+}
