@@ -104,7 +104,7 @@ object TestTime {
     fun models(ctx: Context, kind: String, ids: List<String>): Estimate = reckon(all(ctx, kind), ids, 1.0, SEED[kind] ?: 60.0)
 
     /**
-     * The Translate test: each of [ids] translates the four texts in [directions] directions and is loaded once; then
+     * The Translate test: each of [ids] translates the texts (one per level, TranslateTexts.LEVELS) in [directions] directions and is loaded once; then
      * [grader] (a model's id) is loaded and marks each model's directions, one request a direction.
      */
     fun translate(ctx: Context, ids: List<String>, directions: Int, grader: String?, texts: Int = directions * TranslateTexts.LEVELS.size): Estimate {
