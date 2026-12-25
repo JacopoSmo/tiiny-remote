@@ -40,7 +40,7 @@ import org.json.JSONObject
  * translations go to a second grader where one is known. The three best by the table carry "Translates" in Models.
  */
 object TranslateTest {
-    /** How many languages one test takes: every direction runs, so five are 20 directions and 80 translations a model. */
+    /** How many languages one test takes: every direction runs, so five are 20 directions and up to 100 translations a model (five texts where the language has a prose passage). */
     const val MOST = 5
 
     /** Tokens for one translation of one to three sentences, and for one direction's marks. */
@@ -121,16 +121,16 @@ object TranslateTest {
     private fun mean(l: List<Double>) = l.filter { !it.isNaN() }.let { if (it.isEmpty()) Double.NaN else it.average() }
 
     /**
-     * The table, best first: per model the newest result of each direction. A direction the model graded itself
-     * doesn't count (5.8.97: DaisyRose led the table with 9.9 on two directions it had marked itself); a model with
-     * nothing that counts comes last, without a mark.
-     */
-    /**
      * The results measured since the model was last updated ([updatedAt], ms; 0: never seen updated). 5.8.106: after an
      * update, running only some directions again made the model's older directions count once more.
      */
     fun counting(history: List<TranslateRecord>, updatedAt: (String) -> Long): List<TranslateRecord> = history.filter { it.at >= updatedAt(it.id) }
 
+    /**
+     * The table, best first: per model the newest result of each direction. A direction the model graded itself
+     * doesn't count (5.8.97: DaisyRose led the table with 9.9 on two directions it had marked itself); a model with
+     * nothing that counts comes last, without a mark.
+     */
     fun table(history: List<TranslateRecord>): List<ModelMark> = history.groupBy { it.id }.map { (id, all) ->
         val l = all.groupBy { it.from to it.to }.values.map { d -> d.maxBy { it.at } }
         val fair = l.filter { !it.own }
@@ -165,7 +165,7 @@ object TranslateTop {
     fun has(id: String): Boolean = ids?.contains(id) ?: true
 }
 
-/** One direction of one model: the marks of the four levels (NaN: not graded), and what it wrote. */
+/** One direction of one model: the marks of its texts, one per level (NaN: not graded), and what it wrote. */
 data class TranslateRecord(
     val at: Long, val id: String, val name: String, val os: String, val by: String, val from: String, val to: String,
     val marks: List<Double>, val judge: String, val judgeId: String = "", val took: Double = Double.NaN, val gradedS: Double = Double.NaN,

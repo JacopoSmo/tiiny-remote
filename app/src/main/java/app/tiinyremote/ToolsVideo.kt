@@ -98,7 +98,6 @@ internal fun Tools.explainVideo(e: String) = when {
     else -> e
 }
 
-/** Starts a clip and returns the device's id for it. */
 /** The video request, the same on the phone and for the night shift. */
 fun Tools.videoBody(
     model: String, prompt: String, size: String, seconds: String, steps: Int?, seed: Long?, image: String?,
@@ -115,7 +114,7 @@ fun Tools.videoBody(
     return body
 }
 
-/** [way]: one of [VIDEO_WAYS] with [frames], or anything else for seconds alone as before. */
+/** Starts a clip and returns the device's id for it. [way]: one of [VIDEO_WAYS] with [frames], or anything else for seconds alone as before. */
 fun Tools.videoStart(
     c: DeviceClient, model: String, prompt: String, size: String, seconds: String,
     steps: Int?, seed: Long?, image: String?, frames: Int? = null, way: String = "",

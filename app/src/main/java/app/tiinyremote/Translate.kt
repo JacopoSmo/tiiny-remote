@@ -41,21 +41,21 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /** Languages for Translate (named in English for the model), the chat's list and a few more. */
-private val LANGUAGES = (TRANSLATE_LANGUAGES + listOf("Arabic", "Greek", "Hindi", "Korean", "Russian", "Swedish", "Turkish", "Ukrainian")).sorted() // A–Z, as every menu (5.8.76)
-    .distinct().sorted()
+private val LANGUAGES = (TRANSLATE_LANGUAGES + listOf("Arabic", "Greek", "Hindi", "Korean", "Russian", "Swedish", "Turkish", "Ukrainian"))
+    .distinct().sorted() // A–Z, as every menu (5.8.76)
 
 /** Translate → Photo's Reading model menu: [ocr] (Automatic first), then a heading and the [chat] models, if any. */
 internal fun readerMenu(ocr: List<Pair<String, String>>, chat: List<Pair<String, String>>): List<Pair<String, String>> =
     if (chat.isEmpty()) ocr else ocr + (MENU_HEADING to "Chat models that see images") + chat
+
+/** A document up to this long goes into the box to check or shorten; a longer one is kept whole beside it. */
+private const val DOC_IN_BOX = 20_000
 
 /**
  * Translate: typed text, the text in a photo (a menu, a sign), or speech. Text needs a loaded chat model; a photo is
  * read by a chat model that sees images, or an OCR model; speech by the ASR model. Models that must load for it are
  * loaded and your models put back afterwards.
  */
-/** A document up to this long goes into the box to check or shorten; a longer one is kept whole beside it. */
-private const val DOC_IN_BOX = 20_000
-
 @Composable
 fun TranslateScreen(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current
