@@ -50,6 +50,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Start settings** (⚙ on Start) has a ✕ in its title: it was the one window that closed only by a tap beside it.
 - **Settings read after a hiccup of the phone's key store:** a read in which the API key or a password couldn't be
   opened is no longer kept in memory; it had stood for "not set up" until a setting changed or the app started again.
+- **System test → App updates:** when GitHub limits requests and its short list holds nothing for your channel, the
+  line is — (not checked), not ✗. **Temperature statistics:** the note under the table now explains Longer task,
+  Split, task, Right and Took as well.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

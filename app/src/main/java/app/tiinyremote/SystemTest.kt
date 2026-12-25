@@ -59,8 +59,8 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
  * The system test: every manual test the app has, one after another, read-only. It never sends mail, posts,
  * downloads, installs, deletes or loads models; Unlock runs only if the Tiiny is actually locked. What isn't set up
  * shows "— not set up", not ✗. The whole report also goes to the log, as one entry.
+ * [nightly]: the nightly run (5.8.22): the NAS skips its own night check after it, so there's one notice, not two.
  */
-/** [nightly]: the nightly run (5.8.22): the NAS skips its own night check after it, so there's one notice, not two. */
 fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
     if (_system.value.running) return
     val run = System.currentTimeMillis()
@@ -363,7 +363,12 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             }
             check("App updates") {
                 val now = AppUpdate.installed(app)
-                val r = AppUpdate.latest(app) ?: throw MediaException("GitHub didn't answer")
+                // GitHub limiting requests while its short list holds nothing for this channel (5.8.112): not checked, and
+                // no fault of anything set up here, so — and not ✗.
+                val r = try { AppUpdate.latest(app) } catch (e: IllegalStateException) {
+                    if (e.message == FEED_SILENT) return@check SysCheck("App updates", "skip", "not checked: GitHub is limiting requests from this internet address just now; the next test asks again")
+                    throw e
+                } ?: throw MediaException("GitHub didn't answer")
                 if (AppUpdate.newer(r.version, now)) SysCheck("App updates", "new", "${r.version} is out; this is $now", "Settings → App updates → Update app")
                 else SysCheck("App updates", "ok", "$now is the newest")
             }

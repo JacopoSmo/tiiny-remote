@@ -299,7 +299,6 @@ internal fun StudioViewModel.modelCatalogue(where: String, models: List<ModelInf
     return out.toString()
 }
 
-/** Runs web_search or open_page and notes the sources on the reply. */
 /**
  * Runs web_search, news or open_page and notes the sources on the reply. With a fast helper model loaded, an
  * opened page reaches the chat model boiled down to what answers `question` instead of as 8,000 raw characters.
@@ -396,8 +395,10 @@ internal fun StudioViewModel.pageAllowed(id: String, url: String): Boolean {
     }
 }
 
-/** Runs one tool call for the chat model; returns (result or null, text for the model). */
-/** A chat's tool as one job of the app, so ⏳ says what the Tiiny makes and for what ("Chat: create image: a cat…"). */
+/**
+ * Runs one tool call for the chat model; returns (result or null, text for the model).
+ * A chat's tool is one job of the app, so ⏳ says what the Tiiny makes and for what ("Chat: create image: a cat…").
+ */
 internal fun StudioViewModel.runTool(
     id: String, c: DeviceClient, name: String, args: JSONObject, models: List<ModelInfo>, p: Progress,
     chatModel: String? = null, anyway: Boolean = false,
