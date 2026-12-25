@@ -26,6 +26,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   characters as they are (it said "0k"). An agent's email tool on the phone takes "24h" too, as on the NAS.
   "Send now" on the waiting line no longer sends what Send itself would refuse (an image to a model that can't
   see it). In Code's file window Copy has its word, and "Keep editing" carries ✕ as everywhere.
+  Connectors: the NAS agent's buttons (Save, Test, New key, Forget certificate) wrap onto a second line instead of
+  being squeezed.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

@@ -157,7 +157,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         } else ctx.startActivity(
                             android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)),
                         )
-                    }) { BtnLabel(if (android.os.Build.VERSION.SDK_INT >= 33) "Revoke" else "Open app settings", symbol = "⊘", note = "Android takes the access back when the app is next closed") }
+                    }) { BtnLabel(if (android.os.Build.VERSION.SDK_INT >= 33) "Revoke" else "Open app settings", symbol = "⊘", note = if (android.os.Build.VERSION.SDK_INT >= 33) "Android takes the access back when the app is next closed" else "Opens Android's settings for this app: Permissions, Calendar, Don't allow") }
                 },
                 dismissButton = { TextButton(onClick = { revoking = false }) { BtnLabel("Cancel", symbol = "✕") } },
             )
@@ -452,7 +452,8 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     dismissButton = { TextButton(onClick = { finish(emptyList()) }) { BtnLabel("Only the agent", symbol = "🔌", note = "Save the NAS agent's new address and leave the others as they are") } },
                 )
             }
-            Row {
+            // Wrapping (5.8.112): four buttons in one fixed row were squeezed on a narrow or square screen with words shown.
+            androidx.compose.foundation.layout.FlowRow {
                 TextButton(onClick = { saveNas(false) }) { BtnLabel("Save", symbol = "✓", note = "Keep the NAS agent's address and token") }
                 TextButton(onClick = { saveNas(true) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing, modifier = Modifier.whyOff(off(nasUrl.isBlank() to "Enter the NAS agent's address first.", token.isBlank() to "Enter the NAS agent's token first.", ("nas" in testing) to WhyOff.TESTING))) {
                     BtnLabel("Test", symbol = "🔌", note = "Save, then reach the agent to check it")
@@ -499,7 +500,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             }
             TestAnswer("nas", testing, tests, openLogs)
             var guide by remember { mutableStateOf<String?>(null) }
-            // The three set-up guides, side by side (scrolling sideways when the screen is narrow).
+            // The four set-up guides, side by side (wrapping when the screen is narrow).
             androidx.compose.foundation.layout.FlowRow() {
                 TextButton(onClick = { guide = "ical" }) { BtnLabel("Set up iCal", symbol = "📜", tag = "iCal", note = "Step by step: your calendar for automations on the NAS") }
                 TextButton(onClick = { guide = "nas" }) { BtnLabel("Set up NAS", symbol = "📜", tag = "NAS", note = "Step by step: install or update the NAS agent") }
