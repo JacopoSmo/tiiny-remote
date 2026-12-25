@@ -10,6 +10,18 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.42** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.108 (NAS agent stays 2.9.42)
+
+Three faults seen in the first log of 5.8.107.
+
+- **All gaps: the sending no longer stops when you leave the page.** After six blocks the log said "couldn't send them
+  all"; the rest was never sent.
+- **The TiinyOS update check is asked at home only, and asked again there.** From away it got no connection on the
+  port Tiiny's pages name, which says nothing about the Tiiny itself.
+- **The daily summary's last outcome and its times are shown** (state words and times only), asked once more: the hours
+  alone don't say whether it ever ran.
+- A test taken out of the NAS's queue is named once in its log line, not twice.
+
 ## What's new in 5.8.107 (NAS agent stays 2.9.42)
 
 Groundwork for the planned parts (disk clean-up, the TiinyOS update notice, Tailscale, upload once), and small fixes
