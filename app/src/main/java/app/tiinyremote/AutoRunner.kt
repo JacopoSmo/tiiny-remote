@@ -330,11 +330,14 @@ object AutoRunner {
         }
         "read_email" -> {
             progress("Reading email…")
-            Safety.wrap("inbox", Mail.read(conn, args.optString("hours").toIntOrNull() ?: 24, false), "emails")
+            Safety.wrap("inbox", Mail.read(conn, hoursOf(args.optString("hours")), false), "emails")
         }
         else -> "No such tool."
     }
 }
+
+/** The email tool's hours: the first number in what the model wrote ("24", "24h", "the last 48 hours"), else 24; as the NAS agent 2.9.44. */
+internal fun hoursOf(said: String): Int = Regex("\\d{1,4}").find(said)?.value?.toIntOrNull()?.coerceAtLeast(1) ?: 24
 
 /** Keeps each scheduled phone automation queued for its next time (WorkManager: runs about then, even with the app closed). */
 object AutoScheduler {

@@ -38,6 +38,7 @@ object Backup {
     /** What a backup may ask for: under 100,000 it is damaged; over 2,000,000 a made-up file would only keep the phone working for minutes (5.8.84: 5,000,000). */
     internal fun roundsOk(rounds: Int) = rounds in 100_000..2_000_000
     private const val PIECE = 1 shl 20
+    internal const val INCOMPLETE = "This backup is incomplete."
 
     /** The secrets, by preference file and key, that only this phone's key can read. */
     private val SECRETS = mapOf(
@@ -87,10 +88,17 @@ object Backup {
             private set
         private fun next(): Boolean {
             if (ended) return false
-            val last = inp.readByte().toInt() == 1
-            val len = inp.readInt()
-            if (len < 16 || len > PIECE + 16) throw MediaException("This backup is damaged.")
-            val ct = ByteArray(len).also { inp.readFully(it) }
+            // The file ends before its sealed end (5.8.112): said as that; it showed as a bare "EOFException".
+            val last: Boolean
+            val ct: ByteArray
+            try {
+                last = inp.readByte().toInt() == 1
+                val len = inp.readInt()
+                if (len < 16 || len > PIECE + 16) throw MediaException("This backup is damaged.")
+                ct = ByteArray(len).also { inp.readFully(it) }
+            } catch (e: java.io.EOFException) {
+                throw MediaException(INCOMPLETE)
+            }
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, base + java.nio.ByteBuffer.allocate(4).putInt(index).array()))
             c.updateAAD(head + java.nio.ByteBuffer.allocate(5).putInt(index).put(if (last) 1 else 0).array())
@@ -207,7 +215,7 @@ object Backup {
                 // Read to the sealed end: a backup cut short (pieces missing at the end) is refused, not half restored.
                 val rest = ByteArray(1 shl 16)
                 while (open.read(rest, 0, rest.size) >= 0) Unit
-                if (!open.ended) throw MediaException("This backup is incomplete.")
+                if (!open.ended) throw MediaException(INCOMPLETE)
             }
         } catch (e: Exception) {
             stage.deleteRecursively()

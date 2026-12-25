@@ -83,6 +83,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material3.SmallFloatingActionButton
 
 // One message in the chat, and a quick result (a translation, a summary).
+/** How much was thought so far: "850", then "3k" (5.8.112: under 1,000 it said "0k"). */
+internal fun thoughtSize(chars: Int) = if (chars < 1000) "$chars" else "${chars / 1000}k"
+
 @Composable
 internal fun ChatBubble(
     m: ChatMsg, live: Boolean, st: StudioViewModel, question: String? = null, onTranslate: ((String) -> Unit)? = null,
@@ -145,7 +148,7 @@ internal fun ChatBubble(
                     androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
                         TextButton(onClick = { showThinking = !showThinking }, modifier = Modifier.hint("Show or hide what the model thought before answering")) {
                             SignText("💭 " + if (showThinking) "Hide thinking" else if (thinkingNow)
-                                "Thinking… %d:%02d · %dk characters".format(secs / 60, secs % 60, m.reasoning.length / 1000) +
+                                "Thinking… %d:%02d · %s characters".format(secs / 60, secs % 60, thoughtSize(m.reasoning.length)) +
                                     (hot?.let { " · 🌡 ${Math.round(it)} °C" } ?: "")
                             else "Show thinking")
                         }

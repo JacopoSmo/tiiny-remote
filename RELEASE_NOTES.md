@@ -21,6 +21,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Found by reading the app line by line.** The language menus of Voice, Transcribe and Song are A to Z after
   "Auto", as every menu. An automation's window shows Delete, then Save (A to Z; Save stood first, and the check
   of dialog buttons could not see it: it can now).
+  A backup file cut short says "This backup is incomplete." (it showed "EOFException"). Of several photos
+  attached at once, one that can't be read no longer stops the others. The thinking line counts under 1,000
+  characters as they are (it said "0k"). An agent's email tool on the phone takes "24h" too, as on the NAS.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

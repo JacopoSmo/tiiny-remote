@@ -166,7 +166,12 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, fileKey: Str
     }
     val pickImage = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(MultiImage.MAX)) { uris ->
         if (uris.isNotEmpty()) load {
-            for (u in uris.take(MultiImage.MAX)) onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, u, 2048) })
+            // Each on its own, as the files below (5.8.112): one that can't be read no longer stops the others.
+            for (u in uris.take(MultiImage.MAX)) try {
+                onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, u, 2048) })
+            } catch (e: Exception) {
+                onError(e.message ?: "Couldn't read one of the images.")
+            }
         }
     }
     val camera = rememberCamera(onError, onImage)
