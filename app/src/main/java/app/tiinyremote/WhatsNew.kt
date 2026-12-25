@@ -32,7 +32,7 @@ object WhatsNew {
         "5.8.112" to listOf(
             Item("✕", "One order for every row of buttons", "A to Z on pages and cards too, the button that leaves things as they are last: Activity, Gallery, Results, Connectors, the chat's cards. In a Stop question, Keep going stands last."),
             Item("📄", "Several files share the room", "Attached together, the start of each goes along (two long ones: half each). Before, the first could fill the 60,000 characters alone.", "chat", "Chat"),
-            Item("🤖", "An automation isn't started beside itself", "Run now says so when its schedule has just started it; a scheduled start during a Run now is skipped and logged.", "automations", "Automate"),
+            Item(SIGN_AUTOMATE, "An automation isn't started beside itself", "Run now says so when its schedule has just started it; a scheduled start during a Run now is skipped and logged.", "automations", "Automate"),
             Item("🔎", "The whole code, read line by line", "Some forty small faults mended, among them: the update check without Beta, a 3D result named by what was made, Telemetry's shared summary with the phone's faults too. Release notes list them all."),
             Item("🏠", "NAS agent 2.9.44", "Small faults mended there too; a streamed image that breaks off is asked for once more the plain way. Update the agent: Automate → Connectors.", "automations", "Automate"),
         ),
