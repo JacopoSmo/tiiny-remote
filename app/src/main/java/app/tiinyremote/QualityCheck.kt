@@ -486,6 +486,23 @@ object QualityGen {
         )
     }
 
+    private fun trace(r: java.util.Random): QualityTask {
+        var xs: List<Int>
+        var out: List<Int>
+        do {
+            xs = List(6) { 2 + r.nextInt(19) }
+            out = xs.withIndex().mapNotNull { (i, x) -> if (x % 3 == 0) x / 3 else if (i % 2 == 1) x + i else null }.reversed()
+        } while (out.size < 3)
+        return QualityTask(
+            "q_trace", "Reading code (harder)",
+            "What does this Python program print? Give only the printed line.\n\n" +
+                "def f(xs):\n    out = []\n    for i, x in enumerate(xs):\n        if x % 3 == 0:\n            out.append(x // 3)\n" +
+                "        elif i % 2 == 1:\n            out.append(x + i)\n    return out[::-1]\n\nprint(f(${xs.joinToString(", ", "[", "]")}))",
+            "Right answer: ${out.joinToString(", ", "[", "]")} (multiples of 3 are divided by 3, others at odd positions get the position added, the rest are left out; then reversed).",
+            900, check = "seq=" + out.joinToString(","),
+        )
+    }
+
     /**
      * The market's notes of the harder Long text (5.8.113): note [first] gives both gates' codes, note [then] changes
      * both, and note [last] takes that change back for the east gate only. The newest number in the text is the wrong one.
