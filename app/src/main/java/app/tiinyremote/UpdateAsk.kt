@@ -69,6 +69,7 @@ internal fun UpdateAsk(vm: MainViewModel, models: List<ModelInfo>, onClose: () -
         (known != null && go.isEmpty()) to if (noRoom) UpdateWords.NO_ROOM else "Nothing to update: the Tiiny has no newer version right now.",
     )
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { Text(if (models.size == 1) "Update ${models[0].name}?" else "Update ${models.size} models?") },
         text = {

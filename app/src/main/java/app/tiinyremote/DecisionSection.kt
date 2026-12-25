@@ -219,6 +219,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val latest = all.filter { it.current }.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
     val earlier = all.filter { !it.current }.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -297,7 +298,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            StatsActions("Decision statistics", { DecisionTest.summary(latest) + DecisionTest.missed(latest).let { if (it.isBlank()) "" else "\n\nMissed questions:\n$it" } + if (earlier.isEmpty()) "" else "\n\nUntil 5.8.27 (asked differently: not comparable):\n" + earlier.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearDecisionHistory() }, onClose)
+            StatsActions("Decision statistics", { DecisionTest.summary(latest) + DecisionTest.missed(latest).let { if (it.isBlank()) "" else "\n\nMissed questions:\n$it" } + if (earlier.isEmpty()) "" else "\n\nUntil 5.8.27 (asked differently: not comparable):\n" + earlier.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearDecisionHistory() })
         },
     )
 }
@@ -306,6 +307,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
 @Composable
 internal fun DecisionInfo(onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

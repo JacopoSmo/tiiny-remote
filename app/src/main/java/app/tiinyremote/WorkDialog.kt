@@ -40,6 +40,7 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
         }
     }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         // The name may break after its hyphens and dots: a long one was cut in mid-word ("Uncensore / d").
         title = { ClosableTitle(onClose) { Text("What ${WorkText.breakable(model.name.substringAfterLast('/'))} is doing") } },

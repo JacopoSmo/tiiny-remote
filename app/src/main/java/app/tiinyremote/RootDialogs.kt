@@ -139,6 +139,7 @@ internal fun ChatHistoryMenu(
     val shownProjects = if (q.isNotEmpty()) projects.filter { Find.matches(it.name, q) } else projects
     var confirm by remember { mutableStateOf<String?>(null) }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = { confirm = null; onDismiss() },
         title = { ClosableTitle({ confirm = null; onDismiss() }) { Text("Chats") } },
         text = {
@@ -252,9 +253,9 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
         },
         confirmButton = {
             val d = days.orEmpty()
-            Row {
-                if (today in d) TextButton(onClick = { ask = listOf(today) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete today", Icons.Filled.Delete, note = "Delete what the Tiiny kept today; asks first") }
+            run {
                 if (d.isNotEmpty()) TextButton(onClick = { ask = d }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete all", Icons.Filled.Delete, note = "Delete everything the Tiiny kept, all days; asks first") }
+                if (today in d) TextButton(onClick = { ask = listOf(today) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete today", Icons.Filled.Delete, note = "Delete what the Tiiny kept today; asks first") }
             }
         },
     )
@@ -276,6 +277,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
     for (m in now) if (m.id !in seen) seen.add(m.id)
     val rows = seen.mapNotNull { id -> s.models.firstOrNull { it.id == id } }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Update models") } },
         text = {
@@ -336,6 +338,7 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
         vm.setDisplay(cur.copy(navOrder = l.joinToString(",")))
     }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Sidebar") } },
         text = {
@@ -398,18 +401,15 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
             }
         },
         confirmButton = {
+            // buttons A–Z: Keep loaded, Unload and close (or, with nothing loaded, Close alone), Cancel last (5.8.111);
+            // the dialog's own row wraps when they don't fit side by side.
             if (loaded.isNotEmpty()) {
+                TextButton(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Keep loaded, close", symbol = "⏻", note = "Close the app; the models stay on the NPU") }
                 Button(onClick = { quit(true) }, enabled = !closing && nasJob == null, modifier = Modifier.whyOff(off(closing to "Closing…", (nasJob != null) to "The NAS is running a job with these models. Keep them loaded, or stop the job first."))) { BtnLabel("Unload and close", symbol = "■", note = "Take the models off the NPU, then close the app") }
             } else {
                 Button(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Close", symbol = "⏻", note = "Close the app") }
             }
         },
-        dismissButton = {
-            // Wrapping (5.8.44): on a narrow phone "Cancel" was left 27 dp beside "Keep loaded, close" and cut off.
-            androidx.compose.foundation.layout.FlowRow {
-                if (loaded.isNotEmpty()) TextButton(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Keep loaded, close", symbol = "⏻", note = "Close the app; the models stay on the NPU") }
-                TextButton(onClick = onClose, enabled = !closing) { BtnLabel("Cancel", symbol = "✕") }
-            }
-        },
+        dismissButton = { TextButton(onClick = onClose, enabled = !closing) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

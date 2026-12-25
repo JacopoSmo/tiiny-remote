@@ -518,6 +518,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
     fun whenAt(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(fmt)
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
@@ -572,7 +573,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            StatsActions("Translate statistics", { rows.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearTranslateHistory() }, onClose)
+            StatsActions("Translate statistics", { rows.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearTranslateHistory() })
         },
     )
 }
@@ -581,6 +582,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
 @Composable
 internal fun TranslateInfo(langs: List<String>, onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

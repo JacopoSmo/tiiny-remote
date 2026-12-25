@@ -593,10 +593,10 @@ fun AppRoot(vm: MainViewModel) {
                 )
             },
             confirmButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel(/* shown beside: the window's text names it */ "Unload ${w.other.name} first", symbol = "⊘", note = "The safe way: they then work one after the other") }
-                    TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶", note = "Load both, though this pair faulted together before") }
+                run { // A–Z (5.8.111)
                     TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again", symbol = "✓", note = "Load both, and stop asking about this pair") }
+                    TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶", note = "Load both, though this pair faulted together before") }
+                    TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel(/* shown beside: the window's text names it */ "Unload ${w.other.name} first", symbol = "⊘", note = "The safe way: they then work one after the other") }
                 }
             },
             dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", symbol = "✕") } },
@@ -621,6 +621,7 @@ fun AppRoot(vm: MainViewModel) {
     // A load the Tiiny dropped on a nearly full NPU (5.8.57): the message, and the way out in one tap.
     s.dropped?.let { d ->
         ScaledAlertDialog(
+            scrollText = false,
             onDismissRequest = { vm.dismissDropped() },
             title = { Text("${d.model.name.substringAfterLast('/')} was dropped") },
             // Its own short text (5.8.58), scrolling if it must; no signs in it: they are on the two buttons.
@@ -654,12 +655,11 @@ fun AppRoot(vm: MainViewModel) {
                 )
             },
             confirmButton = {
-                // Side by side, wrapping when words are shown (three buttons with Cancel).
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                run { // A–Z (5.8.111): Unload & load, Wait; the dialog's own row wraps
+                    TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇅", note = "Unload what the Tiiny named, then load the new model") }
                     if (sw.stillLoading.isNotEmpty()) TextButton(onClick = { vm.waitThenLoad() }) {
                         BtnLabel("Wait", symbol = "⏳", note = "Let the model that is loading finish (up to 4 minutes), then try this load again")
                     }
-                    TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇅", note = "Unload what the Tiiny named, then load the new model") }
                 }
             },
             dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", symbol = "✕") } },

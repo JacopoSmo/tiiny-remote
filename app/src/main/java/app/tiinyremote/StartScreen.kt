@@ -282,6 +282,7 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
     val look by StartLook.look.collectAsState()
     fun put(l: StartLook.Look) = StartLook.set(ctx, l)
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { Text("Start settings") },
         text = {

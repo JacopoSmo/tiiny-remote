@@ -86,8 +86,14 @@ internal fun WaitingLine(why: String, what: String = "It goes out", nowText: Str
         onDismissRequest = { ask = false },
         title = { Text("Start beside what's running?") },
         text = { Text(waitNowWarning(why)) },
-        confirmButton = { TextButton(onClick = { ask = false; onNow() }) { BtnLabel(nowText, symbol = "⏩", note = "Start it now, beside what's running") } },
-        dismissButton = { TextButton(onClick = { ask = false }) { BtnLabel("Keep waiting", symbol = "⏳", note = "It starts by itself when that's done") } },
+        confirmButton = {
+            // buttons A–Z: one word is handed in, so the two are put in order when drawn (5.8.111).
+            val all = listOf<Pair<String, @Composable () -> Unit>>(
+                nowText to { TextButton(onClick = { ask = false; onNow() }) { BtnLabel(nowText, symbol = "⏩", note = "Start it now, beside what's running") } },
+                "Keep waiting" to { TextButton(onClick = { ask = false }) { BtnLabel("Keep waiting", symbol = "⏳", note = "It starts by itself when that's done") } },
+            )
+            for ((_, button) in all.sortedBy { it.first.lowercase() }) button()
+        },
     )
 }
 

@@ -119,6 +119,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var showTelemetry by remember { mutableStateOf(false) }
     if (showTelemetry) TelemetryDialog { showTelemetry = false }
     if (showFaults) ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = { showFaults = false },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

@@ -108,7 +108,20 @@ fun AppScale(content: @Composable () -> Unit) {
     if (d == null) content() else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides d, content = content)
 }
 
-/** AlertDialog at the app's scale. */
+/** The share of the screen's height a dialog may take (5.8.111); the rest is the status bar and the window's own edge. */
+const val DIALOG_MAX_HEIGHT = 0.85f
+
+/**
+ * AlertDialog at the app's scale.
+ *
+ * 5.8.111, after "Shut down Tiiny Remote?" lost its Cancel below the edge of a square screen (25 Dec 2026):
+ * - the dialog is never taller than [DIALOG_MAX_HEIGHT] of the screen, so the buttons stay on it;
+ * - the text scrolls when it is too long ([scrollText]; false for a text that scrolls itself or holds a list);
+ * - all buttons stand in one row, [confirmButton]'s first and [dismissButton]'s after them, and go onto further
+ *   lines only when they don't fit side by side. In the row they are in A–Z order by their word, the button that
+ *   leaves everything as it is (✕) last: each dialog names them in that order (dialog_buttons.py checks it).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScaledAlertDialog(
     onDismissRequest: () -> Unit,
@@ -119,6 +132,7 @@ fun ScaledAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
+    scrollText: Boolean = true,
 ) {
     // While a dialog is open, "deleted · Undo" shows inside it (the bar below would sit behind its dimmed backdrop).
     val pending by UndoLayer.current.collectAsState()
@@ -129,16 +143,27 @@ fun ScaledAlertDialog(
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = { AppScale(confirmButton) },
-        modifier = modifier,
-        dismissButton = dismissButton?.let { b -> { AppScale(b) } },
+        confirmButton = {
+            AppScale {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    confirmButton()
+                    dismissButton?.invoke()
+                }
+            }
+        },
+        // In the window's own scale, as the menus' limit: the screen's real height.
+        modifier = modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * DIALOG_MAX_HEIGHT).dp),
         icon = icon?.let { i -> { AppScale(i) } },
         title = title?.let { t -> { AppScale(t) } },
         text = if (text == null && pending == null && noted == null) null else {
             {
                 AppScale {
                     // Undo first: a text that fills the dialog (a scrolled list) can't push it out of sight.
-                    androidx.compose.foundation.layout.Column {
+                    androidx.compose.foundation.layout.Column(if (scrollText) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier) {
                         NoteInline()
                         UndoInline()
                         text?.invoke()

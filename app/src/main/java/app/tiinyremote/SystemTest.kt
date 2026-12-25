@@ -508,6 +508,7 @@ internal fun fixRoute(hint: String): String? = when {
 @Composable
 internal fun SystemTestInfo(onClose: () -> Unit) {
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f),

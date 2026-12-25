@@ -407,7 +407,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             },
             confirmButton = { TextButton(onClick = { vm.renameModel(m.id, name); renameM = null }) { BtnLabel("Save", symbol = "✓", note = "Show the model under this name in the app") } },
             dismissButton = {
-                Row {
+                run {
                     TextButton(onClick = { vm.renameModel(m.id, ""); renameM = null }) { BtnLabel("Use original", symbol = SIGN_REFRESH, note = "Back to the model's own name") }
                     TextButton(onClick = { renameM = null }) { BtnLabel("Cancel", symbol = "✕") }
                 }
@@ -440,6 +440,7 @@ fun MoeBadge() {
 internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, onClose: () -> Unit) {
     val full = m.fullName.ifBlank { m.name }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),

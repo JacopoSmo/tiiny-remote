@@ -86,6 +86,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
         }
     }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { SignText("📊 ${m.name}") } },
         text = {

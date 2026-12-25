@@ -408,6 +408,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         anotherFor?.let { q ->
             val others = s.models.filter { it.isChat && it.id != model?.id && (q.image == null || it.seesImages) }
             ScaledAlertDialog(
+                scrollText = false,
                 onDismissRequest = { anotherFor = null },
                 title = { ClosableTitle({ anotherFor = null }) { Text("🔁 Ask another model") } },
                 text = {

@@ -145,6 +145,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
         ScaledAlertDialog(
+            scrollText = false,
             onDismissRequest = { undoOpen = false },
             title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a round") } },
             text = {
@@ -627,16 +628,13 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
             }
         },
         confirmButton = {
+            // A–Z (5.8.111): Copy, Delete, Save.
+            if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
+            if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true, note = "Delete this file from the project; tap twice")
             if (original != null || path.isEmpty()) TextButton(
                 onClick = { if (cv.write(name, text, isNew = path.isEmpty())) onClose() },
                 enabled = name.isNotBlank() && (path.isEmpty() || text != original), modifier = Modifier.whyOff(off(name.isBlank() to "Give the file a name.", (path.isNotEmpty() && text == original) to "Nothing changed yet.")),
             ) { BtnLabel("Save", symbol = "✓", note = "Write the file into the project") }
-        },
-        dismissButton = {
-            Row {
-                if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
-                if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true, note = "Delete this file from the project; tap twice")
-            }
         },
     )
 }
@@ -900,6 +898,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
         if (busy == null) cv.gitTarget()?.let { g -> owner = g.owner; repo = g.repo; branch = g.branch }
     }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f),
@@ -987,6 +986,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     val compared by cv.compared.collectAsState()
                     compared?.let { cmp ->
                         ScaledAlertDialog(
+                            scrollText = false,
                             onDismissRequest = { cv.compareSeen() },
                             title = { ClosableTitle({ cv.compareSeen() }) { Text("👁 ${cmp.path}") } },
                             text = {

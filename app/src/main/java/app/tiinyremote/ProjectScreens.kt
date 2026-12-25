@@ -109,6 +109,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
         onDelete = { deleting = false; st.deleteProject(p.id); onClose() }, onCancel = { deleting = false },
     )
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("📁 ${p.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         text = {
@@ -156,7 +157,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
             }
         },
         confirmButton = {
-            Row {
+            run {
                 TextButton(onClick = { deleting = true }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.hint("Delete this project; asks first")) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
                 TextButton(onClick = { renaming = true }) { BtnLabel("Rename", symbol = SIGN_EDIT, note = "Give the project another name") }
             }

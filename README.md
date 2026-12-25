@@ -40,7 +40,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties; the writer sees the last results per task, and the best other model checks its tasks before they are used; both come from the hardest test with results for at least two models, and a result from before a model's update doesn't count). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models (in every kind of test), another grader, speed pairs with "—" columns, the kept tests' missing
-  answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
+  answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room, Translate results without a prose mark) when nothing is new. **New models** sends a model without a result to the Memory test, the Reuse check, the Translate test and the Speed test (with your helper), all into tonight's queue at once. The Reference keeps its grader, so its results compare over months. The Test page's
   parts fold (Settings' too), each with a line of where it stands.
   📊 Statistics keeps every result (Installed on Tiiny: only the models on it now; Quality: the last three tests), the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
@@ -128,7 +128,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Settings in your order:** A–Z to start with; long-press a section's title and drag it; ↺ A–Z sorts them again.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).
-- **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
+- **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included; no dialog
+  is taller than the screen, and its buttons stand A to Z with Cancel last),
   styles (Alpine Slate, Graphite & Brass, Ink & Paper, Late Sunset, Pine Forest or the wallpaper colours), colourful emoji or line icons, typefaces, a quiet status bar, labels as
   words, pictograms or both (with a legend), and Enter-to-send for hardware keyboards.
 - **In the background (optional):** keeps working while a job, chat answer, speed test or download runs with the

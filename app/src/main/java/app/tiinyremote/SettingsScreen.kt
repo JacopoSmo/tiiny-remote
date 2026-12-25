@@ -264,6 +264,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📅" to "Back up weekly by itself (Settings → Privacy and backup)",
     )
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
@@ -588,6 +589,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     },
                     confirmButton = {
                         TextButton(onClick = { vm.power(restart); powerAsk = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                            // buttons A–Z: one button, with one of two words.
                             if (restart) BtnLabel("Restart", symbol = "🔄", note = "Restart it now") else BtnLabel("Power off", PowerIcon, note = "Shut it down now")
                         }
                     },
@@ -1080,6 +1082,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
     val info = "Tiiny Remote $version${if (exp) " (experimental)" else ""} · ${ctx.packageName} · $device" + (os?.ifBlank { null }?.let { " · $it" } ?: "")
     fun open(url: String) { runCatching { uri.openUri(url) } }
     ScaledAlertDialog(
+        scrollText = false,
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
