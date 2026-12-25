@@ -61,6 +61,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   why a model counts for more than it registers also names the Memory test, the third source of such figures.
 - **Test → Timings:** a reading model the Tiiny answers through its chat route (GLM-OCR) now gets its Reading
   figures too; its reads were never noted.
+- **Create → 3D:** a result is named by what was made. Where the 3D model offers no texture or no simplify step,
+  the step was left out but the result still read "Textured 3D model · PBR texture" or gave the polygon budget.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

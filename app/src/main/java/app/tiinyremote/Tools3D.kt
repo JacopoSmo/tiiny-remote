@@ -209,6 +209,10 @@ private fun Tools.meshMake(
         if (offered.isNotEmpty()) plan.retainAll { it in offered }
     }
     if (plan.isEmpty()) throw MediaException("This 3D model offers no shape stage.")
+    // What was really done names the result (5.8.112): a stage the model doesn't offer was left out above, and the
+    // result still read "Textured 3D model · PBR texture".
+    val textured = "texture" in plan
+    val simplified = "simplify" in plan
     val useRefs = caps.optBoolean("input_refs", false)
     val refs = JSONObject()
     val have = HashMap<String, Artifact>()
@@ -403,9 +407,9 @@ private fun Tools.meshMake(
         "Took ${fmtDuration((System.currentTimeMillis() - started) / 1000)}",
         if (opts.cutoutModel != null) "cut out by ${short(opts.cutoutModel)}" else null,
         "${opts.precision} detail",
-        if (opts.faces > 0) "${opts.faces / 1000}k faces" else "full mesh",
-        if (opts.textured) "PBR texture" else "no texture",
+        if (simplified) "${opts.faces / 1000}k faces" else if (opts.faces > 0) "full mesh (this model doesn't simplify)" else "full mesh",
+        if (textured) "PBR texture" else if (opts.textured) "no texture (this model paints none)" else "no texture",
         opts.seed?.let { "seed $it" },
     ).joinToString(" · ")
-    return ResultEntry(id, "mesh", if (opts.textured) "Textured 3D model" else "3D model", listOf(file), details, model, System.currentTimeMillis())
+    return ResultEntry(id, "mesh", if (textured) "Textured 3D model" else "3D model", listOf(file), details, model, System.currentTimeMillis())
 }
