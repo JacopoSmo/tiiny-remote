@@ -21,6 +21,8 @@ package app.tiinyremote
  */
 object RecRank {
     const val BAND = 0.3
+    /** Marks are averages: 9.8 − 9.5 comes out a hair over 0.3, and exactly the band is still within it. */
+    private const val HAIR = 1e-9
     const val SPEED_BAND = 0.10
     /** "Quality must stay close to the best" for the fast functions: at most this far behind the best mark. */
     const val CLOSE = 0.5
@@ -82,11 +84,11 @@ object RecRank {
             val cur = mark(task, current).takeIf { !it.isNaN() } ?: return null
             val ranked = models.map { it to mark(task, it) }.filter { !it.second.isNaN() }.sortedWith(compareByDescending<Pair<Tested, Double>> { it.second }.thenBy { it.first.name })
             val (best, top) = ranked.firstOrNull() ?: return null
-            if (top - cur <= BAND) return null // rule 2
+            if (top - cur <= BAND + HAIR) return null // rule 2
             // Rule 3: the neighbour's pick, when it is as good here.
             val near = neighbour?.let { n -> (out[n]?.id ?: base[n]?.firstOrNull())?.let { byId[it] } }?.takeIf { it.id != current.id }
             val nearMark = near?.let { mark(task, it) }?.takeIf { !it.isNaN() }
-            val (who, got) = if (near != null && nearMark != null && top - nearMark <= BAND) near to nearMark else best to top
+            val (who, got) = if (near != null && nearMark != null && top - nearMark <= BAND + HAIR) near to nearMark else best to top
             return Rec(task, who.id, "by your tests: ${f(got)} in $where (the set's pick ${current.name}: ${f(cur)})", tested = true)
         }
 
@@ -96,9 +98,9 @@ object RecRank {
             val curRate = rate(current).takeIf { !it.isNaN() } ?: return null
             val marked = models.filter { !mark(task, it).isNaN() && !rate(it).isNaN() }
             val top = marked.maxOfOrNull { mark(task, it) } ?: return null
-            val best = marked.filter { top - mark(task, it) <= CLOSE }.maxWithOrNull(compareBy<Tested> { rate(it) }.thenByDescending { it.name }) ?: return null
+            val best = marked.filter { top - mark(task, it) <= CLOSE + HAIR }.maxWithOrNull(compareBy<Tested> { rate(it) }.thenByDescending { it.name }) ?: return null
             // The set's pick stays when it is close in quality and within the speed band of the fastest.
-            if (best.id == current.id || (top - mark(task, current) <= CLOSE && rate(best) <= curRate * (1 + SPEED_BAND))) return null
+            if (best.id == current.id || (top - mark(task, current) <= CLOSE + HAIR && rate(best) <= curRate * (1 + SPEED_BAND) + HAIR)) return null
             return Rec(task, best.id, "by your tests: ${f(rate(best))} $unit at ${f(mark(task, best))} in $where (the set's pick ${current.name}: ${f(curRate)} at ${f(mark(task, current))})", tested = true)
         }
 
