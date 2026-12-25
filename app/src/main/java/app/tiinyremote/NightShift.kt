@@ -91,7 +91,7 @@ object NightShift {
         return when (kind) {
             "translate" -> {
                 val langs = spec.optJSONArray("langs")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-                "Translate test: each model translates four short texts of rising difficulty in every direction between " +
+                "Translate test: each model translates four short texts of rising difficulty, and a passage of literary prose where a language has one, in every direction between " +
                     "${langs.joinToString(", ")} (${count(langs.size * (langs.size - 1), "direction")}). Then ${name(spec.optJSONObject("judge"))} grades them" +
                     (spec.optJSONObject("judge2")?.let { ", and ${name(it)} the grader's own" } ?: "") + ". Each model loaded in turn (the others come back afterwards):\n" +
                     names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
