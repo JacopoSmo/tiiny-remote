@@ -223,6 +223,7 @@ internal fun CleanUpCard(s: UiState) {
             scan = now.first
             if (now.first?.done != false) {
                 now.first?.let { f -> ApiLog.add("Disk clean-up: the Tiiny found " + f.kinds.joinToString(", ") { "${CleanUp.kindName(it.kind)} ${CleanUp.size(it.bytes)}" }.ifBlank { "nothing" }, "Device") }
+                if (now.first == null) note = "The Tiiny no longer has that list. Look again."
                 return@LaunchedEffect
             }
         }
@@ -238,6 +239,7 @@ internal fun CleanUpCard(s: UiState) {
             job = now.first
             if (now.first?.done != false) {
                 now.first?.let { ApiLog.add("Disk clean-up: " + CleanUp.done(it), "Device") }
+                if (now.first == null) note = "The Tiiny no longer says how that clean-up went. Its storage figure (Models) shows what is free now."
                 return@LaunchedEffect
             }
         }
