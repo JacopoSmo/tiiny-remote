@@ -7,8 +7,17 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.43** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.112 (with NAS agent 2.9.44)
+
+- **NAS agent 2.9.44: small faults found by reading the whole agent line by line.** The email tool takes "24h" or
+  "the last 48 hours" for its hours (it answered with an error for anything but a bare number). One of several images
+  that fails after others were made is named in the log. A web page with an unknown charset is read as UTF-8 instead
+  of failing. The kept loading times and memory figures can no longer lose a change when two parts of the agent write
+  at once. A Qwen grader asked again without thinking gets Qwen's own values for that. The encryption report no longer fails
+  on a setup without its Tiiny part.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

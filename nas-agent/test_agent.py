@@ -591,6 +591,32 @@ class KeptAsItComes(unittest.TestCase):
         self.assertEqual(len(agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raws"]), 2)
 
 
+class Batch2944(unittest.TestCase):
+    """2.9.44: the light points of the line-by-line reading of 25 Dec 2026."""
+
+    def test_hours_of_takes_the_first_number(self):
+        self.assertEqual(agent.hours_of("24"), 24)
+        self.assertEqual(agent.hours_of("24h"), 24)
+        self.assertEqual(agent.hours_of("the last 48 hours"), 48)
+        self.assertEqual(agent.hours_of(12), 12)
+        self.assertEqual(agent.hours_of("a day"), 24)
+        self.assertEqual(agent.hours_of(None), 24)
+        self.assertEqual(agent.hours_of(""), 24)
+
+    def test_on_npu_is_the_listed_models(self):
+        setup_app()
+        FakeTiiny.running = {"Q/Small", "Q/Mid"}
+        self.assertEqual(agent.on_npu(), agent.listed_ids())
+        self.assertEqual(agent.on_npu(), {"Q/Small", "Q/Mid"})
+
+    def test_a_page_with_an_unknown_charset_is_read_as_utf8(self):
+        self.assertEqual(agent.text_of("Grüße".encode("utf-8"), "x-nobody-knows"), "Grüße")
+
+    def test_the_kept_figures_have_one_lock(self):
+        self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
+        self.assertEqual(agent.VERSION, "2.9.44")
+
+
 class SummaryFirst(unittest.TestCase):
     """2.9.43: a test waits while the Tiiny writes its own daily summary; read from the field names alone."""
 

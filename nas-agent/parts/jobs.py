@@ -581,7 +581,7 @@ def load_poll(waited):
 
 
 PHONE_QUIET_S = 300    # the phone's work counts as done once it has asked for nothing this long (another image, say);
-                       # 60 s until his choice of 24 Dec: a short look at an image brought "not enough room" back
+                       # 60 s until 2.9.42: a short look at an image brought "not enough room" back
 PHONE_POLL_S = 3
 TAKEN = {}             # job id -> how often its models were taken off the NPU from outside
 TAKEN_MOST = 5         # after this many the test goes on without the lost answers, as before
@@ -590,11 +590,7 @@ TAKEN_MOST = 5         # after this many the test goes on without the lost answe
 def on_npu():
     """Every model on the NPU, those still loading or about to load too (2.9.42): running_ids holds the running
     instances only, so a test stopped while its model loaded left that model behind (24 Dec: DaisyRose and Qwen3-4B)."""
-    r = tiiny("/api/v1/models/running", timeout=30)
-    inst = r.get("instances") if isinstance(r.get("instances"), dict) else {}
-    ids = {m.get("model_id") if isinstance(m, dict) else m
-           for part in (inst.get("running"), inst.get("pending"), r.get("running"), r.get("pending")) for m in (part if isinstance(part, list) else [])}
-    return {m for m in ids if isinstance(m, str) and m}
+    return listed_ids()  # one reading of the Tiiny's lists for both (2.9.44)
 
 
 # ---------- the Tiiny's own daily summary (2.9.43) ----------
@@ -783,6 +779,9 @@ def only_loaded(jid, models, say):
 
 
 LOADS_F = os.path.join(DATA, "loads.json")
+# Read, changed and written in one step (2.9.44): the kept loading times and memory figures are changed by a job's
+# thread and by the watcher's; two writing in the same moment lost one change.
+KEPT_LOCK = threading.Lock()
 LOADS_KEEP = 30
 
 
@@ -790,9 +789,10 @@ def load_took(model, secs):
     """Keeps how long [model] took to load (2.9.32): the newest [LOADS_KEEP], each with its time. The app reads them
     (/status, "loads") for its estimates, and equal candidates make room by them (room_order)."""
     try:
-        kept = load(LOADS_F, {})
-        kept[model] = ([[int(time.time() * 1000), round(float(secs), 1)]] + [x for x in kept.get(model) or [] if isinstance(x, list) and len(x) == 2])[:LOADS_KEEP]
-        save(LOADS_F, kept)
+        with KEPT_LOCK:
+            kept = load(LOADS_F, {})
+            kept[model] = ([[int(time.time() * 1000), round(float(secs), 1)]] + [x for x in kept.get(model) or [] if isinstance(x, list) and len(x) == 2])[:LOADS_KEEP]
+            save(LOADS_F, kept)
     except Exception:  # noqa: BLE001  (a figure not kept must never cost a load)
         pass
 

@@ -432,8 +432,8 @@ def page_text(url):
     else:
         raise RuntimeError("Too many redirects.")
     m = re.search(r"charset=([\w-]+)", ctype, re.I)
-    text = raw.decode(m.group(1) if m else "utf-8", "replace")
-    return strip_html(text)
+    # A charset no one knows (2.9.44): read as UTF-8, as an email's is, instead of failing the page.
+    return strip_html(text_of(raw, m.group(1) if m else "utf-8"))
 
 
 _BLOCK_OPEN = re.compile(r"(?i)<(script|style|noscript|svg|head|nav|footer|header|form)\b[^>]{0,4000}>")

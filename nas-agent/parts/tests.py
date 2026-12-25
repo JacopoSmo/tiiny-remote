@@ -694,6 +694,11 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
             # without thinking, which writes the grades straight away.
             log(f"Quality test: grading {t['title']}: empty reply; graded again without thinking")
             thinking_off(body, judge["id"])
+            if "qwen" in judge["id"].lower():
+                # Qwen's own values for a round without thinking (2.9.44; the thinking ones stayed).
+                body.pop("temperature", None)
+                body.pop("top_p", None)
+                qwen_sampling(body, judge["id"], False)
             verdict, _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
             if not verdict:
                 log(f"Quality test: grading {t['title']}: empty again, left ungraded")

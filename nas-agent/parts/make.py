@@ -168,6 +168,8 @@ def make_images(jid, s, say):
                     err = error_text(o)
                     if "backend fail" not in err or attempt == 6:
                         if files:
+                            # Said (2.9.44): one of several that failed after others were made was dropped without a word.
+                            log(f"Image {i + 1} of {count} wasn't made ({image_fail_said(why if why and why != 'unknown' else err)[:200]}); the {len(files)} made before are kept")
                             break
                         # The streamed route's reason where it gave one: the plain route says only "Request failed".
                         raise RuntimeError(image_fail_said(why if why and why != "unknown" else err))
