@@ -148,7 +148,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔓" to "Open an encrypted chat (after unlocking)",
         "🧷" to "Create: the seed is kept, so the same settings give the same result. Deleting a chat: Keep all, so what it made stays in the Gallery",
         "🌀" to "Create: a new seed each time",
-        "🔍" to "Search (Chat options), Find a project (Code)",
+        "🔍" to "Search (Chat options), Find a project (Code), Look for what can go from the Tiiny's disk (Settings → Tiiny)",
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "🗣" to "Said aloud: Translate's Speaking model (the line under a translation that wasn't said), Create → Voice",
@@ -221,7 +221,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
-        "🧹" to "Clear this conversation (Code; asks first), what you drew (Edit a part of an image), or the preview's console (Code)",
+        "🧹" to "Clear this conversation (Code; asks first), what you drew (Edit a part of an image), or the preview's console (Code); Clean up the Tiiny's disk (Settings → Tiiny; asks first)",
         "📟" to "Console (Code's preview): what the page's JavaScript wrote, errors with file and line",
         "↳" to "To the request (Code's preview): the console's errors into the request box",
         "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
@@ -571,6 +571,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "🔄", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
             Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.")
+            CleanUpCard(s)
             powerAsk?.let { restart ->
                 val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
                 ScaledAlertDialog(
@@ -1120,6 +1121,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutBody("Kotlin and Jetpack Compose (Android), AndroidX WorkManager, Kotlin coroutines (Apache 2.0), Conscrypt (Apache 2.0) for the " +
                     "quantum-safe TLS, JSch (BSD) with Bouncy Castle (MIT) for SSH, PdfBox-Android (Apache 2.0) for PDFs, " +
                     "and JavaMail (EPL 2.0 / GPL 2.0 with Classpath Exception) for reading email. The NAS agent is Python's standard library only. " +
+                    "The Tiiny's disk clean-up requests were learnt from tiiny-control-panel by 0xStian (MIT). " +
                     "Made by JacopoSmo, built with Claude (Anthropic), supported by his home Tiiny AI.")
             }
         },

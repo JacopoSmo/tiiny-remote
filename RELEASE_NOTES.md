@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.42** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.109 (NAS agent stays 2.9.42)
+
+- **Disk clean-up** (Settings → Tiiny; needs TiinyOS service 0.1.64 or later). 🔍 Look asks the Tiiny what is left
+  over on its disk, by kind: broken downloads, files from installing models, unused agent files, unused update files.
+  Nothing is removed by looking. Tick the kinds, then 🧹 Clean up removes them after asking, and says what was freed.
+  What counts as left over is the Tiiny's decision. Not offered while a download, the app's own work or a job on the
+  NAS is running. The requests aren't in Tiiny's developer pages; they were learnt from the MIT-licensed
+  tiiny-control-panel by 0xStian.
+
 ## What's new in 5.8.108 (NAS agent stays 2.9.42)
 
 Three faults seen in the first log of 5.8.107.
