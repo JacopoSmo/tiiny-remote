@@ -10,6 +10,7 @@ import org.json.JSONObject
  * Settings → About read it and the next start forgot it, so the tests' statistics said "?" (24 Dec 2026).
  */
 object OsSeen {
+    private val asking = java.util.concurrent.atomic.AtomicBoolean(false)
     /** The Tiiny said [os] at [ms]. */
     data class Seen(val ms: Long, val os: String)
 
@@ -83,7 +84,11 @@ object OsSeen {
         val os = if (r.ok) versionIn(r.json()) else null
         if (os != null) {
             learn(os); nextAsk = System.currentTimeMillis() + EVERY_MS
-            runCatching { AskedOnce.ask(c, os, prefs()) }
+            // On a thread of its own (5.8.107): the upload trial asks a chat model, and the status round that calls
+            // this (temperatures, the NPU's state) waited for it. One round of questions at a time.
+            if (asking.compareAndSet(false, true)) kotlin.concurrent.thread(name = "asked-once", isDaemon = true) {
+                try { runCatching { AskedOnce.ask(c, os, prefs()) } } finally { asking.set(false) }
+            }
         }
     }
 }
