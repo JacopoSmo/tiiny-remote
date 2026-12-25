@@ -238,7 +238,6 @@ class Projects(filesDir: File) {
         return all.indices.sortedByDescending { score[it] }
     }
 
-    /** The pieces of [pid]'s files that best match [query]; null when the project has no files. */
     /** Each file's pieces, kept while the file is unchanged (5.8.21): before, every question read and split every file again. */
     private val pieceCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<String>>>()
 
@@ -253,6 +252,7 @@ class Projects(filesDir: File) {
         return ps
     }
 
+    /** The pieces of [pid]'s files that best match [query]; null when the project has no files. */
     fun retrieve(c: DeviceClient, pid: String, query: String, models: List<ModelInfo>, p: Progress, picks: Map<String, String> = emptyMap()): Retrieval? {
         val docs = docs(pid)
         if (docs.isEmpty()) return null
