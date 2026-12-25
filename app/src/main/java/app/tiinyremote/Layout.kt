@@ -199,8 +199,9 @@ fun StopAsk(
         title = { ClosableTitle(onClose) { Text("Stop $what?") } },
         text = { Text(detail) },
         confirmButton = {
-            // buttons A–Z: their words are handed in, so they are put in order when drawn (5.8.111).
-            for ((_, which) in listOfNotNull(extra?.let { it.first to 0 }, stopText to 1, keepText to 2).sortedBy { it.first.lowercase() }) when (which) {
+            // buttons A–Z: their words are handed in, so they are put in order when drawn (5.8.111). "Keep going" leaves
+            // everything as it is, so it stands last, where the ✕ button stands elsewhere (5.8.112).
+            for ((_, which) in listOfNotNull(extra?.let { it.first to 0 }, stopText to 1).sortedBy { it.first.lowercase() } + (keepText to 2)) when (which) {
                 0 -> extra?.let { (label, act) -> androidx.compose.material3.TextButton(onClick = { act(); onClose() }) { BtnLabel(label, symbol = "⏸", note = "The gentler way: it ends cleanly instead of being cut off") } }
                 1 -> StopButton(onClick = { onStop(); onClose() }, text = stopText, note = "Stop it now, as described above")
                 else -> androidx.compose.material3.TextButton(onClick = onClose) { BtnLabel(keepText, symbol = SIGN_PLAY, note = "Close this question; nothing is stopped") }
@@ -294,6 +295,10 @@ fun TerminalGuide(
                             modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         )
                         Row(Modifier.align(Alignment.End)) {
+                            androidx.compose.material3.TextButton(
+                                // A command with the token in it: marked sensitive and cleared after 60 s (5.8.21).
+                                onClick = { Clip.copy(clipCtx, cmd, "Command", secret = Clip.looksSecret(cmd)) },
+                            ) { BtnLabel("Copy", symbol = "⧉", note = "Copy this command, to paste it in the terminal") }
                             // [share]: for a guide whose commands are typed on a computer and hold nothing secret
                             // (a public key), so the phone can send them there (email to yourself, a notes app).
                             if (share && !Clip.looksSecret(cmd)) androidx.compose.material3.TextButton(onClick = {
@@ -303,10 +308,6 @@ fun TerminalGuide(
                                             .putExtra(android.content.Intent.EXTRA_TEXT, cmd), "Share"))
                                 }
                             }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this command to your computer (an email to yourself, a notes app)") }
-                            androidx.compose.material3.TextButton(
-                                // A command with the token in it: marked sensitive and cleared after 60 s (5.8.21).
-                                onClick = { Clip.copy(clipCtx, cmd, "Command", secret = Clip.looksSecret(cmd)) },
-                            ) { BtnLabel("Copy", symbol = "⧉", note = "Copy this command, to paste it in the terminal") }
                         }
                     }
                 }

@@ -186,8 +186,8 @@ fun ResultCard(
                     }
                     if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊", note = "Turn it with a finger, pinch to zoom") }
                         TextButton(onClick = { st.open(f.name) }) { BtnLabel("Other app", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp, note = "Open the file in another app on the phone") }
+                        Button(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊", note = "Turn it with a finger, pinch to zoom") }
                     }
                     if (view3d) MeshViewer(e.title, f, st.store.renderOf(e)) { view3d = false; viewed++ }
                 }

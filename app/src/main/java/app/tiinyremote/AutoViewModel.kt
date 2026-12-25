@@ -223,6 +223,8 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
+        // Started by its schedule a moment ago and still at work (5.8.112): not a second time beside it.
+        if (AutoRunner.isRunning(a.id)) { _note.value = "\"${a.name.ifBlank { "unnamed" }}\" is running already (its schedule started it). Wait until it's done."; return }
         _running.update { it + (a.id to "Starting…") }
         // Kept alive in the background (the app may be left while the model loads and writes).
         Background.set(getApplication(), "auto-${a.id}", "Running \"${a.name.take(40)}\"")

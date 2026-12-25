@@ -45,10 +45,21 @@ object AutoRunner {
 
     private val sourceLabels = mapOf("web" to "web search", "news" to "news", "calendar" to "calendar", "email" to "email")
 
-    /** Runs it, listed for ⏳ while it does as "Agent: name is running" or "Process: name is running" (5.8.53). */
-    suspend fun run(ctx: Context, a: Automation, progress: (String) -> Unit = {}): AutoRun {
+    /** Is this automation running on the phone right now (started from the page or by its schedule)? */
+    fun isRunning(id: String) = stops.containsKey(id)
+
+    /**
+     * Runs it, listed for ⏳ while it does as "Agent: name is running" or "Process: name is running" (5.8.53).
+     * Null: it is running already and wasn't started a second time (5.8.112). Its stop flag, its connection and the
+     * models to load back are kept per automation, so two runs of one at once (the schedule's start during a Run now)
+     * would have taken them from each other: the first to end loaded the models back under the second.
+     */
+    suspend fun run(ctx: Context, a: Automation, progress: (String) -> Unit = {}): AutoRun? {
+        if (stops.putIfAbsent(a.id, java.util.concurrent.atomic.AtomicBoolean(false)) != null) {
+            ApiLog.add("Automation \"${a.name}\": not started a second time, it is running already; its next start comes at its usual time", "Automate")
+            return null
+        }
         val held = Work.hold(if (a.kind == "agent") "Agent" else "Process", "${a.name.ifBlank { "unnamed" }} is running", "automations")
-        stops[a.id] = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             return runNow(ctx, a) { step -> Work.stepOf(held, step); progress(step) }
         } finally {
@@ -446,8 +457,9 @@ class AutoWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         val again = runAttemptCount > 0 && System.currentTimeMillis() - ran.getLong(id, 0L) < 30 * 60_000L
         if (again) ApiLog.add("Automation \"${a.name}\": Android started its background work a second time; it already ran, so not again", "Automate")
         else if (a.enabled && a.where == "phone") {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { AutoRunner.run(app, a) }
-            ran.edit().putLong(id, System.currentTimeMillis()).apply()
+            // Null: it was running already (a Run now from the page); nothing ran here, so nothing is noted.
+            val run = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { AutoRunner.run(app, a) }
+            if (run != null) ran.edit().putLong(id, System.currentTimeMillis()).apply()
         }
         // The next time is queued after this one ran (or was skipped); the latest version, in case it was edited meanwhile.
         AutoScheduler.schedule(app, AutoStore(app).automations().firstOrNull { it.id == id } ?: return Result.success(), fromWorker = true)

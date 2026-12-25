@@ -163,13 +163,13 @@ private fun reads(v: Double) = if (v.isNaN()) "—" else "${n1(v / 1000)}k/s"
 internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, onClear: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+        if (canClear) DangerButton("Clear history", onClick = onClear, twice = true, note = "Delete these kept results; tap twice")
         TextButton(onClick = {
             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(android.content.Intent.EXTRA_SUBJECT, "Tiiny Remote: $title")
                 .putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote: $title\n\n" + text())
             ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this table as text to another app") }
-        if (canClear) DangerButton("Clear history", onClick = onClear, twice = true, note = "Delete these kept results; tap twice")
     }
 }
 

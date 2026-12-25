@@ -94,6 +94,7 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
                     Row {
+                        // row order: one of Try again, Resume or Pause shows, never two.
                         if (waits) {}
                         else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "Go on with this download where it stopped") }
                         else if (d.paused) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Resume", Icons.Filled.PlayArrow, note = "Go on with this download") }

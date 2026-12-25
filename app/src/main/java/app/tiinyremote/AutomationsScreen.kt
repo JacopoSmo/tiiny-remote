@@ -222,10 +222,10 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, stoppa
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Change what it does, when, and with which model") }
                 // A run has the red ■ Stop: on the phone (5.8.83), on the NAS with agent 2.9.29 (5.8.86).
                 if (doing != null && stoppable && doing != STOPPING) StopAsking("this run", "Nothing of it is kept. Models unloaded for it are loaded back.", onStop = onStop)
                 else TextButton(onClick = onRun, enabled = doing == null, modifier = Modifier.whyOff(off((doing != null) to WhyOff.WORKING))) { BtnLabel("Run now", symbol = "▶", note = "Run it once now, outside its schedule") }
-                TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Change what it does, when, and with which model") }
             }
         }
     }
@@ -290,8 +290,8 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark every result") }
-        TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked results to another app") }
         TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked results (Undo brings them back)") }
+        TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked results to another app") }
         TextButton(onClick = { selected = emptySet() }) { BtnLabel("Done", symbol = "✕", note = "Done choosing: nothing stays marked") }
     } else if (all0.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
