@@ -78,7 +78,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.random.Random
 
 // A result's card in the Gallery and under a tool.

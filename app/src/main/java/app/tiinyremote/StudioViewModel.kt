@@ -1166,7 +1166,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             !latest && m.fileSummary != null ->
                 "${m.text}\n\n" + Safety.wrap("${m.fileName} (condensed; the whole file was read for the first answer)", m.fileSummary)
             else -> "${m.text}\n\n" + Safety.wrap(m.fileName ?: "document", m.fileText) +
-                if (m.fileFull != null && readable) "\n\n(Only the start of this file is above (part 1" + (partsOf(m)?.let { " of $it" } ?: "") +
+                // Several files (5.8.112): the start of EACH is above, so what is above isn't "part 1" of the whole; told
+                // that it was, the model read on from part 2 and never saw the rest of the first file.
+                if (m.fileFull != null && readable && Docs.isBundle(m.fileName)) "\n\n(Several files: only the start of each is above, cut where it says so. " +
+                    "read_attachment reads them whole, one after the other, in parts" + (partsOf(m)?.let { " (1 to $it)" } ?: "") +
+                    ": for what is cut, begin at part 1; for a later file or the end, read that part directly.)"
+                else if (m.fileFull != null && readable) "\n\n(Only the start of this file is above (part 1" + (partsOf(m)?.let { " of $it" } ?: "") +
                     "): read_attachment reads on. For a question about the end or a later part, read that part directly.)"
                 else if (m.fileFull != null) "\n\n(Only the start of this file is above; a later file is the one that can be read on.)" else ""
         }.trim()

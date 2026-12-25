@@ -73,7 +73,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   Before, the run that ended first loaded your models back under the other and took its Stop away.
 - **Chat, several files attached together:** they share the 60,000 characters, so the start of each goes along (two long
   files: half each; a short one whole, its unused share to the others). A file that is cut says so. Before, the first
-  file could fill the room alone and nothing of the second went along.
+  file could fill the room alone and nothing of the second went along. The model is told that it holds the start of
+  each and reads what is cut from the first part on.
 - **Small faults.** Deleting results twice within the Undo time no longer lets the first lot show again for a moment,
   and a delete is carried out when the page is closed for good meanwhile. A restore whose data has to be copied into
   place is copied beside it first and moved in whole. Dictation started from a tile or widget waits like the button

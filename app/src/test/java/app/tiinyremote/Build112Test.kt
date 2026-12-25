@@ -33,6 +33,7 @@ class Build112Test {
         val small = Docs.combine(listOf(PickedFile("x.txt", "one", false), PickedFile("y.txt", "two", false)))!!
         assertEquals("=== x.txt ===\none\n\n=== y.txt ===\ntwo", small.text)
         assertFalse(small.cut)
+        assertTrue(Docs.isBundle(small.name) && Docs.isBundle(both.name) && !Docs.isBundle("2 files.txt") && !Docs.isBundle(null))
         assertNull(small.full)
         // A short one beside a long one: the short one whole, the long one cut and marked.
         val mixed = Docs.combine(listOf(PickedFile("x.txt", "one", false), b))!!

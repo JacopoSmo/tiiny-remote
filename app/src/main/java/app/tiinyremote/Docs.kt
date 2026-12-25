@@ -21,6 +21,9 @@ object Docs {
     const val MAX_CHARS = 60_000
     const val MAX_FILES = 5
 
+    /** Several files sent as one are named "3 files: a.txt, b.pdf…" (see [combine]): known by that. */
+    fun isBundle(name: String?) = name != null && Regex("^\\d+ files: ").containsMatchIn(name)
+
     /**
      * How [total] characters are shared among texts of [sizes] (5.8.112): evenly, and what a short one doesn't need
      * goes to the others. Two long files get half each, five a fifth each; a short one goes along whole.
