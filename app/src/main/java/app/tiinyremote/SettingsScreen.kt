@@ -1034,7 +1034,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         // What you have: sections for what you don't have are left out (unless set up already).
         var haveAsk by remember { mutableStateOf(false) }
         var haveTick by remember { mutableStateOf(0) }
-        if (haveAsk) HaveDialog { haveAsk = false; haveTick++ }
+        if (haveAsk) HaveDialog(canLeave = true) { haveAsk = false; haveTick++ }
         val hasNas = remember(haveTick) { Have.nas(ctx) || AutoStore(ctx).connectors().nasReady } || cur.nightShift
         val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
         Row(verticalAlignment = Alignment.CenterVertically) {

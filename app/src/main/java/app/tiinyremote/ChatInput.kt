@@ -349,6 +349,8 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
     val quick by Nav.dictate.collectAsState()
     LaunchedEffect(quick, hasAsr) {
         if (quick > 0 && System.currentTimeMillis() - quick > 15_000) Nav.dictate.value = 0L
+        // As the button itself (5.8.112): not while it is switched off (the helper still at work); said, not started.
+        else if (quick > 0 && hasAsr && !recording && !enabled) { Nav.dictate.value = 0L; WhyOff.say(ctx, "Dictating waits: ${WhyOff.HELPER} Tap the microphone when it's done.") }
         else if (quick > 0 && hasAsr && !recording) {
             Nav.dictate.value = 0L
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==

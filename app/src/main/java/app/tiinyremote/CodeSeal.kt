@@ -158,6 +158,9 @@ object CodeSeal {
     fun openForBackup(rel: String, f: File): String? {
         if (!sealable(rel)) return null
         if (f.length() > 64L shl 20) {
+            // Only a sealed one is said (5.8.112: a plain file over 64 MB got the same line); its first bytes tell.
+            val head = runCatching { f.inputStream().use { s -> ByteArray(64).let { it.copyOf(s.read(it).coerceAtLeast(0)) } } }.getOrDefault(ByteArray(0))
+            if (!isSealed(head)) return null
             ApiLog.add("Backup: $rel is over 64 MB, so it goes in sealed with this phone's key (it opens only here)", "Automate", isProblem = true)
             return null
         }

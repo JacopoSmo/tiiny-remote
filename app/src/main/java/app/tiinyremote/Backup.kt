@@ -247,9 +247,17 @@ object Backup {
             val aside = File(root, "$top.before_restore").apply { deleteRecursively() }
             val moved = !to.exists() || to.renameTo(aside)
             if (!moved) to.deleteRecursively()
+            // Where a move is refused it is copied beside its place first and moved in whole (5.8.112): copied straight
+            // into place, a copy cut short by the app's end looked like the new data at the next start, and the old
+            // data kept aside was deleted.
+            val half = File(root, "$top.restoring").apply { deleteRecursively() }
             try {
-                if (!from.renameTo(to)) from.copyRecursively(to, overwrite = true)
+                if (!from.renameTo(to)) {
+                    from.copyRecursively(half, overwrite = true)
+                    if (!half.renameTo(to)) throw java.io.IOException("The restored data couldn't be put in place.")
+                }
             } catch (e: Exception) {
+                half.deleteRecursively()
                 to.deleteRecursively()
                 if (aside.exists()) aside.renameTo(to)   // back as it was
                 throw e
@@ -269,6 +277,8 @@ object Backup {
     fun applySecrets(ctx: Context) {
         // A restore that ended between "old aside" and "new in": the old data comes back.
         for (top in listOf("files", "shared_prefs")) {
+            // A copy that didn't finish (see swap): gone, so the old data comes back below.
+            File(data(ctx), "$top.restoring").takeIf { it.exists() }?.deleteRecursively()
             val aside = File(data(ctx), "$top.before_restore")
             if (aside.exists()) { val to = File(data(ctx), top); if (!to.exists()) aside.renameTo(to) else aside.deleteRecursively() }
         }

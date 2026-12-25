@@ -295,7 +295,8 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         pendingDelete?.cancel()
         commitDelete(pendingRuns)
         pendingRuns = rs
-        _hidden.value = rs.map { it.id }.toSet()
+        // Added to what is hidden (5.8.112): an earlier delete's NAS results stay hidden until the NAS has answered.
+        _hidden.value = _hidden.value + rs.map { it.id }
         _undo.value = rs.size
         pendingDelete = viewModelScope.launch {
             kotlinx.coroutines.delay(6_000)
@@ -307,8 +308,8 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undoDelete() {
         pendingDelete?.cancel()
+        _hidden.value = _hidden.value - pendingRuns.map { it.id }.toSet()
         pendingRuns = emptyList()
-        _hidden.value = emptySet()
         _undo.value = null
     }
 
@@ -323,9 +324,25 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
                 _nasRuns.value = _nasRuns.value.filter { r -> nas.none { it.id == r.id } }
             } catch (e: Exception) {
                 _note.value = "Couldn't delete the NAS's results: ${e.message}"
+            } finally {
+                // Shown again only now: gone from the list, or still there because the NAS didn't delete them.
+                _hidden.value = _hidden.value - nas.map { it.id }.toSet()
             }
         }
-        _hidden.value = _hidden.value - rs.map { it.id }.toSet()
+        _hidden.value = _hidden.value - rs.filter { it.where != "nas" }.map { it.id }.toSet()
+    }
+
+    /** The page is closed for good within the Undo time (5.8.112): the delete is carried out, not forgotten. */
+    override fun onCleared() {
+        val rs = pendingRuns
+        pendingRuns = emptyList()
+        if (rs.isNotEmpty()) runCatching {
+            store.deleteRuns(rs.filter { it.where != "nas" }.map { it.id }.toSet())
+            val nas = rs.filter { it.where == "nas" }.map { it.id }
+            val conn = _conn.value
+            if (nas.isNotEmpty()) Thread({ runCatching { NasAgent.deleteRuns(conn, nas) } }, "delete-runs").apply { isDaemon = true; start() }
+        }
+        super.onCleared()
     }
 
     /** Saves; answerAt names the card ("email", "nas") whose Save was tapped: the answer shows right under its button. */
