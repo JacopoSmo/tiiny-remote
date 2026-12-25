@@ -47,6 +47,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Speed statistics:** the sort chips are A to Z (Fastest at code before Fastest main); Share also gives Helper ×2
   and the waits by chat length, which the tables showed and the text left out; the note under Your chats says the
   waits come from every answer, the speeds from answers of 50 tokens or more.
+- **Start settings** (⚙ on Start) has a ✕ in its title: it was the one window that closed only by a tap beside it.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 
