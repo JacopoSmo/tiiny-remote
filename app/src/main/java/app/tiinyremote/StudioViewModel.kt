@@ -613,12 +613,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Deletes a chat at once; the Undo bar brings it back (its file is read first, kept for the Undo). */
     /** A chat's delete waiting for its answer: what it made is in the Gallery (ChatDelete.kt, 5.8.84). */
     internal val _chatDelete = MutableStateFlow<ChatDeleteAsk?>(null)
     val chatDelete: StateFlow<ChatDeleteAsk?> = _chatDelete.asStateFlow()
 
-    /** Deletes the chat, and [with] it those of its results (5.8.84); Undo brings back both. */
+    /**
+     * Deletes the chat at once, and [with] it those of its results (5.8.84); the Undo bar brings back both (the chat's
+     * file is read first, kept for the Undo).
+     */
     fun deleteChat(id: String, with: List<ResultEntry> = emptyList()) {
         val info = _chatList.value.firstOrNull { it.id == id }
         val title = info?.title ?: "Chat"
@@ -878,7 +880,6 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** The jobs waiting or running on the NAS agent (night shift and tests), as last seen. */
     val nasQueue: StateFlow<List<NasAgent.NasJob>> = _nasQueue.asStateFlow()
 
-    /** Brings in what the NAS agent finished (the night's work, tests that ran on while the app was away). */
     /**
      * The queue's lines read again (a running job's step), cheaply: only the job list. When a job has left it
      * (finished), the full [syncNas] brings it in.
@@ -959,6 +960,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var syncAgain = false
 
     /**
+     * Brings in what the NAS agent finished (the night's work, tests that ran on while the app was away).
      * One reading of the NAS at a time (5.8.29): asked for while one is under way, one more follows it, however often
      * it was asked. Before, each ask queued its own; behind a NAS slow to answer ten piled up, and each brought the
      * agent's log in again.
@@ -1149,8 +1151,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         return partStarts(key, text).size
     }
 
-    /** A message as the chat model receives it (with its images, if any). */
-    /** [readable]: this message's long file is the one read_attachment reads (the chat's newest long file). */
+    /**
+     * A message as the chat model receives it (with its images, if any).
+     * [readable]: this message's long file is the one read_attachment reads (the chat's newest long file).
+     */
     private fun asMessage(m: ChatMsg, latest: Boolean = true, readable: Boolean = false): JSONObject {
         // An attached file goes along as text, marked as the file's content (data, not instructions). After its first
         // answer, a long file goes as its summary (the whole text again with every question would slow each answer).
