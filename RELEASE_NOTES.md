@@ -30,6 +30,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   being squeezed.
   ■ Stop while a chat or Code request waits for a busy Tiiny is heard at once (the question was sent once more after
   up to 20 seconds).
+  Disk clean-up: one missed answer while the Tiiny looks or cleans no longer leaves the card at "Looking…" with
+  both buttons greyed; it asks again.
 
 ## What's new in 5.8.111 (NAS agent stays 2.9.43)
 

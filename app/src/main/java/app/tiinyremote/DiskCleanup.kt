@@ -221,7 +221,10 @@ internal fun CleanUpCard(s: UiState) {
         val id = scan?.takeIf { !it.done }?.id ?: return@LaunchedEffect
         repeat(90) {
             delay(2_000)
-            val now = tiiny { CleanUp.scanNow(client, id) to true } ?: return@LaunchedEffect
+            // No answer this time (5.8.112): asked again in 2 seconds. It gave up at the first miss, and the card stood
+            // at "Looking…" with both buttons greyed until the page was left.
+            val now = tiiny { CleanUp.scanNow(client, id) to true } ?: return@repeat
+            note = ""
             scan = now.first
             if (now.first?.done != false) {
                 now.first?.let { f -> ApiLog.add("Disk clean-up: the Tiiny found " + f.kinds.joinToString(", ") { "${CleanUp.kindName(it.kind)} ${CleanUp.size(it.bytes)}" }.ifBlank { "nothing" }, "Device") }
@@ -237,7 +240,8 @@ internal fun CleanUpCard(s: UiState) {
         val id = job?.takeIf { !it.done }?.id ?: return@LaunchedEffect
         repeat(600) {
             delay(2_000)
-            val now = tiiny { CleanUp.jobNow(client, id) to true } ?: return@LaunchedEffect
+            val now = tiiny { CleanUp.jobNow(client, id) to true } ?: return@repeat // as above: asked again
+            note = ""
             job = now.first
             if (now.first?.done != false) {
                 now.first?.let { ApiLog.add("Disk clean-up: " + CleanUp.done(it), "Device") }
@@ -246,6 +250,7 @@ internal fun CleanUpCard(s: UiState) {
             }
         }
         note = "The Tiiny is still cleaning up after 20 minutes. Its storage figure (Models) shows what it freed."
+        job = null // the buttons come back: Look again says how the disk stands
     }
 
     Text("Disk clean-up", style = MaterialTheme.typography.labelMedium)
