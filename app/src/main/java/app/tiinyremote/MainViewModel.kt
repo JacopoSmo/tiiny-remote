@@ -824,6 +824,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     toast(e.message ?: "Loading failed")
                 }
+            } catch (e: Exception) {
+                // Anything else on the way (the wait for another load losing its network, say): said, not a crash.
+                ApiLog.add("Loading ${model.id} failed: ${e.message ?: e.javaClass.simpleName}")
+                toast(e.message ?: "Loading failed")
             } finally {
                 setWorking(model.id, false)
                 refresh()
@@ -831,11 +835,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * What to unload so [targetId] fits, from the loaded models' known shares: the smallest single model that frees
-     * enough, else the fewest models together (largest first). The Tiiny's own suggestion is just one model, often too
-     * small, so it took several questions and unloaded models for nothing. Empty when the shares aren't known.
-     */
     /**
      * The helper (when on) and the d3 decision model (Thinking on Auto kept loaded), and with them the roles the one
      * room order goes by (5.8.65): who the helper is, which are decision models, which are chat models.
@@ -851,6 +850,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return setOfNotNull(helper) + deciders
     }
 
+    /**
+     * What to unload so [targetId] fits, from the loaded models' known shares: the smallest single model that frees
+     * enough, else the fewest models together (largest first). The Tiiny's own suggestion is just one model, often too
+     * small, so it took several questions and unloaded models for nothing. Empty when the shares aren't known.
+     */
     private fun roomFor(targetId: String, plan: Plan): List<ModelInfo> {
         Tools.KeepLoaded.ids = keepIds()
         // With NPU_MARGIN to spare, as Tools.makeRoom and the NAS agent: filled to exactly 100%, a load hangs.
@@ -939,6 +943,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     Tools.waitForOtherLoads(DeviceClient(settings.tiinyUrl, settings.apiKey), model.id,
                         Progress({ msg, _ -> if (msg.startsWith("Waiting for")) toast(msg) }, { false }), patient = true)
                 }
+            } catch (e: Exception) {
+                // The wait itself broke off: the load is still tried, and says what it finds.
+                ApiLog.add("${sw.targetName}: the wait broke off (${e.message ?: e.javaClass.simpleName}); trying the load", "Models")
             } finally {
                 setWorking(model.id, false)
             }
@@ -998,7 +1005,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
     /** The answer to "the NAS is running a job: unload all the same?". */
     fun answerNasUnload(yes: Boolean) {
         val ask = _state.value.nasUnload ?: return
@@ -1006,6 +1012,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (yes) { if (ask.model != null) unload(ask.model, sure = true) else unloadAll(sure = true) }
     }
 
+    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
     fun unloadAll(sure: Boolean = false) {
         NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(null, job)) }; return }
         // One at a time (5.8.57): on 17 Dec it went out twice in the same second, and the second answer listed a
