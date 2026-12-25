@@ -616,6 +616,12 @@ class Batch2944(unittest.TestCase):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
         self.assertEqual(agent.VERSION, "2.9.44")
 
+    def test_finished_line_names_who_really_graded(self):
+        g = agent.graded_by_words
+        self.assertEqual(g([]), "checked by the app")
+        self.assertEqual(g(["DaisyRose", "DaisyRose", "DaisyRose"]), "graded by DaisyRose")
+        self.assertEqual(g(["DaisyRose", "Sage"]), "graded per task by the model best at it")
+        self.assertEqual(g(["Sage"]), "graded by Sage")
 
 class SummaryFirst(unittest.TestCase):
     """2.9.43: a test waits while the Tiiny writes its own daily summary; read from the field names alone."""
