@@ -111,6 +111,7 @@ object Timings {
      * run stays out of the baseline, so one slow day isn't the new usual. [NEW_USUAL] slow runs in a row are: they
      * become the baseline, and that one returns null.
      */
+    @Synchronized
     fun note(work: String, model: String, value: Double): Slow? {
         if (model.isBlank() || !value.isFinite() || value <= 0) return null
         val k = key(work, model)
@@ -148,6 +149,7 @@ object Timings {
     fun made(work: String, model: String, est: Double, seconds: Double): Slow? = if (est > 0) note(work, model, seconds / est) else null
 
     /** The NAS agent's loading times (its /status, "loads": model → [[when, seconds], …]): each taken over once. */
+    @Synchronized
     fun fromNas(o: JSONObject?) {
         o ?: return
         var new = false

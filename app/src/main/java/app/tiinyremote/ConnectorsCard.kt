@@ -303,7 +303,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             if (showNas) Fold(
                 "conn_nas", "NAS agent (optional, runs 24/7)",
                 if (!conn.nasReady) "Not set up" else listOfNotNull(
-                    conn.nasUrl, conn.icsLinks.size.takeIf { it > 0 }?.let { "$it calendar link${if (it != 1) "s" else ""}" },
+                    conn.nasUrl, conn.icsLinks.size.takeIf { it > 0 }?.let { "${count(it, "calendar link")}" },
                     "ntfy push".takeIf { conn.ntfyUrl.isNotBlank() },
                 ).joinToString(" · "),
                 open = !conn.nasReady,

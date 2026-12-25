@@ -359,7 +359,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                 }
                 keepTemp(done)
                 for (r in done) ApiLog.add(r.report, "Test", isProblem = false)
-                (if (temperatureStop) "Temperature test: stopped by you. Kept: the ${done.size} model${if (done.size != 1) "s" else ""} already through.\n" else "") +
+                (if (temperatureStop) "Temperature test: stopped by you. Kept: the ${count(done.size, "model")} already through.\n" else "") +
                     (if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + TempTest.summary(done)
             }
         } catch (e: Exception) {

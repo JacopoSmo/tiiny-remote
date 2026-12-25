@@ -253,7 +253,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↔" to "Tour: open and browse (Gallery)",
         "▤" to "Tour: the status bar",
         "↑" to "Move up; sort direction; the previous search match",
-        "↓" to "Move down; the next search match",
+        "↓" to "Move down; sort direction; the next search match",
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now, Translate now: don't wait for what's running (asks first: it may time out, and slows that work)",
         "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code). With pictograms only it shows as ↻ ×2, and Ask again as plain ↻. Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
         "⤒" to "Up a long page: one message, entry or result; twice quickly, to the top (bottom right in Chat, Code, the log, Translate, results, Automate, the models; in Translate in the text box until there is a translation)",
@@ -648,7 +648,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             )
             TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { BtnLabel("Reset unlock command", symbol = SIGN_REFRESH, note = "Put the standard command back") }
 
-            Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
             OutlinedButton(
                 onClick = {
                     vm.saveSettings(current())
@@ -738,9 +738,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             ) { searxGuide = false }
             Text("Search with", style = MaterialTheme.typography.labelLarge)
             for ((v, label) in listOf(
-                "auto" to "SearXNG, else phone",
+                // A to Z (5.8.112).
                 "searx" to "Only SearXNG",
                 "phone" to "Only the phone",
+                "auto" to "SearXNG, else phone",
             )) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     RadioButton(selected = searchMode == v, onClick = { searchMode = v; searxTest = null })
@@ -881,7 +882,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
         }
         val secReady: @Composable () -> Unit = {
-            Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false,
+            Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "${count(keptN, "small model")} kept loaded", open = false,
                 modifier = Modifier.bringIntoViewRequester(readyAt), openNow = readyFocus == "ready") {
             Explain("Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
                     "Nothing is unloaded for them; they come back by themselves once there's room again, the largest first. Unloading a kept one yourself " +
@@ -918,11 +919,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                                 color = if (m != null && mine.size > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = if (mine.size > 1) Modifier.clickable { menu = true } else Modifier,
                             )
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            ScaledDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 // Recommended first (in their order), then the rest alphabetically.
                                 for (o in mine.sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))) {
-                                    DropdownMenuItem(
-                                        text = { Text((if (o.id in recIds) "👍 " else "") + "${o.name} · ${Math.round(o.npuUsage ?: 0.0)}%" + if (o.id == m?.id) " ✓" else "") },
+                                    WideMenuItem(
+                                        text = { Text((if (o.id in recIds) "👍 " else "") + "${o.name} · ${Math.round(o.npuUsage ?: 0.0)}%" + if (o.id == m?.id) " ✓" else "", maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                         onClick = {
                                             menu = false
                                             // Choosing the first 👍 one again goes back to following the recommendations.

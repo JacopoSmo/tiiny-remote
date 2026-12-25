@@ -287,11 +287,11 @@ data class GapPlan(
 
     fun summary(): String = if (open == 0) "No gaps open." else "$open open in ${count(blocks, "block")}: " + listOfNotNull(
         renewed.takeIf { it > 0 }?.let { "$it renewed" },
-        incomplete.takeIf { it > 0 }?.let { "$it kept test${if (it != 1) "s" else ""}" },
+        incomplete.takeIf { it > 0 }?.let { "${count(it, "kept test")}" },
         room.takeIf { it > 0 }?.let { "$it more room" },
         reference.takeIf { it > 0 }?.let { "$it Reference" },
         quality.takeIf { it > 0 }?.let { "$it Quality" },
-        pairs.takeIf { it > 0 }?.let { "$it speed pair${if (it != 1) "s" else ""}" },
+        pairs.takeIf { it > 0 }?.let { "${count(it, "speed pair")}" },
         *GAP_KINDS.mapNotNull { k -> updated[k]?.takeIf { it > 0 }?.let { "$it ${gapWord(k)}" } }.toTypedArray(),
     ).joinToString(", ") + "; about ${Tools.fmtDuration(seconds)}."
 }

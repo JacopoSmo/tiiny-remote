@@ -483,6 +483,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.IO) { api().launch(m.id) }
                 } catch (e: Exception) {
                     ApiLog.add("Always ready: loading ${m.name} failed: ${e.message}", "Models")
+                    // The Tiiny wasn't reached, or is locked (5.8.112): nothing started there, so it isn't counted as a
+                    // load the Tiiny dropped (two of those make the model wait 30 minutes).
+                    if (e is TiinyException && e.kind in setOf(TiinyException.Kind.UNREACHABLE, TiinyException.Kind.LOCKED, TiinyException.Kind.UNAUTHORIZED) && readyLastId == m.id) readyLastId = null
                 }
             }
             return

@@ -300,9 +300,9 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Order of the tiles", style = MaterialTheme.typography.titleSmall)
                 for ((k, l, d) in listOf(
-                    Triple("own", "Your order", "As you drag them (long-press a tile)."),
                     Triple("az", "A–Z by tile", "Alphabetical by the tiles' names."),
                     Triple("type", "A–Z by type", "Automate, Chat, Code, Create (3D, Audio, Image, Text, Video), Test, Translate; each type's tiles alphabetical."),
+                    Triple("own", "Your order", "As you drag them (long-press a tile)."),
                 )) Row(
                     Modifier.fillMaxWidth().clickable { put(look.copy(order = k)) }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,

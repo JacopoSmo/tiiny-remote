@@ -558,10 +558,11 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
                         ),
                         listOf(
-                            StatSort("Model", compareBy<TranslateRecord> { it.name.lowercase() }.thenBy { it.from }.thenBy { it.to }),
                             StatSort("Direction", compareBy<TranslateRecord> { it.from }.thenBy { it.to }.thenByDescending { it.mark.real() ?: -1.0 }),
+                            StatSort("Model", compareBy<TranslateRecord> { it.name.lowercase() }.thenBy { it.from }.thenBy { it.to }),
                             StatSort("Newest", compareByDescending<TranslateRecord> { it.at }),
                         ),
+                        start = 1, // by model, as before
                     )
                 }
                 MarksKey(SIGN_TRANSLATE to "carries \"Translates\" in Models: the best three", "🏆" to "the best of a column", "—" to "not graded",

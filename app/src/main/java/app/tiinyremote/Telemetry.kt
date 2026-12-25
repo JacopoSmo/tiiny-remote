@@ -160,7 +160,7 @@ object Telemetry {
     )
 
     /** The summary to share: per curve its lowest, average and highest in the time shown. */
-    fun summary(d: Data, hours: Int): String {
+    fun summary(d: Data, hours: Int, /** The faults the graph marks: the agent's and the phone's own (5.8.112: the summary listed only the agent's). */ marked: List<Fault> = d.faults): String {
         val fmt = java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale.ENGLISH)
         val head = "Tiiny telemetry, last " + (if (hours == 1) "hour" else if (hours == 168) "7 days" else "$hours hours") +
             (d.rows.firstOrNull()?.let { " (${fmt.format(java.util.Date(it.at))} to ${fmt.format(java.util.Date(d.rows.last().at))}, ${d.rows.size} readings)" } ?: "")
@@ -168,7 +168,7 @@ object Telemetry {
             span(d.rows.map(c.of))?.let { (lo, avg, hi) -> "${c.title}: low ${SpeedMath.f(lo)}, average ${SpeedMath.f(avg)}, high ${SpeedMath.f(hi)} ${c.unit}" }
         }
         val most = d.rows.maxOfOrNull { it.models } ?: 0
-        val faults = if (d.faults.isEmpty()) emptyList() else listOf("NPU faults: ${d.faults.size}") + d.faults.map { "  " + faultLine(it) }
+        val faults = if (marked.isEmpty()) emptyList() else listOf("NPU faults: ${marked.size}") + marked.map { "  " + faultLine(it) }
         val alarms = if (d.alarms.isEmpty()) emptyList() else listOf("Alerts: ${d.alarms.size}") + d.alarms.map { "  " + alarmLine(it) }
         return (listOf(head) + lines + "Models loaded: up to $most" + faults + alarms).joinToString("\n")
     }
@@ -308,7 +308,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                                     android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "Share"))
                             }
                             TextButton(onClick = { share(Telemetry.readings(d)) }) { BtnLabel("Share readings", symbol = "▤", note = "Every reading of the time shown, one line each, as a table (CSV)") }
-                            TextButton(onClick = { share(Telemetry.summary(d, hours)) }) { BtnLabel("Share summary", symbol = "📈", note = "Lowest, average and highest of each curve in the time shown") }
+                            TextButton(onClick = { share(Telemetry.summary(d, hours, faults)) }) { BtnLabel("Share summary", symbol = "📈", note = "Lowest, average and highest of each curve in the time shown") }
                         }
                         Text(
                             "${d.rows.size} readings, " + Telemetry.pace(d) + ".",

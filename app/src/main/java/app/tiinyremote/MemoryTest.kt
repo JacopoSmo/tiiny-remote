@@ -235,7 +235,8 @@ object MemoryTest {
                 step(if (i == 0) "its first request" else "its second request")
                 val asked = System.currentTimeMillis()
                 val (r, peak) = peakWhile(c) { c.request("POST", req.path, req.body, req.timeout, log = false) }
-                if (!r.ok) { note = "its request was refused (${r.error().take(120)}): loaded only"; break }
+                // The second one refused after the first went through (5.8.112: it read "loaded only" then too).
+                if (!r.ok) { note = if (i == 0) "its request was refused (${r.error().take(120)}): loaded only" else "its second request was refused (${r.error().take(120)}): measured with one"; break }
                 secs[i] = (System.currentTimeMillis() - asked) / 1000.0
                 work[i] = listOf(peak, npuMem(c)?.first ?: Double.NaN).filter { !it.isNaN() }.maxOrNull() ?: Double.NaN
             }

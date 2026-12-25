@@ -147,7 +147,7 @@ object NightShift {
                     if (kind == "video") (b.optInt("frames", b.optInt("num_frames", 0)).takeIf { it > 0 }?.let { "Length: ${videoSecondsLabel(it, 24)} s · $it frames" }
                         ?: b.optString("seconds").ifBlank { null }?.let { "Length: $it s" }) else null,
                     if (kind == "image" && spec.optInt("count", 1) > 1) "Images: ${spec.optInt("count")}" else null,
-                    if (edits > 0) "From $edits image${if (edits != 1) "s" else ""} you gave" else null,
+                    if (edits > 0) "From ${count(edits, "image")} you gave" else null,
                     "Prompt:\n" + prompt(b.optString("prompt")),
                     b.optString("negative_prompt").ifBlank { null }?.let { "Not wanted: " + prompt(it) },
                 ).joinToString("\n")
@@ -341,7 +341,7 @@ object NightShift {
                     }
                 }
                 val lines = res.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { "failed" in it } } ?: emptyList()
-                "Speed test on the NAS: ${texts.size} pair${if (texts.size != 1) "s" else ""}. Results in 📊 Statistics.\n" +
+                "Speed test on the NAS: ${count(texts.size, "pair")}. Results in 📊 Statistics.\n" +
                     (texts + lines).joinToString("\n")
             }
             "decision" -> {

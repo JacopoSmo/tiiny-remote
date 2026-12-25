@@ -40,7 +40,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
         buildList<Pair<String, String>> {
             // Your chats
             ChatStats.of(chats.filter { mine(it.model) }.map { it.copy(model = m.id) }).firstOrNull()?.let { c ->
-                add("Your chats" to "${c.answers} answer${if (c.answers == 1) "" else "s"} · ${ModelStatsMath.n1(c.alone)} t/s alone · first word after ${ModelStatsMath.n1(c.firstWord)} s")
+                add("Your chats" to "${count(c.answers, "answer")} · ${ModelStatsMath.n1(c.alone)} t/s alone · first word after ${ModelStatsMath.n1(c.firstWord)} s")
             }
             // Speed tests: as the main model, the last ones in order (a trend), and as a helper.
             val asBig = speeds.filter { mine(it.big) }.sortedBy { it.at }
@@ -53,7 +53,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
                 )
             }
             val asSmall = speeds.filter { mine(it.small) }.sortedBy { it.at }
-            if (asSmall.isNotEmpty()) add("As a helper" to "${asSmall.size} speed test${if (asSmall.size == 1) "" else "s"} · last ${ModelStatsMath.n1(asSmall.last().smallRate)} t/s")
+            if (asSmall.isNotEmpty()) add("As a helper" to "${count(asSmall.size, "speed test")} · last ${ModelStatsMath.n1(asSmall.last().smallRate)} t/s")
             // Quality: one line per set, as in Quality statistics (Quick check, Reference, the Quality sets): the newest
             // grade, and its place among the installed models graded in that set.
             // Installed now: from the Tiiny's own list (the Test page's list may not be read yet).
@@ -82,7 +82,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
             // Use: hours it was used in the last four weeks (Load ahead's record keeps that long, at most one per hour).
             val since = System.currentTimeMillis() - LoadAheadMath.WINDOW_DAYS * 86_400_000L
             val hours = uses.count { mine(it.model) && it.at >= since }
-            add("Used" to if (hours == 0) "not in the last ${LoadAheadMath.WINDOW_DAYS} days" else "in $hours hour${if (hours == 1) "" else "s"} of the last ${LoadAheadMath.WINDOW_DAYS} days")
+            add("Used" to if (hours == 0) "not in the last ${LoadAheadMath.WINDOW_DAYS} days" else "in ${count(hours, "hour")} of the last ${LoadAheadMath.WINDOW_DAYS} days")
         }
     }
     ScaledAlertDialog(

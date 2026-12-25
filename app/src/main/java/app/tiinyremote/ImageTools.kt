@@ -584,7 +584,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Pages -> {
-            Text("${s.name} · ${s.pages.size} page${if (s.pages.size == 1) "" else "s"}" + (if (s.total > s.pages.size) " of ${s.total} (the first ${DocText.MAX_PAGES} are read)" else ""))
+            Text("${s.name} · ${count(s.pages.size, "page")}" + (if (s.total > s.pages.size) " of ${s.total} (the first ${DocText.MAX_PAGES} are read)" else ""))
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Document -> {

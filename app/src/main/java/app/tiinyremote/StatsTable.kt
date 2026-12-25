@@ -78,10 +78,14 @@ fun MarksKey(vararg marks: Pair<String, String>, modifier: Modifier = Modifier) 
  * with a best (fastest, quickest, best grade) marked 🏆. It scrolls sideways on narrow screens.
  */
 @Composable
-fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: List<StatSort<T>>, centre: Boolean = false) {
+fun <T> StatsTable(
+    title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: List<StatSort<T>>, centre: Boolean = false,
+    /** The order it opens in: the chips stand A to Z (5.8.112), so the first isn't always the one to start with. */
+    start: Int = 0,
+) {
     // [centre]: results centred in their columns; model names (columns with a cap) stay at the left.
     fun centred(i: Int) = centre && cols[i].cap == 0
-    var sortAt by rememberSaveable(title) { mutableStateOf(0) }
+    var sortAt by rememberSaveable(title) { mutableStateOf(start) }
     // A tapped heading sorts by that column (-1: a chip's order instead); tapped again, the other way round.
     var byCol by rememberSaveable(title) { mutableStateOf(-1) }
     var flipped by rememberSaveable(title) { mutableStateOf(false) }

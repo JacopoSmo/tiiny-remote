@@ -149,7 +149,7 @@ internal fun ChatHistoryMenu(
                     if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Titles and messages")
                     else SearchButton("Find chats by title and messages") { searching = true }
                     if (q.isNotEmpty()) Text(
-                        if (found == null) "Searching…" else "${loose.size} chat${if (loose.size != 1) "s" else ""}" +
+                        if (found == null) "Searching…" else "${count(loose.size, "chat")}" +
                             (found?.second?.takeIf { it > 0 }?.let { " · 🔒 $it encrypted not searched (open one to search it)" } ?: ""),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -245,7 +245,7 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
                     d == null -> Text("Asking the Tiiny…", style = MaterialTheme.typography.bodySmall)
                     d.isEmpty() -> Text("It keeps nothing right now.", style = MaterialTheme.typography.bodyMedium)
                     else -> Text(
-                        "It keeps texts of ${d.size} day${if (d.size == 1) "" else "s"}" + (if (d.size > 1) ", from ${d.first()} to ${d.last()}." else ": ${d[0]}."),
+                        "It keeps texts of ${count(d.size, "day")}" + (if (d.size > 1) ", from ${d.first()} to ${d.last()}." else ": ${d[0]}."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

@@ -1018,7 +1018,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val text = lines.joinToString("\n") { (t, m) ->
             java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()).format(fmt) + "  " + m
         }
-        ApiLog.add("The NAS agent's log (${lines.size} line${if (lines.size != 1) "s" else ""}):\n$text", "Automate")
+        ApiLog.add("The NAS agent's log (${count(lines.size, "line")}):\n$text", "Automate")
         prefs.edit().putLong("nas_log_since_ms", Math.ceil(lines.last().first * 1000).toLong()).apply()
     }
 
@@ -1463,7 +1463,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     // Deeper thinking needs room: the reasoning comes out of the same budget as the answer.
                     // The room this model needed at this depth so far (ThinkRoom: learnt from its own answers), else the
-                    // fixed one: 4096, High 8192, Max 24576.
+                    // fixed one (ThinkRoom.default: 4k, 8k, 16k, 24k, 48k by depth).
                     val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
                     var maxTokens = learntRoom
                     var learntBy = learntFrom

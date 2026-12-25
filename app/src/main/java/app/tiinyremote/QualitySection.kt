@@ -305,8 +305,8 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
     val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
     val missing = listOfNotNull(
-        answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""}" },
-        grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
+        answers.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "answer")}" },
+        grades.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "grade")}" },
     ).joinToString(" and ")
     Row(verticalAlignment = Alignment.Top) {
         Text(
@@ -536,9 +536,10 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
                         ),
                         listOf(
-                            StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
                             StatSort("By model", compareBy<QualityRecord> { it.model.lowercase() }.thenByDescending { it.at }),
+                            StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
                         ),
+                        start = 1, // Newest, as before
                     )
                 }
                 MarksKey(

@@ -679,7 +679,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                 }
                 if (!older && items.size > WhatsNew.NEWEST) {
                     val n = items.size - WhatsNew.NEWEST
-                    Text("$n older version${if (n == 1) "" else "s"} since your last one ${if (n == 1) "has" else "have"} changes too.", style = MaterialTheme.typography.bodySmall)
+                    Text("${count(n, "older version")} since your last one ${if (n == 1) "has" else "have"} changes too.", style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { older = true }) { BtnLabel("Show older", symbol = "▾", note = "The changes of the versions before these three") }
                 }
             }

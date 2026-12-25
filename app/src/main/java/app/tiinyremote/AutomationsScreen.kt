@@ -280,7 +280,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     undo?.let { n ->
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$n result${if (n != 1) "s" else ""} deleted", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text("${count(n, "result")} deleted", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { av.undoDelete() }) { BtnLabel("Undo", symbol = "↶", note = "Bring the deleted results back") }
             }
         }
@@ -315,7 +315,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         }
         if (budgetOpen) Column(Modifier.padding(start = 12.dp)) {
             for ((name, v) in perName) Text(
-                "$name: ${fmtTokens(v.first)} in ${v.second} run${if (v.second == 1) "" else "s"}",
+                "$name: ${fmtTokens(v.first)} in ${count(v.second, "run")}",
                 style = MaterialTheme.typography.bodySmall,
             )
             Explain("Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.")

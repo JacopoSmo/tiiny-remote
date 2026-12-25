@@ -229,7 +229,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     Text(
         when {
             batch && pairs == 0 -> "Choose at least one helper and one other main model."
-            batch -> (if (nas) "On the NAS: " else "") + "Tests $pairs pair${if (pairs != 1) "s" else ""} one after the other, ${if (cur.speedRuns == 1) "once" else "${cur.speedRuns} times"} each: " +
+            batch -> (if (nas) "On the NAS: " else "") + "Tests ${count(pairs, "pair")} one after the other, ${if (cur.speedRuns == 1) "once" else "${cur.speedRuns} times"} each: " +
                 "only that pair is loaded for its test, your models are loaded back at the end. " +
                 TestTime.speed(ctx, pairList().map { (b, h) -> TestTime.pair(b.testKey, h.testKey) }, cur.speedRuns).said("pair") + "; it keeps going in the background. Each pair goes to 📊 Statistics."
             helper.isBlank() -> "Choose a helper first."

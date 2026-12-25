@@ -114,7 +114,7 @@ internal object HelperNas {
             return false
         }
         waitUntil = at + minutes * 60_000L
-        val mins = "$minutes minute${if (minutes != 1) "s" else ""}"
+        val mins = "${count(minutes, "minute")}"
         note.value = "Helper: waiting for the NAS, which doesn't answer (asked again in $mins)"
         ApiLog.add("Helper: the NAS doesn't answer, so it isn't known whether it runs a test: the helper waits (asked again in $mins; after ${STEPS.joinToString(", ")} minutes it's taken as off)", "Models")
         return true

@@ -306,7 +306,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                                     m.typeShown.takeIf { it.isNotBlank() },
                                     m.npuUsage?.let { "${Math.round(it)}% NPU" + (RealShare.note(m.id, it)?.let { r -> " ($r)" } ?: "") },
                                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
-                                    m.loadsIn?.let { "loads in ~$it s" },
+                                    m.loadsIn?.let { "loads in ~${fmtSec(it)}" },
                                     if (m.running) "loaded" else "not loaded",
                                     listOfNotNull(
                                         "thinks".takeIf { m.thinks }, "makes things".takeIf { m.makesThings },
@@ -640,7 +640,7 @@ internal fun ModelCard(
                         // Slim side padding (5.8.42): in the 112 dp column, bigger text cut "Unload" (it needed 60 dp and had 44).
                         m.running -> OutlinedButton(onClick = onUnload, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Unload", symbol = "■", note = "Take the model off the NPU; it stays installed") }
                         unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "Ask the Tiiny for this model again") }
-                        else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load the model onto the NPU; roughly 30 to 60 seconds") }
+                        else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load the model onto the NPU; " + (m.loadsIn?.let { "about ${fmtSec(it)}" } ?: "roughly 30 to 60 seconds")) }
                     }
                 }
             }

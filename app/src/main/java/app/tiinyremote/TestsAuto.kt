@@ -776,7 +776,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             val n = kept?.answers?.count { it.text.isNotBlank() } ?: 0
             val g = kept?.verdicts?.size ?: 0
             _quality.value = when {
-                out != null -> "$head. Kept: $n answer${if (n != 1) "s" else ""} and $g grade${if (g != 1) "s" else ""}; the rest can be asked from the note below.\n$out"
+                out != null -> "$head. Kept: ${count(n, "answer")} and ${count(g, "grade")}; the rest can be asked from the note below.\n$out"
                 again != null -> "$head. The earlier results stay as they were."
                 else -> "$head. Nothing was finished yet, so nothing is kept."
             }
