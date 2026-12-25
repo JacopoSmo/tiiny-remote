@@ -87,6 +87,10 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); Always ready loads its largest model first. A load the Tiiny drops on a nearly full NPU opens a window with ↻ Make room (the helper, else the largest model, makes way and is loaded back after it), and the log sets the measured NPU memory beside the registered fill.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
+- **Disk clean-up** (Settings → Tiiny, TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
+  disk (broken downloads, files from installing models, unused agent and update files); you tick the kinds and it
+  removes them after asking. Not while a download or a job runs. The requests were learnt from
+  [tiiny-control-panel](https://github.com/0xStian/tiiny-control-panel) (MIT).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →
   **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
   Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week in one graph, as the NAS

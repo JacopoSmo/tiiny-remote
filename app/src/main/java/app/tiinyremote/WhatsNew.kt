@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.109" to listOf(
+            Item("🧹", "Disk clean-up", "Settings → Tiiny: the Tiiny says what is left over on its disk; you tick the kinds and it removes them after asking.", "settings", "Settings"),
+        ),
         "5.8.108" to listOf(
             Item("📊", "All gaps: sent in full", "Leaving the page no longer stops the sending after a few blocks.", "test", "Test"),
         ),
