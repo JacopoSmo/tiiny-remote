@@ -54,10 +54,17 @@ def passage_yes(model, state, s):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
 
 
+def pct(v):
+    """A likelihood as the app writes it: whole percent, halves up."""
+    return f"{int(v * 100 + 0.5)}%"
+
+
 def passages_asked(jid, m, pairs, s, say_m):
-    """The project-search set for one loaded classification model: right answers, and helpful passages called no."""
+    """The project-search set for one loaded classification model: right answers, helpful passages called no, and
+    the missed pairs in words (2.9.47, the app's PassageCheck.missLine)."""
     goes_at = float(s.get("passage_goes_at", 0.25))
     right = lost = 0
+    misses = []
     k = 0
     while k < len(pairs):
         state, helps = pairs[k][0], bool(pairs[k][1])
@@ -77,9 +84,13 @@ def passages_asked(jid, m, pairs, s, say_m):
         goes = yes is not None and yes <= goes_at
         if yes is not None and goes != helps:
             right += 1
+        else:
+            label = pairs[k - 1][2] if len(pairs[k - 1]) > 2 else f"pair {k}"
+            misses.append(f"{label} → {'helps' if helps else "doesn't help"} expected; "
+                          + (f"yes {pct(yes)}" if yes is not None else "no answer"))
         if helps and goes:
             lost += 1
-    return right, lost
+    return right, lost, misses
 
 
 ROUTES = ("web", "files", "nothing")
@@ -107,9 +118,10 @@ def routes_asked(jid, m, routes, s, say_m):
     would leave out (the wanted route at the "leave at" share or less)."""
     leave_at = float(s.get("route_leave_at", 0.25))
     right = lost = 0
+    misses = []
     k = 0
     while k < len(routes):
-        state, want = routes[k]
+        state, want = routes[k][0], routes[k][1]
         check_stop(jid)
         phone_first(jid, say_m)
         say_m(f"{m.get('name')}: web and files, message {k + 1} of {len(routes)}")
@@ -123,11 +135,19 @@ def routes_asked(jid, m, routes, s, say_m):
                 continue  # the same message once more
             probs = None
         k += 1
+        ok = out = False
         if probs:
             first = max(ROUTES, key=lambda x: (probs.get(x, -1.0), -ROUTES.index(x)))
-            right += first == want
-            lost += want != "nothing" and want in probs and probs[want] <= leave_at
-    return right, lost
+            ok = first == want
+            out = want != "nothing" and want in probs and probs[want] <= leave_at
+            right += ok
+            lost += out
+        if not ok or out:
+            # The missed message in words (2.9.47, the app's RouteCheck.missLine).
+            label = routes[k - 1][2] if len(routes[k - 1]) > 2 else f"message {k}"
+            said = ", ".join(f"{x} {pct(probs[x])}" for x in ROUTES if x in probs) if probs else "no answer"
+            misses.append(f"{label} → {want} expected; {said}" + ("; the search would be left out" if out else ""))
+    return right, lost, misses
 
 
 class NoRating(RuntimeError):
@@ -223,15 +243,16 @@ def run_decision(j, say):
         r["misses"] = misses
         # The project-search set (2.9.46, app 5.8.116): a classification model says for each pair whether the passage
         # helps answer the question. Judged as the app acts: a passage "goes" only at a clear no.
-        pairs = [x for x in (s.get("passages") or []) if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str)]
+        # From 2.9.47 an entry may carry a third part, its short name, for the list of missed ones.
+        pairs = [x for x in (s.get("passages") or []) if isinstance(x, list) and len(x) in (2, 3) and isinstance(x[0], str)]
         if kind == "classify" and pairs:
-            p_right, p_lost = passages_asked(j["id"], m, pairs, s, say_m)
-            r["p_right"], r["p_asked"], r["p_lost"] = p_right, len(pairs), p_lost
+            p_right, p_lost, p_misses = passages_asked(j["id"], m, pairs, s, say_m)
+            r["p_right"], r["p_asked"], r["p_lost"], r["p_misses"] = p_right, len(pairs), p_lost, p_misses
         # The web-and-files set (2.9.46, app 5.8.116): what a message needs: the web, the project's files, or neither.
-        routes = [x for x in (s.get("routes") or []) if isinstance(x, list) and len(x) == 2 and all(isinstance(v, str) for v in x)]
+        routes = [x for x in (s.get("routes") or []) if isinstance(x, list) and len(x) in (2, 3) and all(isinstance(v, str) for v in x)]
         if kind == "classify" and routes:
-            r_right, r_lost = routes_asked(j["id"], m, routes, s, say_m)
-            r["r_right"], r["r_asked"], r["r_lost"] = r_right, len(routes), r_lost
+            r_right, r_lost, r_misses = routes_asked(j["id"], m, routes, s, say_m)
+            r["r_right"], r["r_asked"], r["r_lost"], r["r_misses"] = r_right, len(routes), r_lost, r_misses
         if isinstance(m.get("npu"), (int, float)):
             r["npu"] = m["npu"]
         r["took"] = round(time.time() - began, 1)  # loading included (2.9.31): what the app's estimates rest on

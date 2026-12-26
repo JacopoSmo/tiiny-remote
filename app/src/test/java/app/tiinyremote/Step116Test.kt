@@ -49,7 +49,6 @@ class Step116Test {
         assertEquals(16, spec.getJSONArray("passages").length())
         assertEquals(PassageCheck.GOES_AT, spec.getDouble("passage_goes_at"), 0.0)
         assertEquals(PassageCheck.INSTRUCTIONS, spec.getString("passage_instructions"))
-        assertEquals("2.9.46", NasAgent.NEWEST)
         assertEquals(18, spec.getJSONArray("routes").length())
         assertEquals(RouteCheck.LEAVE_AT, spec.getDouble("route_leave_at"), 0.0)
         assertEquals(setOf("web", "files", "nothing"), spec.getJSONObject("route_criteria").keys().asSequence().toSet())

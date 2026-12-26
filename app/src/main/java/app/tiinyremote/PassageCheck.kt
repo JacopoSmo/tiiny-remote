@@ -9,6 +9,12 @@ import org.json.JSONObject
  * Decided 26 Dec 2026: a fixed set of 16 pairs the model must pass first (14 right, at most one helpful passage
  * called no); a passage goes only at a no that is 75% sure; two passages always stay. Any failure: today's list.
  */
+/** One further set of the Decision test, asked: right of [asked], what the app would have lost, and the missed ones in words (5.8.117). */
+class SetResult(val right: Int = 0, val asked: Int = 0, val lost: Int = 0, val misses: List<String> = emptyList())
+
+/** A text for a list: one line, cut to [n] characters. */
+internal fun oneLine(s: String, n: Int) = s.replace(Regex("\\s+"), " ").trim().let { if (it.length > n) it.take(n - 1) + "…" else it }
+
 object PassageCheck {
     /** A passage goes when "yes" is at most this likely (a no that is 75% sure, as [DecisionTest.EASY] for easy questions). */
     const val GOES_AT = 0.25
@@ -23,7 +29,14 @@ object PassageCheck {
         "A user's question:\n${question.trim().takeLast(600)}\n\nA passage from the user's own files:\n${passage.trim().take(1400)}"
 
     /** One pair of the set: a question, a passage, and whether the passage helps answer it. */
-    class Pair3(val question: String, val passage: String, val helps: Boolean)
+    class Pair3(val question: String, val passage: String, val helps: Boolean) {
+        /** The pair in a list of missed ones. */
+        val label get() = oneLine(question, 60) + " | " + oneLine(passage, 60)
+    }
+
+    /** A missed pair in words (5.8.117; the NAS agent writes the same line): what was expected and how likely the model found "yes". */
+    fun missLine(label: String, helps: Boolean, yes: Double?): String =
+        "$label → ${if (helps) "helps" else "doesn't help"} expected; " + (yes?.let { "yes ${Math.round(it * 100)}%" } ?: "no answer")
 
     /**
      * The set, fixed so results compare over time and between models. Eight passages help, eight don't; five of
@@ -83,10 +96,11 @@ object PassageCheck {
     }
 
     /** The set asked of one loaded classification model: right answers, and helpful passages called no. */
-    fun measure(c: DeviceClient, model: String, stop: () -> Boolean = { false }, show: (Int) -> Unit = {}): Triple<Int, Int, Int> {
+    fun measure(c: DeviceClient, model: String, stop: () -> Boolean = { false }, show: (Int) -> Unit = {}): SetResult {
         var right = 0
         var lost = 0
         var failed = false
+        val misses = ArrayList<String>()
         for ((i, p) in SET.withIndex()) {
             if (stop()) throw MediaException("Stopped")
             show(i)
@@ -100,10 +114,10 @@ object PassageCheck {
             }
             // Judged as the app would act: "goes" only at a clear no.
             val goes = yes != null && yes <= GOES_AT
-            if (yes != null && goes != p.helps) right++
+            if (yes != null && goes != p.helps) right++ else misses += missLine(p.label, p.helps, yes)
             if (p.helps && goes) lost++
         }
-        return Triple(right, SET.size, lost)
+        return SetResult(right, SET.size, lost, misses)
     }
 
     /**

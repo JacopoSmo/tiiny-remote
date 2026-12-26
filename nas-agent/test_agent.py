@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.46")
+        self.assertEqual(agent.VERSION, "2.9.47")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -1496,10 +1496,10 @@ class Decision(unittest.TestCase):
                     "criteria": {"low": "a", "medium": "b", "high": "c"}, "depth_system": "x", "easy": 0.75,
                     "state_prefix": "A user's message:\n\n", "instructions": "How much?",
                     # helps and stays; doesn't help and goes; doesn't help but an unsure no stays (wrong); helps but goes (lost)
-                    "passages": [["P1", True], ["P2", False], ["P3", False], ["P4", True]], "passage_goes_at": 0.25,
+                    "passages": [["P1", True], ["P2", False], ["P3", False, "Q | wrong topic"], ["P4", True]], "passage_goes_at": 0.25,
                     # right; first choice wrong but the files still searched (30%); wrong and the files left out (lost);
                     # an answer with only a choice, right
-                    "routes": [["R1", "web"], ["R2", "files"], ["R3", "files"], ["R4", "nothing"]], "route_leave_at": 0.25}
+                    "routes": [["R1", "web"], ["R2", "files"], ["R3", "files", "(project) When does it end?"], ["R4", "nothing"]], "route_leave_at": 0.25}
             j = job("decision", spec)
             agent.run_job(j)
         finally:
@@ -1510,6 +1510,10 @@ class Decision(unittest.TestCase):
         self.assertEqual((small["right"], small["easy"]), (0, -1))
         self.assertEqual((d3["p_right"], d3["p_asked"], d3["p_lost"]), (2, 4, 1))
         self.assertEqual((d3["r_right"], d3["r_asked"], d3["r_lost"]), (2, 4, 1))
+        # 2.9.47: the missed ones in words, as the app writes them (an entry without a name gets its place).
+        self.assertEqual(d3["p_misses"], ["Q | wrong topic → doesn't help expected; yes 40%", "pair 4 → helps expected; yes 20%"])
+        self.assertEqual(d3["r_misses"], ["message 2 → files expected; web 50%, files 30%, nothing 20%",
+                                          "(project) When does it end? → files expected; web 5%, files 20%, nothing 75%; the search would be left out"])
         self.assertNotIn("r_asked", small)
         self.assertNotIn("p_asked", small)  # a chat model isn't asked the set
 
