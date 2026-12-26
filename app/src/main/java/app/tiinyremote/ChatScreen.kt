@@ -602,7 +602,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val readNow = (readingKey == readKey && helperBusy != null) || (Player.playing == READ_ALOUD_FILE && st.readPlaying == readKey)
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
                     onRead = if (m.role == "assistant" && !live && m.text.isNotBlank()) { { if (readNow) st.stopReadAloud() else st.readAloud(current, m.text, s.models) } } else null,
-                    reading = readNow, readNote = st.readNotes[readKey],
+                    // While it is read: what the Tiiny is doing ("preparing the speech", "Speaking…"), so a wait isn't taken for a failure.
+                    reading = readNow, readNote = if (readNow) helperBusy?.let { "🗣 $it" } else st.readNotes[readKey],
                     startedAt = if (live) st.answerStarted[current] else null,
                     onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,
                     onMoreRoom = if (!busy && i == msgs.lastIndex && m.by == null && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,

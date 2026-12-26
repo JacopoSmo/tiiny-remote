@@ -72,8 +72,15 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
         // As the chat's "speak" tool: the voice chosen in Create → Voice if this model has it, else the saved recording
         // where the model takes one, else the model's own.
         val savedSpeaker = prefs.getString("voice_speaker", null)
-        val (e, ownVoice) = if (caps != null && savedSpeaker != null && savedSpeaker in caps.speakers) Tools.speech(c, store, m, say, savedSpeaker, null, null, null, "", "", p) to false
-        else speakSaved(c, m, say, caps, null, "", p)
+        val (e, ownVoice) = try {
+            if (caps != null && savedSpeaker != null && savedSpeaker in caps.speakers) Tools.speech(c, store, m, say, savedSpeaker, null, null, null, "", "", p) to false
+            else speakSaved(c, m, say, caps, null, "", p)
+        } catch (x: MediaException) {
+            // ■ Stop under the answer is no failure, whichever way it was heard (5.8.121: one was logged as "failed: Stopped").
+            if (!translateSpeakStop.get()) throw x
+            ApiLog.add("Chat: reading aloud stopped by you ($name)", "Chat")
+            return@helperRun TranslateSpeak.pack(TranslateSpeak.Said())
+        }
         ApiLog.add("Chat: answer read aloud by $name (${say.length} characters" + (if (cut) ", its start" else "") +
             (if (StreamSpeech.playedLive) ", heard as it was spoken" else "") + (if (ownVoice) ", in its own voice" else "") + ")", "Chat")
         val made = e.mainFile?.let { store.file(it) } ?: throw MediaException("The voice model sent no audio back.")

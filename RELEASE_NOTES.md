@@ -10,6 +10,16 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.121 (NAS agent stays 2.9.48)
+
+- 📥 Import in the Gallery: images from the phone become Gallery entries (up to ten at once), read as the edit tools read them (upright, at most 1,536 pixels on the long side). A reference, such as a character you want in several scenes, is then at hand for every edit. Nothing is sent anywhere.
+- Extend the image to an exact size: besides All around, Taller, Wider and the shares, a width and a height in pixels. Up to 1,024 a side and in steps of 16 (what the edit model is sent); a typed value is taken up to the next step, and the window says the size it will be made at. Your image stands in the middle, made smaller only if it doesn't fit, and the rest is painted. If the image already fills the size, the window says there is nothing to paint.
+- Speech heard as it is spoken, three mends after the log of 26 Dec (MOSS-TTS-Nano: first audio 35 seconds after asking):
+  - A voice model that first reports progress is waited for (up to 90 seconds; 20 when nothing at all comes), and the line under the answer says "The Tiiny is preparing the speech". In 5.8.120 the app gave up at 20 seconds and asked anew, which the Tiiny refused.
+  - When the app does ask for the whole file after a live reading, it waits for the Tiiny to finish the one before (it answered "concurrency limit" and the reading failed): asked again every 3 seconds for up to a minute.
+  - ■ Stop and the waits act at once. The reading used to sit inside the connection, answering the Tiiny's pings, for up to 30 seconds; a watcher now closes the connection. A stopped reading is logged as stopped, not as failed.
+- The log says how many characters a live reading was asked for and the Tiiny's stage and part numbers as they change.
+
 ## What's new in 5.8.120 (NAS agent stays 2.9.48)
 
 - Speech heard as it is spoken (🗣 Read aloud in Chat, Translate's Say aloud, Create → Voice): on 26 Dec a reading stayed silent for over a minute and gave a blip when it was stopped. Android starts a streamed sound only once enough of it has been written; a short first piece waited in the phone's buffer unheard. The sound now starts with the first tenth of a second.
