@@ -50,5 +50,55 @@ class Step116Test {
         assertEquals(PassageCheck.GOES_AT, spec.getDouble("passage_goes_at"), 0.0)
         assertEquals(PassageCheck.INSTRUCTIONS, spec.getString("passage_instructions"))
         assertEquals("2.9.46", NasAgent.NEWEST)
+        assertEquals(18, spec.getJSONArray("routes").length())
+        assertEquals(RouteCheck.LEAVE_AT, spec.getDouble("route_leave_at"), 0.0)
+        assertEquals(setOf("web", "files", "nothing"), spec.getJSONObject("route_criteria").keys().asSequence().toSet())
+    }
+
+    @Test fun `the web-and-files set is six of each`() {
+        assertEquals(18, RouteCheck.SET.size)
+        for (r in RouteCheck.ROUTES) assertEquals(6, RouteCheck.SET.count { it.want == r })
+        // A short follow-up goes with the message before it, as the chat sends it.
+        assertTrue(RouteCheck.SET.count { it.text.startsWith("(A follow-up to the user's earlier message") } == 2)
+        assertTrue(RouteCheck.state("Shorter please.", "What does my contract say?").contains("earlier message"))
+    }
+
+    @Test fun `a search is left out only at a clear no`() {
+        // "Shorter please": no search at all.
+        val none = RouteCheck.route(mapOf("web" to 0.04, "files" to 0.06, "nothing" to 0.90))
+        assertFalse(none.web); assertFalse(none.files)
+        assertEquals("web 4%, files 6%, nothing 90%", none.said)
+        // Needs both: both stay.
+        val both = RouteCheck.route(mapOf("web" to 0.45, "files" to 0.50, "nothing" to 0.05))
+        assertTrue(both.web); assertTrue(both.files)
+        // Unsure: the web is offered (35%), the files are skipped (10%). Exactly 25% is still left out.
+        val unsure = RouteCheck.route(mapOf("web" to 0.35, "files" to 0.10, "nothing" to 0.55))
+        assertTrue(unsure.web); assertFalse(unsure.files)
+        assertFalse(RouteCheck.route(mapOf("web" to 0.25, "files" to 0.26, "nothing" to 0.49)).web)
+        // No answer: as without the check.
+        assertTrue(RouteCheck.route(null).web && RouteCheck.route(null).files)
+        // An answer with only a choice counts as sure of it.
+        assertEquals(mapOf("web" to 0.0, "files" to 1.0, "nothing" to 0.0), RouteCheck.probs(org.json.JSONObject("""{"choice":"files"}""")))
+        assertNull(RouteCheck.probs(org.json.JSONObject("""{"choice":"other"}""")))
+    }
+
+    @Test fun `sixteen right and at most one needed search left out`() {
+        // Right: the first choice is the wanted one. Lost: the wanted search would be left out.
+        assertEquals(true to false, RouteCheck.judge(mapOf("web" to 0.7, "files" to 0.1, "nothing" to 0.2), "web"))
+        assertEquals(false to false, RouteCheck.judge(mapOf("web" to 0.5, "files" to 0.3, "nothing" to 0.2), "files"))
+        assertEquals(false to true, RouteCheck.judge(mapOf("web" to 0.05, "files" to 0.2, "nothing" to 0.75), "files"))
+        assertEquals(false to false, RouteCheck.judge(mapOf("web" to 0.6, "files" to 0.1, "nothing" to 0.3), "nothing"))
+        assertEquals(false to false, RouteCheck.judge(null, "web"))
+        assertTrue(RouteCheck.passed(16, 18, 1))
+        assertFalse(RouteCheck.passed(15, 18, 0))
+        assertFalse(RouteCheck.passed(17, 18, 2))
+        val r = DecisionRecord(1L, "v/d3", "d3", "classify", 16, 18, 0.1, 0, 7.0, routeRight = 17, routeAsked = 18, routeLost = 1)
+        assertNull(RouteCheck.whyNot(r))
+        assertTrue("web and files: 17 of 18 right, 1 needed left out (passed)" in r.line())
+        assertTrue("hasn't been asked" in RouteCheck.whyNot(r.copy(routeAsked = 0))!!)
+        assertTrue("didn't pass" in RouteCheck.whyNot(r.copy(routeLost = 2))!!)
+        assertEquals(r, DecisionRecord.from(r.json()))
+        // The project-search result doesn't stand in for this one.
+        assertTrue("hasn't been asked" in RouteCheck.whyNot(r.copy(routeAsked = 0, passAsked = 16, passRight = 16))!!)
     }
 }

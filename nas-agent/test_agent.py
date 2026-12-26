@@ -1475,6 +1475,11 @@ class Decision(unittest.TestCase):
 
         def call_json(method, path, body=None, timeout=600):
             if path == "/v1/systemone":
+                if "needs" in body["questions"]:  # 2.9.46: the web-and-files set, a pick-one question
+                    return 200, {"answers": {"needs": {"R1": {"probabilities": {"web": 0.7, "files": 0.1, "nothing": 0.2}},
+                                                       "R2": {"probabilities": {"web": 0.5, "files": 0.3, "nothing": 0.2}},
+                                                       "R3": {"probabilities": {"web": 0.05, "files": 0.2, "nothing": 0.75}},
+                                                       "R4": {"choice": "nothing"}}[body["state"]]}}
                 if "helps" in body["questions"]:  # 2.9.46: the project-search set, a yes-or-no question
                     return 200, {"answers": {"helps": {"noul": {"P1": 0.9, "P2": 0.1, "P3": 0.4, "P4": 0.2}[body["state"]]}}}
                 q = body["state"].split("\n\n", 1)[-1]
@@ -1491,7 +1496,10 @@ class Decision(unittest.TestCase):
                     "criteria": {"low": "a", "medium": "b", "high": "c"}, "depth_system": "x", "easy": 0.75,
                     "state_prefix": "A user's message:\n\n", "instructions": "How much?",
                     # helps and stays; doesn't help and goes; doesn't help but an unsure no stays (wrong); helps but goes (lost)
-                    "passages": [["P1", True], ["P2", False], ["P3", False], ["P4", True]], "passage_goes_at": 0.25}
+                    "passages": [["P1", True], ["P2", False], ["P3", False], ["P4", True]], "passage_goes_at": 0.25,
+                    # right; first choice wrong but the files still searched (30%); wrong and the files left out (lost);
+                    # an answer with only a choice, right
+                    "routes": [["R1", "web"], ["R2", "files"], ["R3", "files"], ["R4", "nothing"]], "route_leave_at": 0.25}
             j = job("decision", spec)
             agent.run_job(j)
         finally:
@@ -1501,6 +1509,8 @@ class Decision(unittest.TestCase):
         self.assertEqual((d3["right"], d3["easy"], d3["wrong"], d3["npu"]), (3, 1, 0, 7))
         self.assertEqual((small["right"], small["easy"]), (0, -1))
         self.assertEqual((d3["p_right"], d3["p_asked"], d3["p_lost"]), (2, 4, 1))
+        self.assertEqual((d3["r_right"], d3["r_asked"], d3["r_lost"]), (2, 4, 1))
+        self.assertNotIn("r_asked", small)
         self.assertNotIn("p_asked", small)  # a chat model isn't asked the set
 
 

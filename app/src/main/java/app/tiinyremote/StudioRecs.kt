@@ -42,6 +42,14 @@ internal fun StudioViewModel.passageDecider(models: List<ModelInfo>): ModelInfo?
     return d.takeIf { PassageCheck.whyNot(newest) == null }
 }
 
+/** The decision model for "Web and files only when needed" (5.8.116): loaded, the switch on, the web-and-files set passed. */
+internal fun StudioViewModel.routeDecider(models: List<ModelInfo>): ModelInfo? {
+    if (!Store(getApplication()).load().routeCheck) return null
+    val d = models.firstOrNull { it.isDecider && it.running } ?: return null
+    val newest = tests.decisionHistory.value.filter { it.id == d.id }.maxByOrNull { it.at }
+    return d.takeIf { RouteCheck.whyNot(newest) == null }
+}
+
 internal fun StudioViewModel.shares(models: List<ModelInfo>): Map<String, Double> =
     models.mapNotNull { m -> m.npuUsage?.let { m.id to it } }.toMap()
 

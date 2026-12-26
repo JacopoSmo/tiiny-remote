@@ -75,7 +75,8 @@ file)? Build it again: `sudo docker compose up -d --build`. Optionally free spac
 nothing uses any more: `sudo docker image prune -f`.
 
 What 2.9.46 changes (with app 5.8.116): the Decision test also asks a classification model the project-search set
-(16 pairs of a question and a passage: does the passage help?), so the app's new switch can go by a result from the NAS.
+(16 pairs of a question and a passage: does the passage help?), and the web-and-files set (18 messages: does it need the web, the project's files, or neither?), so the app's two new
+switches can go by a result from the NAS.
 
 What 2.9.45 changes (with app 5.8.114): the log line on the Tiiny's daily summary comes only when something but its
 two attempt times changed (while a summary ran it came every half minute).

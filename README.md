@@ -29,7 +29,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper" and, since 5.8.116,
   "Project search: leave out what doesn't help" (it reads each passage found for a question in a project's chat and leaves out one with a
-  clear no; it can be switched on once the model passed the test's 16 question-and-passage pairs). The
+  clear no; it can be switched on once the model passed the test's 16 question-and-passage pairs) and "Web and files only when a message
+  needs them" (it says whether a message needs the web, the project's files or neither; a search is left out only at 25% or less, and the
+  web, once needed, stays on for that chat; after passing the test's 18 messages). The
   **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗, and ⬆ where it works and an update is out (the day's first one also writes the models installed and the Store to the log; ■ Stop ends it at once). The
   tests that the NAS agent can run each have "Runs on": NAS agent or This phone; a second test started for now while the NAS runs one waits there behind it. The
   **reuse check** measures how much of a long prompt the Tiiny doesn't read again when the next request begins the same. A **Translate test** finds the models that really translate well: each translates short fixed texts of four rising levels, and a passage of literary prose in each language, in every direction between up to five of the 19 languages, a grader marks them (its own go to the best other model), and the best three carry "Translates" in Models. **Timings** keeps how long loading, reading, chat answers and images take per model: estimates rest on it, and a clearly slow run is noted. The

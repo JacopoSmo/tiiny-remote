@@ -148,6 +148,25 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             onCheckedChange = { vm.setDisplay(cur.copy(passageCheck = it)) })
     }
 
+    // Web and files only when needed (5.8.116): the decision model says what a message needs, before the answer.
+    val routeWhy = remember(history, active?.id) {
+        if (active == null) "No decision model (d3) is on the Tiiny." else RouteCheck.whyNot(history.filter { it.id == active.id }.maxByOrNull { it.at })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("🧭 Web and files only when a message needs them", style = MaterialTheme.typography.bodyLarge)
+            Explain("Before an answer the decision model says what your message needs: the web, the project's files, or neither. " +
+                    "In a project's chat the files aren't searched for a message like \"Shorter please\". With Web search on, a chat " +
+                    "starts without it; the first message that needs the web turns it on for the rest of that chat. A search is left " +
+                    "out only at a clear no (25% or less), and if the model fails or is slow, all is as without this switch.")
+            Explain("It can be switched on once the decision model has passed the test's web-and-files set: ${RouteCheck.PASS_RIGHT} of " +
+                    "${RouteCheck.SET.size} right and at most ${RouteCheck.PASS_LOST} needed search left out.")
+            if (routeWhy != null) Text(routeWhy, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = cur.routeCheck && routeWhy == null, enabled = routeWhy == null, modifier = Modifier.whyOff(routeWhy),
+            onCheckedChange = { vm.setDisplay(cur.copy(routeCheck = it)) })
+    }
+
     // The models to test: chat and classification models; by default the ones that fit.
     var picked by remember(candidates.map { it.id }) {
         mutableStateOf(t.decisionSet().filter { id -> candidates.any { it.id == id } }
@@ -258,6 +277,9 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("NPU", { if (it.npu.isNaN()) "—" else "${Math.round(it.npu)}%" }, { it.npu }, higherBetter = false),
                             StatCol("Fits", { if (it.fits) "✓" else "too big" }),
                             StatCol("Easy to helper", { if (it.easySent < 0) "—" else "${it.easySent}/${it.asked / 3}" + if (it.wrongSent > 0) " (+${it.wrongSent})" else "" }),
+                            // 5.8.116: the project-search set (a classification model only): right of 16, and helpful passages called no.
+                            StatCol("Web and files", { if (it.routeAsked == 0) "—" else "${it.routeRight}/${it.routeAsked}" + (if (it.routeLost > 0) " (−${it.routeLost})" else "") + if (RouteCheck.passed(it.routeRight, it.routeAsked, it.routeLost)) " ✓" else "" }),
+                            StatCol("Project search", { if (it.passAsked == 0) "—" else "${it.passRight}/${it.passAsked}" + (if (it.passLost > 0) " (−${it.passLost})" else "") + if (PassageCheck.passed(it.passRight, it.passAsked, it.passLost)) " ✓" else "" }),
                         ),
                         listOf(
                             StatSort("Best", DecisionTest.RANK),

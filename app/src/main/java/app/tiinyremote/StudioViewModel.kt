@@ -721,6 +721,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A long file's safety flags, per kept text: screened once (megabytes take a moment). */
     private val screened = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    /** Chats in which a message needed the web ([RouteCheck]): web search stays on there. In memory: until the app is closed. */
+    private val webChats: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Where each part of a long file starts (its first line), as readPart cuts it; per file, once. */
     private val partCache = java.util.concurrent.ConcurrentHashMap<String, List<Int>>()
@@ -1353,7 +1355,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val suspicious = earlier + listOfNotNull(file?.let { f -> Safety.screen(f.name + "\n" + (f.full ?: f.text)).takeIf { it.isNotEmpty() }?.let { f.name to it } }) +
             (chatProject[id]?.let { pid -> projects.flagged(pid).map { (n, why) -> n to why.split("; ") } } ?: emptyList())
         val canMake = wantsTools && suspicious.isEmpty()
-        val web = wantsWeb && suspicious.isEmpty()
+        val webOk = wantsWeb && suspicious.isEmpty()
         if (suspicious.isNotEmpty() && (wantsTools || wantsWeb)) {
             val (name, why) = suspicious.first()
             ApiLog.add("$name looks like it carries instructions for the model (${why.joinToString("; ")}): this answer runs without tools and web search", "Chat", isProblem = true)
@@ -1403,6 +1405,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     // The helper due beside this model is loaded before the answer, not while it's written.
                     val loadedFirst = if (contextUpTo == null) helperFirst(getApplication(), c, cfg, model) { setStatus(id, it) } else null
                     val helper = fastHelper(cfg, models, model) ?: loadedFirst?.takeIf { it == cfg.activeHelper && it != model }
+                    // Web and files only when needed (5.8.116): the decision model says what this message needs. The web,
+                    // once a message of this chat needed it, stays on for the chat: its paragraph stands at the start of
+                    // the request, and a start that changes makes the Tiiny read the whole chat again.
+                    val needs = if (question.isNotBlank() && (chatProject[id] != null || (webOk && id !in webChats))) routeDecider(models)?.let { d ->
+                        RouteCheck.decide(c, d, question, _all.value[id].orEmpty().lastOrNull { it.role == "user" && it.text.trim() != question }?.text)
+                    } else null
+                    val web = webOk && (needs == null || id in webChats || needs.web)
+                    if (web && needs != null) webChats += id
+                    if (needs != null && needs.said.isNotEmpty()) {
+                        val webSaid = when { !webOk -> null; id in webChats && !needs.web -> "web search stays on for this chat"; web -> "web search offered"; else -> "no web search offered" }
+                        val filesSaid = if (chatProject[id] == null) null else if (needs.files) "the files searched" else "the files not searched"
+                        ApiLog.add("Web and files only when needed (${needs.said}): " + listOfNotNull(webSaid, filesSaid).joinToString(", "), "Chat")
+                    }
                     val pageHelper = helper?.takeIf { web && helperCondensesPages(it, model) }
                     if (web && helper != null && pageHelper == null) {
                         ApiLog.add("Pages go to the chat model directly: by the speed test, the helper isn't clearly faster than it", "Chat")
@@ -1495,7 +1510,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     // A project's chat: the pieces of its files that match this question (and the one before, for follow-ups)
                     // go with the question, at the end of its message, like the depth below (the prompt cache stays).
                     chatProject[id]?.let { pid ->
-                        if (question.isBlank()) return@let
+                        if (question.isBlank() || needs?.files == false) return@let
                         val before = shown.filter { it.role == "user" }.dropLast(1).lastOrNull()?.text.orEmpty().takeLast(300)
                         val found = try {
                             projects.retrieve(c, pid, (before + "\n" + question).trim(), models, Progress({ m, _ -> setStatus(id, m) }, { chatStop.get() }), Store(getApplication()).load().keepPicks)

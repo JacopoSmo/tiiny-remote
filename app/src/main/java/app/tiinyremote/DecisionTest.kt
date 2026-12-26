@@ -162,12 +162,15 @@ object DecisionTest {
         val easy = QUESTIONS.indices.filter { QUESTIONS[it].second == "low" }
         // A classification model is also asked the project-search set (5.8.116): 16 question-and-passage pairs.
         val pass = if (kind == "classify") PassageCheck.measure(c, m.id, stop) { i -> show("${m.name}: project search, pair ${i + 1} of ${PassageCheck.SET.size}") } else Triple(0, 0, 0)
+        // And the web-and-files set (5.8.116): 18 messages that need the web, the project's files, or neither.
+        val route = if (kind == "classify") RouteCheck.measure(c, m.id, stop) { i -> show("${m.name}: web and files, message ${i + 1} of ${RouteCheck.SET.size}") } else Triple(0, 0, 0)
         return DecisionRecord(
             System.currentTimeMillis(), m.id, m.name, kind, right, QUESTIONS.size, secs.sorted()[secs.size / 2], failed,
             m.npuUsage ?: Double.NaN,
             if (kind == "classify") easy.count { easySent.getOrElse(it) { false } } else -1,
             if (kind == "classify") QUESTIONS.indices.count { QUESTIONS[it].second != "low" && easySent.getOrElse(it) { false } } else -1,
             answered = answered, v = METHOD, misses = misses, passRight = pass.first, passAsked = pass.second, passLost = pass.third,
+            routeRight = route.first, routeAsked = route.second, routeLost = route.third,
         )
     }
 
@@ -185,6 +188,9 @@ object DecisionTest {
         // The project-search set (agent 2.9.46): each pair's text as the app sends it, whether it helps, and where a passage goes.
         .put("passages", org.json.JSONArray(PassageCheck.SET.map { org.json.JSONArray(listOf(PassageCheck.state(it.question, it.passage), it.helps)) }))
         .put("passage_instructions", PassageCheck.INSTRUCTIONS).put("passage_goes_at", PassageCheck.GOES_AT)
+        // The web-and-files set (agent 2.9.46): each message's text as the app sends it and what it needs.
+        .put("routes", org.json.JSONArray(RouteCheck.SET.map { org.json.JSONArray(listOf(RouteCheck.STATE_PREFIX + it.text, it.want)) }))
+        .put("route_instructions", RouteCheck.INSTRUCTIONS).put("route_criteria", RouteCheck.CRITERIA).put("route_leave_at", RouteCheck.LEAVE_AT)
 
     /** The ranking: fitting models first, then most right, fastest, smallest. */
     val RANK: Comparator<DecisionRecord> = compareBy<DecisionRecord> { if (fits(it.npu.takeIf { n -> !n.isNaN() })) 0 else 1 }
@@ -235,6 +241,11 @@ data class DecisionRecord(
      * [passAsked], and helpful passages called no ([passLost]). [passAsked] 0: not asked.
      */
     val passRight: Int = 0, val passAsked: Int = 0, val passLost: Int = 0,
+    /**
+     * The web-and-files set (5.8.116, [RouteCheck]; as above): first choices right of [routeAsked], and needed
+     * searches the app would leave out ([routeLost]). [routeAsked] 0: not asked.
+     */
+    val routeRight: Int = 0, val routeAsked: Int = 0, val routeLost: Int = 0,
 ) {
     val current get() = v >= DecisionTest.METHOD || kind == "classify"
 
@@ -247,8 +258,10 @@ data class DecisionRecord(
         (if (failed - answered > 0) ", ${failed - answered} without an answer" else "") +
         (if (easySent >= 0) "; easy ones to the helper: $easySent of ${asked / 3}" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else "") +
         // The project-search set (5.8.116): what the switch under the test goes by.
-        if (passAsked > 0) "; project search: $passRight of $passAsked right, $passLost helpful called no" +
-            (if (PassageCheck.passed(passRight, passAsked, passLost)) " (passed)" else " (not passed)") else ""
+        (if (passAsked > 0) "; project search: $passRight of $passAsked right, $passLost helpful called no" +
+            (if (PassageCheck.passed(passRight, passAsked, passLost)) " (passed)" else " (not passed)") else "") +
+        if (routeAsked > 0) "; web and files: $routeRight of $routeAsked right, $routeLost needed left out" +
+            (if (RouteCheck.passed(routeRight, routeAsked, routeLost)) " (passed)" else " (not passed)") else ""
 
     /** Its missed questions, one a line; blank: none, or not noted. */
     fun missed(): String = misses.orEmpty().joinToString("\n") { "• " + it.line() }
@@ -258,6 +271,7 @@ data class DecisionRecord(
         .apply { if (!medianSec.isNaN()) put("median", medianSec); if (!npu.isNaN()) put("npu", npu) }.putNum("took", took)
         .apply { misses?.let { l -> put("misses", org.json.JSONArray(l.map { org.json.JSONArray(listOf(it.question, it.want, it.got)) })) } }
         .apply { if (passAsked > 0) put("p_right", passRight).put("p_asked", passAsked).put("p_lost", passLost) }
+        .apply { if (routeAsked > 0) put("r_right", routeRight).put("r_asked", routeAsked).put("r_lost", routeLost) }
 
     companion object {
         fun from(o: JSONObject) = DecisionRecord(
@@ -266,6 +280,7 @@ data class DecisionRecord(
             o.optInt("easy", -1), o.optInt("wrong", -1), o.optString("by", "phone"), o.optInt("answered", 0), o.optInt("v", 1), o.optDouble("took"),
             o.optJSONArray("misses")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { DecisionMiss(it.optString(0), it.optString(1), it.optString(2)) } },
             o.optInt("p_right", 0), o.optInt("p_asked", 0), o.optInt("p_lost", 0),
+            o.optInt("r_right", 0), o.optInt("r_asked", 0), o.optInt("r_lost", 0),
         )
     }
 }
