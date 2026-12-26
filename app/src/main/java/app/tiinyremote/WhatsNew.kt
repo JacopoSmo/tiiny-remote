@@ -33,6 +33,8 @@ object WhatsNew {
             Item("📁", "Project search can leave out what doesn't help", "A new switch in Test → Decision test: the decision model reads each passage found for your question and leaves out one with a clear no. Off to start with.", "test", "Test"),
             Item("🧭", "Web and files only when a message needs them", "A second new switch there: the decision model says what your message needs. \"Shorter please\" doesn't search a project's files, and with Web search on a chat starts without it until a message needs the web.", "test", "Test"),
             Item("🔀", "The Decision test asks two more sets", "A decision model is also asked 16 pairs of a question and a passage, and 18 messages that need the web, the files or neither. Each new switch can be turned on once its set is passed."),
+            Item("📊", "Graders by result", "\"Graded by\" in the Translate test and \"Reference graded by\" list the models best first, each with its Quality grade and its Translate mark; the untested follow A to Z."),
+            Item("👍", "Recommended models, wider", "The window and the one behind a 👍 use the broad form, so the reasons wrap far less."),
             Item("🏠", "NAS agent 2.9.46", "The Decision test on the NAS asks both new sets too, so its result counts for the new switches."),
             Item("❓", "The Guide, checked against the app", "Every step of the Guide was read against the app's own code: its numbers, names, places and orders. What was out of date went right in 5.8.114 and 5.8.115; nothing more was wrong."),
         ),

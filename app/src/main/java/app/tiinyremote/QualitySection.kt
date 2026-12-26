@@ -136,10 +136,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     ) { setId = it; t.chooseTaskSet(it) }
     // The Reference keeps its grader, so its results compare over months; it can be changed here.
     if (setId == QualityMath.REFERENCE && judge != null) {
-        val graders = remember(s.models) { t.testable(s.models) }
-        SettingDropdown("Reference graded by", graders.map { it.id to it.name }, judge.id) { id ->
-            graders.firstOrNull { it.id == id }?.let { t.setReferenceGrader(it); graderTick++ }
-        }
+        GraderMenu("Reference graded by", t, s.models, judge, graderTick) { t.setReferenceGrader(it); graderTick++ }
         Explain("Kept, so Reference results compare over months. Another grader: Gaps (if on) grades the Reference results again by it.")
     }
     val latestInSet = remember(history, setId) {

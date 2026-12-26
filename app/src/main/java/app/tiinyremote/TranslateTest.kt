@@ -452,10 +452,8 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
         }
     }
     if (judge != null) {
-        val graders = remember(s.models) { t.testable(s.models) }
-        SettingDropdown("Graded by", graders.map { it.id to it.name }, judge.id) { id ->
-            graders.firstOrNull { it.id == id }?.let { t.setTranslateGrader(it); graderTick++ }
-        }
+        // By result, best first (5.8.116: every chat model stood here in the Tiiny's order, without a word on which grades well).
+        GraderMenu("Graded by", t, s.models, judge, graderTick) { t.setTranslateGrader(it); graderTick++ }
     }
     val est = remember(chosen, langs, judge?.id, history) { TestTime.translate(ctx, chosen.map { it.id }, pairs.size, judge?.id, each) }
     Text(

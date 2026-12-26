@@ -55,6 +55,25 @@ class Step116Test {
         assertEquals(setOf("web", "files", "nothing"), spec.getJSONObject("route_criteria").keys().asSequence().toSet())
     }
 
+    @Test fun `the grader menu goes by result, then A to Z`() {
+        fun row(n: String, on: Boolean = false) = GraderList.Row("v/$n", n, on)
+        val o = GraderList.options(
+            graded = listOf(row("Daisy", true) to 9.9, row("Arete") to 9.8), where = "the newest Quality set",
+            rest = listOf(row("qwen"), row("Arete"), row("Daisy", true), row("Gemma")), translate = mapOf("v/Arete" to 9.2, "v/qwen" to 7.0), chosen = "v/Arete",
+        )
+        assertEquals(listOf(
+            MENU_HEADING to "By the newest Quality set, best first",
+            "v/Daisy" to "☐ ● Daisy · 9.9",
+            "v/Arete" to "☑ Arete · 9.8 · translates 9.2",
+            MENU_HEADING to GraderList.UNTESTED,
+            "v/Gemma" to "☐ Gemma",
+            "v/qwen" to "☐ qwen · translates 7.0",
+            MENU_HEADING to GraderList.KEY,
+        ), o)
+        // No graded model anywhere: one list A to Z, without headings but the key.
+        assertEquals(listOf("v/Gemma", "v/qwen", MENU_HEADING), GraderList.options(emptyList(), "", listOf(row("qwen"), row("Gemma")), emptyMap(), "v/qwen").map { it.first })
+    }
+
     @Test fun `the web-and-files set is six of each`() {
         assertEquals(18, RouteCheck.SET.size)
         for (r in RouteCheck.ROUTES) assertEquals(6, RouteCheck.SET.count { it.want == r })
