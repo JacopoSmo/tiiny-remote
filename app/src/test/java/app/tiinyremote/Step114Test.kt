@@ -16,6 +16,14 @@ class Step114Test {
         assertTrue(r.settled)
         assertEquals("didn't think", r.works)
         assertTrue("didn't think in this test" in r.report)
+        // 5.8.115: one such run doesn't settle the model; three do, and a real verdict does at once.
+        val os = r.os
+        assertFalse(TempRecord.through(listOf(r), "m", os))
+        assertFalse(TempRecord.through(listOf(r, r), "m", os))
+        assertTrue(TempRecord.through(listOf(r, r, r), "m", os))
+        assertEquals(2, TempRecord.quietRuns(listOf(r, r), "m", os))
+        assertTrue(TempRecord.through(listOf(r, r.copy(verdict = "no")), "m", os))
+        assertFalse(TempRecord.through(listOf(r, r, r), "other", os))
         assertFalse("didn't get far enough" in r.report)
     }
 

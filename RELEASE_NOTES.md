@@ -12,6 +12,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.115 (NAS agent stays 2.9.45)
 
+- Temperature test: "didn't think" settles a model only after three runs in which it didn't think (5.8.114 settled it after one; gemma-4-26B-A4B-it thought in its second run and not in its first). Until then the model stays open and the automatic tests ask it again, once per run still owed.
 - 3D: the last step's result is written straight into a file instead of being held in the phone's memory. A shape made without Simplify failed with "Not enough memory on the phone" (26 Dec 2026, TRELLIS.2-4B, twice). The log names the result's size.
 
 ## What's new in 5.8.114 (with NAS agent 2.9.45)
