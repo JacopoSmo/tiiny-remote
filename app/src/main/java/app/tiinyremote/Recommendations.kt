@@ -334,9 +334,6 @@ object Recs {
             testsNewer = newestTest > pr.getLong("at", 0L), marksNewer = marks != pr.getInt("marks", 0))
     }
 
-    /** When the last review ended, for a line on the page; null: never. */
-    fun lastReview(ctx: Context): Long? = reviewPrefs(ctx).getLong("at", 0L).takeIf { it > 0 }
-
     /**
      * Who reviews (5.8.115): up to three chat models on the Tiiny, each asked in turn: the set's careful chat picks
      * as they stand (your tests' pick first), then the largest others that think. A change needs two who agree.
