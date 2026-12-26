@@ -487,11 +487,12 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Translate test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All translation marks so far, by model and by direction") }
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        if (judge != null) TonightButton(onClick = { t.translateOnNas(chosen, langs, judge, judge2, night = true) }, enabled = ready, whyNot = if (chosen.isEmpty()) "Pick models first." else "Pick two languages at least.")
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the Translate test does, and its texts")) {
             Icon(Icons.Filled.Info, contentDescription = "What the Translate test does, and its texts", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (judge != null) TonightButton(onClick = { t.translateOnNas(chosen, langs, judge, judge2, night = true) }, enabled = ready, whyNot = if (chosen.isEmpty()) "Pick models first." else "Pick two languages at least.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "translate"); QueueLink() }

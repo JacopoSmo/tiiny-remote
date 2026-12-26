@@ -653,8 +653,11 @@ def summary_now(max_age=None):
         model = tiiny("/kb/memory/model", timeout=10, retries=False, extra=KB_HOST) if SUMMARY["inside"] or w.get("run_started_at") else {}
         SUMMARY["runs"] = summary_runs(sched, model)
         words = summary_words(sched, model)
-        if words != SUMMARY["said"]:
-            SUMMARY["said"] = words
+        # Said again only when something but the two attempt times changed (2.9.45): while a summary runs the Tiiny
+        # moves "next attempt" every half minute, and the line came 101 times in an hour (26 Dec 2026).
+        same = re.sub(r", (last|next) attempt [^,]+", "", words)
+        if same != SUMMARY["said"]:
+            SUMMARY["said"] = same
             log("The Tiiny's daily summary, as the Tiiny reports it: " + words)
     except Exception:  # noqa: BLE001  (no such address on this TiinyOS, or not reached: no pause)
         SUMMARY["runs"] = False

@@ -237,11 +237,12 @@ internal fun ReuseSection(s: UiState, st: StudioViewModel) {
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Reuse check: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All reuse results so far, by model") }
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        TonightButton(onClick = { t.reuseOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the reuse check does")) {
             Icon(Icons.Filled.Info, contentDescription = "What the reuse check does", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    TonightButton(onClick = { t.reuseOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "reuse"); QueueLink() }

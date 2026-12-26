@@ -244,7 +244,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
-    // wide ▶ with 📊 and ⓘ beside it (StartRow), 🌙 Tonight right under it.
+    // wide ▶ with 📊 and ⓘ beside it (StartRow), 🌙 Tonight beside them (5.8.114).
     StartRow(start = {
         // The red Stop asks: after this step, or now.
         if (testing) {
@@ -277,20 +277,20 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     }) {
         // As in the other tests: start, 📊 Statistics, ⓘ.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊", note = "All speed results so far, pair by pair") }
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        TonightButton(
+            onClick = {
+                val l = if (batch) pairList() else listOfNotNull(if (big != null && small != null) big to small else null)
+                st.tests.speedOnNas(l, cur.speedRuns, night = true)
+            },
+            enabled = if (batch) pairs > 0 else big != null && small != null,
+            whyNot = "Pick a main model and a helper first.",
+        )
         IconButton(onClick = { speedInfo = true }, modifier = Modifier.hint("Which models to use, and why")) {
             Icon(Icons.Filled.Info, contentDescription = "Which models to use, and why", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (speedInfo) ModelChoiceInfo { speedInfo = false }
-    // 🌙 Tonight: the same test in the night shift's queue on the NAS.
-    TonightButton(
-        onClick = {
-            val l = if (batch) pairList() else listOfNotNull(if (big != null && small != null) big to small else null)
-            st.tests.speedOnNas(l, cur.speedRuns, night = true)
-        },
-        enabled = if (batch) pairs > 0 else big != null && small != null,
-        whyNot = "Pick a main model and a helper first.",
-    )
     speed?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "speed"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).

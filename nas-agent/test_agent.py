@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.44")
+        self.assertEqual(agent.VERSION, "2.9.45")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -661,6 +661,19 @@ class SummaryFirst(unittest.TestCase):
         self.assertIn("next attempt set", words)
         self.assertIn("its running models gemma-4-26B-A4B-it", words)
         self.assertNotIn("Anna", words)
+
+    def test_a_moving_attempt_time_is_not_said_again(self):
+        """2.9.45: while a summary runs the Tiiny moves "next attempt" every half minute; the line came 101 times an hour."""
+        w = {"in_nightly_window": True, "run_started_at": "2026-12-26T03:30:02+01:00", "seconds_until_run_deadline": 600.0,
+             "last_attempt_at": "2026-12-26T03:30:02+01:00", "next_attempt_at": "2026-12-26T03:30:17+01:00"}
+        FakeTiiny.summary = dict(w)
+        agent.summary_now(max_age=0)
+        FakeTiiny.summary = dict(w, next_attempt_at="2026-12-26T03:30:47+01:00", last_attempt_at="2026-12-26T03:30:40+01:00")
+        agent.summary_now(max_age=0)
+        self.assertEqual(sum("daily summary, as the Tiiny reports it" in m for m in self.said), 1)
+        FakeTiiny.summary = dict(w, pending_day="2026-12-26")
+        agent.summary_now(max_age=0)
+        self.assertEqual(sum("daily summary, as the Tiiny reports it" in m for m in self.said), 2)
 
     def test_no_such_address_means_no_pause(self):
         self.assertFalse(agent.summary_now())

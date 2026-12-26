@@ -193,12 +193,13 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Decision test: " + count(chosenList.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty(), whyNot = "Pick models first.")
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the decision test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the decision test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (info) DecisionInfo { info = false }
-    TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty(), whyNot = "Pick models first.")
     decision?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "decision"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
