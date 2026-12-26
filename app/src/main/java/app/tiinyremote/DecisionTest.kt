@@ -164,6 +164,8 @@ object DecisionTest {
         val pass = if (kind == "classify") PassageCheck.measure(c, m.id, stop) { i -> show("${m.name}: project search, pair ${i + 1} of ${PassageCheck.SET.size}") } else SetResult()
         // And the web-and-files set (5.8.116): 18 messages that need the web, the project's files, or neither.
         val route = if (kind == "classify") RouteCheck.measure(c, m.id, stop) { i -> show("${m.name}: web and files, message ${i + 1} of ${RouteCheck.SET.size}") } else SetResult()
+        // The wording trial for that set (5.8.118, [RouteTrial]): three wordings, each measured by what the app would do.
+        val trial = if (kind == "classify") RouteTrial.measure(c, m.id, stop) { k, n -> show("${m.name}: wording trial, request ${k + 1} of $n") } else null
         return DecisionRecord(
             System.currentTimeMillis(), m.id, m.name, kind, right, QUESTIONS.size, secs.sorted()[secs.size / 2], failed,
             m.npuUsage ?: Double.NaN,
@@ -171,7 +173,7 @@ object DecisionTest {
             if (kind == "classify") QUESTIONS.indices.count { QUESTIONS[it].second != "low" && easySent.getOrElse(it) { false } } else -1,
             answered = answered, v = METHOD, misses = misses, passRight = pass.right, passAsked = pass.asked, passLost = pass.lost,
             routeRight = route.right, routeAsked = route.asked, routeLost = route.lost,
-            passMisses = pass.misses.takeIf { pass.asked > 0 }, routeMisses = route.misses.takeIf { route.asked > 0 },
+            passMisses = pass.misses.takeIf { pass.asked > 0 }, routeMisses = route.misses.takeIf { route.asked > 0 }, trial = trial,
         )
     }
 
@@ -192,6 +194,8 @@ object DecisionTest {
         .put("passage_instructions", PassageCheck.INSTRUCTIONS).put("passage_goes_at", PassageCheck.GOES_AT)
         // The web-and-files set (agent 2.9.46): each message's text as the app sends it and what it needs.
         .put("routes", org.json.JSONArray(RouteCheck.SET.map { org.json.JSONArray(listOf(it.state, it.want, it.label)) }))
+        // The wording trial (agent 2.9.48): requests the agent asks as they are; it hands the raw answers back.
+        .put("probe", org.json.JSONArray(RouteTrial.probes().map { org.json.JSONArray(listOf(it.id, it.state, it.questions)) }))
         .put("route_instructions", RouteCheck.INSTRUCTIONS).put("route_criteria", RouteCheck.CRITERIA).put("route_leave_at", RouteCheck.LEAVE_AT)
 
     /** The ranking: fitting models first, then most right, fastest, smallest. */
@@ -250,6 +254,8 @@ data class DecisionRecord(
     val routeRight: Int = 0, val routeAsked: Int = 0, val routeLost: Int = 0,
     /** The missed ones of the two sets in words (5.8.117, on the NAS from agent 2.9.47); null: not noted. */
     val passMisses: List<String>? = null, val routeMisses: List<String>? = null,
+    /** The wording trial for the web-and-files set in words (5.8.118, [RouteTrial]; on the NAS from agent 2.9.48); null: not run. */
+    val trial: List<String>? = null,
 ) {
     val current get() = v >= DecisionTest.METHOD || kind == "classify"
 
@@ -268,8 +274,10 @@ data class DecisionRecord(
             (if (RouteCheck.passed(routeRight, routeAsked, routeLost)) " (passed)" else " (not passed)") else ""
 
     /** Its missed questions, one a line; blank: none, or not noted. */
-    fun missed(): String = (misses.orEmpty().map { it.line() } + passMisses.orEmpty().map { "Project search: $it" } +
-        routeMisses.orEmpty().map { "Web and files: $it" }).joinToString("\n") { "• $it" }
+    fun missed(): String = listOf(
+        (misses.orEmpty().map { it.line() } + passMisses.orEmpty().map { "Project search: $it" } + routeMisses.orEmpty().map { "Web and files: $it" }).joinToString("\n") { "• $it" },
+        if (trial.isNullOrEmpty()) "" else "Wording trial for web and files:\n" + trial.joinToString("\n"),
+    ).filter { it.isNotBlank() }.joinToString("\n")
 
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("kind", kind).put("right", right)
         .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by).put("answered", answered).put("v", v)
@@ -278,6 +286,7 @@ data class DecisionRecord(
         .apply { if (passAsked > 0) put("p_right", passRight).put("p_asked", passAsked).put("p_lost", passLost) }
         .apply { if (routeAsked > 0) put("r_right", routeRight).put("r_asked", routeAsked).put("r_lost", routeLost) }
         .apply { passMisses?.let { put("p_misses", org.json.JSONArray(it)) }; routeMisses?.let { put("r_misses", org.json.JSONArray(it)) } }
+        .apply { trial?.let { put("trial", org.json.JSONArray(it)) } }
 
     companion object {
         fun from(o: JSONObject) = DecisionRecord(
@@ -289,6 +298,9 @@ data class DecisionRecord(
             o.optInt("r_right", 0), o.optInt("r_asked", 0), o.optInt("r_lost", 0),
             o.optJSONArray("p_misses")?.let { a -> (0 until a.length()).map { a.optString(it) } },
             o.optJSONArray("r_misses")?.let { a -> (0 until a.length()).map { a.optString(it) } },
+            // Kept in words; from the NAS it comes as the raw answers by request, judged here.
+            o.optJSONArray("trial")?.let { a -> (0 until a.length()).map { a.optString(it) } }
+                ?: o.optJSONObject("probe")?.let { p -> RouteTrial.lines { id -> p.optJSONObject(id) } },
         )
     }
 }

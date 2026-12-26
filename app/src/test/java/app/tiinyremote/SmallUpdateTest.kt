@@ -1221,7 +1221,7 @@ class Step110Test {
         assertTrue(AskedOnce.UPLOAD_NAME in AskedOnce.ALL && AskedOnce.UPLOAD_NAME != "Upload once")   // asked again
         assertTrue("says nothing either way" in AskedOnce.readSaid(200, "Let me look at the image", 4172, "", cut = true))
         assertTrue("read the image right" in AskedOnce.readSaid(200, "4172", 4172, "", cut = true))
-        assertEquals("2.9.47", NasAgent.NEWEST)
+        assertEquals("2.9.48", NasAgent.NEWEST)
     }
 }
 

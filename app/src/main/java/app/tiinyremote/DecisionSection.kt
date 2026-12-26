@@ -287,7 +287,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Smallest", compareBy<DecisionRecord> { if (it.npu.isNaN()) Double.MAX_VALUE else it.npu }),
                         ), centre = true,
                     )
-                    val noted = latest.filter { it.misses != null || it.passMisses != null || it.routeMisses != null }
+                    val noted = latest.filter { it.misses != null || it.passMisses != null || it.routeMisses != null || it.trial != null }
                     if (noted.isNotEmpty()) {
                         Text("Missed questions", style = MaterialTheme.typography.titleMedium)
                         for (r in noted) {

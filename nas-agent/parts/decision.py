@@ -93,6 +93,32 @@ def passages_asked(jid, m, pairs, s, say_m):
     return right, lost, misses
 
 
+def probe_asked(jid, m, probe, say_m):
+    """Each request of the app's trial asked of the decision model as it stands (its id, the text, the questions);
+    back goes what the Tiiny answered for each, by id (None: no answer). Only this one path is ever asked."""
+    got = {}
+    k = 0
+    while k < len(probe):
+        pid, state, questions = probe[k]
+        check_stop(jid)
+        phone_first(jid, say_m)
+        say_m(f"{m.get('name')}: wording trial, request {k + 1} of {len(probe)}")
+        answers = None
+        try:
+            code, o = call_json("POST", "/v1/systemone", {"model": m["id"], "state": state, "questions": questions}, 60)
+            if code < 300 and isinstance(o.get("answers"), dict):
+                answers = o["answers"]
+        except (Stopped, NightOver):
+            raise
+        except Exception:  # noqa: BLE001  (no answer is an answer here)
+            check_stop(jid, False)
+            if taken_away(jid, [m["id"]], say_m):
+                continue  # the same request once more
+        k += 1
+        got[pid] = answers
+    return got
+
+
 ROUTES = ("web", "files", "nothing")
 
 
@@ -253,6 +279,11 @@ def run_decision(j, say):
         if kind == "classify" and routes:
             r_right, r_lost, r_misses = routes_asked(j["id"], m, routes, s, say_m)
             r["r_right"], r["r_asked"], r["r_lost"], r["r_misses"] = r_right, len(routes), r_lost, r_misses
+        # The app's wording trial (2.9.48, app 5.8.118): requests asked as they are; the app judges the answers.
+        probe = [x for x in (s.get("probe") or []) if isinstance(x, list) and len(x) == 3 and isinstance(x[0], str)
+                 and isinstance(x[1], str) and isinstance(x[2], dict)][:200]
+        if kind == "classify" and probe:
+            r["probe"] = probe_asked(j["id"], m, probe, say_m)
         if isinstance(m.get("npu"), (int, float)):
             r["npu"] = m["npu"]
         r["took"] = round(time.time() - began, 1)  # loading included (2.9.31): what the app's estimates rest on

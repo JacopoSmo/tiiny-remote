@@ -33,6 +33,5 @@ class Step117Test {
         val spec = DecisionTest.spec(emptyList())
         assertEquals(RouteCheck.SET[0].label, spec.getJSONArray("routes").getJSONArray(0).getString(2))
         assertEquals(PassageCheck.SET[0].label, spec.getJSONArray("passages").getJSONArray(0).getString(2))
-        assertEquals("2.9.47", NasAgent.NEWEST)
     }
 }

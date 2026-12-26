@@ -40,7 +40,7 @@ object NightShift {
         kind == "memory" -> "2.9.31"
         kind == "reuse" -> "2.9.32"
         kind == "translate" -> "2.9.38" // the fixed seed (5.8.97)
-        kind == "decision" -> "2.9.47" // asks the project-search and web-and-files sets (5.8.116) and notes their missed ones (5.8.117)
+        kind == "decision" -> "2.9.48" // the two further sets (5.8.116), their missed ones (5.8.117), the wording trial (5.8.118)
         // A task with an image (5.8.101): an older agent would ask it without the image, and of models that don't see any.
         kind == "quality" && spec.optJSONArray("tasks")?.let { a -> (0 until a.length()).any { a.optJSONObject(it)?.has("image") == true } } == true -> "2.9.40"
         kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")

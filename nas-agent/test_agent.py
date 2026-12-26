@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.47")
+        self.assertEqual(agent.VERSION, "2.9.48")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -1475,6 +1475,8 @@ class Decision(unittest.TestCase):
 
         def call_json(method, path, body=None, timeout=600):
             if path == "/v1/systemone":
+                if "remark" in body["questions"]:  # 2.9.48: the app's wording trial, answered as it comes
+                    return 200, {"answers": {"remark": {"noul": 0.9}}}
                 if "needs" in body["questions"]:  # 2.9.46: the web-and-files set, a pick-one question
                     return 200, {"answers": {"needs": {"R1": {"probabilities": {"web": 0.7, "files": 0.1, "nothing": 0.2}},
                                                        "R2": {"probabilities": {"web": 0.5, "files": 0.3, "nothing": 0.2}},
@@ -1499,7 +1501,10 @@ class Decision(unittest.TestCase):
                     "passages": [["P1", True], ["P2", False], ["P3", False, "Q | wrong topic"], ["P4", True]], "passage_goes_at": 0.25,
                     # right; first choice wrong but the files still searched (30%); wrong and the files left out (lost);
                     # an answer with only a choice, right
-                    "routes": [["R1", "web"], ["R2", "files"], ["R3", "files", "(project) When does it end?"], ["R4", "nothing"]], "route_leave_at": 0.25}
+                    "routes": [["R1", "web"], ["R2", "files"], ["R3", "files", "(project) When does it end?"], ["R4", "nothing"]], "route_leave_at": 0.25,
+                    # One trial request with an answer, one the Tiiny refuses (no state it knows), one malformed (left out).
+                    "probe": [["3r:0", "T1", {"remark": {"type": "noul", "instructions": "?"}}],
+                              ["1:0", "nope", {"needs": {"type": "choice"}}], ["bad", 5, {}]]}
             j = job("decision", spec)
             agent.run_job(j)
         finally:
@@ -1514,6 +1519,8 @@ class Decision(unittest.TestCase):
         self.assertEqual(d3["p_misses"], ["Q | wrong topic → doesn't help expected; yes 40%", "pair 4 → helps expected; yes 20%"])
         self.assertEqual(d3["r_misses"], ["message 2 → files expected; web 50%, files 30%, nothing 20%",
                                           "(project) When does it end? → files expected; web 5%, files 20%, nothing 75%; the search would be left out"])
+        self.assertEqual(d3["probe"], {"3r:0": {"remark": {"noul": 0.9}}, "1:0": None})
+        self.assertNotIn("probe", small)
         self.assertNotIn("r_asked", small)
         self.assertNotIn("p_asked", small)  # a chat model isn't asked the set
 

@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.118" to listOf(
+            Item("🧭", "A trial for \"web and files\"", "d3-lite missed the files messages of that set. The Decision test now also asks the set in three wordings and says for each what the app would have searched. Nothing changes in your chats.", "test", "Test"),
+            Item("🏠", "NAS agent 2.9.48", "The Decision test on the NAS asks the trial's requests and hands the answers to the app."),
+        ),
         "5.8.117" to listOf(
             Item("🔀", "Which ones the decision model missed", "The Decision test's Statistics now list the missed pairs and messages of the two new sets too, each with the likelihoods the model gave.", "test", "Test"),
             Item("🏠", "NAS agent 2.9.47", "The Decision test on the NAS notes the missed ones as well."),
