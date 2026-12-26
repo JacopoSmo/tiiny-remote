@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.117 (with NAS agent 2.9.47)
+
+- The Decision test keeps which pairs and messages of its two new sets a decision model missed, each with the likelihoods it gave and, for a message, whether the app would have left the needed search out. They stand under "Missed questions" in Statistics and in the text you copy or send. Before, only the counts were kept, so a set that wasn't passed didn't say where.
+- NAS agent 2.9.47: the Decision test there notes the same, and the app asks for this agent for it.
+
 ## What's new in 5.8.116 (with NAS agent 2.9.46)
 
 - Project search, the decision model's first further use (Test → Decision test, a switch, off to start with): in a project's chat the decision model reads each passage found for your question and says whether it helps answer it. A passage with a clear no (75% sure) is left out; the order of the others stays and two always stay. If the decision model isn't loaded, fails or is slow (10 seconds for the whole check), the passages go as found. The log says how many were left out.

@@ -35,6 +35,8 @@ object RouteCheck {
     /** One message of the set: its text, the message before it for a short follow-up, whether it is a project's chat, and what it needs. */
     class Case(val text: String, val want: String, val project: Boolean = false, val earlier: String? = null) {
         val state get() = state(text, earlier, project)
+        /** The message in a list of missed ones. */
+        val label get() = (if (project) "(project) " else "") + oneLine(text, 80) + (earlier?.let { " (after: ${oneLine(it, 40)})" } ?: "")
     }
 
     /**
@@ -104,15 +106,23 @@ object RouteCheck {
         return ROUTES.associateWith { if (it == pick) 1.0 else 0.0 }
     }
 
+    /**
+     * A missed message in words (5.8.117; the NAS agent writes the same line): what was expected, the model's
+     * likelihoods, and whether the app would have left the needed search out.
+     */
+    fun missLine(label: String, want: String, p: Map<String, Double>?): String =
+        "$label → $want expected; " + (if (p == null) "no answer" else route(p).said) + if (judge(p, want).second) "; the search would be left out" else ""
+
     /** One answer judged: is the first choice the wanted one, and would the app leave out the search the message needs? */
     internal fun judge(p: Map<String, Double>?, want: String): Pair<Boolean, Boolean> =
         (p != null && first(p) == want) to (want != NOTHING && leftOut(p, want))
 
     /** The set asked of one loaded classification model: right answers, and needed searches the app would leave out. */
-    fun measure(c: DeviceClient, model: String, stop: () -> Boolean = { false }, show: (Int) -> Unit = {}): Triple<Int, Int, Int> {
+    fun measure(c: DeviceClient, model: String, stop: () -> Boolean = { false }, show: (Int) -> Unit = {}): SetResult {
         var right = 0
         var lost = 0
         var failed = false
+        val misses = ArrayList<String>()
         for ((i, case) in SET.withIndex()) {
             if (stop()) throw MediaException("Stopped")
             show(i)
@@ -127,8 +137,9 @@ object RouteCheck {
             val (r, l) = judge(p, case.want)
             if (r) right++
             if (l) lost++
+            if (!r || l) misses += missLine(case.label, case.want, p)
         }
-        return Triple(right, SET.size, lost)
+        return SetResult(right, SET.size, lost, misses)
     }
 
     /** What [message] needs by [decider] (loaded, passed the set), within 5 s; on any failure both searches stay. */
