@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.118 (with NAS agent 2.9.48)
+
+- A trial, to find the wording a decision model understands. On 26 Dec d3-lite got every web message and every "neither" message of the web-and-files set right and missed all six files messages: it judges a message by itself, so "When does the contract end?" in a project's chat looked like general knowledge to it. The Decision test now also asks the set in three wordings in the same run (as today; the answers described by the message alone; two yes-or-no questions) and says for each how many of the 12 needed searches the app would keep and how many of the 16 possible needless ones it would make, with each message it gets wrong. It stands under "Missed questions" in Statistics. About 64 short requests more for a classification model; nothing changes in your chats, and the switch goes by the set as before.
+- NAS agent 2.9.48: the Decision test there asks the trial's requests as the app sends them and hands the raw answers back; the app judges them.
+
 ## What's new in 5.8.117 (with NAS agent 2.9.47)
 
 - The Decision test keeps which pairs and messages of its two new sets a decision model missed, each with the likelihoods it gave and, for a message, whether the app would have left the needed search out. They stand under "Missed questions" in Statistics and in the text you copy or send. Before, only the counts were kept, so a set that wasn't passed didn't say where.
