@@ -1477,6 +1477,8 @@ class Decision(unittest.TestCase):
             if path == "/v1/systemone":
                 if "remark" in body["questions"]:  # 2.9.48: the app's wording trial, answered as it comes
                     return 200, {"answers": {"remark": {"noul": 0.9}}}
+                if body["state"] == "nope":  # a trial request the Tiiny refuses
+                    return 400, {"error": {"message": "no"}}
                 if "needs" in body["questions"]:  # 2.9.46: the web-and-files set, a pick-one question
                     return 200, {"answers": {"needs": {"R1": {"probabilities": {"web": 0.7, "files": 0.1, "nothing": 0.2}},
                                                        "R2": {"probabilities": {"web": 0.5, "files": 0.3, "nothing": 0.2}},
@@ -1502,7 +1504,7 @@ class Decision(unittest.TestCase):
                     # right; first choice wrong but the files still searched (30%); wrong and the files left out (lost);
                     # an answer with only a choice, right
                     "routes": [["R1", "web"], ["R2", "files"], ["R3", "files", "(project) When does it end?"], ["R4", "nothing"]], "route_leave_at": 0.25,
-                    # One trial request with an answer, one the Tiiny refuses (no state it knows), one malformed (left out).
+                    # One trial request with an answer, one the Tiiny refuses (HTTP 400), one malformed (left out).
                     "probe": [["3r:0", "T1", {"remark": {"type": "noul", "instructions": "?"}}],
                               ["1:0", "nope", {"needs": {"type": "choice"}}], ["bad", 5, {}]]}
             j = job("decision", spec)
