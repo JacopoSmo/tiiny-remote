@@ -152,7 +152,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔍" to "Search (Chat options), Find a project (Code), Look for what can go from the Tiiny's disk (Settings → Tiiny)",
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
-        "🗣" to "Said aloud: Translate's Speaking model (the line under a translation that wasn't said), Create → Voice",
+        "🗣" to "Said aloud: Read aloud under an answer in Chat, Translate's Speaking model (the line under a translation that wasn't said), Create → Voice",
         "⇄" to "Swap the languages (Translate)",
         "⇅" to "Unload & load (Models): one model out, another in",
         "⇥" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",

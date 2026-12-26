@@ -104,6 +104,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val makeHold by st.makeHold.collectAsState()
     val suggestions by st.suggestions.collectAsState()
     val helperBusy by st.helper.collectAsState()
+    val readingKey by st.reading.collectAsState()
+    // The helper's job ended, a failure included: no answer is marked as being spoken any more.
+    LaunchedEffect(helperBusy) { if (helperBusy == null) st.readingOver() }
     var quick by remember { mutableStateOf<Pair<String, String>?>(null) } // a summary or translation: title to text
     var undoDraft by remember(current) { mutableStateOf<String?>(null) } // the message before the last ✎ rewrite (per chat)
     var canMake by rememberSaveable { mutableStateOf(true) }
@@ -594,7 +597,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
                 Box {
+                // 🗣 Read aloud (5.8.119): being read while its model loads or speaks, or while its file plays.
+                val readKey = ReadAloud.key(current, m.text)
+                val readNow = (readingKey == readKey && helperBusy != null) || (Player.playing == READ_ALOUD_FILE && st.readPlaying == readKey)
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
+                    onRead = if (m.role == "assistant" && !live && m.text.isNotBlank()) { { if (readNow) st.stopReadAloud() else st.readAloud(current, m.text, s.models) } } else null,
+                    reading = readNow, readNote = st.readNotes[readKey],
                     startedAt = if (live) st.answerStarted[current] else null,
                     onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,
                     onMoreRoom = if (!busy && i == msgs.lastIndex && m.by == null && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,

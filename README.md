@@ -31,7 +31,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   "Project search: leave out what doesn't help" (it reads each passage found for a question in a project's chat and leaves out one with a
   clear no; it can be switched on once the model passed the test's 16 question-and-passage pairs) and "Web and files only when a message
   needs them" (it says whether a message needs the web, the project's files or neither; a search is left out only at 25% or less, and the
-  web, once needed, stays on for that chat; after passing the test's 18 messages). The
+  web, once needed, stays on for that chat; after passing the test's 30 messages). The
   **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗, and ⬆ where it works and an update is out (the day's first one also writes the models installed and the Store to the log; ■ Stop ends it at once). The
   tests that the NAS agent can run each have "Runs on": NAS agent or This phone; a second test started for now while the NAS runs one waits there behind it. The
   **reuse check** measures how much of a long prompt the Tiiny doesn't read again when the next request begins the same. A **Translate test** finds the models that really translate well: each translates short fixed texts of four rising levels, and a passage of literary prose in each language, in every direction between up to five of the 19 languages, a grader marks them (its own go to the best other model), and the best three carry "Translates" in Models. **Timings** keeps how long loading, reading, chat answers and images take per model: estimates rest on it, and a clearly slow run is noted. The
@@ -67,7 +67,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, the Tiiny's own warnings and errors in the log when an answer fails, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and ⤒ ⤓ to step through a long chat or jump to its top or end.
-  🔍 Search (Chat options) and History; 🔁 Another model under an answer; an error offers its next step as a button.
+  🔍 Search (Chat options) and History; 🔁 Another model and 🗣 Read aloud under an answer (code and tables named, not read); an error offers its next step as a button.
   Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway, after asking once more, since beside a running job it may time out), in Chat, Code and Translate.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room

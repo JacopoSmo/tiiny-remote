@@ -1,0 +1,107 @@
+package app.tiinyremote
+
+/**
+ * 🗣 Read aloud under a finished answer in Chat (5.8.119, the first stage of reading answers aloud). Decided 26 Dec
+ * 2026: code blocks and whole tables are left out and named in one word, web addresses are left out and a link's
+ * words are read, the thinking is never read (it isn't part of the answer's text); the voice is the one the chat's
+ * "speak" tool uses: Create's Read aloud model, your saved voice where that model takes it, else its own.
+ * As in Translate, up to [MOST] characters are spoken; of a longer answer the start, to the end of a sentence.
+ */
+object ReadAloud {
+    const val MOST = TranslateSpeak.MOST
+
+    /** The answer as words to say. */
+    fun plain(text: String): String = TranslateSpeak.plain(
+        appNotesOut(text)
+            // A code block: named, not read.
+            .replace(Regex("```[\\s\\S]*?```"), "\n\ncode.\n\n")
+            // A table (two or more lines that begin and end with a bar): named, not read.
+            .replace(Regex("(?m)(?:^[ \\t]*\\|.*\\|[ \\t]*$\\n?){2,}"), "\ntable.\n\n")
+            // A link's words stay (an image's too); its address goes, as does an address standing by itself.
+            .replace(Regex("!?\\[([^\\]]*)]\\([^)]*\\)"), "$1")
+            .replace(Regex("<?https?://[^\\s<>)\\]]+>?"), " "),
+    ).replace(Regex("[ \\t]+([.,;:!?])"), "$1")
+
+    /** At most [most] characters, ended at a sentence where there is one in the last third; true when something was cut. */
+    fun cut(say: String, most: Int = MOST): Pair<String, Boolean> {
+        if (say.length <= most) return say to false
+        val head = say.take(most)
+        val end = Regex("[.!?…]\\s").findAll(head).lastOrNull()?.range?.first
+        return (if (end != null && end > most * 2 / 3) head.take(end + 1) else head).trim() to true
+    }
+
+    /** The note under an answer that was read: what was cut, and whose voice it was; blank: nothing to say. */
+    fun note(cut: Boolean, ownVoice: Boolean, name: String): String = listOfNotNull(
+        "Read to here: the first ${"%,d".format(java.util.Locale.UK, MOST)} characters of this answer.".takeIf { cut },
+        "In $name's own voice: it doesn't take your saved voice.".takeIf { ownVoice },
+    ).joinToString(" ")
+
+    /** One answer's key for what is being read and the note under it. */
+    fun key(chatId: String, text: String) = chatId + "|" + text.hashCode()
+}
+
+internal const val READ_ALOUD_FILE = "read-aloud.wav"
+
+/** Where the answer that was read is kept (one temporary file of the app; the next reading replaces it). */
+internal fun StudioViewModel.readAloudFile() = java.io.File(getApplication<android.app.Application>().cacheDir, READ_ALOUD_FILE)
+
+/**
+ * Reads [text], an answer of chat [chatId], aloud: by the model the chat's "speak" tool would take (loaded for it if
+ * needed, your models put back), heard as it is spoken where the Tiiny's live channel works, else played when done.
+ */
+fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelInfo>) {
+    val key = ReadAloud.key(chatId, text)
+    val (say, cut) = ReadAloud.cut(ReadAloud.plain(text))
+    if (say.isBlank()) { readNotes[key] = "Nothing to read aloud here: the answer is only code, a table or addresses."; return }
+    val model = modelFor("speech", models) { it.isSpeech }
+    if (model == null) { readNotes[key] = "Not read aloud: no Read aloud model is installed (Models → Store, e.g. MOSS-TTS-Nano)."; return }
+    // One helper job at a time: said, and nothing is marked as being read.
+    if (helper.value != null) { note("Wait a moment: ${helper.value}"); return }
+    Player.stop()
+    readNotes.remove(key)
+    translateSpeakStop.set(false)
+    helperWish = model to "chat"
+    // The chat's model stays loaded while the voice is let in, as when the chat's own tool speaks.
+    helperStay = setOfNotNull(lastModelOf(chatId)?.takeIf { id -> keepChatModel() && models.any { it.id == id && it.running } })
+    _reading.value = key
+    helperRun("Reading aloud…", "speech", models, { it.id == model }, { c, m ->
+        val name = m.substringAfterLast('/')
+        val caps = Tools.voiceCaps(c, m)
+        val p = Progress(update = { msg, _ -> Work.step(msg); _helper.value = msg }, cancelled = { translateSpeakStop.get() || helperStop.get() })
+        StreamSpeech.playedLive = false
+        // As the chat's "speak" tool: the voice chosen in Create → Voice if this model has it, else the saved recording
+        // where the model takes one, else the model's own.
+        val savedSpeaker = prefs.getString("voice_speaker", null)
+        val (e, ownVoice) = if (caps != null && savedSpeaker != null && savedSpeaker in caps.speakers) Tools.speech(c, store, m, say, savedSpeaker, null, null, null, "", "", p) to false
+        else speakSaved(c, m, say, caps, null, "", p)
+        ApiLog.add("Chat: answer read aloud by $name (${say.length} characters" + (if (cut) ", its start" else "") +
+            (if (StreamSpeech.playedLive) ", heard as it was spoken" else "") + (if (ownVoice) ", in its own voice" else "") + ")", "Chat")
+        val made = e.mainFile?.let { store.file(it) } ?: throw MediaException("The voice model sent no audio back.")
+        made.copyTo(readAloudFile(), overwrite = true)
+        made.delete()
+        TranslateSpeak.pack(TranslateSpeak.Said(readAloudFile().name, StreamSpeech.playedLive, note = ReadAloud.note(cut, ownVoice, name)))
+    }) { out ->
+        val said = TranslateSpeak.unpack(out)
+        if (said.note.isNotBlank()) readNotes[key] = "🗣 ${said.note}"
+        _reading.value = null
+        // Not heard while it was spoken: played now. The button stays ■ Stop while it plays.
+        if (said.file.isNotBlank() && !said.live && !translateSpeakStop.get()) {
+            readPlaying = key
+            runCatching { Player.toggle(readAloudFile()) }
+        }
+    }
+    // Not started (the Tiiny is busy with a job that a model swap would disturb): nothing is being read.
+    if (helper.value == null) _reading.value = null
+}
+
+/** The helper's job is over, however it ended (a failure too): nothing is being spoken any more. */
+fun StudioViewModel.readingOver() { _reading.value = null }
+
+/** ■ Stop under the answer being read: the Tiiny's speaking too, where it speaks live. */
+fun StudioViewModel.stopReadAloud() {
+    translateSpeakStop.set(true)
+    // While it is still being spoken (or its model loads): the helper's own stop, so it ends as stopped, not as failed.
+    if (_reading.value != null && helper.value != null) stopHelper()
+    Player.stop()
+    _reading.value = null
+}
