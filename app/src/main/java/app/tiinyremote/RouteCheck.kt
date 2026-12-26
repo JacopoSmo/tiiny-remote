@@ -87,11 +87,12 @@ object RouteCheck {
     }
 
     /** The likelihood of each route for [stateText], or null when the model gave none. */
-    fun ask(c: DeviceClient, model: String, stateText: String, timeoutSec: Int = 60): Map<String, Double>? {
+    fun ask(c: DeviceClient, model: String, stateText: String, timeoutSec: Int = 60, raw: (String) -> Unit = {}): Map<String, Double>? {
         val body = JSONObject().put("model", model).put("state", stateText)
             .put("questions", JSONObject().put("needs", JSONObject().put("type", "choice").put("instructions", INSTRUCTIONS).put("criteria", CRITERIA)))
         val r = c.request("POST", "/v1/systemone", body, timeoutSec, log = false)
         if (!r.ok) throw MediaException("${model.substringAfterLast('/')}: ${r.error()}")
+        raw(r.text.take(300))
         return probs(r.json().optJSONObject("answers")?.optJSONObject("needs"))
     }
 
@@ -111,10 +112,18 @@ object RouteCheck {
     fun measure(c: DeviceClient, model: String, stop: () -> Boolean = { false }, show: (Int) -> Unit = {}): Triple<Int, Int, Int> {
         var right = 0
         var lost = 0
+        var failed = false
         for ((i, case) in SET.withIndex()) {
             if (stop()) throw MediaException("Stopped")
             show(i)
-            val p = try { ask(c, model, case.state) } catch (e: Exception) { if (stop()) throw MediaException("Stopped"); null }
+            // The first answer and the first failure go to the log, so a result can be traced.
+            val p = try {
+                ask(c, model, case.state) { if (i == 0) ApiLog.add("Decision test, web and files: /v1/systemone answered: $it", "Test") }
+            } catch (e: Exception) {
+                if (stop()) throw MediaException("Stopped")
+                if (!failed) { failed = true; ApiLog.add("Decision test, web and files: ${e.message}", "Test", isProblem = true) }
+                null
+            }
             val (r, l) = judge(p, case.want)
             if (r) right++
             if (l) lost++

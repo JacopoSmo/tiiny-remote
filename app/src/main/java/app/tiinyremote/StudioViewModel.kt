@@ -1515,7 +1515,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         val found = try {
                             projects.retrieve(c, pid, (before + "\n" + question).trim(), models, Progress({ m, _ -> setStatus(id, m) }, { chatStop.get() }), Store(getApplication()).load().keepPicks)
                                 // 5.8.116: with the switch on, the loaded decision model that passed its set leaves out what clearly doesn't help.
-                                ?.let { r -> PassageCheck.apply(c, passageDecider(models), question, r) }
+                                // It reads what the search read: the question with the one before it, so a follow-up isn't judged bare.
+                                ?.let { r -> PassageCheck.apply(c, passageDecider(models), (before + "\n" + question).trim(), r) }
                         } catch (e: Exception) {
                             ApiLog.add("Project search failed (${e.message}); answering without the files", "Chat", isProblem = true)
                             null

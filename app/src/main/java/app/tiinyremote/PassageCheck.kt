@@ -59,11 +59,12 @@ object PassageCheck {
     }
 
     /** How likely "yes" is for one pair, or null when the model gave no answer. */
-    fun ask(c: DeviceClient, model: String, question: String, passage: String, timeoutSec: Int = 60): Double? {
+    fun ask(c: DeviceClient, model: String, question: String, passage: String, timeoutSec: Int = 60, raw: (String) -> Unit = {}): Double? {
         val body = JSONObject().put("model", model).put("state", state(question, passage))
             .put("questions", JSONObject().put("helps", JSONObject().put("type", "noul").put("instructions", INSTRUCTIONS)))
         val r = c.request("POST", "/v1/systemone", body, timeoutSec, log = false)
         if (!r.ok) throw MediaException("${model.substringAfterLast('/')}: ${r.error()}")
+        raw(r.text.take(300))
         return r.json().optJSONObject("answers")?.optJSONObject("helps")?.optDouble("noul")?.takeIf { !it.isNaN() }
     }
 
@@ -85,10 +86,18 @@ object PassageCheck {
     fun measure(c: DeviceClient, model: String, stop: () -> Boolean = { false }, show: (Int) -> Unit = {}): Triple<Int, Int, Int> {
         var right = 0
         var lost = 0
+        var failed = false
         for ((i, p) in SET.withIndex()) {
             if (stop()) throw MediaException("Stopped")
             show(i)
-            val yes = try { ask(c, model, p.question, p.passage) } catch (e: Exception) { if (stop()) throw MediaException("Stopped"); null }
+            // The first answer and the first failure go to the log, so a result can be traced.
+            val yes = try {
+                ask(c, model, p.question, p.passage) { if (i == 0) ApiLog.add("Decision test, project search: /v1/systemone answered: $it", "Test") }
+            } catch (e: Exception) {
+                if (stop()) throw MediaException("Stopped")
+                if (!failed) { failed = true; ApiLog.add("Decision test, project search: ${e.message}", "Test", isProblem = true) }
+                null
+            }
             // Judged as the app would act: "goes" only at a clear no.
             val goes = yes != null && yes <= GOES_AT
             if (yes != null && goes != p.helps) right++
