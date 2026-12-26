@@ -461,10 +461,12 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
                 .hint("Loads each model alone and reads the NPU's memory: empty, loaded, at work, after"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Memory test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
-        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the memory test does")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All memory results so far, by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
         TonightButton(onClick = { t.memoryOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the memory test does")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the memory test does", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {

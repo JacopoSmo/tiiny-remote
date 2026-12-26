@@ -192,10 +192,12 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             // The app's own label (5.8.88): it was plain text and kept its words with Labels on "Pictograms only".
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Decision test: " + count(chosenList.size, "model"), symbol = SIGN_PLAY) }
     }) {
-        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the decision test asks")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
         TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty(), whyNot = "Pick models first.")
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the decision test asks")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the decision test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (info) DecisionInfo { info = false }
     decision?.let {

@@ -264,9 +264,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
-        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the quality test asks")
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
         if (judge != null) TonightButton(
             onClick = {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
@@ -274,6 +273,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             },
             enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
         )
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     quality?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }

@@ -486,10 +486,12 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
                 .hint("Each model translates the fixed texts in every direction; then the grader marks them"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Translate test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
-        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the Translate test does, and its texts")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All translation marks so far, by model and by direction") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
         if (judge != null) TonightButton(onClick = { t.translateOnNas(chosen, langs, judge, judge2, night = true) }, enabled = ready, whyNot = if (chosen.isEmpty()) "Pick models first." else "Pick two languages at least.")
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the Translate test does, and its texts")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the Translate test does, and its texts", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {

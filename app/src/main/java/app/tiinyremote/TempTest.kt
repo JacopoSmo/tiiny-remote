@@ -502,8 +502,10 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 .hint("Asks a sum three ways, twice, then a longer task, and times them; a few minutes a model"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
-        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the temperature test does and asks")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the temperature test does and asks")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the temperature test does and asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     // Apply temperature settings (5.8.45): the long-task profile for every ticked model marked "split works", at once
     // (before: model by model under Models → ⓘ → Sampling). Models with values of their own are left alone.

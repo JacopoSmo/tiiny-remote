@@ -448,11 +448,13 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
             "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.")
     var info by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the system test checks")
         OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).weight(1f)) {
             BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
         }
         if (report.running) DangerButton("Stop", { st.tests.stopSystemTest() }, Modifier.padding(start = 8.dp), symbol = "■", note = "Ends the system test now; the checks done so far stay in the list")
+        androidx.compose.material3.IconButton(onClick = { info = true }, modifier = Modifier.hint("What the system test checks")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the system test checks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (info) SystemTestInfo { info = false }
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {

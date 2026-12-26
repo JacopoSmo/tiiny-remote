@@ -453,7 +453,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Box(Modifier.weight(1f)) {
                     SettingDropdown("Labels", LABEL_STYLES, cur.labels) { vm.setDisplay(cur.copy(labels = it)) }
                 }
-                SignButton("Info", onClick = { legend = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the pictograms mean")
+                IconButton(onClick = { legend = true }, modifier = Modifier.hint("What the pictograms mean")) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the pictograms mean", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (legend) PictogramLegend { legend = false }
             SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
@@ -1056,8 +1058,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }) {
-            SignButton("Info", onClick = { about = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "About this app")
             TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋", note = "The tour from the first start, once more") }
+            IconButton(onClick = { about = true }, modifier = Modifier.hint("About this app")) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (about) AboutDialog(version, cur) { about = false }
     }

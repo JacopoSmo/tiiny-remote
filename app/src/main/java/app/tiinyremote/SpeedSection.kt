@@ -275,10 +275,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             modifier = Modifier.whyOff(off((big == null || small == null) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).hint("Measures the loaded pair: each alone, then both at once"),
         ) { BtnLabel("Speed test: one at a time or both at once?", symbol = SIGN_PLAY) }
     }) {
-        SignButton("Info", onClick = { speedInfo = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "Which models to use, and why")
-        // As in the other tests: start, then ⓘ Info, 📊 Statistics, 🌙 Tonight (A to Z).
+        // As in the other tests: start, then 📊 Statistics and 🌙 Tonight (A to Z), the ⓘ last.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊", note = "All speed results so far, pair by pair") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
         TonightButton(
             onClick = {
                 val l = if (batch) pairList() else listOfNotNull(if (big != null && small != null) big to small else null)
@@ -287,6 +286,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             enabled = if (batch) pairs > 0 else big != null && small != null,
             whyNot = "Pick a main model and a helper first.",
         )
+        IconButton(onClick = { speedInfo = true }, modifier = Modifier.hint("Which models to use, and why")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "Which models to use, and why", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (speedInfo) ModelChoiceInfo { speedInfo = false }
     speed?.let {

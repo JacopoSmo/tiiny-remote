@@ -236,10 +236,12 @@ internal fun ReuseSection(s: UiState, st: StudioViewModel) {
                 .hint("Asks each model twice with the same long beginning and reads how much the Tiiny reused"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Reuse check: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
-        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the reuse check does")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All reuse results so far, by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
         TonightButton(onClick = { t.reuseOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the reuse check does")) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the reuse check does", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {

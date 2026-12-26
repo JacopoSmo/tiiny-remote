@@ -196,7 +196,9 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                             onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
                         ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦", note = "A chat model reads the Store's list and picks the recommendations anew; several minutes") }
                         var prompt by remember { mutableStateOf(false) }
-                        SignButton("Info", onClick = { prompt = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the Tiiny's AI is asked")
+                        IconButton(onClick = { prompt = true }, modifier = Modifier.hint("What the Tiiny's AI is asked")) {
+                            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the Tiiny's AI is asked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         if (prompt) RecsPromptInfo(st) { prompt = false }
                     }
                     busy?.let {

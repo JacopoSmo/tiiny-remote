@@ -4,6 +4,10 @@ themselves when the words are hidden. Fails the build for one without.
 The rule "a sign plus a word" has one agreed exception (5.8.44): the small ✕ inside a row that takes one thing
 away or hides it (a file, an image, a calendar, a project file, a hint, a search). They stay a sign with this
 long-press hint. A ✕ that stands by itself as a button has a word (BtnLabel) and follows the Labels setting.
+Decided for good on 26 Dec 2026 (5.8.114): a sign that explains itself gets no word, only this long-press hint:
+ⓘ, ✕, the top bar's signs (menu, back, forward, refresh and those beside them), ★, the signs on a model's card and in
+a list's row (rename, delete, statistics, load, unload), ＋ and the microphone at the message box, 🔎 in a field.
+Not to be raised again as "sign-only buttons without a word".
 """
 import pathlib
 import re
