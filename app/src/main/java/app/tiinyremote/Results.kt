@@ -77,6 +77,20 @@ class ResultStore(private val ctx: Context) {
         return name
     }
 
+    /** A result that was downloaded into [from] (5.8.115): moved in as a result file, not read into memory first. */
+    fun saveFile(id: String, suffix: String, from: File): String {
+        val name = "$id-$suffix".replace(Regex("[^A-Za-z0-9._-]"), "_").replace("..", "_")
+        val to = file(name)
+        if (!from.renameTo(to)) { from.copyTo(to, overwrite = true); from.delete() }
+        return name
+    }
+
+    /** Where a large download waits until it is a result: in the app's cache, a name of its own each time. */
+    fun temp(): File = File(File(ctx.cacheDir, "downloads").apply { mkdirs() }, java.util.UUID.randomUUID().toString())
+
+    /** Downloads that never became a result (a job that failed or was stopped): removed. */
+    fun clearTemps() { File(ctx.cacheDir, "downloads").listFiles()?.forEach { it.delete() } }
+
     /** A result file by name; a name that would lead out of the results folder is refused. */
     fun file(name: String): File {
         val f = File(dir, name)

@@ -729,7 +729,8 @@ object Tools {
         val fpsSaid: Boolean = false,
     )
 
-    internal class Artifact(val name: String, val data: ByteArray, val mime: String)
+    /** A stage's result: in memory ([data]), or, for the last stage's, in [file] (5.8.115; then [data] is empty). */
+    internal class Artifact(val name: String, val data: ByteArray, val mime: String, val file: java.io.File? = null)
 
     /** What a loaded 3D model offers (its /v1/3d/capabilities); Hunyuan3D's options when it doesn't say. */
     data class MeshCaps(

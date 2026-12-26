@@ -379,10 +379,10 @@ object NightShift {
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
                 freshFor(ctx, j.id, j.title), res.optString("check").takeIf { it.isNotBlank() }, res.optString("check_by"))
             else if (isRecs(j.title)) try {
-                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, j.id, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
+                "Recommendation review on the NAS: " + Recs.fromNas(ctx, j.id, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
             } catch (e: MediaException) {
                 ApiLog.add("Recommendation review on the NAS: ${e.message}", "Models", isProblem = true)
-                "Recommendations not updated: ${e.message}"
+                "Recommendation review on the NAS failed: ${e.message}"
             }
             else {
                 val e = ResultEntry(store.newId(), "answer", "Answer: ${j.title.take(60)}", emptyList(), res.optString("text"), "", System.currentTimeMillis())

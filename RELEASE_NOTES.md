@@ -10,6 +10,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.115 (NAS agent stays 2.9.45)
+
+- No more "The Tiiny stopped loading … without giving a reason" right after a NAS job was stopped or taken out of the queue: the job's own load ending is not a drop (26 Dec 2026, 06:30).
+- 3D: when the phone runs out of memory on a 3D result, the message says so and what helps, instead of "Try a smaller file or size".
+- "The hardest test with results" now really falls back to the Quality set before the newest one, as the Guide said. Until now a new set that no model had run yet sent everything straight to the Reference: the recommendations by your tests, and who writes, checks and grades (26 Dec 2026: Chat, fast changed its pick the moment a new set arrived).
+- Recommended models, the review by the Tiiny's AI (the last part of the rework): it proposes changes instead of writing a new set. Up to three chat models on the Tiiny review in turn (the recommended ones first, then the largest that think). A change is proposed when two reviewers agree on it and its reason names its evidence (a figure, or what was measured on this Tiiny); with one reviewer it is proposed and marked so. The proposals stand at the top of 👍 Recommended models with the pick now, the one proposed, its reason and who agreed: Accept, or Keep as it is. What was not proposed, and why, is in the log.
+- The review looks only at functions where something is new since the last one: a Store model not seen before, a newer test result, a new mark of yours. The first review looks at all. Your own 👍/👎 marks per model go to the reviewers with your test results.
+- A review with three reviewers takes about three times as long. At night on the NAS each reviewer is a job of its own; the changes are put to you when all are back (or after 36 hours with those that answered).
+- Temperature test: "didn't think" settles a model only after three runs in which it didn't think (5.8.114 settled it after one; gemma-4-26B-A4B-it thought in its second run and not in its first). Until then the model stays open and the automatic tests ask it again, once per run still owed.
+- 3D: the last step's result is written straight into a file instead of being held in the phone's memory. A shape made without Simplify failed with "Not enough memory on the phone" (26 Dec 2026, TRELLIS.2-4B, twice). The log names the result's size.
+
 ## What's new in 5.8.114 (with NAS agent 2.9.45)
 
 - Buttons side by side: in Recommended models (Built-in set, Download missing, Tonight, Update with the Tiiny's AI) and in the tests (Statistics and Tonight beside the start button, the ⓘ last). A row that wraps: when they don't fit beside each other they go below each other.

@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.115" to listOf(
+            Item("✦", "The review proposes, you decide", "Update with the Tiiny's AI no longer writes a new set. Up to three models review in turn; a change two agree on, with its evidence, waits in 👍 for Accept or Keep as it is.", "models", "Models"),
+            Item("👍", "Only what is new", "After the first review, only functions are looked at where the Store, your tests or your own marks have something new. With nothing new the review says so and asks nothing."),
+            Item("🏆", "A new set no longer shifts the picks", "With a new Quality set that no model had run yet, your tests' picks fell back to the Reference test. Now the set before counts until the new one has results."),
+            Item("💭", "Temperature test: three runs", "A model may think in one run and not in the next. \"Didn't think\" now settles it only after three such runs; until then it is asked again."),
+            Item("🧊", "A large 3D shape arrives", "A 3D model made without Simplify was too large for the phone's memory and failed. Its result now goes straight into a file, and the log names its size."),
+        ),
         "5.8.114" to listOf(
             Item("💭", "Temperature test: \"didn't think\" is a result", "A model that doesn't think in the test was left open as \"didn't get far enough\" and asked for again. Now it is settled until the TiinyOS changes."),
             Item("🌙", "Buttons side by side", "In Recommended models and in the tests, Download, Tonight and Statistics stand in one row. When they don't fit beside each other, they go below each other."),
