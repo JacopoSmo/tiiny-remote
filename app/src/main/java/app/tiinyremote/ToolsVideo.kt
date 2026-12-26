@@ -62,7 +62,10 @@ fun Tools.videoInfo(c: DeviceClient, model: String): VideoInfo? {
     // In full, once (5.8.48): what it says about lengths and frames isn't read yet; this shows whether it says it.
     if (videoInfoLogged.add(model)) {
         // Without the two long lists of sizes (they are read below); the rest in full.
-        val rest = runCatching { JSONObject(r.json().toString()).apply { remove("canvases"); optJSONObject("conditioning")?.remove("video_canvases") } }.getOrNull()
+        val rest = runCatching { JSONObject(r.json().toString()).apply {
+            // Also inside "data", where the answer may be wrapped (5.8.114).
+            for (o in listOfNotNull(this, optJSONObject("data"))) { o.remove("canvases"); o.optJSONObject("conditioning")?.remove("video_canvases") }
+        } }.getOrNull()
         ApiLog.add("Video: what ${short(model)} says of itself (its sizes left out): ${rest?.toString()?.take(2500)}", "Create")
     }
     val o = r.json().let { it.optJSONObject("data") ?: it }

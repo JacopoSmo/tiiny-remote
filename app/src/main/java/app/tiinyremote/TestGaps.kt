@@ -170,7 +170,8 @@ internal fun Tests.gapsTried(models: List<ModelInfo>, g: Tests.Gaps, which: Stri
     val tried = json("gaps_tried")
     val before = tried.keys().asSequence().toSet()
     val now = System.currentTimeMillis()
-    val judge = referenceGrader(models)
+    // The kept grader only, as gaps() reckons (5.8.114): another one's key marked here could hide a later grader gap.
+    val judge = referenceGrader(models)?.takeIf { j -> prefs.getString("reference_grader", "") == j.testKey }
     val second = judge?.let { j -> bestModels(models).firstOrNull { it.id != j.id } }
     when (which) {
         "reference" -> for (m in g.reference) {

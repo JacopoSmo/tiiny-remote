@@ -230,8 +230,10 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 took + "; it keeps going in the background, and your models are loaded back at the end."
             judge == null -> "No chat model on the Tiiny to grade the answers."
             chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
-            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
-                "answers side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
+            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then " +
+                // A Quality set's tasks are graded by the model that wrote each (5.8.114: the line named one grader for all).
+                (if (t.taskGraders(set, s.models).values.any { it.first.id != judge.id }) "the model that wrote a task grades its answers (the others' by ${judge.name})"
+                else "${judge.name} grades each task's answers") + " side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
                     val j2 = t.secondGrader(s.models, judge, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } })
                     j2?.let { "; its own answers by ${it.name}" } ?: ""
                 } else "") + ". $took; " +

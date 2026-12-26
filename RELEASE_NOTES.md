@@ -13,6 +13,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 ## What's new in 5.8.114 (NAS agent stays 2.9.44)
 
 - Temperature test: a model that doesn't think in any of the test's tasks now has the result "didn't think" and is settled for this TiinyOS. Before, it was left open as "didn't get far enough" and showed as open on the Test page. Earlier such results are read the new way.
+- An encrypted chat stays closed when the unlock can't be asked (in one rare case it opened without it).
+- Gaps: a Reference grader gap can no longer be marked as tried by another grader's name.
+- Quality test: the line under the choices says that each task's writer grades its answers, where that is so.
+- Models: the Types menu is A to Z by the words shown.
+- Statistics: a sentence about Qwen models and 4,000 tokens had no source and is gone; the Reuse check measures this per model.
 
 ## What's new in 5.8.113 (NAS agent stays 2.9.44)
 
