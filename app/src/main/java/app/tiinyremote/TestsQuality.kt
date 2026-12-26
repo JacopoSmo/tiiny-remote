@@ -279,10 +279,11 @@ internal fun Tests.freshUnrun(): String? {
     return FRESH_UNRUN
 }
 
-internal const val FRESH_UNRUN = "This Quality set has no result yet: run it first (▶ below). $FRESH_WHOLE_HINT"
-
 /** How to get a whole new set while nothing is due. */
 internal const val FRESH_WHOLE_HINT = "For a whole new set, pick a Writer and switch on Whole set."
+
+/** The greyed buttons' reason while the newest set has no result (see [freshUnrun]). */
+internal const val FRESH_UNRUN = "This Quality set has no result yet: run it first (▶ below). $FRESH_WHOLE_HINT"
 
 /** The one sentence for "nothing to write" (the line under Writer, and the greyed buttons' reason); null: something would be written. */
 internal fun freshIdle(plan: List<Pair<String, List<String>>>?, rest: String = ""): String? = when {
