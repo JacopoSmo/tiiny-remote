@@ -50,6 +50,18 @@ object Ratings {
     /** A model's marks: good and not good. */
     fun forModel(ctx: Context, model: String): Pair<Int, Int> = count(all(ctx), model)
 
+    /** How many results carry a mark (5.8.115): the review looks at Create's functions again when this changed. */
+    fun total(ctx: Context): Int = all(ctx).length()
+
+    /** Your marks per model as lines for the review ("org/name: 5 good, 1 not good"); blank: none yet. */
+    fun lines(ctx: Context): String {
+        val o = all(ctx)
+        val models = o.keys().asSequence().mapNotNull { o.optJSONObject(it)?.optString("m")?.takeIf { m -> m.isNotBlank() } }.distinct().sorted().toList()
+        if (models.isEmpty()) return ""
+        return "The user's own marks on finished results from this Tiiny (measured here; they outrank benchmarks):\n" +
+            models.joinToString("\n") { m -> count(o, m).let { (up, down) -> "$m: $up good, $down not good" } }
+    }
+
     internal fun count(o: JSONObject, model: String): Pair<Int, Int> {
         var up = 0
         var down = 0

@@ -48,10 +48,20 @@ internal fun StudioViewModel.measuredNames(): Set<String> =
  * The Store reviewed by the most capable chat model on the Tiiny (loaded for it, others put back afterwards), in
  * the background: it goes on when you leave the page, and a notice says when it's done.
  */
+/** The newest test result's time: the review looks at the functions the tests rank again when one is newer than it. */
+internal fun StudioViewModel.newestTest(): Long =
+    listOfNotNull(tests.speedHistory.value.maxOfOrNull { it.at }, tests.qualityHistory.value.maxOfOrNull { it.at }).maxOrNull() ?: 0L
+
+/** "Nothing new since the last review": said instead of a review that would ask nothing. */
+internal const val RECS_NOTHING_NEW = "Nothing is new since the last review (no Store model, test result or mark of yours): the picks stand."
+
 fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<ModelInfo>) {
     if (_recBusy.value != null) return
-    val m = Recs.reviewer(models) ?: run { _recResult.value = "No chat model on the Tiiny to do the review."; return }
+    // 5.8.115: up to three reviewers, one after the other; what two agree on, with evidence, is proposed to you.
+    val ms = Recs.reviewers(models).ifEmpty { _recResult.value = "No chat model on the Tiiny to do the review."; return }
     if (store.isEmpty()) { _recResult.value = "Open the Store first, so the list can be read."; return }
+    val scope = Recs.reviewScope(getApplication(), store, newestTest(), Ratings.total(getApplication()))
+    if (scope.isEmpty()) { _recResult.value = RECS_NOTHING_NEW; return }
     if (!deviceBusy.compareAndSet(false, true)) { _recResult.value = "Something else is using the Tiiny's models. Try again when it's done."; return }
     _recBusy.value = "Starting…"
     _recResult.value = null
@@ -63,18 +73,30 @@ fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<
             val summary = withContext(Dispatchers.IO) {
                 val c = client()
                 recStop = false
-                val p = Progress(update = { msg, _ -> _recBusy.value = msg }, cancelled = { recStop })
-                val unloaded = Tools.makeRoom(c, m.id, p)
-                try {
-                    Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
-                        measuredNames(), Store(getApplication()).load(), alsoKept(models), shares(models))
-                } finally {
-                    Tools.putBack(c, m.id, unloaded, Progress({ msg, _ -> _recBusy.value = msg }, { false }))
+                Recs.beginReview(getApplication(), ms.map { it.name }, store.map { it.id }.toSet(), Ratings.total(getApplication()))
+                for ((i, m) in ms.withIndex()) {
+                    if (recStop) throw MediaException("Stopped")
+                    val who = if (ms.size > 1) "Reviewer ${i + 1} of ${ms.size}, ${m.name}: " else ""
+                    val p = Progress(update = { msg, _ -> _recBusy.value = who + msg }, cancelled = { recStop })
+                    val unloaded = Tools.makeRoom(c, m.id, p)
+                    try {
+                        Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
+                            measuredNames(), Store(getApplication()).load(), alsoKept(models), shares(models), scope, Ratings.lines(getApplication()))
+                    } catch (e: Exception) {
+                        // One reviewer that fails costs its vote, not the review (the others' answers stand).
+                        if (recStop || e is kotlinx.coroutines.CancellationException) throw e
+                        ApiLog.add("Recommendation review: ${m.name} gave no answer (${e.message}); the other reviewers go on", "Models", isProblem = true)
+                    } finally {
+                        Tools.putBack(c, m.id, unloaded, Progress({ msg, _ -> _recBusy.value = who + msg }, { false }))
+                    }
                 }
+                Recs.settle(getApplication(), force = true)
             }
             _recResult.value = summary
-            Notifier.done(getApplication(), "Recommendations updated", summary)
+            Notifier.done(getApplication(), "Recommendations reviewed", summary)
         } catch (e: Exception) {
+            // A stopped or failed review leaves no half-answered one behind (it would be settled later by itself).
+            Recs.dropReview(getApplication())
             val msg = if (recStop) "Stopped: the recommendations are unchanged." else e.message ?: e.toString()
             ApiLog.add(if (recStop) "Recommendation review stopped" else "Recommendation review failed: $msg", "Models", isProblem = !recStop)
             _recResult.value = msg
@@ -92,16 +114,24 @@ fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<
  * them in the night shift; the answers are read into the recommendations when the job comes back.
  */
 fun StudioViewModel.reviewRecommendationsTonight(store: List<StoreModel>, models: List<ModelInfo>) {
-    val m = Recs.reviewer(models) ?: run { _recResult.value = "No chat model on the Tiiny to do the review."; return }
+    val ms = Recs.reviewers(models).ifEmpty { _recResult.value = "No chat model on the Tiiny to do the review."; return }
     if (store.isEmpty()) { _recResult.value = "Open the Store first, so the list can be read."; return }
+    val scope = Recs.reviewScope(getApplication(), store, newestTest(), Ratings.total(getApplication()))
+    if (scope.isEmpty()) { _recResult.value = RECS_NOTHING_NEW; return }
     viewModelScope.launch {
         _recResult.value = try {
             withContext(Dispatchers.IO) {
-                val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames(), alsoKept(models), shares(models))
-                val job = NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
-                Recs.sent(getApplication(), job.id, rs, store.map { it.id }.toSet())
+                val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames(), alsoKept(models), shares(models),
+                    scope, Ratings.lines(getApplication()))
+                // One job per reviewer (5.8.115); each answer is that reviewer's vote, and the changes are proposed when all are back.
+                Recs.beginReview(getApplication(), ms.map { it.name }, store.map { it.id }.toSet(), Ratings.total(getApplication()))
+                for (m in ms) {
+                    val job = NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
+                    Recs.sent(getApplication(), job.id, rs, store.map { it.id }.toSet())
+                }
                 // Shown while it waits; once it runs, the queue's line shows its round, and when it's back, the outcome.
-                Recs.nasNote.value = NightShift.queuedText(getApplication(), "${m.name} reviews the recommended models", "They're updated when it's done.")
+                Recs.nasNote.value = NightShift.queuedText(getApplication(), ms.joinToString(", ") { it.name } + (if (ms.size == 1) " reviews" else " review") + " the recommended models",
+                    "Their changes are put to you when all are done.")
             }
             null
         } catch (e: Exception) {
