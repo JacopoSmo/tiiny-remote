@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.115 (NAS agent stays 2.9.45)
+
+- 3D: the last step's result is written straight into a file instead of being held in the phone's memory. A shape made without Simplify failed with "Not enough memory on the phone" (26 Dec 2026, TRELLIS.2-4B, twice). The log names the result's size.
+
 ## What's new in 5.8.114 (with NAS agent 2.9.45)
 
 - Buttons side by side: in Recommended models (Built-in set, Download missing, Tonight, Update with the Tiiny's AI) and in the tests (Statistics and Tonight beside the start button, the ⓘ last). A row that wraps: when they don't fit beside each other they go below each other.

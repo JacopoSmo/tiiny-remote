@@ -255,6 +255,29 @@ class DeviceClient(url: String, private val key: String) {
     }
 
     /**
+     * A GET whose answer goes straight into [to] (5.8.115): a large result (a 3D shape that wasn't simplified) is never
+     * held in the phone's memory. Read whole, it ended in "Not enough memory on the phone" (26 Dec 2026). The reply
+     * carries no bytes when it went well (the file has them); an error's text as usual.
+     */
+    fun download(path: String, to: java.io.File, timeoutSec: Int = 600): Reply {
+        val conn = open("GET", path, timeoutSec)
+        try {
+            val code = conn.responseCode
+            if (code >= 400) return finish(conn, "GET", path)
+            val n = conn.inputStream.use { input -> to.outputStream().use { input.copyTo(it, 256 * 1024) } }
+            ApiLog.add("GET $path -> HTTP $code: ($n bytes, straight into a file)")
+            return Reply(code, ByteArray(0), conn.getHeaderField("Retry-After")?.trim()?.toIntOrNull())
+        } catch (e: MediaException) {
+            throw e
+        } catch (e: Exception) {
+            to.delete()
+            throw lost("GET", path, e)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
      * A request to one of the Tiiny's other services (5.8.107): with the [headers] Tiiny's developer pages name for it
      * (a "Host" of its own, say) and, when [port] is given, on that port of the same address. The same checks of the
      * address as every request. Nothing is logged: the caller says what came back.

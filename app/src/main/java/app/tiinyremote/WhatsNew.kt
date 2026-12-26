@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.115" to listOf(
+            Item("🧊", "A large 3D shape arrives", "A 3D model made without Simplify was too large for the phone's memory and failed. Its result now goes straight into a file, and the log names its size."),
+        ),
         "5.8.114" to listOf(
             Item("💭", "Temperature test: \"didn't think\" is a result", "A model that doesn't think in the test was left open as \"didn't get far enough\" and asked for again. Now it is settled until the TiinyOS changes."),
             Item("🌙", "Buttons side by side", "In Recommended models and in the tests, Download, Tonight and Statistics stand in one row. When they don't fit beside each other, they go below each other."),
