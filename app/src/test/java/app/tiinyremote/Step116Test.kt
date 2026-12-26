@@ -59,8 +59,11 @@ class Step116Test {
         assertEquals(18, RouteCheck.SET.size)
         for (r in RouteCheck.ROUTES) assertEquals(6, RouteCheck.SET.count { it.want == r })
         // A short follow-up goes with the message before it, as the chat sends it.
-        assertTrue(RouteCheck.SET.count { it.text.startsWith("(A follow-up to the user's earlier message") } == 2)
-        assertTrue(RouteCheck.state("Shorter please.", "What does my contract say?").contains("earlier message"))
+        assertEquals(2, RouteCheck.SET.count { "(A follow-up to the user's earlier message" in it.state })
+        // The files ones stand in a project's chat, which the model is told; the others in both.
+        assertTrue(RouteCheck.SET.filter { it.want == RouteCheck.FILES }.all { it.project && it.state.startsWith(RouteCheck.PROJECT_PREFIX) })
+        assertTrue(RouteCheck.state("Hi").startsWith(RouteCheck.STATE_PREFIX))
+        assertTrue(RouteCheck.SET.count { it.want == RouteCheck.NOTHING && it.project } == 3)
     }
 
     @Test fun `a search is left out only at a clear no`() {

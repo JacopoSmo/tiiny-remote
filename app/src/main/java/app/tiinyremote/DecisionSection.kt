@@ -277,7 +277,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("NPU", { if (it.npu.isNaN()) "—" else "${Math.round(it.npu)}%" }, { it.npu }, higherBetter = false),
                             StatCol("Fits", { if (it.fits) "✓" else "too big" }),
                             StatCol("Easy to helper", { if (it.easySent < 0) "—" else "${it.easySent}/${it.asked / 3}" + if (it.wrongSent > 0) " (+${it.wrongSent})" else "" }),
-                            // 5.8.116: the project-search set (a classification model only): right of 16, and helpful passages called no.
+                            // 5.8.116: the two further sets (a classification model only): right of all, what was lost in brackets, ✓ passed.
                             StatCol("Web and files", { if (it.routeAsked == 0) "—" else "${it.routeRight}/${it.routeAsked}" + (if (it.routeLost > 0) " (−${it.routeLost})" else "") + if (RouteCheck.passed(it.routeRight, it.routeAsked, it.routeLost)) " ✓" else "" }),
                             StatCol("Project search", { if (it.passAsked == 0) "—" else "${it.passRight}/${it.passAsked}" + (if (it.passLost > 0) " (−${it.passLost})" else "") + if (PassageCheck.passed(it.passRight, it.passAsked, it.passLost)) " ✓" else "" }),
                         ),

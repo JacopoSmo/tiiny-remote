@@ -1409,7 +1409,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     // once a message of this chat needed it, stays on for the chat: its paragraph stands at the start of
                     // the request, and a start that changes makes the Tiiny read the whole chat again.
                     val needs = if (question.isNotBlank() && (chatProject[id] != null || (webOk && id !in webChats))) routeDecider(models)?.let { d ->
-                        RouteCheck.decide(c, d, question, _all.value[id].orEmpty().lastOrNull { it.role == "user" && it.text.trim() != question }?.text)
+                        RouteCheck.decide(c, d, question, _all.value[id].orEmpty().lastOrNull { it.role == "user" && it.text.trim() != question }?.text, project = chatProject[id] != null)
                     } else null
                     val web = webOk && (needs == null || id in webChats || needs.web)
                     if (web && needs != null) webChats += id

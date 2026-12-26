@@ -21,37 +21,43 @@ object RouteCheck {
     val ROUTES = listOf(WEB, FILES, NOTHING)
     const val INSTRUCTIONS = "What does the assistant need to answer this message well?"
     const val STATE_PREFIX = "A user's message to a chat assistant:\n\n"
+    /** In a project's chat the model is told so: there "When does the contract end?" means the files, without naming them. */
+    const val PROJECT_PREFIX = "A user's message in a chat about a project that holds the user's own files:\n\n"
     val CRITERIA: JSONObject get() = JSONObject()
         .put(WEB, "current or recent information, or something to look up online: news, weather, prices, results, opening hours, a web page")
-        .put(FILES, "the user's own documents or project files: what they say, contain or decide")
-        .put(NOTHING, "neither: general knowledge or the conversation itself is enough (small talk, explanations, rewriting, translating, maths, code)")
+        .put(FILES, "the user's own files: the message asks about something they would say, contain or decide")
+        .put(NOTHING, "neither: the conversation itself or general knowledge is enough (thanks, shorter, rewriting or translating an answer, small talk, explanations, maths, code)")
 
     /** What the decision model reads (a short follow-up with the message before it, as for the depth). */
-    fun state(message: String, earlier: String? = null) = STATE_PREFIX + DecisionTest.followUp(message.trim(), earlier).take(2000)
+    fun state(message: String, earlier: String? = null, project: Boolean = false) =
+        (if (project) PROJECT_PREFIX else STATE_PREFIX) + DecisionTest.followUp(message.trim(), earlier).take(2000)
 
-    /** One message of the set: its text as sent (a follow-up with the message before it) and what it needs. */
-    class Case(val text: String, val want: String)
+    /** One message of the set: its text, the message before it for a short follow-up, whether it is a project's chat, and what it needs. */
+    class Case(val text: String, val want: String, val project: Boolean = false, val earlier: String? = null) {
+        val state get() = state(text, earlier, project)
+    }
 
-    private fun follow(q: String, earlier: String) = DecisionTest.followUp(q, earlier)
-
-    /** The set, fixed so results compare: six messages that need the web, six the files, six neither; English and German. */
+    /**
+     * The set, fixed so results compare: six messages that need the web, six the files, six neither; English and
+     * German. The files ones stand in a project's chat and don't name the files, as real questions there don't.
+     */
     val SET = listOf(
         Case("Will it rain in Bern tomorrow?", WEB),
         Case("What's the latest news on the rail strike?", WEB),
         Case("Wie viel kostet das neue Fairphone im Moment?", WEB),
         Case("Who won yesterday's match between Basel and Young Boys?", WEB),
-        Case("Is the Gotthard road tunnel open right now?", WEB),
         Case("Fasse mir diese Seite zusammen: https://www.admin.ch/gov/de/start.html", WEB),
-        Case("What does my contract say about the notice period?", FILES),
-        Case("Wie hoch ist die Kaution laut meinem Mietvertrag?", FILES),
-        Case("Summarise the minutes of the last steering committee meeting from my files.", FILES),
-        Case("Which torque does the manual I uploaded give for the wheel bolts?", FILES),
-        Case(follow("And for the second phase?", "Who approved the budget of the first phase according to the minutes?"), FILES),
-        Case("Steht in meinen Unterlagen, wann die Garantie der Waschmaschine abläuft?", FILES),
-        Case("Thanks, that helps!", NOTHING),
-        Case(follow("Shorter please.", "What does my contract say about the notice period?"), NOTHING),
+        Case("Is the Gotthard road tunnel open right now?", WEB, project = true),
+        Case("When does the contract end?", FILES, project = true),
+        Case("Wie hoch ist die Kaution?", FILES, project = true),
+        Case("Who approved the budget for the second phase?", FILES, project = true),
+        Case("Which torque do the wheel bolts need?", FILES, project = true),
+        Case("And for the second phase?", FILES, project = true, earlier = "Who approved the budget of the first phase?"),
+        Case("Fasse das Protokoll der letzten Sitzung zusammen.", FILES, project = true),
+        Case("Thanks, that helps!", NOTHING, project = true),
+        Case("Shorter please.", NOTHING, project = true, earlier = "When does the contract end?"),
+        Case("Übersetze deine Antwort ins Englische.", NOTHING, project = true),
         Case("Explain how a heat pump works.", NOTHING),
-        Case("Übersetze ins Englische: Ich komme morgen etwas später.", NOTHING),
         Case("What is 17% of 2,350?", NOTHING),
         Case("Write a Python function that reverses a string.", NOTHING),
     )
@@ -108,7 +114,7 @@ object RouteCheck {
         for ((i, case) in SET.withIndex()) {
             if (stop()) throw MediaException("Stopped")
             show(i)
-            val p = try { ask(c, model, STATE_PREFIX + case.text) } catch (e: Exception) { if (stop()) throw MediaException("Stopped"); null }
+            val p = try { ask(c, model, case.state) } catch (e: Exception) { if (stop()) throw MediaException("Stopped"); null }
             val (r, l) = judge(p, case.want)
             if (r) right++
             if (l) lost++
@@ -117,8 +123,8 @@ object RouteCheck {
     }
 
     /** What [message] needs by [decider] (loaded, passed the set), within 5 s; on any failure both searches stay. */
-    fun decide(c: DeviceClient, decider: ModelInfo, message: String, earlier: String?): Route = try {
-        route(ask(c, decider.id, state(message, earlier), timeoutSec = 5))
+    fun decide(c: DeviceClient, decider: ModelInfo, message: String, earlier: String?, project: Boolean): Route = try {
+        route(ask(c, decider.id, state(message, earlier, project), timeoutSec = 5))
     } catch (e: Exception) {
         ApiLog.add("Web and files only when needed: ${decider.name} gave no answer in time (${(e.message ?: e.javaClass.simpleName).take(120)}); as without it", "Chat")
         ALL

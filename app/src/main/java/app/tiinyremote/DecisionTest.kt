@@ -189,7 +189,7 @@ object DecisionTest {
         .put("passages", org.json.JSONArray(PassageCheck.SET.map { org.json.JSONArray(listOf(PassageCheck.state(it.question, it.passage), it.helps)) }))
         .put("passage_instructions", PassageCheck.INSTRUCTIONS).put("passage_goes_at", PassageCheck.GOES_AT)
         // The web-and-files set (agent 2.9.46): each message's text as the app sends it and what it needs.
-        .put("routes", org.json.JSONArray(RouteCheck.SET.map { org.json.JSONArray(listOf(RouteCheck.STATE_PREFIX + it.text, it.want)) }))
+        .put("routes", org.json.JSONArray(RouteCheck.SET.map { org.json.JSONArray(listOf(it.state, it.want)) }))
         .put("route_instructions", RouteCheck.INSTRUCTIONS).put("route_criteria", RouteCheck.CRITERIA).put("route_leave_at", RouteCheck.LEAVE_AT)
 
     /** The ranking: fitting models first, then most right, fastest, smallest. */

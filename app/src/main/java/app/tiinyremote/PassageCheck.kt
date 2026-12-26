@@ -107,7 +107,8 @@ object PassageCheck {
             val t0 = System.currentTimeMillis()
             val yes = found.passages.map { (_, text) ->
                 // The whole check may take 10 s at most: beside a model at work an answer can take long.
-                if (System.currentTimeMillis() - t0 > 10_000) null else runCatching { ask(c, decider.id, question, text, timeoutSec = 5) }.getOrNull()
+                val left = 10_000 - (System.currentTimeMillis() - t0)
+                if (left < 1000) null else runCatching { ask(c, decider.id, question, text, timeoutSec = minOf(5, (left / 1000).toInt())) }.getOrNull()
             }
             val stay = keep(yes)
             if (stay.size == found.passages.size) found
