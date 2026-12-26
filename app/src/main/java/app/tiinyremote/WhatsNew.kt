@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.120" to listOf(
+            Item("🗣", "Speech you hear from the first piece", "Read aloud stayed silent and gave a blip at Stop: the first audio waited in the phone's buffer. It now plays as it comes, in Chat, Translate and Create. If no audio comes in 20 seconds, the whole file is fetched instead.", "chat", "Chat"),
+        ),
         "5.8.119" to listOf(
             Item("🗣", "Read an answer aloud", "Under a finished answer in Chat: 🗣 Read aloud, and ■ Stop while it speaks. Code and tables are named, not read. It uses the Read aloud model chosen in Create and your saved voice where the model takes it.", "chat", "Chat"),
             Item("🧭", "\"Web and files\" in the wording d3-lite understands", "The trial found it: all needed searches kept, none needless. The set now has 30 messages, twelve of them new; run the Decision test once more, then the switch can be turned on if it passes.", "test", "Test"),
