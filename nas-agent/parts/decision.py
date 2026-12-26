@@ -43,6 +43,45 @@ def decide_depth(model, kind, q, s):
     return got, False
 
 
+def passage_yes(model, state, s):
+    """How likely "yes" is for one question-and-passage text (None: no answer)."""
+    body = {"model": model, "state": state,
+            "questions": {"helps": {"type": "noul", "instructions": s.get("passage_instructions", "")}}}
+    code, o = call_json("POST", "/v1/systemone", body, 60)
+    if code >= 300:
+        raise RuntimeError(error_text(o))
+    v = ((o.get("answers") or {}).get("helps") or {}).get("noul")
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+def passages_asked(jid, m, pairs, s, say_m):
+    """The project-search set for one loaded classification model: right answers, and helpful passages called no."""
+    goes_at = float(s.get("passage_goes_at", 0.25))
+    right = lost = 0
+    k = 0
+    while k < len(pairs):
+        state, helps = pairs[k][0], bool(pairs[k][1])
+        check_stop(jid)
+        phone_first(jid, say_m)
+        say_m(f"{m.get('name')}: project search, pair {k + 1} of {len(pairs)}")
+        try:
+            yes = passage_yes(m["id"], state, s)
+        except (Stopped, NightOver):
+            raise
+        except Exception:  # noqa: BLE001  (no answer counts as wrong, as in the app)
+            check_stop(jid, False)
+            if taken_away(jid, [m["id"]], say_m):
+                continue  # the same pair once more
+            yes = None
+        k += 1
+        goes = yes is not None and yes <= goes_at
+        if yes is not None and goes != helps:
+            right += 1
+        if helps and goes:
+            lost += 1
+    return right, lost
+
+
 class NoRating(RuntimeError):
     """A chat model's reply held no rating: it began to answer the question itself."""
 
@@ -134,6 +173,12 @@ def run_decision(j, say):
              "easy": sum(1 for k in low if sent[k]) if kind == "classify" else -1,
              "wrong": sum(1 for k, (_q, w) in enumerate(qs) if w != "low" and sent[k]) if kind == "classify" else -1}
         r["misses"] = misses
+        # The project-search set (2.9.46, app 5.8.116): a classification model says for each pair whether the passage
+        # helps answer the question. Judged as the app acts: a passage "goes" only at a clear no.
+        pairs = [x for x in (s.get("passages") or []) if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str)]
+        if kind == "classify" and pairs:
+            p_right, p_lost = passages_asked(j["id"], m, pairs, s, say_m)
+            r["p_right"], r["p_asked"], r["p_lost"] = p_right, len(pairs), p_lost
         if isinstance(m.get("npu"), (int, float)):
             r["npu"] = m["npu"]
         r["took"] = round(time.time() - began, 1)  # loading included (2.9.31): what the app's estimates rest on

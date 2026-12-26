@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.45")
+        self.assertEqual(agent.VERSION, "2.9.46")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -1475,6 +1475,8 @@ class Decision(unittest.TestCase):
 
         def call_json(method, path, body=None, timeout=600):
             if path == "/v1/systemone":
+                if "helps" in body["questions"]:  # 2.9.46: the project-search set, a yes-or-no question
+                    return 200, {"answers": {"helps": {"noul": {"P1": 0.9, "P2": 0.1, "P3": 0.4, "P4": 0.2}[body["state"]]}}}
                 q = body["state"].split("\n\n", 1)[-1]
                 pick, probs = answers[q.split()[0]]
                 return 200, {"answers": {"depth": {"choice": pick, "probabilities": probs}}}
@@ -1487,7 +1489,9 @@ class Decision(unittest.TestCase):
                                {"id": "Q/Small", "name": "Small", "kind": "chat"}],
                     "questions": [["Hi there", "low"], ["Explain it", "high"], ["Prove it", "high"]],
                     "criteria": {"low": "a", "medium": "b", "high": "c"}, "depth_system": "x", "easy": 0.75,
-                    "state_prefix": "A user's message:\n\n", "instructions": "How much?"}
+                    "state_prefix": "A user's message:\n\n", "instructions": "How much?",
+                    # helps and stays; doesn't help and goes; doesn't help but an unsure no stays (wrong); helps but goes (lost)
+                    "passages": [["P1", True], ["P2", False], ["P3", False], ["P4", True]], "passage_goes_at": 0.25}
             j = job("decision", spec)
             agent.run_job(j)
         finally:
@@ -1496,6 +1500,8 @@ class Decision(unittest.TestCase):
         d3, small = res
         self.assertEqual((d3["right"], d3["easy"], d3["wrong"], d3["npu"]), (3, 1, 0, 7))
         self.assertEqual((small["right"], small["easy"]), (0, -1))
+        self.assertEqual((d3["p_right"], d3["p_asked"], d3["p_lost"]), (2, 4, 1))
+        self.assertNotIn("p_asked", small)  # a chat model isn't asked the set
 
 
 class PickRoom(unittest.TestCase):

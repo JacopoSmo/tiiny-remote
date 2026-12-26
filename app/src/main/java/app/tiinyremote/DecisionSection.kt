@@ -130,6 +130,24 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         Switch(checked = cur.easyToHelper, onCheckedChange = { vm.setDisplay(cur.copy(easyToHelper = it)) })
     }
 
+    // Project search (5.8.116): the decision model leaves out passages that clearly don't help. Only once it has
+    // passed its set in the test below; greyed out with the reason until then.
+    val passWhy = remember(history, active?.id) {
+        if (active == null) "No decision model (d3) is on the Tiiny." else PassageCheck.whyNot(history.filter { it.id == active.id }.maxByOrNull { it.at })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("📁 Project search: leave out what doesn't help", style = MaterialTheme.typography.bodyLarge)
+            Explain("In a project's chat the decision model reads each passage found for your question and says whether it helps. " +
+                    "One with a clear no (75% sure) is left out, two always stay, and if it fails or is slow the passages go as found. " +
+                    "It can be switched on once the decision model has passed the test's project-search set: ${PassageCheck.PASS_RIGHT} of " +
+                    "${PassageCheck.SET.size} right and at most ${PassageCheck.PASS_LOST} helpful passage called no.")
+            if (passWhy != null) Text(passWhy, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = cur.passageCheck && passWhy == null, enabled = passWhy == null, modifier = Modifier.whyOff(passWhy),
+            onCheckedChange = { vm.setDisplay(cur.copy(passageCheck = it)) })
+    }
+
     // The models to test: chat and classification models; by default the ones that fit.
     var picked by remember(candidates.map { it.id }) {
         mutableStateOf(t.decisionSet().filter { id -> candidates.any { it.id == id } }

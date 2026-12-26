@@ -30,6 +30,9 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.116" to listOf(
+            Item("📁", "Project search can leave out what doesn't help", "A new switch in Test → Decision test: the decision model reads each passage found for your question and leaves out one with a clear no. Off to start with.", "test", "Test"),
+            Item("🔀", "The Decision test asks about passages too", "A decision model is also asked 16 pairs of a question and a passage. The new switch can be turned on once it got 14 right and lost at most one helpful passage."),
+            Item("🏠", "NAS agent 2.9.46", "The Decision test on the NAS asks the 16 pairs too, so the result counts for the new switch."),
             Item("❓", "The Guide, checked against the app", "Every step of the Guide was read against the app's own code: its numbers, names, places and orders. What was out of date went right in 5.8.114 and 5.8.115; nothing more was wrong."),
         ),
         "5.8.115" to listOf(

@@ -63,6 +63,8 @@ data class AppSettings(
     val autoAsksHelper: Boolean = false,
     /** Easy questions to the helper: with d3 and the helper loaded, a question d3 rates easy is answered by the helper. */
     val easyToHelper: Boolean = false,
+    /** Project search: the decision model leaves out passages that clearly don't help (5.8.116; off to start with). */
+    val passageCheck: Boolean = false,
     /** The chat menu's Helper switch: off, the helper isn't used even when it's loaded. */
     val helperOn: Boolean = true,
     /** Loads the helper by itself beside a chat model it's useful for (the speed test's 25% rule), if it fits. */
@@ -205,6 +207,7 @@ class Store(context: Context) {
         speedRuns = prefs.getInt("speed_runs", 3).coerceIn(1, 5),
         autoAsksHelper = prefs.getBoolean("auto_asks_helper", false),
         easyToHelper = prefs.getBoolean("easy_to_helper", false),
+        passageCheck = prefs.getBoolean("passage_check", false),
         helperOn = prefs.getBoolean("helper_on", true),
         autoHelper = prefs.getBoolean("auto_helper", false),
         decisionModel = prefs.getString("decision_model", "") ?: "",
@@ -286,6 +289,7 @@ class Store(context: Context) {
             .putInt("speed_runs", s.speedRuns.coerceIn(1, 5))
             .putBoolean("auto_asks_helper", s.autoAsksHelper)
             .putBoolean("easy_to_helper", s.easyToHelper)
+            .putBoolean("passage_check", s.passageCheck)
             .putBoolean("helper_on", s.helperOn)
             .putBoolean("auto_helper", s.autoHelper)
             .putString("decision_model", s.decisionModel)

@@ -10,8 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.116 (NAS agent stays 2.9.45)
+## What's new in 5.8.116 (with NAS agent 2.9.46)
 
+- Project search, the decision model's first further use (Test → Decision test, a switch, off to start with): in a project's chat the decision model reads each passage found for your question and says whether it helps answer it. A passage with a clear no (75% sure) is left out; the order of the others stays and two always stay. If the decision model isn't loaded, fails or is slow (10 seconds for the whole check), the passages go as found. The log says how many were left out.
+- The Decision test asks a classification model a second, fixed set: 16 pairs of a question and a passage, eight that help and eight that don't (five of them near misses). The switch can only be turned on when the model's newest result has 14 right and at most one helpful passage called no; until then it is greyed out and says why. The statistics line of a model shows its result.
+- NAS agent 2.9.46: the Decision test there asks the same 16 pairs.
 - The Guide checked against the code, step by step (171 steps): about 95 statements with a number, a name, a place, an order or a limit were looked up where the app does them. Eleven sentences had been found wrong or out of date in the passes before and went right in 5.8.114 and 5.8.115; this round found no further one. What only a run on a Tiiny can show (a model's own frame counts, GitHub's answers, a page's prompts) is not proven by this.
 - Translate test: the Russian prose passage (Nikolai Leskov, Soboryane, 1872) names the edition it was compared with. Its text is unchanged, so earlier marks still compare.
 
