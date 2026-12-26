@@ -12,6 +12,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.115 (NAS agent stays 2.9.45)
 
+- Recommended models, the review by the Tiiny's AI (the last part of the rework): it proposes changes instead of writing a new set. Up to three chat models on the Tiiny review in turn (the recommended ones first, then the largest that think). A change is proposed when two reviewers agree on it and its reason names its evidence (a figure, or what was measured on this Tiiny); with one reviewer it is proposed and marked so. The proposals stand at the top of 👍 Recommended models with the pick now, the one proposed, its reason and who agreed: Accept, or Keep as it is. What was not proposed, and why, is in the log.
+- The review looks only at functions where something is new since the last one: a Store model not seen before, a newer test result, a new mark of yours. The first review looks at all. Your own 👍/👎 marks per model go to the reviewers with your test results.
+- A review with three reviewers takes about three times as long. At night on the NAS each reviewer is a job of its own; the changes are put to you when all are back (or after 36 hours with those that answered).
 - Temperature test: "didn't think" settles a model only after three runs in which it didn't think (5.8.114 settled it after one; gemma-4-26B-A4B-it thought in its second run and not in its first). Until then the model stays open and the automatic tests ask it again, once per run still owed.
 - 3D: the last step's result is written straight into a file instead of being held in the phone's memory. A shape made without Simplify failed with "Not enough memory on the phone" (26 Dec 2026, TRELLIS.2-4B, twice). The log names the result's size.
 

@@ -100,9 +100,30 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
     )
 }
 
+/** One proposed change: the function, the pick now and the one proposed with its evidence, who agreed; Accept or keep. */
+@Composable
+private fun ProposalRow(p: RecReview.Proposal, shop: ModelShop?) {
+    val ctx = LocalContext.current
+    fun name(id: String) = shop?.nameOf(id) ?: id.substringAfterLast('/')
+    Column(Modifier.fillMaxWidth().padding(top = Space.gap)) {
+        Text(Recs.TASKS.firstOrNull { it.key == p.task }?.label ?: p.task, style = MaterialTheme.typography.titleSmall)
+        Text("Now: " + p.now.joinToString(", ") { name(it) }.ifBlank { "no pick" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (r in p.picks) Text("Proposed: ${name(r.id)} · ${r.why.ifBlank { "no reason given" }}", style = MaterialTheme.typography.bodySmall)
+        Text(
+            if (p.alone) "One reviewer only: ${p.by.joinToString(", ")}" + (if (p.of > 1) " (of ${p.of})" else "") + "."
+            else "${p.by.size} of ${p.of} reviewers agree: ${p.by.joinToString(", ")}.",
+            style = MaterialTheme.typography.bodySmall, color = if (p.alone) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
+            TextButton(onClick = { Recs.accept(ctx, p) }) { BtnLabel("Accept", symbol = "✓", note = "Put this pick into the recommended set; the other functions stay") }
+            TextButton(onClick = { Recs.keep(ctx, p) }) { BtnLabel("Keep as it is", symbol = "✕", note = "The set's pick stays; this proposal goes") }
+        }
+    }
+}
+
 /**
  * The recommended set as a table: one row per task, the model, why, and ✓ (on the Tiiny), ⇓ (downloadable) or …
- * (downloading). Download all missing; and Update with the Tiiny's AI, which reviews the Store anew in the background.
+ * (downloading). Download all missing; and Update with the Tiiny's AI, a review that proposes changes (5.8.115).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,6 +154,14 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     "As of ${set.asOf} · by ${set.by}. ✓ on your Tiiny · ⇓ tap to download · … downloading.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // What the last review proposes (5.8.115): nothing is in the set until it is accepted here.
+                val proposals by Recs.proposals.collectAsState()
+                if (proposals.isNotEmpty()) {
+                    Spacer(Modifier.size(Space.gap))
+                    Text("The review proposes " + count(proposals.size, "change") + ". Nothing changes until you accept it.", style = MaterialTheme.typography.titleSmall)
+                    for (p in proposals) ProposalRow(p, shop)
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                }
                 for (t in Recs.TASKS) {
                     val recs = set.recs.filter { it.task == t.key }
                     if (recs.isEmpty()) continue
@@ -173,8 +202,12 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Explain("Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
-                        ?: "needs a chat model on the Tiiny."), modifier = Modifier.padding(top = 6.dp))
+                val reviewers = remember(models, set) { Recs.reviewers(models) }
+                Explain("Update with the Tiiny's AI: " + (if (reviewers.isEmpty()) "needs a chat model on the Tiiny."
+                        else reviewers.joinToString(", ") { it.name } + (if (reviewers.size == 1) " reads" else " read, one after the other,") +
+                            " the Store's list where something is new. " + (if (reviewers.size == 1) "Its changes are" else "A change two of them agree on is") +
+                            " proposed here when it names its evidence; you accept it or keep the pick. In the background, or 🌙 tonight on the NAS."),
+                    modifier = Modifier.padding(top = 6.dp))
                 // One row that wraps (5.8.114): beside each other while they fit, below each other when they do not. A to Z by their words.
                 androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     var resetAsk by remember { mutableStateOf(false) }
@@ -194,7 +227,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         OutlinedButton(
                             enabled = busy == null && reviewer != null && shop?.store != null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet.")),
                             onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
-                        ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦", note = "A chat model reads the Store's list and picks the recommendations anew; several minutes") }
+                        ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦", note = "Chat models on the Tiiny review the Store's list in turn and propose changes for you to accept; this takes a while") }
                         var prompt by remember { mutableStateOf(false) }
                         IconButton(onClick = { prompt = true }, modifier = Modifier.hint("What the Tiiny's AI is asked")) {
                             Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the Tiiny's AI is asked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
