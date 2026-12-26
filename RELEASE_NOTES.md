@@ -18,9 +18,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 - The ⓘ buttons on a page show the word Info when Settings → Labels shows words. Signs in the top bar, in a window's title, on cards and in lists stay signs.
 - One way of writing a day with a time, a number with one decimal and a duration ("1 min 30 s", "24 s" instead of "0 min 24 s").
 - NAS agent 2.9.45: the log line on the Tiiny's daily summary comes only when something but its attempt times changed.
-
 - Temperature test: a model that doesn't think in any of the test's tasks now has the result "didn't think" and is settled for this TiinyOS. Before, it was left open as "didn't get far enough" and showed as open on the Test page. Earlier such results are read the new way.
-- An encrypted chat stays closed when the unlock can't be asked (in one rare case it opened without it).
+- A safeguard: an encrypted chat stays closed where the unlock can't be asked (no case is known where it could open without it).
 - Gaps: a Reference grader gap can no longer be marked as tried by another grader's name.
 - Quality test: the line under the choices says that each task's writer grades its answers, where that is so.
 - Models: the Types menu is A to Z by the words shown.
