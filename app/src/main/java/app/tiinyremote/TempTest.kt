@@ -210,8 +210,11 @@ object TempTest {
         stops?.let { lines += "Stops at the end of the thinking when asked: " + if (it) "yes" else "no (it wrote on, and was cut off here; the Tiiny may finish that answer by itself first)" }
         continues?.let { lines += "Continues a started answer: " + if (it) "yes" else "no ($whyNot)" }
         if (reuse.isNotEmpty()) lines += "Reading again: $reuse."
+        // Every task asked, and in none did the model think when asked to think alone (5.8.114): a result, not a test cut short.
+        val noThink = phases.isNotEmpty() && phases.all { p -> p.one?.why == null && p.a != null && (p.a.why == null || p.a.why == "wrote on") && !p.a.reasoned }
         val verdict = when {
             stopped -> "stopped"
+            noThink -> "nothink"
             continues == true && stops == true -> "works"
             continues == false || stops == false -> "no"
             else -> "none"
@@ -221,6 +224,7 @@ object TempTest {
             "works" -> "The split works on this Tiiny" + (extra.values.maxOrNull()?.let { "; it added at most ${secs(maxOf(0.0, it))} here" } ?: "") +
                 ". A few sums say little about quality: the times and the two yes are what counts."
             "no" -> "The real split isn't possible on this Tiiny as it is; \"handed over\" works anywhere, at the times above."
+            "nothink" -> "The model didn't think in this test, so there's nothing to split on this Tiiny. It isn't asked again until the TiinyOS changes."
             else -> "No verdict: the test didn't get far enough."
         }
         return TempRecord(at, id, name, StateLine.tiinyOs.orEmpty(), think, answer, verdict, stops, continues,
@@ -265,8 +269,8 @@ object TempTest {
 }
 
 /**
- * One model's temperature test on one TiinyOS service version ([os]; "" unknown): the verdict ("works", "no", "none": not far
- * enough, "stopped"), the two yes/no, the seconds one request took and what the split added (short and long
+ * One model's temperature test on one TiinyOS service version ([os]; "" unknown): the verdict ("works", "no", "nothink": it
+ * didn't think in the test, "none": not far enough, "stopped"), the two yes/no, the seconds one request took and what the split added (short and long
  * conversation; NaN: not measured), the prompt tokens reused, and the full report.
  */
 data class TempRecord(
@@ -280,12 +284,16 @@ data class TempRecord(
     /** Right answers one request / continued / handed over, "3/2/3 of 3"; blank: not counted (before 5.8.101). */
     val rights: String = "",
 ) {
-    val works get() = when (verdict) { "works" -> "yes"; "no" -> "no"; "stopped" -> "stopped"; else -> "—" }
+    val works get() = when (verdict) { "works" -> "yes"; "no" -> "no"; "nothink" -> "didn't think"; "stopped" -> "stopped"; else -> "—" }
+
+    /** The test came to a result on its TiinyOS: nothing to test again there. */
+    val settled get() = verdict in SETTLED
 
     fun line() = "$name" + (if (os.isNotBlank()) " (TiinyOS $os)" else "") + ": the split " + when (verdict) {
         "works" -> "works" + listOf("after a short conversation" to addShort, "after a long conversation" to addLong, "on the longer task" to addHard).filter { !it.second.isNaN() }
             .joinToString("") { (k, v) -> ", ${if (v >= 0) "+" else "−"}${Math.round(Math.abs(v))} s $k" } + (if (rights.isBlank()) "" else "; right $rights")
         "no" -> "isn't possible (stops where asked: ${yn(stops)}; continues a started answer: ${yn(continues)})"
+        "nothink" -> "has nothing to split: the model didn't think in the test"
         "stopped" -> "wasn't judged: the test was stopped"
         else -> "wasn't judged: the test didn't get far enough"
     }
@@ -301,8 +309,21 @@ data class TempRecord(
     companion object {
         fun yn(b: Boolean?) = when (b) { true -> "yes"; false -> "no"; null -> "—" }
 
+        val SETTLED = setOf("works", "no", "nothink")
+
+        /**
+         * A result kept before 5.8.114 as "none" though every task was asked and the model thought in none: "nothink".
+         * Read from its report: a line for each task, all of them "didn't think", none failed.
+         */
+        fun verdictOf(kept: String, report: String): String {
+            if (kept != "none") return kept
+            val tasks = report.lineSequence().drop(1).filter { ": one request " in it || ": the request failed" in it || ": the thinking request failed" in it }.toList()
+            return if (tasks.isNotEmpty() && tasks.all { "the model didn't think, so there's nothing to split" in it } && "Couldn't be tested" !in report && "Stopped before the end" !in report) "nothink" else kept
+        }
+
         fun from(o: JSONObject) = TempRecord(
-            o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("os"), o.optDouble("think"), o.optDouble("answer"), o.optString("verdict", "none"),
+            o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("os"), o.optDouble("think"), o.optDouble("answer"),
+            verdictOf(o.optString("verdict", "none"), o.optString("report")),
             if (o.has("stops")) o.optBoolean("stops") else null, if (o.has("continues")) o.optBoolean("continues") else null,
             o.optDouble("one_short"), o.optDouble("add_short"), o.optDouble("one_long"), o.optDouble("add_long"),
             o.optInt("cached", -1), o.optInt("prompt", -1), o.optString("report"), o.optString("by", "phone"), o.optDouble("took"),
@@ -402,7 +423,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val candidates = s.models.filter { it.isChat && it.thinks }.sortedBy { it.name.lowercase() }
     val osNow = StateLine.tiinyOs.orEmpty()
     // Tested on the TiinyOS there now: a model's ✓ in the list.
-    val tested = remember(history, osNow) { history.filter { it.os == osNow && it.verdict in setOf("works", "no") }.map { it.id }.toSet() }
+    val tested = remember(history, osNow) { history.filter { it.os == osNow && it.settled }.map { it.id }.toSet() }
     Explain("A looser temperature while a model thinks and a tighter one for its answer helps on long tasks. One request carries " +
         "one temperature; the real split takes two. This asks one small sum three ways, after a short and a long conversation, and a longer task with several steps, " +
         "and says whether your Tiiny can do the split and what it costs in seconds. A few minutes a model; each is loaded for it.")
@@ -416,7 +437,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     // of its own yet, so its long tasks still run with the model card's one temperature. [applied] redraws after Apply.
     var applied by remember { mutableStateOf(0) }
     val worksHere = remember(history, osNow) {
-        history.filter { it.os == osNow }.groupBy { it.id }.mapValues { (_, l) -> l.filter { it.verdict in setOf("works", "no") }.maxByOrNull { it.at }?.verdict }
+        history.filter { it.os == osNow }.groupBy { it.id }.mapValues { (_, l) -> l.filter { it.settled }.maxByOrNull { it.at }?.verdict }
             .filterValues { it == "works" }.keys
     }
     val gains = remember(candidates.map { it.id }, worksHere, applied) { candidates.filter { it.id in worksHere && Sampling.own(it.id) == null }.map { it.id }.toSet() }
@@ -549,13 +570,13 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all = all0.filter { !installedOnly.value || it.id in ids || on(it.name) }
     val osNow = StateLine.tiinyOs.orEmpty()
     // One row per model and TiinyOS service version: the newest with a verdict, else the newest.
-    val rows = all.groupBy { it.id to it.os }.values.map { l -> l.filter { it.verdict in setOf("works", "no") }.maxByOrNull { it.at } ?: l.maxBy { it.at } }
+    val rows = all.groupBy { it.id to it.os }.values.map { l -> l.filter { it.settled }.maxByOrNull { it.at } ?: l.maxBy { it.at } }
         .sortedWith(compareBy<TempRecord> { it.name.lowercase() }.thenByDescending { it.at })
     val newestOf = rows.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } }
     fun status(r: TempRecord) = when {
         newestOf[r.id] !== r -> "earlier TiinyOS"
         osNow.isNotBlank() && r.os != osNow -> "to test again"
-        r.verdict !in setOf("works", "no") -> "to test again"
+        !r.settled -> "to test again"
         else -> "current"
     }
     fun add(v: Double) = if (v.isNaN()) "—" else (if (v >= 0) "+" else "−") + Math.round(Math.abs(v)) + " s"
@@ -605,7 +626,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "after a short and a long conversation. Longer task and Split, task: the same two figures for the task with several steps. " +
                         "Right: right answers of one request / continued / handed over. Reused: prompt tokens the second request didn't have to read " +
                         "again. Temperatures: thinking / answer. Took: the model's whole test, loading included. Status \"to test again\": the TiinyOS has changed since, or the " +
-                        "test gave no verdict." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
+                        "test gave no verdict. \"didn't think\": the model didn't think in the test, so there is nothing to split." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
             }
         },
         confirmButton = {

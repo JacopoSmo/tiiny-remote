@@ -277,7 +277,7 @@ fun Tests.decisionOwed(models: List<ModelInfo>): List<ModelInfo> {
 /** The chat models that think and have no temperature verdict on the TiinyOS there now (unknown version: none owed). */
 fun Tests.temperatureOwed(models: List<ModelInfo>): List<ModelInfo> {
     val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return emptyList()
-    return testable(models).filter { it.thinks }.filter { m -> _tempHistory.value.none { it.id == m.id && it.os == os && it.verdict in setOf("works", "no") } }
+    return testable(models).filter { it.thinks }.filter { m -> _tempHistory.value.none { it.id == m.id && it.os == os && it.settled } }
 }
 
 /** The models chosen for the quality test (ids, in order). */

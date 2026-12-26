@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.114 (NAS agent stays 2.9.44)
+
+- Temperature test: a model that doesn't think in any of the test's tasks now has the result "didn't think" and is settled for this TiinyOS. Before, it was left open as "didn't get far enough" and showed as open on the Test page. Earlier such results are read the new way.
+
 ## What's new in 5.8.113 (NAS agent stays 2.9.44)
 
 - **Recommendations follow your tests.** For the functions this Tiiny's own tests can rank (chat careful and fast,
