@@ -173,27 +173,43 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⇓", tag = "${missing.size}", note = "Download the recommended models you don't have yet; asks first") }
                 Explain("Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
                         ?: "needs a chat model on the Tiiny."), modifier = Modifier.padding(top = 6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        enabled = busy == null && reviewer != null && shop?.store != null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet.")),
-                        onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
-                    ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦", note = "A chat model reads the Store's list and picks the recommendations anew; several minutes") }
-                    var prompt by remember { mutableStateOf(false) }
-                    IconButton(onClick = { prompt = true }, modifier = Modifier.hint("What the Tiiny's AI is asked")) {
-                        Icon(Icons.Filled.Info, contentDescription = "What the Tiiny's AI is asked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                // One row that wraps (5.8.114): beside each other while they fit, below each other when they do not. A to Z by their words.
+                androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    var resetAsk by remember { mutableStateOf(false) }
+                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Built-in set", symbol = SIGN_REFRESH, note = "Back to the recommendations the app came with; asks first") }
+                    if (resetAsk) ConfirmDelete(
+                        "Back to the built-in recommendations?", "The reviewed set (and why each model was picked) goes for good; the built-in one comes back.",
+                        onDelete = { resetAsk = false; Recs.reset(ctx) }, onCancel = { resetAsk = false }, deleteText = "Back to built-in",
+                    )
+                    if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⇓", tag = "${missing.size}", note = "Download the recommended models you don't have yet; asks first") }
+                    // The review on the NAS in the night shift: the phone needn't stay on (an update stopped it once).
+                    TonightButton(
+                        enabled = busy == null && reviewer != null && shop?.store != null,
+                        whyNot = off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet."),
+                        onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(
+                            enabled = busy == null && reviewer != null && shop?.store != null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet.")),
+                            onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
+                        ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦", note = "A chat model reads the Store's list and picks the recommendations anew; several minutes") }
+                        var prompt by remember { mutableStateOf(false) }
+                        IconButton(onClick = { prompt = true }, modifier = Modifier.hint("What the Tiiny's AI is asked")) {
+                            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the Tiiny's AI is asked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (prompt) RecsPromptInfo(st) { prompt = false }
                     }
-                    if (prompt) RecsPromptInfo(st) { prompt = false }
                     busy?.let {
-                        Spacer(Modifier.width(Space.gap))
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(Space.gap))
-                        StopAsking(
-                            "the review", "The recommendations stay as they are; models unloaded for it are loaded back.",
-                            onStop = { st.stopReview() },
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(Space.gap))
+                            StopAsking(
+                                "the review", "The recommendations stay as they are; models unloaded for it are loaded back.",
+                                onStop = { st.stopReview() },
+                            )
+                        }
                     }
                 }
                 busy?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -207,20 +223,6 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     job?.status == "running" -> SignText("🌙 On the NAS now: ${job.progress.ifBlank { "starting" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     job?.status == "failed" -> Text("The review on the NAS failed: ${job.summary.take(160)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     else -> note?.let { SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                }
-                androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76)
-                    // The review on the NAS in the night shift: the phone needn't stay on (an update stopped it once).
-                    TonightButton(
-                        enabled = busy == null && reviewer != null && shop?.store != null,
-                        whyNot = off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet."),
-                        onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
-                    )
-                    var resetAsk by remember { mutableStateOf(false) }
-                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Built-in set", symbol = SIGN_REFRESH, note = "Back to the recommendations the app came with; asks first") }
-                    if (resetAsk) ConfirmDelete(
-                        "Back to the built-in recommendations?", "The reviewed set (and why each model was picked) goes for good; the built-in one comes back.",
-                        onDelete = { resetAsk = false; Recs.reset(ctx) }, onCancel = { resetAsk = false }, deleteText = "Back to built-in",
-                    )
                 }
             }
         Spacer(Modifier.size(Space.section))

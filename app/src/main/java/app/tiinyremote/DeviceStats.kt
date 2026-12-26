@@ -223,7 +223,7 @@ object Stats {
                     val msg = r.optString("message").takeIf { it.isNotBlank() && it != "null" } ?: r.optString("code")
                     val at = npu?.num("started_at")?.let { t ->
                         java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(java.time.ZoneId.systemDefault())
-                            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)) // "21 Nov 08:18"
+                            .format(java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, java.util.Locale.ENGLISH)) // "21 Nov 08:18"
                     }
                     msg.takeIf { it.isNotBlank() && it != "null" }?.let { m -> if (at != null) "$m (on $at; the NPU restarted then)" else m }
                 }

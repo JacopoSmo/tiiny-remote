@@ -104,7 +104,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var typesOpen by remember { mutableStateOf(false) }
     // The Store's kinds too: one that no installed model has could not be chosen for the Store's list.
     val typeOrder = remember(s.models, s.store) {
-        (s.models.map { it.type } + s.store.orEmpty().map { it.type }).filter { it.isNotBlank() }.distinct().sorted()
+        (s.models.map { it.type } + s.store.orEmpty().map { it.type }).filter { it.isNotBlank() }.distinct().sortedBy { modelType(it).lowercase() } // A to Z by the word shown (5.8.114)
     }
     val stats by vm.stats.collectAsState()
     var sortOpen by remember { mutableStateOf(false) }

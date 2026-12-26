@@ -454,7 +454,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     SettingDropdown("Labels", LABEL_STYLES, cur.labels) { vm.setDisplay(cur.copy(labels = it)) }
                 }
                 IconButton(onClick = { legend = true }, modifier = Modifier.hint("What the pictograms mean")) {
-                    Icon(Icons.Filled.Info, contentDescription = "What the pictograms mean", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the pictograms mean", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (legend) PictogramLegend { legend = false }
@@ -1060,7 +1060,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         }) {
             TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋", note = "The tour from the first start, once more") }
             IconButton(onClick = { about = true }, modifier = Modifier.hint("About this app")) {
-                Icon(Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (about) AboutDialog(version, cur) { about = false }

@@ -227,6 +227,7 @@ fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<Fresh
 fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): String {
     val pick = freshWriter(models)
     val all = (freshBase() ?: chosenTaskSet()).tasks.count { it.check.isBlank() }
+    if (!(pick != null && freshWhole())) freshUnrun()?.let { return it }
     val plan = if (pick != null && freshWhole()) null else freshPlan(models, pick)
     return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all, restSay())
 }
@@ -240,6 +241,7 @@ fun Tests.freshNothing(models: List<ModelInfo> = knownModels): String? {
     if (bestModels(models).size < 2) return QualityMath.NEEDS_TWO
     val pick = freshWriter(models)
     if (pick != null && freshWhole()) return null
+    freshUnrun()?.let { return it }
     return freshIdle(freshPlan(models, pick)?.map { it.writer.name to it.tasks.map { t -> t.title } }, restSay())
 }
 
@@ -266,8 +268,22 @@ internal fun freshLine(plan: List<Pair<String, List<String>>>?, whole: String, a
     }
 }
 
+/**
+ * The Quality set a renewal would start from has no graded result yet (5.8.114): the reason the two buttons are greyed
+ * with. A tap wrote a whole new set then and dropped the one no model had run (26 Dec 2026). Null: it has results,
+ * or there is no set yet.
+ */
+internal fun Tests.freshUnrun(): String? {
+    val base = freshBase() ?: return null
+    if (_qualityHistory.value.any { it.set == base.id && !it.average.isNaN() }) return null
+    return FRESH_UNRUN
+}
+
 /** How to get a whole new set while nothing is due. */
 internal const val FRESH_WHOLE_HINT = "For a whole new set, pick a Writer and switch on Whole set."
+
+/** The greyed buttons' reason while the newest set has no result (see [freshUnrun]). */
+internal const val FRESH_UNRUN = "This Quality set has no result yet: run it first (▶ below). $FRESH_WHOLE_HINT"
 
 /** The one sentence for "nothing to write" (the line under Writer, and the greyed buttons' reason); null: something would be written. */
 internal fun freshIdle(plan: List<Pair<String, List<String>>>?, rest: String = ""): String? = when {
@@ -288,6 +304,8 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     // The writer chosen (1st or 2nd place by quality, installed): the whole set, or where the task-by-task way has no clear best.
     val pick = freshWriter(models)
     val whole = pick != null && freshWhole()
+    // A set no model has run yet isn't written over (5.8.114), by a tap or by the monthly renewal; Whole set says so on purpose.
+    if (!whole) freshUnrun()?.let { _fresh.value = it; return }
     val plan = if (whole) null else freshPlan(models, pick)
     if (plan != null && plan.isEmpty()) {
         // The buttons are greyed out for this since 5.8.55 (the reason is on them, and in the line under Writer); if it

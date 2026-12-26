@@ -66,7 +66,7 @@ object RecRank {
         else -> MARKS[task]?.let { mean(t, it) } ?: Double.NaN
     }
 
-    private fun f(v: Double) = String.format(java.util.Locale.UK, "%.1f", v)
+    private fun f(v: Double) = n1(v)
 
     /**
      * The picks the tests make: function → the model that takes the first place, with why. Only functions where a
@@ -74,7 +74,9 @@ object RecRank {
      * [base]: the set's picks per function, first pick first. [where]: the test the marks are from, in words.
      */
     fun picks(all: List<Tested>, base: Map<String, List<String>>, where: String): Map<String, Rec> {
-        val models = all.filterNot { Recs.uncensored(it.id) }
+        // Every tested model counts (5.8.114, his choice of 26 Dec 2026), also one with "abliterated", "heretic" or
+        // "uncensored" in its id. The built-in set and the review still leave those out: this is what he measured himself.
+        val models = all
         val byId = models.associateBy { it.id }
         val out = LinkedHashMap<String, Rec>()
 

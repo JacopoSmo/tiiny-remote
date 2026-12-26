@@ -441,12 +441,16 @@ internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
  * line and they go under it at the right. As a row with the button taking "the rest", the button was left what the
  * others didn't need and its word was cut ("Quality test: 0 models" in 84 dp; NarrowLayoutTest saw it).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun StartRow(modifier: Modifier = Modifier, start: @Composable () -> Unit, side: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(
         content = {
             androidx.compose.foundation.layout.Box(propagateMinConstraints = true) { start() }
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) { side() }
+            // A row that wraps (5.8.114): with words and bigger text the side buttons go below each other instead of being cut.
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically,
+            ) { side() }
         },
         modifier = modifier.fillMaxWidth(),
     ) { measurables, constraints ->

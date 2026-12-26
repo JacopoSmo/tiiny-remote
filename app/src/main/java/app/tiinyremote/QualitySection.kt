@@ -223,6 +223,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         TestTime.quality(ctx, set.id, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }.map { it.testKey to it.loadsIn },
             set.tasks.size, if (quick) 0 else set.tasks.count { it.check.isBlank() }, judge?.testKey).said()
     }
+    // Does a task of this set have a grader of its own (its writer)? Reckoned once per set and model list, not at every redraw.
+    val ownGraders = remember(set.id, s.models, history, judge?.id) { judge != null && t.taskGraders(set, s.models).values.any { it.first.id != judge.id } }
     Text(
         when {
             quick && chosen.isEmpty() -> "Choose the models to check. Each answers the ${set.tasks.size} tasks with one right answer; the app checks them. No grader."
@@ -230,8 +232,10 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 took + "; it keeps going in the background, and your models are loaded back at the end."
             judge == null -> "No chat model on the Tiiny to grade the answers."
             chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
-            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
-                "answers side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
+            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then " +
+                // A Quality set's tasks are graded by the model that wrote each (5.8.114: the line named one grader for all).
+                (if (ownGraders) "the model that wrote a task grades its answers (the others' by ${judge.name})"
+                else "${judge.name} grades each task's answers") + " side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
                     val j2 = t.secondGrader(s.models, judge, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } })
                     j2?.let { "; its own answers by ${it.name}" } ?: ""
                 } else "") + ". $took; " +
@@ -261,17 +265,18 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        if (judge != null) TonightButton(
+            onClick = {
+                val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
+                t.qualityOnNas(models, judge, night = true, judge2 = if (quick) null else t.secondGrader(s.models, judge, models))
+            },
+            enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
+        )
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
-            Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (judge != null) TonightButton(
-        onClick = {
-            val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
-            t.qualityOnNas(models, judge, night = true, judge2 = if (quick) null else t.secondGrader(s.models, judge, models))
-        },
-        enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
-    )
     quality?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
@@ -303,7 +308,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     var marked by remember(lq.at) { mutableStateOf(missingBy.filter { n -> models.any { it.testKey == n } }.toSet()) }
     // Grades only (no answer missing): the test's models as they were, for the grader to see all answers.
     val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
-    val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
+    val fmt = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
     val missing = listOfNotNull(
         answers.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "answer")}" },
         grades.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "grade")}" },
@@ -525,7 +530,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 }
                 val latest = all.groupBy { it.model to it.set }.values.map { l -> l.maxBy { it.at } }
                 if (all.size > latest.size) {
-                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
+                    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
                     StatsTable(
                         "Last three tests", lastRuns(all),
                         listOf(
@@ -577,7 +582,7 @@ internal fun lastRuns(all: List<QualityRecord>, runs: Int = 3): List<QualityReco
 
 /** The quality statistics as text, to share: per set the latest grade per model with its tasks, then the last three tests. */
 internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String = buildString {
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, java.util.Locale.ENGLISH)
     for (set in st.tests.statSets()) {
         val inSet = all.filter { it.set == set.id }
         if (inSet.isEmpty()) continue

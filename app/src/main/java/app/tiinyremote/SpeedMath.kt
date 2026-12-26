@@ -2,7 +2,6 @@ package app.tiinyremote
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 /*
  * The speed test's numbers, apart from how they are measured: the phone and the NAS agent both measure the same
@@ -151,7 +150,7 @@ object SpeedMath {
     /** How much sooner (in %) two answers finished at once ([par] seconds) than one after the other ([seq] seconds). */
     fun gain(seq: Double, par: Double) = (1 - par / seq) * 100
 
-    fun f(v: Double): String = if (v.isNaN()) "—" else String.format(Locale.ROOT, "%.1f", v)  // "—" (5.8.31: copied lines printed "NaN"; 5.8.87: the same dash as the tables)
+    fun f(v: Double): String = n1(v)  // "—" (5.8.31: copied lines printed "NaN"; 5.8.87: the same dash as the tables)
     fun pct(v: Double) = "${Math.round(v)}%"
 
     /**

@@ -10,6 +10,20 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.114 (with NAS agent 2.9.45)
+
+- Buttons side by side: in Recommended models (Built-in set, Download missing, Tonight, Update with the Tiiny's AI) and in the tests (Statistics and Tonight beside the start button, the ⓘ last). A row that wraps: when they don't fit beside each other they go below each other.
+- New Quality set and its Tonight are greyed out while no model has run the newest Quality set. A tap wrote another whole set and dropped the unrun one; the monthly renewal waits too. A Writer with Whole set still writes one on purpose.
+- Recommendations by your tests count every tested model, also those with abliterated, heretic or uncensored in the name. The built-in set and the review leave them out as before.
+- One way of writing a day with a time, a number with one decimal and a duration ("1 min 30 s", "24 s" instead of "0 min 24 s").
+- NAS agent 2.9.45: the log line on the Tiiny's daily summary comes only when something but its attempt times changed.
+- Temperature test: a model that doesn't think in any of the test's tasks now has the result "didn't think" and is settled for this TiinyOS. Before, it was left open as "didn't get far enough" and showed as open on the Test page. Earlier such results are read the new way.
+- A safeguard: an encrypted chat stays closed where the unlock can't be asked (no case is known where it could open without it).
+- Gaps: a Reference grader gap can no longer be marked as tried by another grader's name.
+- Quality test: the line under the choices says that each task's writer grades its answers, where that is so.
+- Models: the Types menu is A to Z by the words shown.
+- Statistics: a sentence about Qwen models and 4,000 tokens had no source and is gone; the Reuse check measures this per model.
+
 ## What's new in 5.8.113 (NAS agent stays 2.9.44)
 
 - **Recommendations follow your tests.** For the functions this Tiiny's own tests can rank (chat careful and fast,

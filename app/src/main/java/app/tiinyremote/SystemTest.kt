@@ -51,7 +51,7 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
         }
     }
 
-    fun text() = "System test (" + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(at)) + "): " +
+    fun text() = "System test (" + dayTime(at, java.util.Locale.ENGLISH) + "): " +
         summary() + "\n" + checks.joinToString("\n") { it.line() }
 }
 
@@ -460,7 +460,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
         // The last check stays (also after a restart) until the next one replaces it.
         if (!report.running && report.at > 0) Text(
-            "Last check: " + java.text.SimpleDateFormat("d MMM HH:mm", SCREEN).format(java.util.Date(report.at)) + " · " + report.summary(),
+            "Last check: " + dayTime(report.at) + " · " + report.summary(),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         for (c in report.checks) Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {

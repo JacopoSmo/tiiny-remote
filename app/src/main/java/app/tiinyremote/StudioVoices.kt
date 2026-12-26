@@ -268,7 +268,7 @@ internal fun StudioViewModel.setStatus(id: String, text: String) {
  * (asked from the Tiiny), one line each, with what each is for. Descriptions are shortened to keep it small.
  */
 internal fun StudioViewModel.modelCatalogue(where: String, models: List<ModelInfo>): String {
-    fun gb(b: Long) = if (b > 0) " · %.1f GB".format(java.util.Locale.ROOT, b / 1e9) else ""
+    fun gb(b: Long) = if (b > 0) " · " + gbSize(b) else ""
     fun npu(n: Double?) = n?.let { " · ${it.toInt()} % NPU" } ?: ""
     fun desc(d: String) = d.replace(Regex("\\s+"), " ").trim().take(160).let { if (it.isBlank()) "" else " — $it" }
     val out = StringBuilder()

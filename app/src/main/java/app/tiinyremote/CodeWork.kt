@@ -564,7 +564,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // This round and the later ones are undone: their copies go.
         undoDir(p).listFiles()?.filter { it.isDirectory && it.name >= name && it.name != before }?.forEach { it.deleteRecursively() }
         refreshFiles()
-        ApiLog.add("Code: ↶ undid the round of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(name.toLong()))}", "Code")
+        ApiLog.add("Code: ↶ undid the round of ${dayTime(name.toLong(), java.util.Locale.ENGLISH)}", "Code")
         return true
     }
 

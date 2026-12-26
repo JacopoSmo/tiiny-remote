@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
 /**
  * 📊 A model's statistics (Models, beside ✎ Rename): how it did, from what the app has kept. ⓘ says what the model is;
@@ -22,7 +21,7 @@ object ModelStatsMath {
     /** The same model, whether named with or without its owner ("org/name" or "name"). */
     fun same(a: String, b: String) = a.isNotBlank() && b.isNotBlank() && (a == b || a.substringAfterLast('/') == b.substringAfterLast('/'))
 
-    fun n1(v: Double) = if (v.isNaN()) "—" else String.format(Locale.ROOT, "%.1f", v)
+    fun n1(v: Double) = app.tiinyremote.n1(v)
     fun date(ms: Long): String = java.text.SimpleDateFormat("d MMM", SCREEN).format(java.util.Date(ms))
 }
 

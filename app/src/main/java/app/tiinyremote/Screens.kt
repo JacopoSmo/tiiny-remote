@@ -578,7 +578,7 @@ fun AppRoot(vm: MainViewModel) {
     }
 
     s.faultWarn?.let { w ->
-        val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
+        val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
         val last = java.time.Instant.ofEpochMilli(w.last).atZone(java.time.ZoneId.systemDefault()).format(fmt)
         val isHelper = s.settings.helperModel == w.other.id
         ScaledAlertDialog(

@@ -19,9 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
-private fun n1(v: Double) = if (v.isNaN()) "—" else String.format(Locale.ROOT, "%.1f", v)
 private fun pc(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)}%"
 private fun short(name: String) = name.substringAfterLast('/')
 
@@ -67,8 +65,8 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     Explain("The speeds come from chat answers of 50 tokens or more, the waits from every answer; the middle value is shown, so one odd answer doesn't count much. " +
                             "Alone / Beside: tokens per second with no other model writing, and beside another. First word: seconds until anything " +
                             "appears, thinking included; Answer starts: until the answer itself. Reused: how much of the chat the Tiiny kept from " +
-                            "the answer before (its own count, chats of ${ChatWaits.REUSE_FROM}+ tokens); high is good. Qwen3.5, 3.6 and 3.8 keep a chat " +
-                            "only from about 4,000 tokens on. By chat length: the first word's wait in short, medium and long chats; when long is " +
+                            "the answer before (its own count, chats of ${ChatWaits.REUSE_FROM}+ tokens); high is good; the Reuse check " +
+                            "measures it per model. By chat length: the first word's wait in short, medium and long chats; when long is " +
                             "much higher, a fresh chat is quicker.")
                     HorizontalDivider()
                 }
@@ -209,7 +207,7 @@ internal fun lastSpeed(all: List<SpeedRecord>, runs: Int = 3): List<SpeedRecord>
 
 /** [locale]: the phone's for the table on screen; English for the shared text. */
 private fun speedWhen(at: Long, locale: java.util.Locale = java.util.Locale.ENGLISH): String =
-    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", locale))
+    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, locale))
 
 /** Settings → In the background → Load ahead → 📊 Statistics: which model it expects when. */
 @Composable

@@ -84,7 +84,7 @@ object Telemetry {
 
     /** An alarm in words: "19 Dec 10:12 to 10:14 · NPU above 80 % (up to 99 %)". */
     fun alarmLine(a: Alarm): String {
-        val day = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
+        val day = java.text.SimpleDateFormat(DAY_TIME, java.util.Locale.ENGLISH)
         val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH)
         val time = day.format(java.util.Date(a.at)) + (a.end?.let { " to " + (if (it - a.at < 20 * 3_600_000L) clock else day).format(java.util.Date(it)) } ?: ", still going on")
         // A whole number without ".0" ("80 %", "78.5 °C").
@@ -102,7 +102,7 @@ object Telemetry {
         (agent + phone.filter { p -> p.at >= from && agent.none { Math.abs(it.at - p.at) < 120_000 } }.map { Fault(it.at, "", "", it.models) }).sortedBy { it.at }
 
     /** A fault in words: "13 Dec 13:29 · NPU fault [backend_failure] · Sage". */
-    fun faultLine(f: Fault): String = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(f.at)) +
+    fun faultLine(f: Fault): String = dayTime(f.at, java.util.Locale.ENGLISH) +
         " · NPU fault" + (if (f.code.isBlank()) "" else " [${f.code}]") + (if (f.models.isEmpty()) "" else " · " + f.models.joinToString(", "))
 
     /** What the agent sent, as [Data]; columns are found by name, so a later agent may add some. */
@@ -287,7 +287,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         }
                         val at = pick
                         if (at != null) {
-                            val stamp = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
+                            val stamp = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
                             if (at.fault != null) SignText(Telemetry.faultLine(at.fault) + if (at.row == null) " · no reading then" else "", style = MaterialTheme.typography.bodySmall, color = FAULT_COLOUR)
                             else Text(stamp.format(java.util.Date(at.row?.at ?: at.at)) + if (at.row == null) " · no reading" else "", style = MaterialTheme.typography.bodySmall)
                             at.row?.let { r ->
@@ -456,7 +456,7 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
         // "19:52" at both ends of 24 hours).
         val clock = java.text.SimpleDateFormat("HH:mm", SCREEN)
         val day = java.text.SimpleDateFormat("d MMM", SCREEN)
-        val both = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
+        val both = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (i in 0..4) {
                 val d = java.util.Date(t0 + (t1 - t0) * i / 4)

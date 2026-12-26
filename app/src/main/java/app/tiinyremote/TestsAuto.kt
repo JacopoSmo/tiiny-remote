@@ -277,7 +277,7 @@ fun Tests.decisionOwed(models: List<ModelInfo>): List<ModelInfo> {
 /** The chat models that think and have no temperature verdict on the TiinyOS there now (unknown version: none owed). */
 fun Tests.temperatureOwed(models: List<ModelInfo>): List<ModelInfo> {
     val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return emptyList()
-    return testable(models).filter { it.thinks }.filter { m -> _tempHistory.value.none { it.id == m.id && it.os == os && it.verdict in setOf("works", "no") } }
+    return testable(models).filter { it.thinks }.filter { m -> _tempHistory.value.none { it.id == m.id && it.os == os && it.settled } }
 }
 
 /** The models chosen for the quality test (ids, in order). */
@@ -487,7 +487,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     TestTime.note(app, "grade", (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
     val empty = first.withoutThinking().isBlank()
     ApiLog.add(
-        "Quality test: grading $title: ${secs / 60} min ${secs % 60} s, ${(done.reasoning.length + first.length) / 1000}k characters" +
+        "Quality test: grading $title: ${Tools.fmtDuration(secs.toLong())}, ${(done.reasoning.length + first.length) / 1000}k characters" +
             (if (done.finish == "length") ", stopped at the cap ($room tokens)" else "") + (if (empty) ", nothing written" else ""),
         "Test",
     )
