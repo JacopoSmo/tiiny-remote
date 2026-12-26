@@ -12,7 +12,8 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
     val where = when (set) {
         null -> "your tests"
         QualityMath.REFERENCE -> "the Reference test"
-        else -> "the newest Quality set"
+        _sets.value.firstOrNull()?.id -> "the newest Quality set"
+        else -> "the Quality set before the newest"
     }
     // Each model's newest result in that set, task by task.
     val perTask = if (set == null) emptyMap() else _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }.mapValues { (_, l) -> RecRank.fold(l.maxBy { it.at }.perTask) }

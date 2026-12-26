@@ -782,7 +782,10 @@ internal fun oldVersion(seen: JSONObject, key: String, m: ModelInfo): Boolean =
 internal fun Tests.hardestGraded(models: List<ModelInfo>): Pair<String, List<Pair<ModelInfo, Double>>>? {
     val chats = testable(models)
     val seen = json("result_versions")
-    return QualityMath.hardest(_sets.value.map { it.id } + QualityMath.REFERENCE) { set ->
+    // The set before the newest counts too (5.8.115): only one set is ever kept in _sets, and the one before is kept
+    // apart (setBefore). Without it a new set no model had run yet sent everything straight to the Reference (26 Dec
+    // 2026: "Chat, fast" changed its pick the moment a new set arrived), though this comment and the Guide said otherwise.
+    return QualityMath.hardest((_sets.value.map { it.id } + listOfNotNull(setBefore()?.id) + QualityMath.REFERENCE).distinct()) { set ->
         _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
             .mapValues { (_, l) -> l.maxBy { it.at }.average }
             .mapNotNull { (name, avg) -> chats.firstOrNull { it.testKey == name }?.takeIf { !oldVersion(seen, "$set:$name", it) }?.let { it to avg } }
