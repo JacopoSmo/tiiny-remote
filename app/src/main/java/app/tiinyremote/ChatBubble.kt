@@ -109,6 +109,11 @@ internal fun ChatBubble(
     moreRoomLabel: String = "Again with more room",
     /** ✎ Edit and ask again: the newest question (5.8.22). */
     onEdit: (() -> Unit)? = null,
+    /** 🗣 Read aloud (5.8.119): reads this answer, or stops the reading while [reading]. */
+    onRead: (() -> Unit)? = null,
+    reading: Boolean = false,
+    /** What to say under an answer that was read, or couldn't be. */
+    readNote: String? = null,
 ) {
     val mine = m.role == "user"
     var showThinking by rememberSaveable { mutableStateOf(false) }
@@ -196,7 +201,7 @@ internal fun ChatBubble(
                             .putExtra(android.content.Intent.EXTRA_TEXT, text)
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
                     }
-                    // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate.
+                    // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, 🗣 Read aloud (5.8.119), Share, Translate.
                     if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻", tag = "×2".takeIf { moreRoomLabel != "Ask again" }, note = "The same question once more, with twice the room to think") }
                     if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁", note = "Ask a model you pick the same question; its answer comes at the end") }
                     // Copy and Share offer the same two (5.8.26): Answer, Question and answer.
@@ -208,6 +213,10 @@ internal fun ChatBubble(
                             DropdownMenuItem(text = { Text("Answer") }, onClick = { copyMenu = false; clipboard.setText(AnnotatedString(m.text.trim())) })
                             DropdownMenuItem(text = { Text("Question and answer") }, onClick = { copyMenu = false; clipboard.setText(AnnotatedString(pair)) })
                         }
+                    }
+                    if (onRead != null && appErrorOf(m.text) == null) TextButton(onClick = onRead) {
+                        BtnLabel(if (reading) "Stop" else "Read aloud", symbol = if (reading) "■" else "🗣",
+                            note = if (reading) "Stop reading this answer" else "Hear this answer: code and tables are named, not read; with the Read aloud model chosen in Create")
                     }
                     Box {
                         TextButton(onClick = { if (question != null) shareMenu = true else share(m.text.trim()) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "This answer, alone or with its question, to another app") }
@@ -225,6 +234,7 @@ internal fun ChatBubble(
                         }
                     }
                 }
+                if (!mine && !live && readNote != null) Text(readNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (live && m.status.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)

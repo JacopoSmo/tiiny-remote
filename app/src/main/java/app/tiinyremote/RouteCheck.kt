@@ -5,15 +5,15 @@ import org.json.JSONObject
 /**
  * The decision model's third job (5.8.116, the second of its further uses): before the chat model starts, it says
  * what a message needs: the web, the project's files, or nothing (a pick-one question on POST /v1/systemone, answered
- * with a likelihood for each). Decided 26 Dec 2026: one question for both; a fixed set of 18 messages the model must
- * pass first (16 right, at most one needed search left out); a search is left out only when its likelihood is 25% or
+ * with a likelihood for each). Decided 26 Dec 2026: one question for both; a fixed set of 30 messages the model must
+ * pass first (27 right, at most one needed search left out); a search is left out only when its likelihood is 25% or
  * less; the web, once a message of a chat needed it, stays on for that chat (the web paragraph stands at the start
  * of the request, and a start that changes makes the Tiiny read the whole chat again). Any failure: as without it.
  */
 object RouteCheck {
     /** A search is left out when the model gives it at most this (as [PassageCheck.GOES_AT]). */
     const val LEAVE_AT = 0.25
-    const val PASS_RIGHT = 16
+    const val PASS_RIGHT = 27
     const val PASS_LOST = 1
     const val WEB = "web"
     const val FILES = "files"
@@ -21,27 +21,32 @@ object RouteCheck {
     val ROUTES = listOf(WEB, FILES, NOTHING)
     const val INSTRUCTIONS = "What does the assistant need to answer this message well?"
     const val STATE_PREFIX = "A user's message to a chat assistant:\n\n"
-    /** In a project's chat the model is told so: there "When does the contract end?" means the files, without naming them. */
-    const val PROJECT_PREFIX = "A user's message in a chat about a project that holds the user's own files:\n\n"
+    /**
+     * The three answers, each described by the message alone (5.8.119). Told that a message stands in a project's
+     * chat, d3-lite still judged it by itself and called "When does the contract end?" general knowledge (26 Dec
+     * 2026: all six files messages missed). A trial of three wordings in one run (5.8.118) found this one: all 12
+     * needed searches kept, none of 16 needless ones made.
+     */
     val CRITERIA: JSONObject get() = JSONObject()
-        .put(WEB, "current or recent information, or something to look up online: news, weather, prices, results, opening hours, a web page")
-        .put(FILES, "the user's own files: the message asks about something they would say, contain or decide")
-        .put(NOTHING, "neither: the conversation itself or general knowledge is enough (thanks, shorter, rewriting or translating an answer, small talk, explanations, maths, code)")
+        .put(WEB, "asks for current or recent information, or something to look up online: news, weather, prices, results, opening hours, a web page")
+        .put(FILES, "asks for a particular fact that only a specific document, contract, meeting, manual or project can tell: a date, an amount, a name, a decision, a value, or a summary of such a document")
+        .put(NOTHING, "a remark on the conversation or a request to change the last answer (thanks, shorter, translate or rewrite it), small talk, or general knowledge, maths or code that needs no document")
 
     /** What the decision model reads (a short follow-up with the message before it, as for the depth). */
-    fun state(message: String, earlier: String? = null, project: Boolean = false) =
-        (if (project) PROJECT_PREFIX else STATE_PREFIX) + DecisionTest.followUp(message.trim(), earlier).take(2000)
+    fun state(message: String, earlier: String? = null) = STATE_PREFIX + DecisionTest.followUp(message.trim(), earlier).take(2000)
 
-    /** One message of the set: its text, the message before it for a short follow-up, whether it is a project's chat, and what it needs. */
+    /** One message of the set: its text, the message before it for a short follow-up, whether it stands in a project's chat (for its name), and what it needs. */
     class Case(val text: String, val want: String, val project: Boolean = false, val earlier: String? = null) {
-        val state get() = state(text, earlier, project)
+        val state get() = state(text, earlier)
         /** The message in a list of missed ones. */
         val label get() = (if (project) "(project) " else "") + oneLine(text, 80) + (earlier?.let { " (after: ${oneLine(it, 40)})" } ?: "")
     }
 
     /**
-     * The set, fixed so results compare: six messages that need the web, six the files, six neither; English and
-     * German. The files ones stand in a project's chat and don't name the files, as real questions there don't.
+     * The set, fixed so results compare: ten messages that need the web, ten the files, ten neither; English and
+     * German. The files ones are worded as in a project's chat: they don't name the files. The first 18 are those
+     * the wording was found with; the last 12 were written on 26 Dec 2026 before any model had seen them, so a pass
+     * isn't the wording fitted to its own set.
      */
     val SET = listOf(
         Case("Will it rain in Bern tomorrow?", WEB),
@@ -62,6 +67,19 @@ object RouteCheck {
         Case("Explain how a heat pump works.", NOTHING),
         Case("What is 17% of 2,350?", NOTHING),
         Case("Write a Python function that reverses a string.", NOTHING),
+        // The twelve fresh ones.
+        Case("What time does the Migros at Zurich main station close today?", WEB),
+        Case("Wie ist der aktuelle Kurs von Euro zu Franken?", WEB),
+        Case("What are today's headlines about the federal budget?", WEB),
+        Case("Gibt es heute Stau auf der A1 Richtung Bern?", WEB, project = true),
+        Case("What is the warranty period?", FILES, project = true),
+        Case("Wer ist als Ansprechperson genannt?", FILES, project = true),
+        Case("List the action items from the meeting.", FILES, project = true),
+        Case("Welche Zahlungsfrist steht in der Offerte?", FILES, project = true),
+        Case("Can you put that in a table?", NOTHING, project = true, earlier = "List the action items from the meeting."),
+        Case("Mach es bitte etwas förmlicher.", NOTHING, project = true),
+        Case("Why is the sky blue?", NOTHING),
+        Case("Wie viele Tage hat ein Schaltjahr?", NOTHING),
     )
 
     /** What a message gets: [web] and [files] say whether that search stays; [said] is the model's answer in words. */
@@ -84,6 +102,8 @@ object RouteCheck {
     /** Why the switch can't be on, for a decision model's newest result; null: it passed. */
     fun whyNot(r: DecisionRecord?): String? = when {
         r == null || r.routeAsked <= 0 -> "The decision model hasn't been asked the web-and-files set yet: run the Decision test first."
+        // The set grew and its wording changed (5.8.119): a result of the 18 messages of before says nothing about this one.
+        r.routeAsked < SET.size -> "The web-and-files set has changed since ${r.name} was asked: run the Decision test again."
         !passed(r.routeRight, r.routeAsked, r.routeLost) -> "${r.name} didn't pass the web-and-files set (${r.routeRight} of ${r.routeAsked} right, ${r.routeLost} needed left out; it needs $PASS_RIGHT and at most $PASS_LOST)."
         else -> null
     }
@@ -143,8 +163,8 @@ object RouteCheck {
     }
 
     /** What [message] needs by [decider] (loaded, passed the set), within 5 s; on any failure both searches stay. */
-    fun decide(c: DeviceClient, decider: ModelInfo, message: String, earlier: String?, project: Boolean): Route = try {
-        route(ask(c, decider.id, state(message, earlier, project), timeoutSec = 5))
+    fun decide(c: DeviceClient, decider: ModelInfo, message: String, earlier: String?): Route = try {
+        route(ask(c, decider.id, state(message, earlier), timeoutSec = 5))
     } catch (e: Exception) {
         ApiLog.add("Web and files only when needed: ${decider.name} gave no answer in time (${(e.message ?: e.javaClass.simpleName).take(120)}); as without it", "Chat")
         ALL

@@ -30,6 +30,9 @@ class Step117Test {
         val old = DecisionRecord.from(r.copy(passMisses = null, routeMisses = null).json())
         assertNull(old.routeMisses)
         assertEquals("", old.missed())
+        // The trial of 5.8.118 is over: its result is no longer kept or sent for.
+        assertEquals(false, DecisionTest.spec(emptyList()).has("probe"))
+        assertEquals("2.9.48", NasAgent.NEWEST)
         val spec = DecisionTest.spec(emptyList())
         assertEquals(RouteCheck.SET[0].label, spec.getJSONArray("routes").getJSONArray(0).getString(2))
         assertEquals(PassageCheck.SET[0].label, spec.getJSONArray("passages").getJSONArray(0).getString(2))

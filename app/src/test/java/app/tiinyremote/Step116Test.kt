@@ -49,7 +49,7 @@ class Step116Test {
         assertEquals(16, spec.getJSONArray("passages").length())
         assertEquals(PassageCheck.GOES_AT, spec.getDouble("passage_goes_at"), 0.0)
         assertEquals(PassageCheck.INSTRUCTIONS, spec.getString("passage_instructions"))
-        assertEquals(18, spec.getJSONArray("routes").length())
+        assertEquals(30, spec.getJSONArray("routes").length())
         assertEquals(RouteCheck.LEAVE_AT, spec.getDouble("route_leave_at"), 0.0)
         assertEquals(setOf("web", "files", "nothing"), spec.getJSONObject("route_criteria").keys().asSequence().toSet())
     }
@@ -73,15 +73,16 @@ class Step116Test {
         assertEquals(listOf("v/Gemma", "v/qwen", MENU_HEADING), GraderList.options(emptyList(), "", listOf(row("qwen"), row("Gemma")), emptyMap(), "v/qwen").map { it.first })
     }
 
-    @Test fun `the web-and-files set is six of each`() {
-        assertEquals(18, RouteCheck.SET.size)
-        for (r in RouteCheck.ROUTES) assertEquals(6, RouteCheck.SET.count { it.want == r })
+    @Test fun `the web-and-files set is ten of each`() {
+        assertEquals(30, RouteCheck.SET.size)
+        for (r in RouteCheck.ROUTES) assertEquals(10, RouteCheck.SET.count { it.want == r })
+        assertEquals(30, RouteCheck.SET.map { it.text }.distinct().size)
         // A short follow-up goes with the message before it, as the chat sends it.
-        assertEquals(2, RouteCheck.SET.count { "(A follow-up to the user's earlier message" in it.state })
-        // The files ones stand in a project's chat, which the model is told; the others in both.
-        assertTrue(RouteCheck.SET.filter { it.want == RouteCheck.FILES }.all { it.project && it.state.startsWith(RouteCheck.PROJECT_PREFIX) })
-        assertTrue(RouteCheck.state("Hi").startsWith(RouteCheck.STATE_PREFIX))
-        assertTrue(RouteCheck.SET.count { it.want == RouteCheck.NOTHING && it.project } == 3)
+        assertEquals(3, RouteCheck.SET.count { "(A follow-up to the user's earlier message" in it.state })
+        // The files ones are worded as in a project's chat; the model reads every message the same way (5.8.119).
+        assertTrue(RouteCheck.SET.filter { it.want == RouteCheck.FILES }.all { it.project })
+        assertTrue(RouteCheck.SET.all { it.state.startsWith(RouteCheck.STATE_PREFIX) })
+        assertTrue(RouteCheck.SET.count { it.want == RouteCheck.NOTHING && it.project } == 5)
     }
 
     @Test fun `a search is left out only at a clear no`() {
@@ -103,19 +104,22 @@ class Step116Test {
         assertNull(RouteCheck.probs(org.json.JSONObject("""{"choice":"other"}""")))
     }
 
-    @Test fun `sixteen right and at most one needed search left out`() {
+    @Test fun `twenty-seven right and at most one needed search left out`() {
         // Right: the first choice is the wanted one. Lost: the wanted search would be left out.
         assertEquals(true to false, RouteCheck.judge(mapOf("web" to 0.7, "files" to 0.1, "nothing" to 0.2), "web"))
         assertEquals(false to false, RouteCheck.judge(mapOf("web" to 0.5, "files" to 0.3, "nothing" to 0.2), "files"))
         assertEquals(false to true, RouteCheck.judge(mapOf("web" to 0.05, "files" to 0.2, "nothing" to 0.75), "files"))
         assertEquals(false to false, RouteCheck.judge(mapOf("web" to 0.6, "files" to 0.1, "nothing" to 0.3), "nothing"))
         assertEquals(false to false, RouteCheck.judge(null, "web"))
-        assertTrue(RouteCheck.passed(16, 18, 1))
-        assertFalse(RouteCheck.passed(15, 18, 0))
-        assertFalse(RouteCheck.passed(17, 18, 2))
-        val r = DecisionRecord(1L, "v/d3", "d3", "classify", 16, 18, 0.1, 0, 7.0, routeRight = 17, routeAsked = 18, routeLost = 1)
+        assertTrue(RouteCheck.passed(27, 30, 1))
+        assertFalse(RouteCheck.passed(26, 30, 0))
+        assertFalse(RouteCheck.passed(29, 30, 2))
+        // A result of the 18 messages of before (5.8.116 to 5.8.118) doesn't pass this set, however good.
+        assertFalse(RouteCheck.passed(18, 18, 0))
+        val r = DecisionRecord(1L, "v/d3", "d3", "classify", 16, 18, 0.1, 0, 7.0, routeRight = 28, routeAsked = 30, routeLost = 1)
         assertNull(RouteCheck.whyNot(r))
-        assertTrue("web and files: 17 of 18 right, 1 needed left out (passed)" in r.line())
+        assertTrue("web and files: 28 of 30 right, 1 needed left out (passed)" in r.line())
+        assertTrue("has changed since d3 was asked" in RouteCheck.whyNot(r.copy(routeRight = 18, routeAsked = 18, routeLost = 0))!!)
         assertTrue("hasn't been asked" in RouteCheck.whyNot(r.copy(routeAsked = 0))!!)
         assertTrue("didn't pass" in RouteCheck.whyNot(r.copy(routeLost = 2))!!)
         assertEquals(r, DecisionRecord.from(r.json()))

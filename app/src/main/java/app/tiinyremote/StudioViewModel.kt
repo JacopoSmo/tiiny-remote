@@ -824,6 +824,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     internal var helperStay: Set<String> = emptySet()
     /** Translate's speaking: set by its Stop (5.8.61). */
     internal val translateSpeakStop = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** The answer being read aloud ([ReadAloud.key]); null: none. */
+    internal val _reading = MutableStateFlow<String?>(null)
+    val reading: StateFlow<String?> = _reading.asStateFlow()
+    /** The answer whose spoken file plays now (it wasn't heard as it was spoken); read while [Player.playing] is that file. */
+    internal var readPlaying: String? = null
+    /** What to say under an answer that was read aloud, or couldn't be ([ReadAloud.key] → the line). */
+    val readNotes = androidx.compose.runtime.mutableStateMapOf<String, String>()
     val helper: StateFlow<String?> = _helper.asStateFlow()
 
     internal val _openTool = MutableStateFlow<String?>(null)
@@ -1409,7 +1416,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     // once a message of this chat needed it, stays on for the chat: its paragraph stands at the start of
                     // the request, and a start that changes makes the Tiiny read the whole chat again.
                     val needs = if (question.isNotBlank() && (chatProject[id] != null || (webOk && id !in webChats))) routeDecider(models)?.let { d ->
-                        RouteCheck.decide(c, d, question, _all.value[id].orEmpty().lastOrNull { it.role == "user" && it.text.trim() != question }?.text, project = chatProject[id] != null)
+                        RouteCheck.decide(c, d, question, _all.value[id].orEmpty().lastOrNull { it.role == "user" && it.text.trim() != question }?.text)
                     } else null
                     val web = webOk && (needs == null || id in webChats || needs.web)
                     if (web && needs != null) webChats += id
