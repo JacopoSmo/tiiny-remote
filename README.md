@@ -67,7 +67,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, the Tiiny's own warnings and errors in the log when an answer fails, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and ⤒ ⤓ to step through a long chat or jump to its top or end.
-  🔍 Search (Chat options) and History; 🔁 Another model and 🗣 Read aloud under an answer (code and tables named, not read); an error offers its next step as a button.
+  🔍 Search (Chat options) and History; 🔁 Another model and 🗣 Read aloud under an answer (code and tables named, not read; a slow voice model is waited for); an error offers its next step as a button.
   Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway, after asking once more, since beside a running job it may time out), in Chat, Code and Translate.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room

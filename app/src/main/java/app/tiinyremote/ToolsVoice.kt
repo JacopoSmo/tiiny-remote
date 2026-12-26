@@ -176,7 +176,17 @@ fun Tools.speech(
             ApiLog.add("${short(model)}'s own port didn't answer: the rest goes through the gateway", "Create")
             direct = null
         }
-        val r = c.request("POST", "/v1/audio/speech", body, 3600)
+        var r = c.request("POST", "/v1/audio/speech", body, 3600)
+        // The Tiiny speaks one text at a time (5.8.121): right after a live reading was given up or stopped it is still
+        // busy with that one and answers "concurrency limit" (26 Dec 2026: the reading failed on it). Asked again
+        // every 3 s for up to a minute; ■ Stop is heard in between.
+        var waited = 0
+        while (!r.ok && busySpeaking(r.error()) && waited < 20) {
+            if (waited++ == 0) ApiLog.add("${short(model)} is still busy with the speech before this one: waiting for it (up to a minute)", "Create")
+            p.update("Waiting for the Tiiny to finish the speech before this one", null)
+            repeat(6) { check(p); Thread.sleep(500) }
+            r = c.request("POST", "/v1/audio/speech", body, 3600)
+        }
         if (r.ok && r.bytes.size > 12 && String(r.bytes, 0, 4) == "RIFF") {
             wavs.add(r.bytes)
             continue
@@ -197,6 +207,9 @@ fun Tools.speech(
     val file = store.saveFile(id, "speech.wav", Wav.join(wavs))
     return ResultEntry(id, "speech", "Voice: ${text.take(60)}", listOf(file), text, model, System.currentTimeMillis())
 }
+
+/** The Tiiny's refusal while it still speaks another text ("The TTS generation concurrency limit has been reached", type concurrency_limit). */
+internal fun busySpeaking(error: String) = error.contains("concurrency limit", true) || error.contains("concurrency_limit", true)
 
 /** A model that writes who said what ([S01], [S02] …), like MOSS-Transcribe-Diarize. */
 fun Tools.diarizes(model: String) = model.contains("Diarize", true)

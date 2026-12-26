@@ -112,7 +112,8 @@ fun ResultCard(
                 if (canFull && open) TextButton(onClick = { if (onFull != null) onFull() else full = true }) { BtnLabel("Full", symbol = "⛶", note = "Show it on the whole screen") }
             }
             Text(
-                "${dateFmt.format(Date(e.created))} · ${e.model.substringAfterLast('/')}",
+                // No model: an image imported from the phone (5.8.121).
+                dateFmt.format(Date(e.created)) + (if (e.model.isBlank()) "" else " · ${e.model.substringAfterLast('/')}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

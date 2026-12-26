@@ -32,6 +32,22 @@ object StreamSpeech {
      * is asked for the usual way.
      */
     private const val FIRST_PIECE_MS = 20_000L
+    /**
+     * While the Tiiny says it is preparing the speech, the wait for a first piece is this long instead (5.8.121):
+     * MOSS-TTS-Nano sent its first audio 35 s after it was asked (26 Dec 2026), and giving up at 20 s only made the
+     * Tiiny refuse the request that followed.
+     */
+    private const val FIRST_PIECE_PREPARING_MS = 90_000L
+
+    /** Which wait for a first piece applies: the long one while progress messages came in the last [FIRST_PIECE_MS]. */
+    internal fun firstPieceWait(sinceProgressMs: Long?): Long = if (sinceProgressMs != null && sinceProgressMs <= FIRST_PIECE_MS) FIRST_PIECE_PREPARING_MS else FIRST_PIECE_MS
+
+    /** What a progress message says, for the line under the answer; null: it says nothing of the kind. */
+    internal fun preparing(o: JSONObject): String? {
+        if (!o.has("segment_count") && !o.has("stage") && !o.has("progress")) return null
+        val n = o.optInt("segment_count", 0)
+        return "The Tiiny is preparing the speech" + (if (n > 1) " ($n parts)" else "") + "…"
+    }
 
     /** The WAV it spoke (also played as it came), or null: use the usual way. [stopped] ends it on the Tiiny too. */
     fun speak(c: DeviceClient, key: String, model: String, text: String, voice: String?, language: String, p: Progress): ByteArray? {
@@ -51,6 +67,14 @@ object StreamSpeech {
         // For the one line that says how it went (5.8.120): the pieces that came and when it was asked.
         var pieces = 0
         var askedAt = 0L
+        // The watcher's part (5.8.121): why it closed the connection ("stop", "wait"), when progress last came, and the end.
+        val cutBy = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val lastProgress = java.util.concurrent.atomic.AtomicLong(0)
+        val over = java.util.concurrent.atomic.AtomicBoolean(false)
+        var watcher: Thread? = null
+        var stageSaid = ""
+        var stagesLogged = 0
+        ApiLog.add("Streamed speech (${model.substringAfterLast('/')}): asked for ${text.length} characters", "Create")
         try {
             Socket().use { s ->
                 Direct.bind(s, host)
@@ -72,6 +96,24 @@ object StreamSpeech {
                 NpuFeed.sendText(out, req.toString())
                 val asked = System.currentTimeMillis()
                 askedAt = asked
+                // ■ Stop and the wait for a first piece must act while the reading below waits inside a message: it
+                // answers the Tiiny's pings there and can sit for 30 s (26 Dec 2026: the 20 s limit didn't act, and a
+                // stop was heard late). A watcher closes the connection; the reading then ends with [cutBy].
+                watcher = Thread {
+                    while (cutBy.get() == null && !over.get()) {
+                        try { Thread.sleep(300) } catch (e: InterruptedException) { break }
+                        val now = System.currentTimeMillis()
+                        val why = when {
+                            p.cancelled() -> "stop"
+                            pieces == 0 && now - asked > firstPieceWait(lastProgress.get().takeIf { it > 0 }?.let { now - it }) -> "wait"
+                            else -> null
+                        } ?: continue
+                        if (over.get() || !cutBy.compareAndSet(null, why)) break
+                        // The Tiiny stops speaking too; then the connection goes, which ends the read that waits.
+                        runCatching { synchronized(out) { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) } }
+                        runCatching { s.close() }
+                    }
+                }.also { it.isDaemon = true; it.start() }
                 // The kinds of message that came (their fields' names only), so the log shows what the channel sends.
                 val kinds = LinkedHashSet<String>()
                 var first = true
@@ -81,16 +123,8 @@ object StreamSpeech {
                 // Short waits, so Stop is heard within a second; a minute without a first piece (30 s between pieces) ends it.
                 s.soTimeout = 1_000
                 while (true) {
-                    if (p.cancelled()) {
-                        // Stop: the Tiiny stops speaking too.
-                        runCatching { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) }
-                        throw MediaException("Stopped")
-                    }
-                    if (got == 0 && System.currentTimeMillis() - asked > FIRST_PIECE_MS) {
-                        // The Tiiny stops speaking into a channel nobody plays; the usual way asks anew.
-                        runCatching { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) }
-                        return give("no piece of audio within ${FIRST_PIECE_MS / 1000} s of asking (${count(kinds.size, "kind")} of message came)")
-                    }
+                    // Stopped, or waited long enough for a first piece: the watcher above has closed the connection.
+                    cutBy.get()?.let { throw java.net.SocketException("closed by the app") }
                     // Waits only for a message's first byte in short steps (never mid-frame), then reads it whole.
                     val ready = try { inp.mark(1); inp.read().also { inp.reset() } >= 0 } catch (e: java.net.SocketTimeoutException) {
                         if (System.currentTimeMillis() - last > if (got == 0) 60_000 else 30_000) break
@@ -112,6 +146,13 @@ object StreamSpeech {
                         ApiLog.add("Streamed speech: another kind of message: " + (o?.let { "JSON " + kinds.last() } ?: "${m.second.size} bytes of binary"), "Create")
                     }
                     if (o?.optString("type") == "error") return give(o.optString("error_code").ifBlank { o.optString("error") })
+                    // A progress message: the Tiiny is at work, said under the answer; its figures go to the log when they change.
+                    if (o != null) preparing(o)?.let { said ->
+                        lastProgress.set(System.currentTimeMillis())
+                        if (got == 0) p.update(said, null)
+                        val at = "stage ${o.optString("stage").filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(30)}, part ${o.optInt("segment_index", -1)} of ${o.optInt("segment_count", -1)}"
+                        if (at != stageSaid && stagesLogged++ < 8) { stageSaid = at; ApiLog.add("Streamed speech: $at, ${(System.currentTimeMillis() - asked) / 1000} s after asking", "Create") }
+                    }
                     val bytes = when {
                         !m.first -> m.second
                         o == null -> continue
@@ -155,8 +196,15 @@ object StreamSpeech {
         } catch (e: NpuFeed.FeedRefused) {
             return give("refused (${e.message})")
         } catch (e: Exception) {
+            // Closed by the watcher: a stop is a stop; a wait that ran out goes the usual way (this once: the model may be quick next time).
+            when (cutBy.get()) {
+                "stop" -> throw MediaException("Stopped")
+                "wait" -> return give("no piece of audio within ${firstPieceWait(lastProgress.get().takeIf { it > 0 }?.let { System.currentTimeMillis() - it }) / 1000} s of asking", keep = true)
+            }
             return give("${e.javaClass.simpleName}: ${e.message?.take(80)}")
         } finally {
+            over.set(true)
+            watcher?.interrupt()
             player?.let { runCatching { it.stop() }; it.release() }
             // However it ended, a stop included: how much came, so a silent reading can be told from a slow one.
             if (askedAt > 0) ApiLog.add("Streamed speech (${model.substringAfterLast('/')}): ${count(pieces, "piece")} with " +

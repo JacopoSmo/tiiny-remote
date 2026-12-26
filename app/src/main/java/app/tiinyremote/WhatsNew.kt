@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.121" to listOf(
+            Item("📥", "Import images into the Gallery", "📥 Import adds images from the phone, up to ten at once. They stay there as references for edits, such as a character for several scenes.", "gallery", "Gallery"),
+            Item("🖼", "Extend to an exact size", "Extend the image takes a width and height in pixels, up to 1,024 a side in steps of 16. Your image stands in the middle; the rest is painted.", "create", "Create"),
+            Item("🗣", "Read aloud waits for a slow voice", "A voice model that prepares first (MOSS-TTS-Nano took 35 seconds) is waited for, and the line under the answer says so. ■ Stop acts at once, and a second try no longer fails on a busy Tiiny."),
+        ),
         "5.8.120" to listOf(
             Item("🗣", "Speech you hear from the first piece", "Read aloud stayed silent and gave a blip at Stop: the first audio waited in the phone's buffer. It now plays as it comes, in Chat, Translate and Create. If no audio comes in 20 seconds, the whole file is fetched instead.", "chat", "Chat"),
         ),

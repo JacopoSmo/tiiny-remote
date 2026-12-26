@@ -193,7 +193,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
         "↺" to "Back to the standard: Settings' sections A–Z again (after you dragged them; long-press a title to drag it); a Sampling value back to the long-task one (Models → ⓘ)",
         "🔄" to "Restart the Tiiny (Settings → Tiiny)",
-        "📥" to "Restore a backup (Settings → Privacy and backup)",
+        "📥" to "Bring in: Import images from the phone (Gallery), Restore a backup (Settings → Privacy and backup)",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
         "✨" to "Start: what you can do, as tasks",

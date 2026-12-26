@@ -179,6 +179,9 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     else shown.groupBy { fmt.format(Instant.ofEpochMilli(it.created).atZone(ZoneId.systemDefault())) }.toList()
 
     val marked = results.filter { it.id in selected }
+    val importer = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(GalleryImport.MOST),
+    ) { uris -> st.importImages(uris) }
     // Back leaves marking first.
     androidx.activity.compose.BackHandler(enabled = marked.isNotEmpty()) { selected = emptySet() }
     Column(Modifier.fillMaxSize()) {
@@ -232,6 +235,10 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     )
                 }) {
                     ClearSearch(query) { query = "" }
+                    // 📥 Import (5.8.121): images from the phone into the Gallery, at hand as references for edits.
+                    TextButton(onClick = { importer.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                        BtnLabel("Import", symbol = "📥", note = "Add images from the phone to the Gallery, to have them at hand for edits (up to ${GalleryImport.MOST} at once)")
+                    }
                     // Back to Create, at the place that makes this kind of thing.
                     val target = (sub ?: c?.tools?.first()).takeIf { it != ANSWER } // an answer is made in Chat, not in Create
                     if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText("$SIGN_LINK " + choiceLabel("✦", "Create more")) }

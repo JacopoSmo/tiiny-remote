@@ -132,7 +132,10 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
             start(q, marked)
         }
     }
-    if (extending && src != null) ExtendDialog(onClose = { extending = false }) { sides, extra ->
+    if (extending && src != null) ExtendDialog(src.width, src.height, onClose = { extending = false }, onExact = { w, h ->
+        extending = false
+        start(QUICK_EDITS.first { it.key == "extend" }, paddedTo(src, w, h))
+    }) { sides, extra ->
         extending = false
         start(QUICK_EDITS.first { it.key == "extend" }, padded(src, sides, extra))
     }
@@ -192,12 +195,50 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
     }
 }
 
+/**
+ * Extend to an exact size (5.8.121, decided 26 Dec 2026): the final width and height in pixels, each up to
+ * [ExtendSize.MOST] and in steps of 16 (what the edit model is sent); the image stands in the middle, made smaller
+ * only if it doesn't fit, and the rest is painted.
+ */
+object ExtendSize {
+    const val MOST = 1024
+    const val STEP = 16
+
+    /** A typed side as it will be made: up to the next step of 16, between 16 and 1,024. */
+    fun side(typed: Int): Int = (((typed.coerceIn(1, MOST) + STEP - 1) / STEP) * STEP).coerceIn(STEP, MOST)
+
+    /** How large the image stands on a canvas of [w] × [h]: as it is when it fits, else as large as fits. */
+    fun fitted(srcW: Int, srcH: Int, w: Int, h: Int): Pair<Int, Int> {
+        val k = minOf(1.0, w.toDouble() / srcW, h.toDouble() / srcH)
+        return maxOf(1, Math.round(srcW * k).toInt()) to maxOf(1, Math.round(srcH * k).toInt())
+    }
+
+    /** Is there anything to paint? Not when the image fills the canvas (to within a step). */
+    fun paints(srcW: Int, srcH: Int, w: Int, h: Int): Boolean = fitted(srcW, srcH, w, h).let { (fw, fh) -> w - fw >= STEP || h - fh >= STEP }
+}
+
+/** The picture in the middle of a pure green canvas of exactly [w] × [h], made smaller only if it doesn't fit. */
+private fun paddedTo(src: Bitmap, w: Int, h: Int): Bitmap {
+    val (fw, fh) = ExtendSize.fitted(src.width, src.height, w, h)
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(out)
+    c.drawColor(android.graphics.Color.rgb(0, 255, 0))
+    val pic = if (fw == src.width && fh == src.height) src else Bitmap.createScaledBitmap(src, fw, fh, true)
+    c.drawBitmap(pic, (w - fw) / 2f, (h - fh) / 2f, null)
+    return out
+}
+
 /** Which way to extend, and by how much. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
+private fun ExtendDialog(srcW: Int, srcH: Int, onClose: () -> Unit, onExact: (Int, Int) -> Unit, onDone: (String, Float) -> Unit) {
     var sides by remember { mutableStateOf("all") }
     var extra by remember { mutableStateOf(0.25f) }
+    // An exact size (5.8.121): used when both fields hold a number; the chips above are then left aside.
+    var typedW by remember { mutableStateOf("") }
+    var typedH by remember { mutableStateOf("") }
+    val exact = typedW.toIntOrNull()?.let { w -> typedH.toIntOrNull()?.let { h -> ExtendSize.side(w) to ExtendSize.side(h) } }
+    val nothing = exact != null && !ExtendSize.paints(srcW, srcH, exact.first, exact.second)
     ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { Text("Extend the image") },
@@ -212,9 +253,28 @@ private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
                     for (e in listOf(0.25f, 0.5f, 1f)) FilterChip( /* value chip */ selected = extra == e, onClick = { extra = e }, label = { Text("+${(e * 100).toInt()}%") })
                 }
                 Explain("The new parts are painted to match the image.")
+                Text("Or an exact size", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(typedW, { typedW = it.filter(Char::isDigit).take(4) }, label = { Text("Width") }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.width(120.dp))
+                    OutlinedTextField(typedH, { typedH = it.filter(Char::isDigit).take(4) }, label = { Text("Height") }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.width(120.dp))
+                }
+                Explain("In pixels, up to ${"%,d".format(java.util.Locale.UK, ExtendSize.MOST)} a side, in steps of ${ExtendSize.STEP}. Your image stands in the middle, made smaller only if it doesn't fit; the rest is painted.")
+                if (exact != null) Text(
+                    when {
+                        nothing -> "Your image already fills ${exact.first} × ${exact.second}: there is nothing to paint. Type a larger size or another shape."
+                        exact.first.toString() != typedW || exact.second.toString() != typedH -> "It will be made at ${exact.first} × ${exact.second} pixels."
+                        else -> "It will be made at exactly this size; the chips above are left aside."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(sides, extra) }, modifier = Modifier.hint("Make the image bigger; the new parts are painted to match")) { BtnLabel("Extend", symbol = "✓") } },
+        confirmButton = {
+            TextButton(onClick = { if (exact != null) onExact(exact.first, exact.second) else onDone(sides, extra) }, enabled = !nothing,
+                modifier = Modifier.whyOff(off(nothing to "Your image already fills that size.")).hint("Make the image bigger; the new parts are painted to match")) { BtnLabel("Extend", symbol = "✓") }
+        },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }
