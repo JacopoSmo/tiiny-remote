@@ -15,7 +15,8 @@ data class Rec(
 )
 
 /** The whole set: when it was made and by whom (the built-in one, or a model on the Tiiny that reviewed the Store). */
-data class RecSet(val asOf: String, val by: String, val recs: List<Rec>)
+/** [approved]: a change the review proposed was accepted into it (5.8.115); its date and maker stay, so nothing else reads it as a new set. */
+data class RecSet(val asOf: String, val by: String, val recs: List<Rec>, val approved: Boolean = false)
 
 /** A task recommendations are made for: its key, its name in the table, and what it means (for the model too). */
 class RecTask(
@@ -198,13 +199,13 @@ object Recs {
 
     private fun parse(o: JSONObject): RecSet {
         val a = o.getJSONArray("recs")
-        return RecSet(o.optString("as_of"), o.optString("by"), (0 until a.length()).map { a.getJSONObject(it) }.map { Rec(it.getString("task"), it.getString("id"), it.optString("why")) })
+        return RecSet(o.optString("as_of"), o.optString("by"), approved = o.optBoolean("approved"), recs = (0 until a.length()).map { a.getJSONObject(it) }.map { Rec(it.getString("task"), it.getString("id"), it.optString("why")) })
     }
 
     private fun save(ctx: Context, s: RecSet) {
         val a = JSONArray()
         s.recs.forEach { a.put(JSONObject().put("task", it.task).put("id", it.id).put("why", it.why)) }
-        File(ctx.filesDir, "recommendations.json.tmp").also { it.writeText(JSONObject().put("as_of", s.asOf).put("by", s.by).put("recs", a).toString()) }
+        File(ctx.filesDir, "recommendations.json.tmp").also { it.writeText(JSONObject().put("as_of", s.asOf).put("by", s.by).put("approved", s.approved).put("recs", a).toString()) }
             .renameTo(file(ctx))
         _base.value = s
         refresh()
@@ -270,7 +271,7 @@ object Recs {
      * 36 hours after it began), their answers become proposals. Returns what to tell the user.
      */
     fun settle(ctx: Context, force: Boolean): String = synchronized(reviewLock) {
-        val o = runCatching { JSONObject(reviewFile(ctx).readText()) }.getOrNull() ?: return "No review is under way."
+        val o = runCatching { JSONObject(reviewFile(ctx).readText()) }.getOrNull() ?: return NO_REVIEW
         val expected = o.optJSONArray("expected")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         val vo = o.getJSONObject("votes")
         val names = vo.keys().asSequence().toList()
@@ -302,14 +303,21 @@ object Recs {
         summary
     }
 
+    /** What [settle] says when no review is under way (the last reviewer's answer settled it already). */
+    const val NO_REVIEW = "No review is under way."
+
     /** A review that was stopped or failed on the phone: its half-given answers are dropped. */
     fun dropReview(ctx: Context) = synchronized(reviewLock) { reviewFile(ctx).delete(); Unit }
 
     /** You accept [p]: its function's picks go into the set; the other functions stay. */
     fun accept(ctx: Context, p: RecReview.Proposal) {
-        val merged = TASKS.flatMap { t -> if (t.key == p.task) p.picks else _base.value.recs.filter { it.task == t.key } }
-        val date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
-        save(ctx, RecSet(date, _base.value.by.substringBefore(APPROVED) + APPROVED, merged))
+        // The pick's reason says where it is from; the set keeps its date and maker (a new date made every tool take its
+        // recommended model anew once, as for a new set).
+        val day = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH))
+        val now = p.now.toSet()
+        val picks = p.picks.map { r -> if (r.id in now) r else r.copy(why = r.why + " (review by ${p.by.joinToString(" and ")}, accepted $day)") }
+        val merged = TASKS.flatMap { t -> if (t.key == p.task) picks else _base.value.recs.filter { it.task == t.key } }
+        save(ctx, _base.value.copy(recs = merged, approved = true))
         keepProposals(ctx, _proposals.value.filter { it.task != p.task })
         ApiLog.add("Recommendations: you accepted ${TASKS.firstOrNull { it.key == p.task }?.label ?: p.task} → ${p.picks.joinToString(", ") { it.id.substringAfterLast('/') }} (proposed by ${p.by.joinToString(", ")})", "Models")
     }
@@ -319,9 +327,6 @@ object Recs {
         keepProposals(ctx, _proposals.value.filter { it.task != p.task })
         ApiLog.add("Recommendations: you kept the pick for ${TASKS.firstOrNull { it.key == p.task }?.label ?: p.task} (proposed: ${p.picks.first().id.substringAfterLast('/')})", "Models")
     }
-
-    /** A set's "by" once a proposal was accepted into it. */
-    internal const val APPROVED = ", with changes you approved"
 
     /**
      * The functions the next review looks at ([RecReview.changed]): all the first time, later those where the Store,

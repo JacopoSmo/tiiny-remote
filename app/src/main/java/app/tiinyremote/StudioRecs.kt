@@ -74,13 +74,14 @@ fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<
                 val c = client()
                 recStop = false
                 Recs.beginReview(getApplication(), ms.map { it.name }, store.map { it.id }.toSet(), Ratings.total(getApplication()))
+                var last = "" // what the last reviewer's answer came to: with all answers in, that is the review's end
                 for ((i, m) in ms.withIndex()) {
                     if (recStop) throw MediaException("Stopped")
                     val who = if (ms.size > 1) "Reviewer ${i + 1} of ${ms.size}, ${m.name}: " else ""
                     val p = Progress(update = { msg, _ -> _recBusy.value = who + msg }, cancelled = { recStop })
                     val unloaded = Tools.makeRoom(c, m.id, p)
                     try {
-                        Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
+                        last = Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
                             measuredNames(), Store(getApplication()).load(), alsoKept(models), shares(models), scope, Ratings.lines(getApplication()))
                     } catch (e: Exception) {
                         // One reviewer that fails costs its vote, not the review (the others' answers stand).
@@ -90,7 +91,8 @@ fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<
                         Tools.putBack(c, m.id, unloaded, Progress({ msg, _ -> _recBusy.value = who + msg }, { false }))
                     }
                 }
-                Recs.settle(getApplication(), force = true)
+                // A reviewer that failed leaves the review open: settled now with those who answered.
+                Recs.settle(getApplication(), force = true).takeIf { it != Recs.NO_REVIEW } ?: last.ifBlank { "No reviewer answered: the recommendations stay as they are." }
             }
             _recResult.value = summary
             Notifier.done(getApplication(), "Recommendations reviewed", summary)

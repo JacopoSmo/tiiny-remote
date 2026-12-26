@@ -151,7 +151,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
         NoteInline()
             Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 Text(
-                    "As of ${set.asOf} · by ${set.by}. ✓ on your Tiiny · ⇓ tap to download · … downloading.",
+                    "As of ${set.asOf} · by ${set.by}" + (if (set.approved) ", with changes you approved" else "") + ". ✓ on your Tiiny · ⇓ tap to download · … downloading.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 // What the last review proposes (5.8.115): nothing is in the set until it is accepted here.
@@ -211,7 +211,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 // One row that wraps (5.8.114): beside each other while they fit, below each other when they do not. A to Z by their words.
                 androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     var resetAsk by remember { mutableStateOf(false) }
-                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Built-in set", symbol = SIGN_REFRESH, note = "Back to the recommendations the app came with; asks first") }
+                    if (!Recs.isBuiltIn(set) || set.approved) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Built-in set", symbol = SIGN_REFRESH, note = "Back to the recommendations the app came with; asks first") }
                     if (resetAsk) ConfirmDelete(
                         "Back to the built-in recommendations?", "The reviewed set (and why each model was picked) goes for good; the built-in one comes back.",
                         onDelete = { resetAsk = false; Recs.reset(ctx) }, onCancel = { resetAsk = false }, deleteText = "Back to built-in",
