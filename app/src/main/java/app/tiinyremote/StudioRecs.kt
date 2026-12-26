@@ -192,7 +192,9 @@ fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, 
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Out of memory (a huge picture or file) ends this job, not the app.
-            val msg = if (e is OutOfMemoryError) "Not enough memory on the phone for this. Try a smaller file or size." else e.message ?: e.toString()
+            // Said by what ran out of room (5.8.115): for a 3D model it was the Tiiny's result, not what was sent.
+            val msg = if (e is OutOfMemoryError) (if (tool == "mesh") "The phone ran out of memory while taking in the 3D result. Try it with a polygon budget (Simplify) or with Texture on."
+                else "Not enough memory on the phone for this. Try a smaller file or size.") else e.message ?: e.toString()
             // A job you stopped isn't a failure, and the log names the tool by its title, not its id (5.8.41).
             ApiLog.add(if (cancelled.get()) "${toolTitle(tool)}: stopped by you" else "${toolTitle(tool)} failed: $msg", "Create")
             // A stop is shown as a stop (5.8.77): the page had it as an error, in red, with "Try again".

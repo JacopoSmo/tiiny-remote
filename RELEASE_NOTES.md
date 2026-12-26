@@ -12,6 +12,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.115 (NAS agent stays 2.9.45)
 
+- No more "The Tiiny stopped loading … without giving a reason" right after a NAS job was stopped or taken out of the queue: the job's own load ending is not a drop (26 Dec 2026, 06:30).
+- 3D: when the phone runs out of memory on a 3D result, the message says so and what helps, instead of "Try a smaller file or size".
 - "The hardest test with results" now really falls back to the Quality set before the newest one, as the Guide said. Until now a new set that no model had run yet sent everything straight to the Reference: the recommendations by your tests, and who writes, checks and grades (26 Dec 2026: Chat, fast changed its pick the moment a new set arrived).
 - Recommended models, the review by the Tiiny's AI (the last part of the rework): it proposes changes instead of writing a new set. Up to three chat models on the Tiiny review in turn (the recommended ones first, then the largest that think). A change is proposed when two reviewers agree on it and its reason names its evidence (a figure, or what was measured on this Tiiny); with one reviewer it is proposed and marked so. The proposals stand at the top of 👍 Recommended models with the pick now, the one proposed, its reason and who agreed: Accept, or Keep as it is. What was not proposed, and why, is in the log.
 - The review looks only at functions where something is new since the last one: a Store model not seen before, a newer test result, a new mark of yours. The first review looks at all. Your own 👍/👎 marks per model go to the reviewers with your test results.

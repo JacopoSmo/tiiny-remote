@@ -555,6 +555,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun noteLoads(models: List<ModelInfo>) {
         val loading = models.filter { it.status == "loading" }.map { it.id }.toSet()
         val now = System.currentTimeMillis()
+        // Read at every look, so "a NAS job ran a moment ago" is known when a load it began is gone (see NasNow.recently).
+        val nasBusy = NasNow.recently(now)
         // How full the NPU was when each load began (5.8.57): judged at the drop, a model unloaded meanwhile made a
         // full NPU look half empty, and the message said the model "may not run on this Tiiny".
         for (id in loading - loadingBefore) {
@@ -574,7 +576,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (m.running || m.onNpu) continue
             if (AppStops.recent(id, now)) continue
             if (id in swapIds) continue // ↻ Make room is moving it: it reports its own outcome
-            if (NpuGate.held || NasNow.running != null) continue
+            if (NpuGate.held || nasBusy) continue
             // Nearly full (5.8.55): said, with the way out. Before, it read as if the model couldn't run on this Tiiny.
             val began = loadStart.remove(id)
             val beside = models.filter { it.onNpu && it.id != id }

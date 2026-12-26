@@ -46,7 +46,16 @@ data class NasUnload(val model: ModelInfo?, val job: String)
 object NasNow {
     /** Asked each time (set by the studio view model, which reads the queue and knows how old its reading is). */
     @Volatile var ask: () -> String? = { null }
-    val running: String? get() = ask()
+    val running: String? get() = ask()?.also { seenAt = System.currentTimeMillis() }
+
+    /** When a job was last seen running there. */
+    @Volatile private var seenAt = 0L
+
+    /**
+     * A job runs on the NAS, or one did within the last [within] ms (5.8.115). A job taken out of the queue stops its
+     * model's load: 7 s later the app read that as "The Tiiny stopped loading Arete without giving a reason" (26 Dec 2026).
+     */
+    fun recently(now: Long, within: Long = 60_000L): Boolean = running != null || now - seenAt < within
 
     /** Is that job a test, on an agent (2.9.42) whose tests make way for the phone and load their model again? */
     @Volatile var pauses: () -> Boolean = { false }
