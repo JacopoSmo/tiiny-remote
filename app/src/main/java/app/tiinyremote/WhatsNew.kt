@@ -31,6 +31,11 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.114" to listOf(
             Item("💭", "Temperature test: \"didn't think\" is a result", "A model that doesn't think in the test was left open as \"didn't get far enough\" and asked for again. Now it is settled until the TiinyOS changes."),
+            Item("🌙", "Buttons side by side", "In Recommended models and in the tests, Download, Tonight, Statistics and Info stand in one row. When they don't fit beside each other, they go below each other."),
+            Item("✦", "A new Quality set is run first", "While no model has run the newest Quality set, New Quality set is greyed out: a tap wrote another whole set and dropped the unrun one. Whole set still does it on purpose."),
+            Item("👍", "Your tests rank every model", "Recommendations by your tests now count every model you tested, also those with abliterated, heretic or uncensored in the name. The built-in set leaves them out as before."),
+            Item("ⓘ", "Info has its word", "With words switched on in Settings → Labels, the ⓘ buttons on a page say Info. With Pictograms only nothing changes."),
+            Item("🏠", "NAS agent 2.9.45", "The line on the Tiiny's daily summary comes only when something changed; while a summary ran it came every half minute."),
             Item("🔒", "Small mends", "An encrypted chat never opens without the unlock. The Types menu is A to Z by its words. The Quality test's line names who grades. A Reference grader gap can't stay hidden."),
         ),
         "5.8.113" to listOf(

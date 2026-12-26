@@ -38,8 +38,8 @@ class Step113Test {
         val won = RecRank.picks(listOf(t("a/Built", 9.0), t("a/Other", 9.8)), base, "the Reference test").getValue("chat")
         assertEquals("a/Other", won.id)
         assertTrue(won.tested && "9.8 in the Reference test" in won.why && "Built: 9.0" in won.why)
-        // A model made to drop its safety training is no pick, however good.
-        assertTrue(RecRank.picks(listOf(t("a/Built", 9.0), t("a/Other-abliterated", 9.9)), base, "x").isEmpty())
+        // 5.8.114 (his choice): every tested model counts, also one with "abliterated", "heretic" or "uncensored" in its id.
+        assertEquals("a/Other-abliterated", RecRank.picks(listOf(t("a/Built", 9.0), t("a/Other-abliterated", 9.9)), base, "x").getValue("chat").id)
     }
 
     @Test fun `the fast functions go by speed among the models close to the best`() {

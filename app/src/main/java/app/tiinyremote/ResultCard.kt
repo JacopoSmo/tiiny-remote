@@ -85,7 +85,7 @@ import kotlin.random.Random
 internal val TEXT_KINDS = setOf("ocr", "description", "transcript", "embedding", "rerank", "classification", "answer")
 
 /** Made per call so a language change while the app runs is followed. */
-internal val dateFmt get() = SimpleDateFormat("d MMM HH:mm", SCREEN)
+internal val dateFmt get() = SimpleDateFormat(DAY_TIME, SCREEN)
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

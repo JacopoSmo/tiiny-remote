@@ -843,7 +843,7 @@ object Recs {
             }
             ApiLog.add(
                 "Recommendation review, round $which: ${model.name} wrote ${(done.reasoning.length + done.content.length) / 1000}k characters" +
-                    (if (done.tokens > 0) ", ${done.tokens} tokens" else "") + " in ${secs / 60} min ${secs % 60} s" +
+                    (if (done.tokens > 0) ", ${done.tokens} tokens" else "") + " in ${Tools.fmtDuration(secs.toLong())}" +
                     (if (used > 0) " after $used lookups" else "") + (if (think) "" else " (without thinking)") +
                     (if (done.finish == "length") ", stopped at its cap" else ""),
                 "Models",

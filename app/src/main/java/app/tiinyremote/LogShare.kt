@@ -113,8 +113,7 @@ internal fun pct(v: Double?): String {
     return if (v % 1.0 == 0.0) "${v.toInt()}%" else String.format(Locale.ROOT, "%.1f%%", v)
 }
 
-internal fun fmtSec(s: Int): String =
-    if (s >= 60) "${s / 60} min" + (if (s % 60 > 0) " ${s % 60} s" else "") else "$s s"
+internal fun fmtSec(s: Int): String = Tools.fmtDuration(s.toLong()) // one way of writing a duration (5.8.114); from an hour on "1 h 5 min"
 
 /**
  * For 🔬 Analyse after an error or a failed System test: the 15 minutes before [at] (now when 0) and 10 after; when the

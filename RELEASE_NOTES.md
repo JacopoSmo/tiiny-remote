@@ -10,7 +10,14 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.114 (NAS agent stays 2.9.44)
+## What's new in 5.8.114 (with NAS agent 2.9.45)
+
+- Buttons side by side: in Recommended models (Built-in set, Download missing, Tonight, Update with the Tiiny's AI) and in the tests (Info, Statistics, Tonight beside the start button). A row that wraps: when they don't fit beside each other they go below each other.
+- New Quality set and its Tonight are greyed out while no model has run the newest Quality set. A tap wrote another whole set and dropped the unrun one; the monthly renewal waits too. A Writer with Whole set still writes one on purpose.
+- Recommendations by your tests count every tested model, also those with abliterated, heretic or uncensored in the name. The built-in set and the review leave them out as before.
+- The ⓘ buttons on a page show the word Info when Settings → Labels shows words. Signs in the top bar, in a window's title, on cards and in lists stay signs.
+- One way of writing a day with a time, a number with one decimal and a duration ("1 min 30 s", "24 s" instead of "0 min 24 s").
+- NAS agent 2.9.45: the log line on the Tiiny's daily summary comes only when something but its attempt times changed.
 
 - Temperature test: a model that doesn't think in any of the test's tasks now has the result "didn't think" and is settled for this TiinyOS. Before, it was left open as "didn't get far enough" and showed as open on the Test page. Earlier such results are read the new way.
 - An encrypted chat stays closed when the unlock can't be asked (in one rare case it opened without it).

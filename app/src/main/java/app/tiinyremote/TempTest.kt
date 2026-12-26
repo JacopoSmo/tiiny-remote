@@ -502,10 +502,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 .hint("Asks a sum three ways, twice, then a longer task, and times them; a few minutes a model"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
+        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the temperature test does and asks")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the temperature test does and asks")) {
-            Icon(Icons.Filled.Info, contentDescription = "What the temperature test does and asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
     // Apply temperature settings (5.8.45): the long-task profile for every ticked model marked "split works", at once
     // (before: model by model under Models → ⓘ → Sampling). Models with values of their own are left alone.
@@ -547,7 +545,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val (oldReport, oldAt) = remember { TempTest.legacy(ctx) }
     val report = newest?.report ?: oldReport
     if (report.isNotBlank() && !testing) {
-        val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
+        val fmt = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
         Text(fmt.format(java.util.Date(newest?.at ?: oldAt)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.foundation.text.selection.SelectionContainer { Text(report, style = MaterialTheme.typography.bodySmall) }
         Box {
@@ -580,7 +578,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         else -> "current"
     }
     fun add(v: Double) = if (v.isNaN()) "—" else (if (v >= 0) "+" else "−") + Math.round(Math.abs(v)) + " s"
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,

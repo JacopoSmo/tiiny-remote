@@ -262,8 +262,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
+        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the quality test asks")
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
         if (judge != null) TonightButton(
             onClick = {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
@@ -271,9 +272,6 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             },
             enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
         )
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
-            Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
     quality?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }
@@ -306,7 +304,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     var marked by remember(lq.at) { mutableStateOf(missingBy.filter { n -> models.any { it.testKey == n } }.toSet()) }
     // Grades only (no answer missing): the test's models as they were, for the grader to see all answers.
     val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
-    val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
+    val fmt = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
     val missing = listOfNotNull(
         answers.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "answer")}" },
         grades.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "grade")}" },
@@ -528,7 +526,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 }
                 val latest = all.groupBy { it.model to it.set }.values.map { l -> l.maxBy { it.at } }
                 if (all.size > latest.size) {
-                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
+                    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
                     StatsTable(
                         "Last three tests", lastRuns(all),
                         listOf(
@@ -580,7 +578,7 @@ internal fun lastRuns(all: List<QualityRecord>, runs: Int = 3): List<QualityReco
 
 /** The quality statistics as text, to share: per set the latest grade per model with its tasks, then the last three tests. */
 internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String = buildString {
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, java.util.Locale.ENGLISH)
     for (set in st.tests.statSets()) {
         val inSet = all.filter { it.set == set.id }
         if (inSet.isEmpty()) continue

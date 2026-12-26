@@ -107,6 +107,21 @@ fun BtnLabel(
 }
 
 /**
+ * A button on a page that showed only its sign (5.8.114): with words in Settings → Labels it shows its word as every
+ * other button does; with "Pictograms only" it is the round sign button it was, unchanged. [note]: said on a long press.
+ * Signs in the top bar, in a window's title, on a card or in a list's row stay signs: there is no room for a word.
+ */
+@Composable
+fun SignButton(
+    text: String, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, note: String,
+    modifier: Modifier = Modifier, enabled: Boolean = true,
+) {
+    if (LocalUi.current.labels == "icons") androidx.compose.material3.IconButton(onClick = onClick, enabled = enabled, modifier = modifier.hint(note)) {
+        Icon(icon, contentDescription = note, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else androidx.compose.material3.TextButton(onClick = onClick, enabled = enabled, modifier = modifier) { BtnLabel(text, icon = icon, note = note) }
+}
+
+/**
  * The language of dates on the screen: the phone's (5.8.11; everywhere on screen since 5.8.78). What goes into the log
  * or a shared report keeps English dates, so a log reads the same whatever the phone's language.
  */

@@ -374,7 +374,7 @@ fun StudioViewModel.analyseLog(report: String) {
     val report = if (!cut) full else full.take(ANALYSE_MAX).let { t ->
         t.take(t.lastIndexOf("\n\n").takeIf { it > 0 } ?: t.length) + "\n\n(Older entries left out on purpose: only the newest part of the log is sent.)"
     }
-    val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
+    val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern(DAY_TIME))
     // Named by when, not by the helper (it sees only the prompt, not the log).
     customTitles[_currentChat.value] = "Log $stamp" // kept with the chat when its first message is saved
     // As shared: joins what's typed, and "Can make things" stays as set (no tools needed here).

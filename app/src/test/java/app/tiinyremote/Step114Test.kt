@@ -37,4 +37,18 @@ class Step114Test {
         assertEquals("none", TempRecord.verdictOf("none", "Temperature test · M\nCouldn't be tested: lost"))
         assertEquals("works", TempRecord.verdictOf("works", old))
     }
+
+    @Test fun oneWayOfWritingDatesNumbersAndDurations() {
+        assertEquals("d MMM HH:mm", DAY_TIME)
+        assertEquals("1 Jan 00:00", dayTime(java.util.GregorianCalendar(2026, 0, 1, 0, 0).timeInMillis, java.util.Locale.ENGLISH))
+        assertEquals("9.5", n1(9.5)); assertEquals("—", n1(Double.NaN))
+        assertEquals("9.5", SpeedMath.f(9.5)); assertEquals("—", ModelStatsMath.n1(Double.NaN))
+        assertEquals("24 s", fmtSec(24)); assertEquals("1 min 5 s", fmtSec(65)); assertEquals("2 min", fmtSec(120))
+        assertEquals("1 h 5 min", fmtSec(3900))
+    }
+
+    @Test fun anUnrunSetIsSaidInOneSentence() {
+        assertTrue(FRESH_UNRUN.length <= 260)
+        assertTrue("run it first" in FRESH_UNRUN && FRESH_WHOLE_HINT in FRESH_UNRUN)
+    }
 }

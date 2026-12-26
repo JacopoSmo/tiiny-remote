@@ -143,7 +143,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val roundsBytes by androidx.compose.runtime.produceState(0L) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoBytes() }
         }
-        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", SCREEN) }
+        val fmt = remember { java.text.SimpleDateFormat(DAY_TIME, SCREEN) }
         ScaledAlertDialog(
             scrollText = false,
             onDismissRequest = { undoOpen = false },

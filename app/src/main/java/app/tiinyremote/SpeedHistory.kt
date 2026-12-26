@@ -19,9 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
-private fun n1(v: Double) = if (v.isNaN()) "—" else String.format(Locale.ROOT, "%.1f", v)
 private fun pc(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)}%"
 private fun short(name: String) = name.substringAfterLast('/')
 
@@ -209,7 +207,7 @@ internal fun lastSpeed(all: List<SpeedRecord>, runs: Int = 3): List<SpeedRecord>
 
 /** [locale]: the phone's for the table on screen; English for the shared text. */
 private fun speedWhen(at: Long, locale: java.util.Locale = java.util.Locale.ENGLISH): String =
-    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", locale))
+    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, locale))
 
 /** Settings → In the background → Load ahead → 📊 Statistics: which model it expects when. */
 @Composable

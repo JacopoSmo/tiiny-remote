@@ -66,7 +66,7 @@ object RecRank {
         else -> MARKS[task]?.let { mean(t, it) } ?: Double.NaN
     }
 
-    private fun f(v: Double) = String.format(java.util.Locale.UK, "%.1f", v)
+    private fun f(v: Double) = n1(v)
 
     /**
      * The picks the tests make: function → the model that takes the first place, with why. Only functions where a

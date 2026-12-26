@@ -145,7 +145,7 @@ object TranslateTest {
     /** The ids of the [TOP] best models; null: no model has a mark that counts (then every chat model counts as before). */
     fun top(history: List<TranslateRecord>): Set<String>? = table(history).filter { !it.mark.isNaN() }.takeIf { it.isNotEmpty() }?.take(TOP)?.map { it.id }?.toSet()
 
-    fun f(v: Double): String = if (v.isNaN()) "—" else String.format(java.util.Locale.UK, "%.1f", v)
+    fun f(v: Double): String = n1(v)
 
     fun summary(list: List<TranslateRecord>): String = if (list.isEmpty()) "Translate test: nothing was graded." else
         "Translate test, ${count(list.map { it.id }.distinct().size, "model")}, ${count(list.map { it.from to it.to }.distinct().size, "direction")}:\n" +
@@ -486,12 +486,10 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
                 .hint("Each model translates the fixed texts in every direction; then the grader marks them"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Translate test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
+        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the Translate test does, and its texts")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All translation marks so far, by model and by direction") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
         if (judge != null) TonightButton(onClick = { t.translateOnNas(chosen, langs, judge, judge2, night = true) }, enabled = ready, whyNot = if (chosen.isEmpty()) "Pick models first." else "Pick two languages at least.")
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the Translate test does, and its texts")) {
-            Icon(Icons.Filled.Info, contentDescription = "What the Translate test does, and its texts", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
@@ -516,7 +514,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val top = TranslateTest.table(TranslateTest.counting(all) { ModelFresh.updated(it) }).filter { !it.mark.isNaN() && it.id !in old }.take(TranslateTest.TOP).map { it.id }.toSet()
     val rows = all.groupBy { Triple(it.id, it.from, it.to) }.values.map { l -> l.maxBy { it.at } }
         .sortedWith(compareBy<TranslateRecord> { it.name.lowercase() }.thenBy { it.from }.thenBy { it.to })
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
     fun whenAt(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(fmt)
     ScaledAlertDialog(
         scrollText = false,

@@ -487,7 +487,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     TestTime.note(app, "grade", (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
     val empty = first.withoutThinking().isBlank()
     ApiLog.add(
-        "Quality test: grading $title: ${secs / 60} min ${secs % 60} s, ${(done.reasoning.length + first.length) / 1000}k characters" +
+        "Quality test: grading $title: ${Tools.fmtDuration(secs.toLong())}, ${(done.reasoning.length + first.length) / 1000}k characters" +
             (if (done.finish == "length") ", stopped at the cap ($room tokens)" else "") + (if (empty) ", nothing written" else ""),
         "Test",
     )

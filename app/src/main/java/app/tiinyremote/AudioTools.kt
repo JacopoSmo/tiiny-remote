@@ -166,11 +166,7 @@ private fun Advanced(summary: String, open: Boolean, onToggle: () -> Unit, conte
     }
 }
 
-private fun fmtLen(sec: Int): String = when {
-    sec < 60 -> "$sec s"
-    sec % 60 == 0 -> "${sec / 60}m"
-    else -> "${sec / 60}m ${sec % 60}s"
-}
+private fun fmtLen(sec: Int): String = Tools.fmtDuration(sec.toLong()) // "1 min 30 s" as everywhere (5.8.114: "1m 30s" here)
 
 private fun about(sec: Double) = "~" + Tools.fmtDuration(Math.round(sec).coerceAtLeast(1L))
 

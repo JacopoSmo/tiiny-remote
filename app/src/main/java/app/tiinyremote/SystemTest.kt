@@ -51,7 +51,7 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
         }
     }
 
-    fun text() = "System test (" + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(at)) + "): " +
+    fun text() = "System test (" + dayTime(at, java.util.Locale.ENGLISH) + "): " +
         summary() + "\n" + checks.joinToString("\n") { it.line() }
 }
 
@@ -448,19 +448,17 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
             "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.")
     var info by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the system test checks")
         OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).weight(1f)) {
             BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
         }
         if (report.running) DangerButton("Stop", { st.tests.stopSystemTest() }, Modifier.padding(start = 8.dp), symbol = "■", note = "Ends the system test now; the checks done so far stay in the list")
-        androidx.compose.material3.IconButton(onClick = { info = true }, modifier = Modifier.hint("What the system test checks")) {
-            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the system test checks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
     if (info) SystemTestInfo { info = false }
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
         // The last check stays (also after a restart) until the next one replaces it.
         if (!report.running && report.at > 0) Text(
-            "Last check: " + java.text.SimpleDateFormat("d MMM HH:mm", SCREEN).format(java.util.Date(report.at)) + " · " + report.summary(),
+            "Last check: " + dayTime(report.at) + " · " + report.summary(),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         for (c in report.checks) Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {

@@ -400,7 +400,7 @@ internal fun Tests.sendIncomplete(lq: Tests.LastQuality, ask: List<ModelInfo>, j
     if (grader == null) { prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply(); return null }
     rememberIds(ask + grader + listOfNotNull(judge2))
     val title = "Gaps · " + if (ask.isEmpty()) "${grader.name}'s own answers graded by ${judge2!!.name}"
-    else count(ask.size, "model") + " asked again (test of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(lq.at))})"
+    else count(ask.size, "model") + " asked again (test of ${dayTime(lq.at, java.util.Locale.ENGLISH)})"
     val job = NightShift.submit(app, "quality", whenToRun, title, qSpec(ask, grader, taskSet(lq.raw.set), lq.raw, judge2))
     prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).putLong("quality_again_${job.id}", lq.at).apply()
     gapsSent(job.id, listOf(key))

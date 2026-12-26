@@ -192,12 +192,10 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             // The app's own label (5.8.88): it was plain text and kept its words with Labels on "Pictograms only".
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Decision test: " + count(chosenList.size, "model"), symbol = SIGN_PLAY) }
     }) {
+        SignButton("Info", onClick = { info = true }, icon = androidx.compose.material.icons.Icons.Filled.Info, note = "What the decision test asks")
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z.
         TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty(), whyNot = "Pick models first.")
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the decision test asks")) {
-            Icon(Icons.Filled.Info, contentDescription = "What the decision test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
     if (info) DecisionInfo { info = false }
     decision?.let {
@@ -265,7 +263,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         ),
                         listOf(StatSort("Best", DecisionTest.RANK)), centre = true,
                     )
-                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
+                    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
                     val keep = all.map { it.at }.distinct().sortedDescending().take(3).toSet()
                     StatsTable(
                         "Last three tests", all.filter { it.at in keep }.sortedByDescending { it.at },
