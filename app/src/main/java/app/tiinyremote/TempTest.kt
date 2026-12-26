@@ -224,7 +224,7 @@ object TempTest {
             "works" -> "The split works on this Tiiny" + (extra.values.maxOrNull()?.let { "; it added at most ${secs(maxOf(0.0, it))} here" } ?: "") +
                 ". A few sums say little about quality: the times and the two yes are what counts."
             "no" -> "The real split isn't possible on this Tiiny as it is; \"handed over\" works anywhere, at the times above."
-            "nothink" -> "The model didn't think in this test, so there's nothing to split on this Tiiny. It isn't asked again until the TiinyOS changes."
+            "nothink" -> "The model didn't think in this test, so there was nothing to split. A model may think in one run and not in the next: after three such runs it isn't asked again until the TiinyOS changes."
             else -> "No verdict: the test didn't get far enough."
         }
         return TempRecord(at, id, name, StateLine.tiinyOs.orEmpty(), think, answer, verdict, stops, continues,
@@ -310,6 +310,18 @@ data class TempRecord(
         fun yn(b: Boolean?) = when (b) { true -> "yes"; false -> "no"; null -> "—" }
 
         val SETTLED = setOf("works", "no", "nothink")
+
+        /** So many runs without thinking settle a model (5.8.115, his word: three; gemma thought in its second run, not in its first). */
+        const val NOTHINK_RUNS = 3
+
+        /** Is the model [id] through on [os]? A verdict on the split (works or not), or [NOTHINK_RUNS] runs in which it didn't think. */
+        fun through(history: List<TempRecord>, id: String, os: String): Boolean {
+            val mine = history.filter { it.id == id && it.os == os }
+            return mine.any { it.verdict == "works" || it.verdict == "no" } || mine.count { it.verdict == "nothink" } >= NOTHINK_RUNS
+        }
+
+        /** The runs in which [id] didn't think on [os], so far. */
+        fun quietRuns(history: List<TempRecord>, id: String, os: String): Int = history.count { it.id == id && it.os == os && it.verdict == "nothink" }
 
         /**
          * A result kept before 5.8.114 as "none" though every task was asked and the model thought in none: "nothink".
@@ -423,7 +435,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val candidates = s.models.filter { it.isChat && it.thinks }.sortedBy { it.name.lowercase() }
     val osNow = StateLine.tiinyOs.orEmpty()
     // Tested on the TiinyOS there now: a model's ✓ in the list.
-    val tested = remember(history, osNow) { history.filter { it.os == osNow && it.settled }.map { it.id }.toSet() }
+    val tested = remember(history, osNow) { history.filter { it.os == osNow }.map { it.id }.distinct().filter { TempRecord.through(history, it, osNow) }.toSet() }
     Explain("A looser temperature while a model thinks and a tighter one for its answer helps on long tasks. One request carries " +
         "one temperature; the real split takes two. This asks one small sum three ways, after a short and a long conversation, and a longer task with several steps, " +
         "and says whether your Tiiny can do the split and what it costs in seconds. A few minutes a model; each is loaded for it.")
@@ -577,6 +589,8 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         newestOf[r.id] !== r -> "earlier TiinyOS"
         osNow.isNotBlank() && r.os != osNow -> "to test again"
         !r.settled -> "to test again"
+        // "Didn't think" counts after three such runs (5.8.115); until then the model is asked again.
+        r.verdict == "nothink" && !TempRecord.through(all, r.id, r.os) -> "to test again (${TempRecord.quietRuns(all, r.id, r.os)} of ${TempRecord.NOTHINK_RUNS})"
         else -> "current"
     }
     fun add(v: Double) = if (v.isNaN()) "—" else (if (v >= 0) "+" else "−") + Math.round(Math.abs(v)) + " s"
@@ -626,7 +640,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "after a short and a long conversation. Longer task and Split, task: the same two figures for the task with several steps. " +
                         "Right: right answers of one request / continued / handed over. Reused: prompt tokens the second request didn't have to read " +
                         "again. Temperatures: thinking / answer. Took: the model's whole test, loading included. Status \"to test again\": the TiinyOS has changed since, or the " +
-                        "test gave no verdict. \"didn't think\": the model didn't think in the test, so there is nothing to split." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
+                        "test gave no verdict. \"didn't think\": the model didn't think in the test, so there was nothing to split; after three such runs it counts." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
             }
         },
         confirmButton = {

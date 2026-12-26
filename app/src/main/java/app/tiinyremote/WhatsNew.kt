@@ -30,6 +30,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.115" to listOf(
+            Item("💭", "Temperature test: three runs", "A model may think in one run and not in the next. \"Didn't think\" now settles it only after three such runs; until then it is asked again."),
             Item("🧊", "A large 3D shape arrives", "A 3D model made without Simplify was too large for the phone's memory and failed. Its result now goes straight into a file, and the log names its size."),
         ),
         "5.8.114" to listOf(

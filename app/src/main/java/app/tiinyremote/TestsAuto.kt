@@ -151,10 +151,12 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     return true
                 }
                 val os = StateLine.tiinyOs.orEmpty()
-                if (autoOn("temperature")) temperatureOwed(models).filter { !json("auto_tried").has("temperature:${it.testKey}:$os") }.take(4).takeIf { it.isNotEmpty() }?.let { todo ->
+                // Asked once by itself; a model that didn't think is asked again, up to three such runs (5.8.115), each under its own key.
+                fun tempKey(m: ModelInfo) = "temperature:${m.testKey}:$os" + TempRecord.quietRuns(_tempHistory.value, m.id, os).let { if (it == 0) "" else ":${it + 1}" }
+                if (autoOn("temperature")) temperatureOwed(models).filter { !json("auto_tried").has(tempKey(it)) }.take(4).takeIf { it.isNotEmpty() }?.let { todo ->
                     NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
                     prefs.edit().putString("auto_night_day", today)
-                        .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("temperature:${m.testKey}:$os", now) }.toString()).apply()
+                        .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put(tempKey(m), now) }.toString()).apply()
                     ApiLog.add("Temperature test: ${todo.joinToString(", ") { it.name }} ${queuedSaid()}", "Test")
                     return true
                 }
@@ -277,7 +279,7 @@ fun Tests.decisionOwed(models: List<ModelInfo>): List<ModelInfo> {
 /** The chat models that think and have no temperature verdict on the TiinyOS there now (unknown version: none owed). */
 fun Tests.temperatureOwed(models: List<ModelInfo>): List<ModelInfo> {
     val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return emptyList()
-    return testable(models).filter { it.thinks }.filter { m -> _tempHistory.value.none { it.id == m.id && it.os == os && it.settled } }
+    return testable(models).filter { it.thinks }.filter { m -> !TempRecord.through(_tempHistory.value, m.id, os) }
 }
 
 /** The models chosen for the quality test (ids, in order). */
