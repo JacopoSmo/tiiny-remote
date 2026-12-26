@@ -25,6 +25,13 @@ object StreamSpeech {
     /** True after a text was played as it came (5.8.61: Translate doesn't play it a second time). Set false before asking. */
     @Volatile var playedLive = false
     private const val PATH = "/services/tts/v1/synthesize/ws"
+    /**
+     * So long for the first piece of audio, counted from the request (5.8.120). On 26 Dec 2026 (TiinyOS service 0.1.64) the
+     * Tiiny answered with progress messages and no piece the app knew for 68 and 89 seconds; each message set the
+     * wait for a first piece back to its start, so it never ended and nothing was heard. After this the whole file
+     * is asked for the usual way.
+     */
+    private const val FIRST_PIECE_MS = 20_000L
 
     /** The WAV it spoke (also played as it came), or null: use the usual way. [stopped] ends it on the Tiiny too. */
     fun speak(c: DeviceClient, key: String, model: String, text: String, voice: String?, language: String, p: Progress): ByteArray? {
@@ -41,6 +48,9 @@ object StreamSpeech {
         val pcm = java.io.ByteArrayOutputStream()
         var rate = 0
         var channels = 0
+        // For the one line that says how it went (5.8.120): the pieces that came and when it was asked.
+        var pieces = 0
+        var askedAt = 0L
         try {
             Socket().use { s ->
                 Direct.bind(s, host)
@@ -60,6 +70,10 @@ object StreamSpeech {
                 voice?.takeIf { it.isNotBlank() }?.let { req.put("voice", it) }
                 if (language.isNotBlank()) req.put("language", language)
                 NpuFeed.sendText(out, req.toString())
+                val asked = System.currentTimeMillis()
+                askedAt = asked
+                // The kinds of message that came (their fields' names only), so the log shows what the channel sends.
+                val kinds = LinkedHashSet<String>()
                 var first = true
                 var got = 0
                 var done = false
@@ -71,6 +85,11 @@ object StreamSpeech {
                         // Stop: the Tiiny stops speaking too.
                         runCatching { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) }
                         throw MediaException("Stopped")
+                    }
+                    if (got == 0 && System.currentTimeMillis() - asked > FIRST_PIECE_MS) {
+                        // The Tiiny stops speaking into a channel nobody plays; the usual way asks anew.
+                        runCatching { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) }
+                        return give("no piece of audio within ${FIRST_PIECE_MS / 1000} s of asking (${count(kinds.size, "kind")} of message came)")
                     }
                     // Waits only for a message's first byte in short steps (never mid-frame), then reads it whole.
                     val ready = try { inp.mark(1); inp.read().also { inp.reset() } >= 0 } catch (e: java.net.SocketTimeoutException) {
@@ -87,6 +106,10 @@ object StreamSpeech {
                         first = false
                         // The fields' names and kinds only (5.8.62): with values, the spoken text and a piece of audio were in the log.
                         ApiLog.add("Streamed speech: the Tiiny answered " + (o?.let { "JSON " + WsProbe.shape(it, 0).take(500) } ?: "${m.second.size} bytes of binary"), "Create")
+                    }
+                    // Each further kind of message once (up to four): what the channel sends besides the first.
+                    if (kinds.size < 4 && kinds.add(o?.let { WsProbe.shape(it, 0).take(300) } ?: "binary") && kinds.size > 1) {
+                        ApiLog.add("Streamed speech: another kind of message: " + (o?.let { "JSON " + kinds.last() } ?: "${m.second.size} bytes of binary"), "Create")
                     }
                     if (o?.optString("type") == "error") return give(o.optString("error_code").ifBlank { o.optString("error") })
                     val bytes = when {
@@ -114,6 +137,7 @@ object StreamSpeech {
                     player?.write(samples, 0, samples.size)
                     pcm.write(samples)
                     got++
+                    pieces = got
                     p.update("Speaking (streamed, ${count(got, "piece")})", null)
                     if (o != null && (o.optBoolean("done") || o.optBoolean("is_final") || o.optString("type") in DONE)) { done = true; break }
                 }
@@ -134,6 +158,9 @@ object StreamSpeech {
             return give("${e.javaClass.simpleName}: ${e.message?.take(80)}")
         } finally {
             player?.let { runCatching { it.stop() }; it.release() }
+            // However it ended, a stop included: how much came, so a silent reading can be told from a slow one.
+            if (askedAt > 0) ApiLog.add("Streamed speech (${model.substringAfterLast('/')}): ${count(pieces, "piece")} with " +
+                "${n1(pcm.size() / (maxOf(1, rate) * maxOf(1, channels) * 2.0))} s of audio came in ${(System.currentTimeMillis() - askedAt) / 1000} s", "Create")
         }
     }
 
@@ -209,6 +236,12 @@ object StreamSpeech {
                 .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
             .setBufferSizeInBytes(maxOf(min, rate * channels * 2))
             .setTransferMode(android.media.AudioTrack.MODE_STREAM)
-            .build().also { it.play() }
+            .build().also {
+                // Heard from the first piece on (5.8.120). Android starts a streamed track only once the written audio
+                // reaches its start threshold; left as it is, a short first piece waited in the buffer unheard, and
+                // came out as a blip when the reading was stopped (26 Dec 2026). A tenth of a second is enough.
+                if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { it.setStartThresholdInFrames(maxOf(1, rate / 10)) }
+                it.play()
+            }
     }
 }

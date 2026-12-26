@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.120 (NAS agent stays 2.9.48)
+
+- Speech heard as it is spoken (🗣 Read aloud in Chat, Translate's Say aloud, Create → Voice): on 26 Dec a reading stayed silent for over a minute and gave a blip when it was stopped. Android starts a streamed sound only once enough of it has been written; a short first piece waited in the phone's buffer unheard. The sound now starts with the first tenth of a second.
+- If no piece of audio comes within 20 seconds of asking, the app stops waiting and fetches the whole file the usual way. Before, every progress message from the Tiiny set that wait back to its start, so it never ended.
+- The log says how each live reading went, a stopped one too: how many pieces came, how many seconds of audio, in how long; and the kinds of message the Tiiny's speech channel sends (their fields' names only, up to four).
+
 ## What's new in 5.8.119 (NAS agent stays 2.9.48)
 
 - 🗣 Read aloud under a finished answer in Chat (between Copy and Share), the first stage of reading answers aloud. It says the answer with the Read aloud model chosen in Create, as the chat's own "speak" tool does: in the voice chosen in Create → Voice, your saved recording where the model takes one, else the model's own voice (said under the answer then). Where the Tiiny's live speech channel works you hear it as it is spoken; otherwise it plays when it is done. ■ Stop ends it, on the Tiiny too.
