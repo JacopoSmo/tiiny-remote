@@ -143,7 +143,9 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
     // Built by hand rather than AlertDialog: its button area (24 dp + button + 24 dp) is too tall under a long list.
     // Counted as an open dialog, with the note bubble inside it (a long-press note showed behind it otherwise).
     androidx.compose.runtime.DisposableEffect(Unit) { UndoLayer.open.value++; onDispose { UndoLayer.open.value-- } }
-    BasicAlertDialog(onDismissRequest = onClose) {
+    // The broad form, as the statistics windows (5.8.116): the reasons grew, and at the narrow default width they wrapped into many short lines.
+    BasicAlertDialog(onDismissRequest = onClose, modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
       Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor, tonalElevation = AlertDialogDefaults.TonalElevation) {
        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 6.dp)) {
         ClosableTitle(onClose) { Text("👍 Recommended models", style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor) }
@@ -338,6 +340,9 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,
+        // The broad form too (5.8.116), so it matches the list it opens from.
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
         title = { ClosableTitle(onClose) { Text("👍 " + (m?.name ?: shop?.nameOf(id) ?: short(id))) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
