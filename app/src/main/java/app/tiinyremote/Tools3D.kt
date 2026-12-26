@@ -167,6 +167,7 @@ fun Tools.mesh(
     try {
         return meshMake(c, store, model, image, imageMime, opts, job, p, out)
     } finally {
+        store.clearTemps() // a download that never became a result (5.8.115)
         if (out.isNotEmpty()) putBack(c.apart(), model, out, Progress(p.update) { false })
     }
 }
@@ -355,15 +356,21 @@ private fun Tools.meshMake(
             }
             val local = !useRefs || kind == "mesh_glb" || kind.endsWith("_preview")
             val inline = out.optString(art.optString("payload_key")).takeIf { it.isNotBlank() && it != "null" && art.optString("payload_key").isNotBlank() }
+            // The last stage's result goes straight into a file (5.8.115): a shape that wasn't simplified is too large
+            // for the phone's memory (26 Dec 2026: "Not enough memory on the phone", twice). An earlier stage's stays in
+            // memory as before, since the next stage may get it sent along.
+            var kept: java.io.File? = null
             val data: ByteArray = when {
                 inline != null -> unb64(inline)
                 aid != null && !local -> continue
                 aid != null -> {
                     p.update("${stage.replaceFirstChar { it.uppercase() }}: downloading the result", null)
+                    val toFile = if (stage == last) store.temp() else null
                     var got: Reply? = null
                     for (i in 0 until 5) {
                         got = try {
-                            c.request("GET", "$tq/artifacts/${c.quote(aid)}$q", null, 600)
+                            if (toFile != null) c.download("$tq/artifacts/${c.quote(aid)}$q", toFile, 600)
+                            else c.request("GET", "$tq/artifacts/${c.quote(aid)}$q", null, 600)
                         } catch (e: MediaException) {
                             null
                         }
@@ -371,13 +378,17 @@ private fun Tools.meshMake(
                         Thread.sleep(3_000)
                     }
                     if (got == null || !got.ok) throw MediaException("$stage: couldn't fetch its $kind: ${got?.error() ?: "no answer"}")
+                    if (toFile != null) {
+                        kept = toFile
+                        ApiLog.add("3D $stage: its $kind is ${String.format(java.util.Locale.ROOT, "%.1f MB", toFile.length() / 1048576.0)}, kept as a file", "Create")
+                    }
                     got.bytes
                 }
                 else -> continue
             }
             val fname = art.optString("filename").takeIf { it.isNotBlank() && it != "null" } ?: "$kind.bin"
             val mime = art.optString("mime_type").takeIf { it.isNotBlank() && it != "null" } ?: "application/octet-stream"
-            val item = Artifact(fname, data, mime)
+            val item = Artifact(fname, data, mime, kept)
             when {
                 kind == "mesh_glb" -> {
                     have["mesh"] = item
@@ -400,7 +411,7 @@ private fun Tools.meshMake(
     }
     val mesh = have["mesh"] ?: have["preview"] ?: throw MediaException("The Tiiny returned no 3D model.")
     val id = store.newId()
-    val file = store.saveFile(id, "model.glb", mesh.data)
+    val file = mesh.file?.let { store.saveFile(id, "model.glb", it) } ?: store.saveFile(id, "model.glb", mesh.data)
     // The image it came from stands in for it in the Gallery until it's been viewed (then a picture of the model).
     runCatching { store.saveFile(id, "poster.png", image) }
     val details = listOfNotNull(
