@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.116" to listOf(
+            Item("❓", "The Guide, checked against the app", "Every step of the Guide was read against the app's own code: its numbers, names, places and orders. What was out of date went right in 5.8.114 and 5.8.115; nothing more was wrong."),
+        ),
         "5.8.115" to listOf(
             Item("✦", "The review proposes, you decide", "Update with the Tiiny's AI no longer writes a new set. Up to three models review in turn; a change two agree on, with its evidence, waits in 👍 for Accept or Keep as it is.", "models", "Models"),
             Item("👍", "Only what is new", "After the first review, only functions are looked at where the Store, your tests or your own marks have something new. With nothing new the review says so and asks nothing."),

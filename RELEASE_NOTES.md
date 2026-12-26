@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.116 (NAS agent stays 2.9.45)
+
+- The Guide checked against the code, step by step (171 steps): about 95 statements with a number, a name, a place, an order or a limit were looked up where the app does them. Eleven sentences had been found wrong or out of date in the passes before and went right in 5.8.114 and 5.8.115; this round found no further one. What only a run on a Tiiny can show (a model's own frame counts, GitHub's answers, a page's prompts) is not proven by this.
+- Translate test: the Russian prose passage (Nikolai Leskov, Soboryane, 1872) names the edition it was compared with. Its text is unchanged, so earlier marks still compare.
+
 ## What's new in 5.8.115 (NAS agent stays 2.9.45)
 
 - No more "The Tiiny stopped loading … without giving a reason" right after a NAS job was stopped or taken out of the queue: the job's own load ending is not a drop (26 Dec 2026, 06:30).
