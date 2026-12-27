@@ -351,6 +351,7 @@ fun Tests.keepQuality(
                 noThink = (last.noThink - gaps) + r.noThink,
                 doubleRoom = (last.doubleRoom - gaps) + r.doubleRoom,
                 cut = (last.cut - gaps) + r.cut,
+                whys = (last.whys - gaps) + r.whys,
                 toolRule = last.toolRule || r.perTask.any { (k, v) -> k in QualityMath.TOOL_TASKS && !v.isNaN() },
                 same = (last.same - gaps) + r.same, differ = (last.differ - gaps) + r.differ,
                 note = listOf(last.note, note, if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),

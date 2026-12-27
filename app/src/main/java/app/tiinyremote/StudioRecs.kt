@@ -92,7 +92,7 @@ fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<
             val summary = withContext(Dispatchers.IO) {
                 val c = client()
                 recStop = false
-                Recs.beginReview(getApplication(), ms.map { it.name }, store.map { it.id }.toSet(), Ratings.total(getApplication()))
+                Recs.beginReview(getApplication(), ms.map { it.name }, store.map { it.id }.toSet(), Ratings.total(getApplication()), scope)
                 var last = "" // what the last reviewer's answer came to: with all answers in, that is the review's end
                 for ((i, m) in ms.withIndex()) {
                     if (recStop) throw MediaException("Stopped")
@@ -145,7 +145,7 @@ fun StudioViewModel.reviewRecommendationsTonight(store: List<StoreModel>, models
                 val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames(), alsoKept(models), shares(models),
                     scope, Ratings.lines(getApplication()))
                 // One job per reviewer (5.8.115); each answer is that reviewer's vote, and the changes are proposed when all are back.
-                Recs.beginReview(getApplication(), ms.map { it.name }, store.map { it.id }.toSet(), Ratings.total(getApplication()))
+                Recs.beginReview(getApplication(), ms.map { it.name }, store.map { it.id }.toSet(), Ratings.total(getApplication()), scope)
                 for (m in ms) {
                     val job = NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
                     Recs.sent(getApplication(), job.id, rs, store.map { it.id }.toSet())

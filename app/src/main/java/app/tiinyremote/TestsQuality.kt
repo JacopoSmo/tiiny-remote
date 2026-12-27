@@ -504,7 +504,7 @@ internal fun Tests.markRenewed(setId: String, ids: Set<String>) {
         if (r.set != setId || r.perTask.keys.none { it in ids }) r else {
             val per = r.perTask.filterKeys { it !in ids }
             val valid = per.values.filter { !it.isNaN() }
-            r.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average())
+            r.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average(), whys = r.whys.filterKeys { it !in ids })
         }
     }
     prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()

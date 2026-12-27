@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.127" to listOf(
+            Item("🎓", "No dialect in the Translation task", "A Quality set's translation task asked for Zurich dialect and graded by spellings. Writers are now told: a standard written language only. Renew the task once.", "test", "Test"),
+            Item("📊", "Why a mark is what it is", "In the Quality statistics, tap a mark to read the grader's reason. Kept for tests from this version on."),
+            Item("🏆", "The tests' mark on confirmed picks", "A recommended model your tests measured and left first now carries the 🏆 and today's figures, under By your tests."),
+            Item("🗣", "Read another answer", "🗣 on another answer stops the running reading and starts that one."),
+            Item("🏠", "NAS agent 2.9.51", "A Decision-test question that gets no answer is written to the log with its reason."),
+        ),
         "5.8.126" to listOf(
             Item("🔬", "Scientific work", "A new function in Recommended models. It has no pick to start with: ✦ Update with the Tiiny's AI looks for the best science model in the Store.", "models", "Models"),
             Item("👍", "Every model is a candidate", "The review now offers and may pick models with abliterated, heretic or uncensored in the name too. The next review looks at every function again."),

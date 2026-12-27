@@ -495,6 +495,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (all.isEmpty()) Text("No quality test yet: choose models above and start the Quality test or the Quick check.", style = MaterialTheme.typography.bodyMedium)
+                else Explain("Tap a mark to read the grader's reason for it. Reasons are kept for tests from 5.8.127 on.")
                 // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
                 val beforeId = st.tests.setBefore()?.id // read once for the window (5.8.83)
                 for (set in st.tests.statSets()) {
@@ -508,7 +509,9 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + (if (t.id in it.cut) " ⋯" else "") + (if (it.oldToolMark(t.id)) " °" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + (if (t.id in it.cut) " ⋯" else "") + (if (it.oldToolMark(t.id)) " °" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] },
+                                // The grader's reason for this mark (5.8.127), where one was kept.
+                                tap = { r -> r.whys[t.id]?.let { why -> "${r.model.substringAfterLast('/')} · ${t.title} ${g(r.perTask[t.id])}" to "The grader's reason: $why" } })
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),

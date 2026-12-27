@@ -95,6 +95,8 @@ data class QualityRecord(
     val cut: Set<String> = emptySet(),
     /** "Choosing a tool" was marked by the rule of 5.8.103 (arguments in a block of their own are right too). */
     val toolRule: Boolean = false,
+    /** The grader's short reason per task (5.8.127; results before it have none): a doubtful mark explains itself. */
+    val whys: Map<String, String> = emptyMap(),
 ) {
     /** Marked down by the rule until 5.8.102, perhaps only for where the arguments stood. */
     fun oldToolMark(task: String): Boolean = !toolRule && task in QualityMath.TOOL_TASKS && perTask[task].let { it != null && it < 10 }
@@ -108,6 +110,7 @@ data class QualityRecord(
         .apply { if (differ.isNotEmpty()) put("differ", JSONArray(differ.toList())) }
         .apply { if (cut.isNotEmpty()) put("cut", JSONArray(cut.toList())) }
         .apply { if (toolRule) put("tool_rule", 2) }
+        .apply { if (whys.isNotEmpty()) put("whys", JSONObject().also { o -> whys.forEach { (k, v) -> o.put(k, v) } }) }
 
     companion object {
         fun from(o: JSONObject): QualityRecord {
@@ -122,6 +125,7 @@ data class QualityRecord(
                 o.optJSONArray("differ")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optJSONArray("cut")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optInt("tool_rule") >= 2,
+                o.optJSONObject("whys")?.let { w -> w.keys().asSequence().associateWith { w.optString(it) }.filterValues { it.isNotBlank() } } ?: emptyMap(),
             )
         }
     }
@@ -485,7 +489,14 @@ object QualityMath {
     }
 
     fun records(raw: QualityRaw, at: Long, by: String, tasks: List<QualityTask> = TASKS): List<QualityRecord> =
-        graded(raw, tasks).map { (s, judge) -> QualityRecord(at, s.model, judge, s.average, s.secs, s.perTask, by, set = raw.set, toolRule = true) }
+        graded(raw, tasks).map { (s, judge) ->
+            QualityRecord(at, s.model, judge, s.average, s.secs, s.perTask, by, set = raw.set, toolRule = true,
+                // Only for tasks that have a mark, each cut to WHY_MOST: a reason is a line, not an essay.
+                whys = s.notes.filterKeys { s.perTask[it]?.isNaN() == false }.mapValues { it.value.trim().take(WHY_MOST) }.filterValues { it.isNotBlank() })
+        }
+
+    /** The most of a grader's reason that is kept with a mark. */
+    const val WHY_MOST = 200
 
     /**
      * Each model's grades and who graded them: the grader's own answers by the second grader where there is one
@@ -501,10 +512,12 @@ object QualityMath {
             val own = tasks.map { it.id }.filter { t -> raw.graderOf(t) == s.model && raw.verdicts2[t].orEmpty().isNotBlank() }
             val per = LinkedHashMap(s.perTask)
             for (t in own) second[s.model]?.perTask?.get(t)?.let { per[t] = it }
+            // The reason goes with the mark: for its own tasks the second grader's.
+            val notes = s.notes + own.mapNotNull { t -> second[s.model]?.notes?.get(t)?.let { t to it } }
             val valid = per.values.filter { !it.isNaN() }
             val by = graded.filter { !per[it].let { v -> v == null || v.isNaN() } }
                 .map { t -> if (t in own) raw.grader2Of(t) else raw.graderOf(t) }.distinct()
-            s.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average()) to
+            s.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average(), notes = notes) to
                 (by.singleOrNull() ?: if (by.isEmpty()) raw.judgeName else PER_TASK)
         }.sortedByDescending { if (it.first.average.isNaN()) -1.0 else it.first.average }
     }
@@ -647,7 +660,12 @@ object QualityMath {
         append("done well) and what the points from 7 to 10 are for (step two). Every task must be answerable in a few hundred ")
         append("words, without tools or the internet. Where there is a right answer (reasoning, arithmetic, extraction), solve ")
         append("the task yourself step by step first and put the worked answer in the rubric: a task whose own answer you ")
-        append("can't give with certainty isn't one to set. The German task stays in German.\n\n")
+        append("can't give with certainty isn't one to set. The German task stays in German. ")
+        // 5.8.127: on 26 Dec 2026 the set's translation task asked for Zurich dialect, and its rubric took single
+        // spellings for the only right ones and contradicted the task; DaisyRose, strong in the Translate test, got 2.
+        // Only where a translation task is among those to write (a renewal of other tasks must not call one up).
+        if (old.any { it.id.contains("translat", true) || it.title.contains("translat", true) }) append(TRANSLATION_RULE)
+        append("\n\n")
         val known = old.filter { results[it.id]?.let { r -> r.second > 0 && !r.first.isNaN() } == true }
         if (known.isNotEmpty()) append("After each kind below stands how the models did on it last time. Where the average is 9 or more, " +
             "the task was too easy: put most of the new difficulty there.\n\n")
@@ -697,14 +715,22 @@ object QualityMath {
     const val NEEDS_TWO = "A new Quality set needs two tested models: the best writes it and the second best checks it. " +
         "Run a Reference test of the models you want results from first."
 
+    /** What a set's translation task may be (5.8.127): said to the writer; the checker rejects what breaks it. */
+    const val TRANSLATION_RULE = "The translation task asks for a standard written language (German as written in Switzerland, " +
+        "with 'ss' instead of 'ß', is one), never for a dialect: a dialect has no agreed spelling, so no rubric can grade it. " +
+        "Its rubric names the meaning, the tone and the idioms a good translation carries, and takes no single spelling or " +
+        "wording for the only right one. Its second step is a harder text (an idiom, a false friend, a change of register), " +
+        "not a rarer language."
+
     /** What the second model is asked before a writer's tasks are used (5.8.101), in front of the writer's reply. */
     const val CHECK_SYSTEM = "You check test tasks for AI chat models before they are used. You answer with JSON only."
     const val CHECK_HEAD = "Another model wrote the test tasks below as a JSON list. Each has a prompt (the whole task as the tested " +
         "model gets it) and a rubric (what a good answer does, with the right answer where there is one). Check each task before it is " +
         "used. Work the task yourself, step by step. Then decide two things. Is the task clear and answerable as written, in a few hundred " +
         "words, without tools or the internet? And where the rubric names a right answer: is that answer correct? Set ok to false only " +
-        "for a real fault: a task that is ambiguous or can't be answered, or a rubric whose answer is wrong. A task that is merely hard " +
-        "is fine. Reply with a JSON array only, one object per task, like " +
+        "for a real fault: a task that is ambiguous or can't be answered, or a rubric whose answer is wrong. For a translation task " +
+        "it is also a fault when it asks for a dialect, or when its rubric takes one spelling or one wording for the only right one. " +
+        "A task that is merely hard is fine. Reply with a JSON array only, one object per task, like " +
         "[{\"id\": \"reasoning\", \"ok\": true, \"why\": \"one short reason\"}].\n\nThe tasks:\n"
 
     fun checkPrompt(reply: String): String = CHECK_HEAD + reply.withoutThinking().trim()

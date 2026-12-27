@@ -515,7 +515,7 @@ def chat_streamed_retry(jid, model, body, say, info=None):
         except RuntimeError as e:
             if ENDED_EARLY in str(e) and ended == 0:
                 ended = 1
-                log(f"{e} Asking once more in 10 s.")
+                log(f"{str(e).rstrip('.')}. Asking once more in 10 s.")
                 check_stop(jid, step_ok=False)
                 time.sleep(10)
                 continue

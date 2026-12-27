@@ -1,5 +1,10 @@
 package app.tiinyremote
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
 /**
  * 🗣 Read aloud under a finished answer in Chat (5.8.119, the first stage of reading answers aloud). Decided 26 Dec
  * 2026: code blocks and whole tables are left out and named in one word, web addresses are left out and a link's
@@ -57,8 +62,20 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
     if (say.isBlank()) { if (rest == null) readNotes[key] = "Nothing to read aloud here: the answer is only code, a table or addresses."; return }
     val model = modelFor("speech", models) { it.isSpeech }
     if (model == null) { readNotes[key] = "Not read aloud: no Read aloud model is installed (Models → Store, e.g. MOSS-TTS-Nano)."; return }
-    // One helper job at a time: said, and nothing is marked as being read.
-    if (helper.value != null) { note("Wait a moment: ${helper.value}"); return }
+    // An answer being read as it is written gives way to the one asked for now (5.8.127).
+    liveRead?.stop?.set(true)
+    if (helper.value != null) {
+        // One helper job at a time. Another answer's 🗣 while one is read (5.8.127; it was turned away with "Wait a
+        // moment", 27 Dec 2026): that reading stops, and this one starts when it has ended. Any other job: said.
+        if (_reading.value == null) { note("Wait a moment: ${helper.value}"); return }
+        stopReadAloud()
+        viewModelScope.launch {
+            // Ended within a quarter of a minute (its models may be going back): else said, and nothing starts by itself.
+            withTimeoutOrNull(15_000) { helper.first { it == null } } ?: run { note("The reading before is still ending: tap 🗣 again in a moment."); return@launch }
+            readAloud(chatId, text, models, rest, why)
+        }
+        return
+    }
     Player.stop()
     readNotes.remove(key)
     translateSpeakStop.set(false)
@@ -104,7 +121,7 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
 }
 
 /** The helper's job is over, however it ended (a failure too): nothing is being spoken any more. */
-fun StudioViewModel.readingOver() { _reading.value = null }
+fun StudioViewModel.readingOver() { if (helper.value == null) _reading.value = null } // not a reading that began meanwhile (5.8.127)
 
 /** ■ Stop under the answer being read: the Tiiny's speaking too, where it speaks live. */
 fun StudioViewModel.stopReadAloud() {

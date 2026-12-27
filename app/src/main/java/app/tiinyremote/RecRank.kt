@@ -26,7 +26,7 @@ package app.tiinyremote
  */
 object RecChapters {
     const val TESTS = "By your tests"
-    const val AGREE = "From the set: your tests agree, or haven't measured it"
+    const val AGREE = "From the set: not measured by your tests yet"
     const val UNRANKED = "From the set: no test ranks these"
     val ALL = listOf(TESTS, AGREE, UNRANKED)
 
@@ -112,7 +112,7 @@ object RecRank {
             val near = neighbour?.let { n -> (out[n]?.id ?: base[n]?.firstOrNull())?.let { byId[it] } }?.takeIf { it.id != current.id }
             val nearMark = near?.let { mark(task, it) }?.takeIf { !it.isNaN() }
             val (who, got) = if (near != null && nearMark != null && top - nearMark <= BAND + HAIR) near to nearMark else best to top
-            return Rec(task, who.id, "by your tests: ${f(got)} in $where (the set's pick ${current.name}: ${f(cur)})", tested = true)
+            return Rec(task, who.id, "by your tests: ${f(got)} in ${whereOf(task, where)} (the set's pick ${current.name}: ${f(cur)})", tested = true)
         }
 
         /** The winner by speed among the models close to the best mark: for the fast functions. */
@@ -145,6 +145,37 @@ object RecRank {
             val best = models.filter { !it.helperJob.isNaN() && it.overall >= HELPER_FLOOR && it.npu <= HELPER_NPU }.minWithOrNull(compareBy<Tested> { it.helperJob }.thenBy { it.name })
             if (best != null && best.id != current.id && best.helperJob < current.helperJob * (1 - SPEED_BAND))
                 out["helper"] = Rec("helper", best.id, "by your tests: helper job ${f(best.helperJob)} s at ${f(best.overall)} in $where (the set's pick ${current.name}: ${f(current.helperJob)} s)", tested = true)
+        }
+        return out
+    }
+
+    /** Where a function's mark is from: the Translate test for translating, else the hardest Quality test ([where]). */
+    internal fun whereOf(task: String, where: String) = if (task == "translate") "the Translate test" else where
+
+    /**
+     * The set's picks the tests have measured and left first (5.8.127): function → that pick, with today's figures.
+     * Until then only a pick the tests CHANGED carried the mark and stood under "By your tests"; one they confirmed
+     * stood with the unmeasured ones, under the set's older figures. [changed]: the functions [picks] gave another
+     * model for. A pick the tests haven't measured in full for its function isn't here.
+     */
+    fun confirmed(all: List<Tested>, base: Map<String, List<String>>, where: String, changed: Set<String>): Map<String, Rec> {
+        val byId = all.associateBy { it.id }
+        val out = LinkedHashMap<String, Rec>()
+        fun pick(task: String) = if (task in changed) null else base[task]?.firstOrNull()?.let { byId[it] }
+        for (task in listOf("chat", "translate", "describe", "tools", "longdoc")) pick(task)?.let { c ->
+            val m = mark(task, c).takeIf { !it.isNaN() } ?: return@let
+            out[task] = Rec(task, c.id, "by your tests: ${f(m)} in ${whereOf(task, where)}; none you tested is clearly better", tested = true)
+        }
+        for ((task, rate, unit) in listOf(Triple("chatfast", { t: Tested -> t.chatRate }, "tokens a second"), Triple("code", { t: Tested -> t.codeRate }, "tokens a second at code"))) pick(task)?.let { c ->
+            val m = mark(task, c).takeIf { !it.isNaN() } ?: return@let
+            val r = rate(c).takeIf { !it.isNaN() } ?: return@let
+            out[task] = Rec(task, c.id, "by your tests: ${f(r)} $unit at ${f(m)} in $where; none as good is clearly faster", tested = true)
+        }
+        pick("decide")?.takeIf { !it.decideRight.isNaN() }?.let { c ->
+            out["decide"] = Rec("decide", c.id, "by your tests: ${Math.round(c.decideRight * 100)}% right in the Decision test; none that fits does clearly better", tested = true)
+        }
+        pick("helper")?.takeIf { !it.helperJob.isNaN() }?.let { c ->
+            out["helper"] = Rec("helper", c.id, "by your tests: helper job ${f(c.helperJob)} s" + (if (c.overall.isNaN()) "" else " at ${f(c.overall)} in $where") + "; none is clearly quicker", tested = true)
         }
         return out
     }

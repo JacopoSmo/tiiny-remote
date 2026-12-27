@@ -254,9 +254,9 @@ object Recs {
      * A review begins: who is expected to answer ([expected], reviewers' names), the Store's ids it sees and how many of
      * your marks there are now. An unfinished review before it is dropped: its answers were for another question.
      */
-    fun beginReview(ctx: Context, expected: List<String>, storeIds: Set<String>, marks: Int) = synchronized(reviewLock) {
+    fun beginReview(ctx: Context, expected: List<String>, storeIds: Set<String>, marks: Int, scope: Set<String> = emptySet()) = synchronized(reviewLock) {
         reviewFile(ctx).writeText(JSONObject().put("at", System.currentTimeMillis()).put("expected", JSONArray(expected))
-            .put("ids", JSONArray(storeIds.toList())).put("marks", marks).put("rules", RULES).put("votes", JSONObject()).toString())
+            .put("ids", JSONArray(storeIds.toList())).put("marks", marks).put("rules", RULES).put("scope", JSONArray(scope.toList())).put("votes", JSONObject()).toString())
     }
 
     /** One reviewer's answers ([got]: function → its picks) go into the running review. One that began before 5.8.115 counts alone. */
@@ -292,6 +292,11 @@ object Recs {
         val out = RecReview.outcome(basePicks(), votes) { key -> TASKS.firstOrNull { it.key == key }?.label ?: key }
         keepProposals(ctx, out.proposals)
         out.dropped.forEach { ApiLog.add("Recommendation review: not proposed. $it", "Models") }
+        // Functions asked about that no reviewer answered for (a round every one of them failed, 5.8.127): the next
+        // review looks at them again. Until then their Store models counted as seen, so they were skipped.
+        val missed = RecReview.missed(o.optJSONArray("scope")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(), votes.values.map { it.keys })
+        if (missed.isNotEmpty()) ApiLog.add("Recommendation review: no reviewer answered for ${missed.joinToString(", ") { k -> TASKS.firstOrNull { it.key == k }?.label ?: k }}; the next review looks at ${if (missed.size == 1) "it" else "them"} again", "Models")
+        reviewPrefs(ctx).edit().putStringSet("missed", missed).apply()
         o.optJSONArray("ids")?.let { a ->
             reviewPrefs(ctx).edit().putStringSet("seen", (0 until a.length()).map { a.getString(it) }.toSet())
                 .putLong("at", o.optLong("at")).putInt("marks", o.optInt("marks")).putInt("rules", o.optInt("rules", 1)).apply()
@@ -350,7 +355,9 @@ object Recs {
         // A review made under older rules counts as none: the next one looks at every function again ([RULES]).
         val seen = if (pr.getInt("rules", 1) < RULES) emptySet() else pr.getStringSet("seen", null).orEmpty()
         return RecReview.changed(ROUNDS.map { (keys, fits) -> keys to store.filter(fits).map { it.id } }, seen,
-            testsNewer = newestTest > pr.getLong("at", 0L), marksNewer = marks != pr.getInt("marks", 0))
+            testsNewer = newestTest > pr.getLong("at", 0L), marksNewer = marks != pr.getInt("marks", 0)) +
+            // What the last review asked about and got no answer for (5.8.127).
+            pr.getStringSet("missed", null).orEmpty().filter { k -> TASKS.any { it.key == k } }
     }
 
     /**

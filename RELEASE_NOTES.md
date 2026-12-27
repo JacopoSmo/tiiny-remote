@@ -10,6 +10,16 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.127 (with NAS agent 2.9.51)
+
+- Quality sets, the Translation task: the set of 26 Dec asked for Zurich dialect, and its grading rule took single spellings for the only right ones and contradicted the task (it failed "ss" in loanwords, which the task asks for). DaisyRose, strong in the Translate test, got 2 of 10; that one mark moved "Chat, careful" from DaisyRose to Ornith (averages 9.28 and 9.78 with it, 9.71 and 9.82 without). The cause: writers are told to add a demand only the best meet, and went from "German as written in Switzerland" to dialect. Now the writer is told: a standard written language, never a dialect; the rule names meaning, tone and idioms, no single spelling or wording. The checker turns down a task that breaks this. To use it: ✦ New Quality set with only Translation chosen; its marks are asked again.
+- Quality statistics, why a mark is what it is: the grader's short reason is kept with every mark (up to 200 characters). Tap a mark to read it. Tests from before 5.8.127 have none.
+- Recommended models, the 🏆: only a pick the tests changed carried it. A pick your tests measured and left first stood under "your tests agree, or haven't measured it", with the built-in set's older figures. Now it carries the 🏆 and today's figures under "By your tests", and the second chapter is "From the set: not measured by your tests yet". For Translate the reason names the Translate test (it named the Quality set).
+- Read aloud: 🗣 on another answer while one is read stops that reading and starts the new one. It was turned away with "Wait a moment". An answer being read as it is written gives way too.
+- The review by the Tiiny's AI: functions it asked about and no reviewer answered for are looked at again next time, and the log names them. Their Store models counted as seen, so they were skipped until the Store changed.
+- TiinyOS update check at home: when the question can't be put, the log says why: once per start when the request on port 5555 failed or got no answer, once per TiinyOS version when the app doesn't take the network for home. On 27 Dec it said nothing.
+- NAS agent 2.9.51: in the Decision test's project-search and web-and-files sets, the first question without an answer is logged with its reason; the retry line for a cut-off answer has its full stop.
+
 ## What's new in 5.8.126 (with NAS agent 2.9.50)
 
 - Scientific work, a new function in 👍 Recommended models: for research-level questions in the natural and life sciences and in medicine, where being right comes before speed. The built-in set names no model for it, so its row says "No pick yet". ✦ Update with the Tiiny's AI looks for one among the Store's chat models, by the benchmarks that measure science (GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench); as with every change, two reviewers must agree and name a figure, and you accept it or not. No test of this app ranks it yet.
