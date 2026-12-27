@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.128 (NAS agent stays 2.9.51)
+
+- Quality test, Writer: every chat model on your Tiiny can be chosen to write the next Quality set. The menu is the one of the grader menus: by result, best first, each with its grade and its Translate mark, then the models not tested yet. Until now it offered only 1st and 2nd place of the newest set (3rd when close), so one faulty task could keep a good writer out: on 27 Dec DaisyRose and Arete couldn't be chosen. Automatic (task by task) is unchanged.
+- Quality statistics, Clear this table: under each table, it deletes that set's kept results and its unfinished tests (tap twice). Clear history still takes all tables.
+
 ## What's new in 5.8.127 (with NAS agent 2.9.51)
 
 - Quality sets, the Translation task: the set of 26 Dec asked for Zurich dialect, and its grading rule took single spellings for the only right ones and contradicted the task (it failed "ss" in loanwords, which the task asks for). DaisyRose, strong in the Translate test, got 2 of 10; that one mark moved "Chat, careful" from DaisyRose to Ornith (averages 9.28 and 9.78 with it, 9.71 and 9.82 without). The cause: writers are told to add a demand only the best meet, and went from "German as written in Switzerland" to dialect. Now the writer is told: a standard written language, never a dialect; the rule names meaning, tone and idioms, no single spelling or wording. The checker turns down a task that breaks this. To use it: ✦ New Quality set with only Translation chosen; its marks are asked again.

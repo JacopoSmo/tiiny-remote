@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.128" to listOf(
+            Item("✦", "Any model can write a Quality set", "The Writer menu lists every chat model on your Tiiny, by result, with its grade and Translate mark. Until now only the top two or three could be chosen.", "test", "Test"),
+            Item("📊", "Clear one table", "In the Quality statistics, Clear this table deletes one set's results and leaves the others."),
+        ),
         "5.8.127" to listOf(
             Item("🎓", "No dialect in the Translation task", "A Quality set's translation task asked for Zurich dialect and graded by spellings. Writers are now told: a standard written language only. Renew the task once.", "test", "Test"),
             Item("📊", "Why a mark is what it is", "In the Quality statistics, tap a mark to read the grader's reason. Kept for tests from this version on."),
