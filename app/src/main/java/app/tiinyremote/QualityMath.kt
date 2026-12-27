@@ -496,7 +496,7 @@ object QualityMath {
         }
 
     /** The most of a grader's reason that is kept with a mark. */
-    const val WHY_MOST = 300
+    const val WHY_MOST = 200
 
     /**
      * Each model's grades and who graded them: the grader's own answers by the second grader where there is one
@@ -663,7 +663,9 @@ object QualityMath {
         append("can't give with certainty isn't one to set. The German task stays in German. ")
         // 5.8.127: on 26 Dec 2026 the set's translation task asked for Zurich dialect, and its rubric took single
         // spellings for the only right ones and contradicted the task; DaisyRose, strong in the Translate test, got 2.
-        append(TRANSLATION_RULE).append("\n\n")
+        // Only where a translation task is among those to write (a renewal of other tasks must not call one up).
+        if (old.any { it.id.contains("translat", true) || it.title.contains("translat", true) }) append(TRANSLATION_RULE)
+        append("\n\n")
         val known = old.filter { results[it.id]?.let { r -> r.second > 0 && !r.first.isNaN() } == true }
         if (known.isNotEmpty()) append("After each kind below stands how the models did on it last time. Where the average is 9 or more, " +
             "the task was too easy: put most of the new difficulty there.\n\n")

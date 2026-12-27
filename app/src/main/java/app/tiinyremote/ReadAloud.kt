@@ -70,7 +70,8 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
         if (_reading.value == null) { note("Wait a moment: ${helper.value}"); return }
         stopReadAloud()
         viewModelScope.launch {
-            withTimeoutOrNull(15_000) { helper.first { it == null } } ?: return@launch
+            // Ended within a quarter of a minute (its models may be going back): else said, and nothing starts by itself.
+            withTimeoutOrNull(15_000) { helper.first { it == null } } ?: run { note("The reading before is still ending: tap 🗣 again in a moment."); return@launch }
             readAloud(chatId, text, models, rest, why)
         }
         return

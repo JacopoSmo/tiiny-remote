@@ -18,6 +18,8 @@ class Step127Test {
         assertTrue(QualityMath.TRANSLATION_RULE in p)
         assertTrue("never for a dialect" in p && "no single spelling" in p)
         assertTrue("asks for a dialect" in QualityMath.CHECK_HEAD && "one spelling or one wording" in QualityMath.CHECK_HEAD)
+        // A renewal of other tasks doesn't speak of a translation task.
+        assertFalse(QualityMath.TRANSLATION_RULE in QualityMath.freshPrompt(QualityMath.GRADED.filter { it.id != "translate" }))
     }
 
     @Test fun `the grader's reason is kept with the mark, cut to a line`() {

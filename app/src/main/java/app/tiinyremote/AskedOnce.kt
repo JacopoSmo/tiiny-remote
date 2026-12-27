@@ -217,7 +217,12 @@ object AskedOnce {
             if (said == null) {
                 // The update check, when it couldn't be put (5.8.127: at home on 27 Dec 2026 nothing was said, and
                 // nothing told why). Once per start of the app; it is asked again all the same.
-                if (name == UPDATE_NAME && whySaid.compareAndSet(false, true)) ApiLog.add(notAsked(atHome, got.exceptionOrNull()?.message), "Device")
+                // Away from home that is as it should be: said once per TiinyOS version, not at every start.
+                val away = !atHome && prefs.getString("asked_away_said", "") == os
+                if (name == UPDATE_NAME && !away && whySaid.compareAndSet(false, true)) {
+                    ApiLog.add(notAsked(atHome, got.exceptionOrNull()?.message), "Device")
+                    if (!atHome) prefs.edit().putString("asked_away_said", os).apply()
+                }
                 continue
             }
             ApiLog.add(said, "Device")
