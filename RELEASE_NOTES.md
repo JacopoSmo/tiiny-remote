@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.125 (NAS agent stays 2.9.49)
+
+- Gallery, ▶ Preview on a Code project: closing the preview goes back to the Gallery, on the 💻 Code chip. It used to leave you in Code. What you send from the preview to the box still stays in Code.
+- Gallery, under the 💻 Code chip: Remove folder, Rename folder and 📥 Import are no longer shown there (folders and Import are for images and the like, not for projects). The folder you were in is kept for when you go back.
+
 ## What's new in 5.8.124 (NAS agent stays 2.9.49)
 
 - Answers read aloud as they are written: Chat options → 🗣 Read answers aloud, one switch for all chats, off to start with. With it on, a new answer is spoken while it is written: whole sentences are taken as they are complete, short ones joined, and said one after another by the Read aloud model chosen in Create, in the voice the chat's speak tool uses. The whole answer is read. Code and tables are named, not read; addresses are left out; the thinking is never read.

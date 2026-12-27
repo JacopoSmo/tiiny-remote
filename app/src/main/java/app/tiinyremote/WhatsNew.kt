@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.125" to listOf(
+            Item("💻", "Gallery, Code projects", "Closing a project's preview goes back to the Gallery it was opened from. Under the Code chip, Import and the folder buttons are no longer shown."),
+        ),
         "5.8.124" to listOf(
             Item("🗣", "Answers read as they are written", "Chat options → 🗣 Read answers aloud: an answer is spoken sentence by sentence while it is written. ■ Stop reading ends the voice, not the answer. Off to start with.", "chat", "Chat"),
             Item("📊", "Measured in the log", "Each answer read this way gets a line: how soon the first sound came, the longest pause, and how fast the model wrote meanwhile."),
