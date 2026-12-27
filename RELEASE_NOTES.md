@@ -13,6 +13,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 ## What's new in 5.8.125 (NAS agent stays 2.9.49)
 
 - Gallery, ▶ Preview on a Code project: closing the preview goes back to the Gallery, on the 💻 Code chip. It used to leave you in Code. What you send from the preview to the box still stays in Code.
+- Video, first frame of another shape: the line no longer names the image's size in pixels. For an image above 1,536 a side it named the size of the preview, not of the image. The shape check itself was right.
 - Gallery, under the 💻 Code chip: Remove folder, Rename folder and 📥 Import are no longer shown there (folders and Import are for images and the like, not for projects). The folder you were in is kept for when you go back.
 
 ## What's new in 5.8.124 (NAS agent stays 2.9.49)
@@ -25,7 +26,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.123 (with NAS agent 2.9.49)
 
-- Video, a first frame of another shape than the clip: the app sends your image as it is, beside the clip's size, and never fitted it. Now a line under the image says when its shape differs ("This image is 1024 × 1024, the clip 480 × 832"), and Extend to … paints it out to the clip's shape with the model that extends images (your image in the middle, nothing stretched or cut) and takes the result as the first frame. It is kept in the Gallery too. A clip larger than 1,024 a side gets the largest size of exactly its shape (1344 × 768 → 1008 × 576).
+- Video, a first frame of another shape than the clip: the app sends your image as it is, beside the clip's size, and never fitted it. Now a line under the image says when its shape differs, and Extend to … paints it out to the clip's shape with the model that extends images (your image in the middle, nothing stretched or cut) and takes the result as the first frame. It is kept in the Gallery too. A clip larger than 1,024 a side gets the largest size of exactly its shape (1344 × 768 → 1008 × 576).
 - Extend the image, sizes you keep: ★ Keep this size keeps the typed width and height as a chip (up to eight, the last one first); a tap fills the fields, Forget this size takes it off. The two sizes of a 480p video's first frame (480 × 832, 832 × 480) are offered beside your own.
 - A stop is a stop: while an answer or a translation is spoken, the ■ Stop in the status line ended the speech but the job was logged as "failed: Stopped" and the word "Stopped" shown as an error. It is logged as stopped now, whichever stop was used.
 - NAS agent 2.9.49: an answer the Tiiny ends before its end with an error of its own ("Upstream chat stream failed", "… timed out waiting for data") is asked once more after 10 seconds. On 26 Dec two tasks of a Quality test stayed without an answer for it.

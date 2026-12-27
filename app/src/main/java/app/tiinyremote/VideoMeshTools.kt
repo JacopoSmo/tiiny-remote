@@ -476,7 +476,8 @@ internal fun FirstFrameFit(frame: PickedImage?, clip: String, models: List<Model
     val (w, h) = ExtendSize.forShape(cw, ch)
     val model = extendModel(models)
     if (failed.isNotEmpty()) Text(failed, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    Text("This image is ${pic.width} × ${pic.height}, the clip ${cw} × ${ch}: another shape. Extended to the clip's shape, nothing of it is stretched or cut.",
+    // No pixel numbers for the image (5.8.125): what is at hand here is its preview, made smaller above 1,536 a side.
+    Text("This image has another shape than the clip ($cw × $ch). Extended to the clip's shape, nothing of it is stretched or cut.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val why = off((model == null) to "This needs the model that extends images (FLUX.2-klein-4B-Outpaint): get it in Create → Edit images → Extend the image.",
         (job?.running == true) to "Something is already running on the Tiiny.")
