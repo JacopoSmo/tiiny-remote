@@ -484,6 +484,8 @@ class Tests(
         _qualityHistory.value = list
         setIncomplete(_incomplete.value.filter { it.raw.set != setId })
         ApiLog.add("Quality statistics: $title cleared by you (${count(gone, "result")}; the other tables stay)", "Test")
+        // The recommendations follow the results that are left, at once (else at the next round of the tests by themselves).
+        recsNow(knownModels)
     }
 
     // ---------- three levels: Quick check (the floor), Reference (fixed), Quality (the one current set) ----------
