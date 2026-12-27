@@ -131,7 +131,7 @@ object ReadLive {
 }
 
 /** The phone's side of a reading in pieces: one player for all of them, so nothing clicks between two. */
-internal class LiveSink(val clock: ReadLive.Clock = ReadLive.Clock()) {
+class LiveSink(val clock: ReadLive.Clock = ReadLive.Clock()) {
     private var track: android.media.AudioTrack? = null
     private var rate = 0
     private var channels = 0
