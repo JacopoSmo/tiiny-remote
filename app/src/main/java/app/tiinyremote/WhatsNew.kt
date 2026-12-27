@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.124" to listOf(
+            Item("🗣", "Answers read as they are written", "Chat options → 🗣 Read answers aloud: an answer is spoken sentence by sentence while it is written. ■ Stop reading ends the voice, not the answer. Off to start with.", "chat", "Chat"),
+            Item("📊", "Measured in the log", "Each answer read this way gets a line: how soon the first sound came, the longest pause, and how fast the model wrote meanwhile."),
+        ),
         "5.8.123" to listOf(
             Item("🖼", "A video's first frame, fitted", "When your image has another shape than the clip, Video says so and offers to extend it to the clip's shape; the result becomes the first frame.", "create", "Create"),
             Item("★", "Sizes you keep in Extend", "★ Keep this size keeps a width and height as a chip. The two sizes of a 480p video's first frame are offered beside your own."),

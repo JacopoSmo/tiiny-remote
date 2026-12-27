@@ -49,8 +49,11 @@ object StreamSpeech {
         return "The Tiiny is preparing the speech" + (if (n > 1) " ($n parts)" else "") + "…"
     }
 
-    /** The WAV it spoke (also played as it came), or null: use the usual way. [stopped] ends it on the Tiiny too. */
-    fun speak(c: DeviceClient, key: String, model: String, text: String, voice: String?, language: String, p: Progress): ByteArray? {
+    /**
+     * The WAV it spoke (also played as it came), or null: use the usual way. [stopped] ends it on the Tiiny too.
+     * With a [sink], the pieces are written to it and not to a player of this call's own.
+     */
+    fun speak(c: DeviceClient, key: String, model: String, text: String, voice: String?, language: String, p: Progress, sink: LiveSink? = null): ByteArray? {
         if (model in failed || text.isBlank()) return null
         current = model
         val u = runCatching { URI(c.base) }.getOrNull() ?: return null
@@ -171,11 +174,14 @@ object StreamSpeech {
                     val samples = pcmOf(bytes, declared) ?: return give("audio pieces the phone can't play as they come (" +
                         (declared?.let { "said to be $it, " } ?: "no format named, ") + "keys: ${o?.keys()?.asSequence()?.take(8)?.joinToString(", ") ?: "binary"}; " +
                         "they start with " + bytes.take(4).joinToString(" ") { "%02x".format(it) } + ")")
-                    if (player == null) {
-                        wavFormat(bytes)?.let { (r, ch) -> rate = r; channels = ch }
-                        player = track(rate, channels)
+                    // [sink] (5.8.124): one of several pieces read one after another; its player is the caller's, kept
+                    // over all of them.
+                    if (got == 0) wavFormat(bytes)?.let { (r, ch) -> rate = r; channels = ch }
+                    if (sink != null) sink.write(samples, rate, channels)
+                    else {
+                        if (player == null) player = track(rate, channels)
+                        player?.write(samples, 0, samples.size)
                     }
-                    player?.write(samples, 0, samples.size)
                     pcm.write(samples)
                     got++
                     pieces = got
@@ -276,7 +282,7 @@ object StreamSpeech {
         }
     }
 
-    private fun track(rate: Int, channels: Int): android.media.AudioTrack {
+    internal fun track(rate: Int, channels: Int): android.media.AudioTrack {
         val ch = if (channels == 2) android.media.AudioFormat.CHANNEL_OUT_STEREO else android.media.AudioFormat.CHANNEL_OUT_MONO
         val min = android.media.AudioTrack.getMinBufferSize(rate, ch, android.media.AudioFormat.ENCODING_PCM_16BIT)
         return android.media.AudioTrack.Builder()

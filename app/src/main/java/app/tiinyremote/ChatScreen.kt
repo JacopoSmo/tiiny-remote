@@ -105,6 +105,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val suggestions by st.suggestions.collectAsState()
     val helperBusy by st.helper.collectAsState()
     val readingKey by st.reading.collectAsState()
+    // 🗣 Read answers aloud (5.8.124): one setting for all chats; the chat whose answer is read as it is written.
+    var readLive by remember { mutableStateOf(st.setting(ReadLive.SETTING, "0") == "1") }
+    val liveReading by st.liveReading.collectAsState()
+    val liveReadSaid by st.liveReadSaid.collectAsState()
     // The helper's job ended, a failure included: no answer is marked as being spoken any more.
     LaunchedEffect(helperBusy) { if (helperBusy == null) st.readingOver() }
     var quick by remember { mutableStateOf<Pair<String, String>?>(null) } // a summary or translation: title to text
@@ -299,6 +303,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     onClick = { toggleHelper() },
                                 )
                                 DropdownMenuItem(text = { SignText((if (keepModel) "☑ " else "☐ ") + sign("Keep chat model") + " Keep chat model") }, onClick = { toggleKeepModel() })
+                                DropdownMenuItem(text = { SignText((if (readLive) "☑ " else "☐ ") + "🗣 Read answers aloud") }, onClick = { readLive = !readLive; st.readLiveSwitched(readLive, s.models) })
                                 DropdownMenuItem(text = { SignText((if (suggest) "☑ " else "☐ ") + sign("Suggestions") + " Suggestions") }, onClick = { toggleSuggest() })
                                 DropdownMenuItem(
                                     text = { SignText((if (web && hasSearx) "☑ " else "☐ ") + sign("Web search") + " Web search") },
@@ -599,11 +604,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 Box {
                 // 🗣 Read aloud (5.8.119): being read while its model loads or speaks, or while its file plays.
                 val readKey = ReadAloud.key(current, m.text)
-                val readNow = (readingKey == readKey && helperBusy != null) || (Player.playing == READ_ALOUD_FILE && st.readPlaying == readKey)
+                // Read as it is written (5.8.124): the newest answer of the chat that is being read; it can still be
+                // spoken when the writing is over, and then the 🗣 button is its ■ Stop.
+                val readLiveNow = liveReading == current && i == msgs.lastIndex && m.role == "assistant"
+                val readNow = (readLiveNow && !live) || (readingKey == readKey && helperBusy != null) || (Player.playing == READ_ALOUD_FILE && st.readPlaying == readKey)
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
-                    onRead = if (m.role == "assistant" && !live && m.text.isNotBlank()) { { if (readNow) st.stopReadAloud() else st.readAloud(current, m.text, s.models) } } else null,
+                    onRead = if (m.role == "assistant" && !live && m.text.isNotBlank()) { { if (readLiveNow) st.stopReadLive() else if (readNow) st.stopReadAloud() else st.readAloud(current, m.text, s.models) } } else null,
+                    onStopReading = if (readLiveNow && live) { { st.stopReadLive() } } else null,
                     // While it is read: what the Tiiny is doing ("preparing the speech", "Speaking…"), so a wait isn't taken for a failure.
-                    reading = readNow, readNote = if (readNow) helperBusy?.let { "🗣 $it" } else st.readNotes[readKey],
+                    reading = readNow, readNote = if (readLiveNow) liveReadSaid.takeIf { it.isNotBlank() } else if (readNow) helperBusy?.let { "🗣 $it" } else st.readNotes[readKey],
                     startedAt = if (live) st.answerStarted[current] else null,
                     onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,
                     onMoreRoom = if (!busy && i == msgs.lastIndex && m.by == null && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,

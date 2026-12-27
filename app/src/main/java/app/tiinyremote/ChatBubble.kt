@@ -114,6 +114,8 @@ internal fun ChatBubble(
     reading: Boolean = false,
     /** What to say under an answer that was read, or couldn't be. */
     readNote: String? = null,
+    /** ■ Stop reading (5.8.124): this answer is read aloud as it is written; ends the reading, not the writing. */
+    onStopReading: (() -> Unit)? = null,
 ) {
     val mine = m.role == "user"
     var showThinking by rememberSaveable { mutableStateOf(false) }
@@ -235,6 +237,10 @@ internal fun ChatBubble(
                     }
                 }
                 if (!mine && !live && readNote != null) Text(readNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (live && onStopReading != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!readNote.isNullOrBlank()) Text(readNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onStopReading) { BtnLabel("Stop reading", symbol = "■", note = "Stop reading this answer aloud; it goes on being written") }
+                }
                 if (live && m.status.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
