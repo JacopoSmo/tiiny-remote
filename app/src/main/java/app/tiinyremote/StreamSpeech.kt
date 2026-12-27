@@ -148,7 +148,10 @@ object StreamSpeech {
                     if (kinds.size < 4 && kinds.add(o?.let { WsProbe.shape(it, 0).take(300) } ?: "binary") && kinds.size > 1) {
                         ApiLog.add("Streamed speech: another kind of message: " + (o?.let { "JSON " + kinds.last() } ?: "${m.second.size} bytes of binary"), "Create")
                     }
-                    if (o?.optString("type") == "error") return give(o.optString("error_code").ifBlank { o.optString("error") })
+                    // An error of the Tiiny's in the middle (27 Dec 2026: MOSS-TTS-Nano, "internal_error" after 13 s of
+                    // sound): this text goes the usual way, and the next one is tried live again (5.8.125; it used to
+                    // switch live speech off for the model until the app started again).
+                    if (o?.optString("type") == "error") return give(o.optString("error_code").ifBlank { o.optString("error") }, keep = true)
                     // A progress message: the Tiiny is at work, said under the answer; its figures go to the log when they change.
                     if (o != null) preparing(o)?.let { said ->
                         lastProgress.set(System.currentTimeMillis())

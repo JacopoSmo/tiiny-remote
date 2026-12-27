@@ -30,6 +30,8 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.125" to listOf(
+            Item("🗣", "Live speech stays on", "One error of the Tiiny in the middle of a speech no longer switches live speech off until the app restarts; the next text is tried live again."),
+            Item("🖼", "First frame, kept across pages", "Extending a video's first frame goes on when you leave the Video page; back there, the result is the first frame."),
             Item("💻", "Gallery, Code projects", "Closing a project's preview goes back to the Gallery it was opened from. Under the Code chip, Import and the folder buttons are no longer shown."),
         ),
         "5.8.124" to listOf(
