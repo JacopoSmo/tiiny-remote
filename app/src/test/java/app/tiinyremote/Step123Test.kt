@@ -29,7 +29,7 @@ class Step123Test {
         assertFalse(ExtendSize.sameShape(0, 0, 480, 832))
     }
 
-    @Test fun `kept sizes: the last one first, once, eight at most`() {
+    @Test fun `kept sizes come the last one first, once, eight at most`() {
         assertEquals(listOf(480 to 832, 1024 to 576), ExtendSize.parse("480x832, 1024x576,480x832,junk,5x5,4000x100"))
         assertEquals("480x832,1024x576", ExtendSize.said(listOf(480 to 832, 1024 to 576)))
         assertEquals(listOf(1024 to 576, 480 to 832), ExtendSize.keep(listOf(480 to 832, 1024 to 576), 1024, 576))
