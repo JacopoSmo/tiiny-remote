@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.126" to listOf(
+            Item("🔬", "Scientific work", "A new function in Recommended models. It has no pick to start with: ✦ Update with the Tiiny's AI looks for the best science model in the Store.", "models", "Models"),
+            Item("👍", "Every model is a candidate", "The review now offers and may pick models with abliterated, heretic or uncensored in the name too. The next review looks at every function again."),
+            Item("🏠", "NAS agent 2.9.50", "Looks up benchmark numbers for those models as well."),
+        ),
         "5.8.125" to listOf(
             Item("🗣", "Live speech stays on", "One error of the Tiiny in the middle of a speech no longer switches live speech off until the app restarts; the next text is tried live again."),
             Item("🖼", "First frame, kept across pages", "Extending a video's first frame goes on when you leave the Video page; back there, the result is the first frame."),

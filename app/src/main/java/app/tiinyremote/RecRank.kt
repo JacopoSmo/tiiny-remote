@@ -96,7 +96,7 @@ object RecRank {
      */
     fun picks(all: List<Tested>, base: Map<String, List<String>>, where: String): Map<String, Rec> {
         // Every tested model counts (5.8.114, his choice of 26 Dec 2026), also one with "abliterated", "heretic" or
-        // "uncensored" in its id. The built-in set and the review still leave those out: this is what he measured himself.
+        // "uncensored" in its id. Since 5.8.126 the review offers and may pick those too; the built-in set names none.
         val models = all
         val byId = models.associateBy { it.id }
         val out = LinkedHashMap<String, Rec>()

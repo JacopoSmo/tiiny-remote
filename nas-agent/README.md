@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.49
+# Tiiny Remote NAS agent 2.9.50
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -17,7 +17,7 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   are in the app.
 - **The recommended models reviewed** by the Tiiny's AI in the night shift (agent 2.5.11): the app writes the
   questions with your measurements, the agent looks the candidates up on the web (model cards, benchmark sites;
-  agent 2.5.14; since 2.6.1 benchmark numbers only: model-card rows, the original's card for a fine-tune, benchmark sites, else "none found"; abliterated/uncensored models left out; since 2.6.4 the model also looks things up itself mid-round, up to 10 times: searches, pages, model cards), asks them round by round and the app reads the answers.
+  agent 2.5.14; since 2.6.1 benchmark numbers only: model-card rows, the original's card for a fine-tune, benchmark sites, else "none found"; abliterated/uncensored models left out until 2.9.50; since 2.6.4 the model also looks things up itself mid-round, up to 10 times: searches, pages, model cards), asks them round by round and the app reads the answers.
 - **Stuck models** (agent 2.5): an answer that hangs is interrupted before it's tried again; a load that hangs for
   5 minutes unloads one other model and tries again: the first in the room order that takes 10% of the NPU or more
   (2.9.25; the biggest other model before). Its requests carry the app name "Tiiny Remote NAS", so
@@ -69,10 +69,14 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.49#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.50#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.50 changes (with app 5.8.126): the benchmark lookup before a review's question no longer leaves out models
+with "abliterated", "heretic" or "uncensored" in the id; the app offers them to the reviewers now. It knows the benchmarks of
+Scientific work (SciCode, ScienceAgentBench, LAB-Bench, ChemBench) and runs five comparison searches a round (four before).
 
 What 2.9.49 changes (with app 5.8.123): an answer the Tiiny ends before its end with an error of its own ("Upstream
 chat stream failed", "… timed out waiting for data") is asked once more after 10 seconds, where before the task stayed

@@ -169,7 +169,8 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 var chapterSaid = ""
                 for (t in RecChapters.sorted(Recs.TASKS.map { it.key }, set.recs.filter { it.tested }.map { it.task }.toSet()).mapNotNull { k -> Recs.TASKS.firstOrNull { it.key == k } }) {
                     val recs = set.recs.filter { it.task == t.key }
-                    if (recs.isEmpty()) continue
+                    // A function the built-in set names no model for (Scientific work, 5.8.126) keeps its row and says so.
+                    if (recs.isEmpty() && t.key !in Recs.NO_BUILT_IN) continue
                     val chapter = RecChapters.of(t.key, recs.any { it.tested })
                     if (chapter != chapterSaid) {
                         chapterSaid = chapter
@@ -180,6 +181,8 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         t.label + (if (t.kept) " · kept loaded" else ""), style = MaterialTheme.typography.titleSmall,
                         color = if (t.key in focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
+                    if (recs.isEmpty()) Text("No pick yet. ✦ Update with the Tiiny's AI looks for one in the Store; you accept it or not.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (r in recs) {
                         val have = shop?.installed?.contains(r.id) == true
                         val loading = shop?.downloading?.contains(r.id) == true
