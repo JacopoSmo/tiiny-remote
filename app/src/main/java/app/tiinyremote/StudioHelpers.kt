@@ -122,8 +122,10 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
             free()
             onDone(out)
         } catch (e: Exception) {
-            // A stop isn't a failure (5.8.83).
-            if (helperStop.get()) ApiLog.add("${label.trimEnd('…', '.', ' ')} (${model.name}): stopped by you")
+            // A stop isn't a failure (5.8.83), whichever button it came from (5.8.123): the helper line's ■ Stop while
+            // something is spoken ends only the speech (Waiting.kt), so helperStop isn't set, and the job said
+            // "failed: Stopped" (26 Dec 2026, a chat answer read aloud; Translate's own speech the same).
+            if (helperStop.get() || HelperEnd.stopped(e)) ApiLog.add("${label.trimEnd('…', '.', ' ')} (${model.name}): stopped by you")
             else {
                 // Who failed (5.8.64): "helper failed: …" named neither the job nor the model.
                 ApiLog.add("${label.trimEnd('…', '.', ' ')} (${model.name}) failed: ${e.message}")
@@ -134,6 +136,12 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
             free()
         }
     }
+}
+
+/** How a helper job ended. */
+object HelperEnd {
+    /** Ended by a stop: the word every stop in the app throws ([MediaException] "Stopped"). */
+    fun stopped(e: Throwable): Boolean = e is MediaException && e.message == "Stopped"
 }
 
 /** ■ Stop for a helper job (5.8.83: Translate, tags, lyrics, a clip's or photo's text, Improve): nothing of it is kept. */

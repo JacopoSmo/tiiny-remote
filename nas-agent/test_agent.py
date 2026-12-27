@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.48")
+        self.assertEqual(agent.VERSION, "2.9.49")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -3249,6 +3249,18 @@ class Agent2924LowPriority(unittest.TestCase):
         self.assertEqual(slept, [10, 20])
         got, calls, _ = self._run([RuntimeError("Model: the Tiiny ended the answer")])
         self.assertEqual(len(calls), 1)
+
+    def test_an_answer_the_tiiny_ended_early_is_asked_once_more(self):
+        # 2.9.49: "Upstream chat stream failed" in the middle of an answer; the second try answers.
+        early = RuntimeError("The Tiiny ended the answer of Model before its end: Upstream chat stream failed")
+        got, calls, slept = self._run([early, ("the answer", 3.0)])
+        self.assertEqual(got, ("the answer", 3.0))
+        self.assertEqual((len(calls), slept), (2, [10]))
+        # Twice in a row: given up, as before, with the Tiiny's own words.
+        got, calls, slept = self._run([early])
+        self.assertIsInstance(got, RuntimeError)
+        self.assertIn("Upstream chat stream failed", str(got))
+        self.assertEqual((len(calls), slept), (2, [10]))
 
     def test_the_chat_job_asks_at_low_priority(self):
         seen = {}

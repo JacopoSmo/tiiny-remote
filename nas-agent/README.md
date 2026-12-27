@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.48
+# Tiiny Remote NAS agent 2.9.49
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,14 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.48#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.49#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.49 changes (with app 5.8.123): an answer the Tiiny ends before its end with an error of its own ("Upstream
+chat stream failed", "… timed out waiting for data") is asked once more after 10 seconds, where before the task stayed
+without an answer for that run.
 
 What 2.9.48 changes (with app 5.8.118): for the app's wording trial the Decision test asks the decision model the
 requests the app sends along and hands the raw answers back; the app judges them.

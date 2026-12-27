@@ -481,11 +481,17 @@ def interrupt_stuck():
         log(f"Interrupting failed ({e}); asking again anyway.")
 
 
+# How chat_streamed words an answer the Tiiny ended with an error frame of its own (see there).
+ENDED_EARLY = "before its end"
+
+
 def chat_streamed_retry(jid, model, body, say, info=None):
     """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment), and asked again
     when the Tiiny broke the answer off for another chat request (2.9.24; up to INTERRUPTED_TRIES times, after 15 to
-    60 s each)."""
-    retry, broken = 0, 0
+    60 s each). An answer the Tiiny ended before its end with an error of its own ("Upstream chat stream failed",
+    "… timed out waiting for data") is asked once more after 10 s (2.9.49): on 26 Dec 2026 two tasks of a Quality
+    test stayed without an answer for it, one of them while the phone had the Tiiny speak."""
+    retry, broken, ended = 0, 0, 0
     while True:
         try:
             return chat_streamed(jid, model, body, say, info)
@@ -507,6 +513,12 @@ def chat_streamed_retry(jid, model, body, say, info=None):
             if model not in running_ids():
                 make_room(jid, model, say)
         except RuntimeError as e:
+            if ENDED_EARLY in str(e) and ended == 0:
+                ended = 1
+                log(f"{e} Asking once more in 10 s.")
+                check_stop(jid, step_ok=False)
+                time.sleep(10)
+                continue
             if "HTTP 5" not in str(e) or retry == 2:
                 raise
         check_stop(jid, step_ok=False)

@@ -132,7 +132,8 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
             start(q, marked)
         }
     }
-    if (extending && src != null) ExtendDialog(src.width, src.height, onClose = { extending = false }, onExact = { w, h ->
+    if (extending && src != null) ExtendDialog(src.width, src.height, keptAtStart = remember { ExtendSize.parse(st.setting("extend.sizes", "")) },
+        onKept = { st.setSetting("extend.sizes", ExtendSize.said(it)) }, onClose = { extending = false }, onExact = { w, h ->
         extending = false
         start(QUICK_EDITS.first { it.key == "extend" }, paddedTo(src, w, h))
     }) { sides, extra ->
@@ -213,6 +214,41 @@ object ExtendSize {
         return maxOf(1, Math.round(srcW * k).toInt()) to maxOf(1, Math.round(srcH * k).toInt())
     }
 
+    /**
+     * The size to make for a shape of [w] × [h] (a video's frame, say): itself when it is within the limit and in
+     * steps of 16; else the largest size of exactly that shape that is; else, for a shape no such size has, the
+     * nearest by rounding. 1344 × 768 gives 1008 × 576 (both 7 to 4).
+     */
+    fun forShape(w: Int, h: Int): Pair<Int, Int> {
+        if (w <= 0 || h <= 0) return STEP to STEP
+        if (w <= MOST && h <= MOST && w % STEP == 0 && h % STEP == 0) return w to h
+        fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+        val g = gcd(w, h)
+        val (p, q) = w / g to h / g
+        val k = MOST / (STEP * maxOf(p, q))
+        if (k >= 1) return STEP * p * k to STEP * q * k
+        val scale = MOST.toDouble() / maxOf(w, h)
+        return side(Math.round(w * scale).toInt()) to side(Math.round(h * scale).toInt())
+    }
+
+    /** The same shape, to within 2%: nothing would be stretched or cut. */
+    fun sameShape(aw: Int, ah: Int, bw: Int, bh: Int): Boolean =
+        aw > 0 && ah > 0 && bw > 0 && bh > 0 && Math.abs(aw.toDouble() * bh / (ah.toDouble() * bw) - 1.0) < 0.02
+
+    // ---- Sizes you keep (5.8.123): kept as "WxH,WxH", the one kept last first, eight at most.
+    const val KEPT_MOST = 8
+    /** A video's first frame at 480p, offered beside your own: what MiniMax's clips are made at. */
+    val VIDEO = listOf(480 to 832, 832 to 480)
+
+    fun parse(kept: String): List<Pair<Int, Int>> = kept.split(',').mapNotNull { one ->
+        one.trim().split('x').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 && it.all { n -> n in STEP..MOST } }?.let { it[0] to it[1] }
+    }.distinct().take(KEPT_MOST)
+
+    fun said(sizes: List<Pair<Int, Int>>): String = sizes.joinToString(",") { "${it.first}x${it.second}" }
+    fun keep(sizes: List<Pair<Int, Int>>, w: Int, h: Int): List<Pair<Int, Int>> = (listOf(w to h) + sizes).distinct().take(KEPT_MOST)
+    fun forget(sizes: List<Pair<Int, Int>>, w: Int, h: Int): List<Pair<Int, Int>> = sizes - (w to h)
+    fun label(size: Pair<Int, Int>) = "${size.first} × ${size.second}"
+
     /** Is there anything to paint? Not when the image fills the canvas (to within a step). */
     fun paints(srcW: Int, srcH: Int, w: Int, h: Int): Boolean = fitted(srcW, srcH, w, h).let { (fw, fh) -> w - fw >= STEP || h - fh >= STEP }
 }
@@ -228,10 +264,33 @@ private fun paddedTo(src: Bitmap, w: Int, h: Int): Bitmap {
     return out
 }
 
+/** The model trained to extend an image (FLUX.2 klein Outpaint), when it is on the Tiiny. */
+internal fun extendModel(models: List<ModelInfo>): ModelInfo? = models.firstOrNull { it.id.contains("klein", true) && it.id.contains("Outpaint", true) }
+
+/**
+ * Extends [src] to exactly [w] × [h] as a job of its own (5.8.123, for a video's first frame): the image in the
+ * middle, the rest painted, by the same model and words as "Extend the image". The result lands in the Gallery.
+ */
+internal fun StudioViewModel.extendTo(model: ModelInfo, src: Bitmap, w: Int, h: Int) {
+    val (pic, size) = forModel(paddedTo(src, w, h))
+    val seed = Random.nextLong(0, 1L shl 31)
+    val prompt = QUICK_EDITS.first { it.key == "extend" }.prompt
+    run("edit") { c, store, p, _ ->
+        val unloaded = Tools.makeRoom(c, model.id, p)
+        try {
+            Tools.image(c, store, model.id, prompt, "", size, null, seed, listOf(pic.dataUri), p)
+        } finally {
+            Tools.putBack(c, model.id, unloaded, p)
+        }
+    }
+}
+
 /** Which way to extend, and by how much. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExtendDialog(srcW: Int, srcH: Int, onClose: () -> Unit, onExact: (Int, Int) -> Unit, onDone: (String, Float) -> Unit) {
+private fun ExtendDialog(srcW: Int, srcH: Int, keptAtStart: List<Pair<Int, Int>>, onKept: (List<Pair<Int, Int>>) -> Unit, onClose: () -> Unit, onExact: (Int, Int) -> Unit, onDone: (String, Float) -> Unit) {
+    // Sizes you keep (5.8.123), and a video's first frame at 480p: a tap fills the two fields.
+    var kept by remember { mutableStateOf(keptAtStart) }
     var sides by remember { mutableStateOf("all") }
     var extra by remember { mutableStateOf(0.25f) }
     // An exact size (5.8.121): used when both fields hold a number; the chips above are then left aside.
@@ -261,6 +320,20 @@ private fun ExtendDialog(srcW: Int, srcH: Int, onClose: () -> Unit, onExact: (In
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.width(120.dp))
                 }
                 Explain("In pixels, up to ${"%,d".format(java.util.Locale.UK, ExtendSize.MOST)} a side, in steps of ${ExtendSize.STEP}. Your image stands in the middle, made smaller only if it doesn't fit; the rest is painted.")
+                // Your sizes first (the one kept last in front), then the two a 480p video's first frame takes.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    for (size in kept + ExtendSize.VIDEO.filter { it !in kept }) FilterChip( /* value chip */
+                        selected = exact == size, onClick = { typedW = "${size.first}"; typedH = "${size.second}" },
+                        label = { Text(ExtendSize.label(size) + if (size in kept) "" else " (video)") },
+                    )
+                }
+                if (exact != null) {
+                    if (exact in kept) TextButton(onClick = { kept = ExtendSize.forget(kept, exact.first, exact.second); onKept(kept) }) {
+                        BtnLabel("Forget this size", symbol = "⊘", note = "Take ${ExtendSize.label(exact)} off your kept sizes")
+                    } else TextButton(onClick = { kept = ExtendSize.keep(kept, exact.first, exact.second); onKept(kept) }) {
+                        BtnLabel("Keep this size", symbol = "★", note = "Keep ${ExtendSize.label(exact)} as one of your sizes: a tap fills it in next time (up to ${ExtendSize.KEPT_MOST})")
+                    }
+                }
                 if (exact != null) Text(
                     when {
                         nothing -> "Your image already fills ${exact.first} × ${exact.second}: there is nothing to paint. Type a larger size or another shape."

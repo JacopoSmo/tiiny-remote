@@ -10,6 +10,14 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.123 (with NAS agent 2.9.49)
+
+- Video, a first frame of another shape than the clip: the app sends your image as it is, beside the clip's size, and never fitted it. Now a line under the image says when its shape differs ("This image is 1024 × 1024, the clip 480 × 832"), and Extend to … paints it out to the clip's shape with the model that extends images (your image in the middle, nothing stretched or cut) and takes the result as the first frame. It is kept in the Gallery too. A clip larger than 1,024 a side gets the largest size of exactly its shape (1344 × 768 → 1008 × 576).
+- Extend the image, sizes you keep: ★ Keep this size keeps the typed width and height as a chip (up to eight, the last one first); a tap fills the fields, Forget this size takes it off. The two sizes of a 480p video's first frame (480 × 832, 832 × 480) are offered beside your own.
+- A stop is a stop: while an answer or a translation is spoken, the ■ Stop in the status line ended the speech but the job was logged as "failed: Stopped" and the word "Stopped" shown as an error. It is logged as stopped now, whichever stop was used.
+- NAS agent 2.9.49: an answer the Tiiny ends before its end with an error of its own ("Upstream chat stream failed", "… timed out waiting for data") is asked once more after 10 seconds. On 26 Dec two tasks of a Quality test stayed without an answer for it.
+- Looked into, nothing to mend: the Tiiny's measured NPU memory can be far below what the loaded models register. Qwen-Image-2.1 registers 63% of the NPU, but its memory shows in the measure only after it has worked; the log's line says what the Tiiny reports.
+
 ## What's new in 5.8.122 (NAS agent stays 2.9.48)
 
 - Folders in the Gallery: groups of your own, like folders on a computer. 📁 New folder makes one; mark items (long-press), then Move to folder puts them in, takes them out ("No folder") or makes a new folder for them. An item is in one folder or in none. The folders stand as chips under the kinds ("All folders", each folder with its count, "No folder"); the kinds, the search and the headings by day work inside a folder, and a card says which folder it is in. Rename folder and Remove folder show for the folder you are in; removing a folder never deletes anything, its items are in no folder afterwards. The files stay where they are, and the folders go into the backup with the Gallery. They are called folders because "No groups" is already the Gallery's word for a list without date headings.

@@ -177,7 +177,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⬆" to "Works, and an update is out (System test: the app, TiinyOS)",
         "●" to "Loaded (models)",
         "○" to "Not loaded (models)",
-        "★" to "A favourite model (tap to switch); ★ first sorts them first",
+        "★" to "A favourite model (tap to switch); ★ first sorts them first; Keep this size (Extend the image)",
         "☆" to "Not a favourite (tap to make it one)",
         "☑" to "On (in menus); ☑ All marks every one",
         "☐" to "Off (in menus)",
