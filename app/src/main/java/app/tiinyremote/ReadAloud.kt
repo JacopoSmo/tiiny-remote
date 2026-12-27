@@ -49,10 +49,12 @@ internal fun StudioViewModel.readAloudFile() = java.io.File(getApplication<andro
  * Reads [text], an answer of chat [chatId], aloud: by the model the chat's "speak" tool would take (loaded for it if
  * needed, your models put back), heard as it is spoken where the Tiiny's live channel works, else played when done.
  */
-fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelInfo>) {
+fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelInfo>, rest: String? = null, why: String? = null) {
     val key = ReadAloud.key(chatId, text)
-    val (say, cut) = ReadAloud.cut(ReadAloud.plain(text))
-    if (say.isBlank()) { readNotes[key] = "Nothing to read aloud here: the answer is only code, a table or addresses."; return }
+    // [rest], [why] (5.8.124): an answer that couldn't be read as it was written; what of it is still to read, and why.
+    val later = why?.let { "Read once the answer was finished: $it." }
+    val (say, cut) = ReadAloud.cut(ReadAloud.plain(rest ?: text))
+    if (say.isBlank()) { if (rest == null) readNotes[key] = "Nothing to read aloud here: the answer is only code, a table or addresses."; return }
     val model = modelFor("speech", models) { it.isSpeech }
     if (model == null) { readNotes[key] = "Not read aloud: no Read aloud model is installed (Models → Store, e.g. MOSS-TTS-Nano)."; return }
     // One helper job at a time: said, and nothing is marked as being read.
@@ -89,7 +91,7 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
         TranslateSpeak.pack(TranslateSpeak.Said(readAloudFile().name, StreamSpeech.playedLive, note = ReadAloud.note(cut, ownVoice, name)))
     }) { out ->
         val said = TranslateSpeak.unpack(out)
-        if (said.note.isNotBlank()) readNotes[key] = "🗣 ${said.note}"
+        listOfNotNull(later, said.note.takeIf { it.isNotBlank() }).takeIf { it.isNotEmpty() }?.let { readNotes[key] = "🗣 " + it.joinToString(" ") }
         _reading.value = null
         // Not heard while it was spoken: played now. The button stays ■ Stop while it plays.
         if (said.file.isNotBlank() && !said.live && !translateSpeakStop.get()) {

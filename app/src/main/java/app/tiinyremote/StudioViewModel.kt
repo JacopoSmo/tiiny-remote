@@ -832,6 +832,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val reading: StateFlow<String?> = _reading.asStateFlow()
     /** The answer whose spoken file plays now (it wasn't heard as it was spoken); read while [Player.playing] is that file. */
     internal var readPlaying: String? = null
+    /** The answer read aloud as it is written (5.8.124, [ReadLive]): its reading, the chat it is in, and the line under it. */
+    @Volatile internal var liveRead: LiveRead? = null
+    internal val _liveReading = MutableStateFlow<String?>(null)
+    val liveReading: StateFlow<String?> = _liveReading.asStateFlow()
+    internal val _liveReadSaid = MutableStateFlow("")
+    val liveReadSaid: StateFlow<String> = _liveReadSaid.asStateFlow()
     /** What to say under an answer that was read aloud, or couldn't be ([ReadAloud.key] → the line). */
     val readNotes = androidx.compose.runtime.mutableStateMapOf<String, String>()
     val helper: StateFlow<String?> = _helper.asStateFlow()
@@ -1407,6 +1413,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val answerNowFlag = AtomicBoolean(false)
         answerNows[id] = answerNowFlag
         val question = text.trim()
+        // 🗣 Read answers aloud (5.8.124): read as it is written, on a thread of its own; nothing here waits for it.
+        readAsWritten(id, models, chatStop)
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {

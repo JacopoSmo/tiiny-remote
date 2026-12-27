@@ -10,6 +10,14 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.124 (NAS agent stays 2.9.49)
+
+- Answers read aloud as they are written: Chat options → 🗣 Read answers aloud, one switch for all chats, off to start with. With it on, a new answer is spoken while it is written: whole sentences are taken as they are complete, short ones joined, and said one after another by the Read aloud model chosen in Create, in the voice the chat's speak tool uses. The whole answer is read. Code and tables are named, not read; addresses are left out; the thinking is never read.
+- Two stops: ■ Stop reading under the answer ends the reading, and the answer goes on being written. The chat's own ■ Stop ends both. When the writing is over and the voice still speaks, the answer's 🗣 button is its ■ Stop.
+- The voice model: switching it on loads the Read aloud model beside your models if there is room (nothing is unloaded for it). Where it isn't loaded, where your saved voice is a recording (those can't be spoken live), or where the model's live channel gives nothing (MOSS-TTS-Nano), the answer is read once it is finished, as 🗣 Read aloud does, and a line under it says why.
+- Measured, not promised: the Tiiny speaks one text at a time, so each piece needs its own request, and nobody has measured yet how long the pause between two is, or how much slower a model writes while the Tiiny speaks. Each answer read this way writes one line to the log: the delay from the first written word to the first sound, the longest pause between two pieces, and the characters a second written while the Tiiny spoke and while it didn't.
+- Limits: one answer is read at a time (an answer of a second chat meanwhile isn't). The last sentence can wait a few seconds while the helper writes the follow-up ideas.
+
 ## What's new in 5.8.123 (with NAS agent 2.9.49)
 
 - Video, a first frame of another shape than the clip: the app sends your image as it is, beside the clip's size, and never fitted it. Now a line under the image says when its shape differs ("This image is 1024 × 1024, the clip 480 × 832"), and Extend to … paints it out to the clip's shape with the model that extends images (your image in the middle, nothing stretched or cut) and takes the result as the first frame. It is kept in the Gallery too. A clip larger than 1,024 a side gets the largest size of exactly its shape (1344 × 768 → 1008 × 576).
