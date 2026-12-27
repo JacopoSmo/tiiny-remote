@@ -303,11 +303,12 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                 }
                 OutlinedTextField(
                     query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search titles, texts and models") },
+                    placeholder = { Text(if (cat == GALLERY_CODE) "Search project names" else "Search titles, texts and models") },
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text(if (newest) "Newest first ↓" else "Oldest first ↑") }, modifier = Modifier.hint("Turn the order round"))
-                    for ((k, l) in listOf("day" to "By day", "month" to "By month", "year" to "By year", "none" to "No groups")) {
+                    // Not under 💻 Code (5.8.125): projects are one list, without date headings.
+                    if (cat != GALLERY_CODE) for ((k, l) in listOf("day" to "By day", "month" to "By month", "year" to "By year", "none" to "No groups")) {
                         FilterChip( /* value chip */ selected = group == k, onClick = { group = k }, label = { Text(l) })
                     }
                 }

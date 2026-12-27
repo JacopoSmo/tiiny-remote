@@ -14,7 +14,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 - Gallery, ▶ Preview on a Code project: closing the preview goes back to the Gallery, on the 💻 Code chip. It used to leave you in Code. What you send from the preview to the box still stays in Code.
 - Video, first frame of another shape: the line no longer names the image's size in pixels. For an image above 1,536 a side it named the size of the preview, not of the image. The shape check itself was right.
-- Gallery, under the 💻 Code chip: Remove folder, Rename folder and 📥 Import are no longer shown there (folders and Import are for images and the like, not for projects). The folder you were in is kept for when you go back.
+- Gallery, under the 💻 Code chip: Remove folder, Rename folder and 📥 Import are no longer shown there (folders and Import are for images and the like, not for projects). By day, By month, By year and No groups are hidden there too (projects are one list), and the search box says what it searches there: project names. The folder you were in is kept for when you go back.
 
 ## What's new in 5.8.124 (NAS agent stays 2.9.49)
 
