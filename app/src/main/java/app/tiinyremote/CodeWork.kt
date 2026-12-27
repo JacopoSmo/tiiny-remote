@@ -390,6 +390,29 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrElse { e -> out.delete(); _note.value = "Couldn't pack the project: ${e.message}"; null }
     }
 
+    /** A project as the Gallery shows it (5.8.122): its files, their size together, when one was last changed, and whether it has a web page to preview. */
+    data class ProjectCard(val name: String, val files: Int, val bytes: Long, val changed: Long, val page: Boolean)
+
+    /** Every project, for the Gallery's Code section (read off the main thread: it walks the projects' folders). */
+    fun projectCards(): List<ProjectCard> = listProjects().map { p ->
+        val files = filesOf(p)
+        ProjectCard(p, files.size, files.sumOf { it.size }, files.maxOfOrNull { File(dir(p), it.path).lastModified() } ?: dir(p).lastModified(),
+            files.any { it.path.endsWith(".html", true) })
+    }
+
+    /** The Gallery asked for this project's preview (5.8.122): the Code page shows it once it is there. */
+    private val _previewAsked = MutableStateFlow(false)
+    val previewAsked: StateFlow<Boolean> = _previewAsked.asStateFlow()
+    fun previewShown() { _previewAsked.value = false }
+
+    /** Opens [p] for the Code page, from the Gallery; [preview]: with its web page shown. False: not now (an answer is being written in another project). */
+    fun openFromGallery(p: String, preview: Boolean): Boolean {
+        open(p)
+        if (_current.value != p) return false
+        _previewAsked.value = preview
+        return true
+    }
+
     /** The project's index.html (or the first .html file), for the preview. */
     fun previewFile(): File? {
         val p = _current.value ?: return null

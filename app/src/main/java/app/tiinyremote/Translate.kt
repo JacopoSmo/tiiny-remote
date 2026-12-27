@@ -176,7 +176,11 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             menu(s.models.filter { it.isOcr }), menu(s.models.filter { it.isChat && it.seesImages }).drop(1),
         ), reader) { reader = it; st.setSetting("translate.reader", it) }
         if (mode == "voice") SettingDropdown("Listening model", menu(s.models.filter { it.isAsr }), listener) { listener = it; st.setSetting("translate.listener", it) }
-        SettingDropdown("Translating model", menu(s.models.filter { it.isChat }), translator) { translator = it; st.setSetting("translate.model", it) }
+        // By your Translate test, best first (5.8.122), for the direction chosen below where it was tested.
+        val translators = remember(s.models, from, to, s.unavailable) {
+            listOf("" to "Automatic") + st.tests.translatorOptions(s.models.filter { it.isChat && it.id !in s.unavailable }, from, to)
+        }
+        SettingDropdown("Translating model", translators, translator) { translator = it; st.setSetting("translate.model", it) }
         // The third step (5.8.61): Off first (as it was before), then Automatic and the installed speaking models.
         SettingDropdown("Speaking model", listOf(TranslateSpeak.OFF to "Off") + menu(s.models.filter { it.isSpeech }), speaker) { speaker = it; st.setSetting("translate.speaker", it) }
         if (speaker != TranslateSpeak.OFF && s.models.none { it.isSpeech && it.id !in s.unavailable })

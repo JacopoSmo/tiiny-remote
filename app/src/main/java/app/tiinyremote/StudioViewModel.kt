@@ -35,6 +35,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     internal val _results = MutableStateFlow(store.all())
     val results: StateFlow<List<ResultEntry>> = _results.asStateFlow()
+    /** The Gallery's folders (5.8.122), A to Z. */
+    internal val _folders = MutableStateFlow(store.folders())
+    val folders: StateFlow<List<String>> = _folders.asStateFlow()
 
     /** A result made elsewhere (by the NAS agent's night shift): kept and shown in the Gallery. */
     fun addResult(e: ResultEntry) {

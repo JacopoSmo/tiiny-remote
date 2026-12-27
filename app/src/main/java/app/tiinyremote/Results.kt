@@ -23,12 +23,15 @@ data class ResultEntry(
     val text: String,
     val model: String,
     val created: Long,
+    /** The folder it was put into in the Gallery (5.8.122); blank: none. A name of yours, not a place on the phone. */
+    val folder: String = "",
 ) {
     val mainFile get() = files.firstOrNull()
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind).put("title", title)
         .put("files", JSONArray(files)).put("text", text).put("model", model).put("created", created)
+        .apply { if (folder.isNotBlank()) put("folder", folder) }
 
     companion object {
         fun fromJson(o: JSONObject) = ResultEntry(
@@ -39,6 +42,7 @@ data class ResultEntry(
             text = o.optString("text"),
             model = o.optString("model"),
             created = o.optLong("created"),
+            folder = o.optString("folder"),
         )
     }
 }
@@ -96,6 +100,46 @@ class ResultStore(private val ctx: Context) {
         val f = File(dir, name)
         require(f.canonicalPath.startsWith(dir.canonicalPath + File.separator)) { "Not a result file: $name" }
         return f
+    }
+
+    // ---- Folders (5.8.122): names of yours to sort the Gallery by. An entry is in one folder or in none; its files
+    // stay where they are. The list of names is kept beside the Gallery's list (so it is in the backup with it), since
+    // a folder may be empty.
+    private val foldersFile = File(dir, "folders.json")
+
+    @Synchronized
+    fun folders(): List<String> {
+        val kept = try { JSONArray(foldersFile.readText()).let { a -> (0 until a.length()).map { a.optString(it) } } } catch (e: Exception) { emptyList() }
+        // A folder an entry names is a folder, also when the list was lost (a backup from before, a damaged file).
+        return GalleryFolders.sorted(kept + all().map { it.folder })
+    }
+
+    @Synchronized
+    private fun writeFolders(names: List<String>) = foldersFile.writeText(JSONArray(GalleryFolders.sorted(names)).toString())
+
+    @Synchronized
+    fun addFolder(name: String) = writeFolders(folders() + name)
+
+    /** Puts the entries [ids] into [folder] (blank: out of any folder). */
+    @Synchronized
+    fun moveTo(ids: Set<String>, folder: String) {
+        if (folder.isNotBlank()) writeFolders(folders() + folder)
+        write(all().map { if (it.id in ids) it.copy(folder = folder) else it })
+    }
+
+    @Synchronized
+    fun renameFolder(old: String, new: String) {
+        writeFolders(folders().map { if (it == old) new else it })
+        write(all().map { if (it.folder == old) it.copy(folder = new) else it })
+    }
+
+    /** Removes the folder, never what is in it: its entries are in no folder afterwards. Returns how many they were. */
+    @Synchronized
+    fun removeFolder(name: String): Int {
+        val inside = all().count { it.folder == name }
+        write(all().map { if (it.folder == name) it.copy(folder = "") else it })
+        writeFolders(folders().filter { it != name })
+        return inside
     }
 
     @Synchronized

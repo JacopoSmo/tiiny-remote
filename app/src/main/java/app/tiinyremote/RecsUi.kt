@@ -164,17 +164,20 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     for (p in proposals) ProposalRow(p, shop)
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 }
-                for (t in Recs.TASKS) {
+                // Where a pick is from, as three chapters (5.8.122; since 5.8.113 it stood after every function's title,
+                // which made each title two or three lines long).
+                var chapterSaid = ""
+                for (t in RecChapters.sorted(Recs.TASKS.map { it.key }, set.recs.filter { it.tested }.map { it.task }.toSet()).mapNotNull { k -> Recs.TASKS.firstOrNull { it.key == k } }) {
                     val recs = set.recs.filter { it.task == t.key }
                     if (recs.isEmpty()) continue
-                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    val chapter = RecChapters.of(t.key, recs.any { it.tested })
+                    if (chapter != chapterSaid) {
+                        chapterSaid = chapter
+                        HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 4.dp), thickness = 2.dp)
+                        Text(chapter, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    } else HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     Text(
-                        // Where the pick is from (5.8.113): this Tiiny's tests, or the set; and whether tests can rank it at all.
-                        t.label + (if (t.kept) " · kept loaded" else "") + when {
-                            recs.any { it.tested } -> " · by your tests"
-                            t.key in RecRank.RANKED -> " · from the set (your tests agree, or haven't measured it)"
-                            else -> " · from the set (no test ranks this)"
-                        }, style = MaterialTheme.typography.titleSmall,
+                        t.label + (if (t.kept) " · kept loaded" else ""), style = MaterialTheme.typography.titleSmall,
                         color = if (t.key in focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                     for (r in recs) {

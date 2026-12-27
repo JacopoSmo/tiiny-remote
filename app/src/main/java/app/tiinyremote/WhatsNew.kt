@@ -29,6 +29,14 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.122" to listOf(
+            Item("📁", "Folders in the Gallery", "Groups of your own: New folder, then mark items and Move to folder. An item is in one folder or none; removing a folder never removes what is in it.", "gallery", "Gallery"),
+            Item("💻", "Code projects in the Gallery", "The 💻 Code chip lists your projects with Delete, Edit (opens it in Code) and Preview for a web page.", "gallery", "Gallery"),
+            Item("👍", "Recommended models in three chapters", "By your tests; from the set where your tests agree or haven't measured; from the set where no test ranks. The long note after every title is gone."),
+            Item("🌐", "Translating model, best first", "Translate's model menu is ordered by your Translate test, by the direction you chose where it was tested. The mark stands after the name.", "translate", "Translate"),
+            Item("💭", "Temperature test for all models", "The limit of 12 is gone; the page says how long the chosen models take.", "test", "Test"),
+            Item("🗣", "A voice with a silent live channel", "After one wait for nothing (MOSS-TTS-Nano), the app asks for the whole file at once until it is started anew."),
+        ),
         "5.8.121" to listOf(
             Item("📥", "Import images into the Gallery", "📥 Import adds images from the phone, up to ten at once. They stay there as references for edits, such as a character for several scenes.", "gallery", "Gallery"),
             Item("🖼", "Extend to an exact size", "Extend the image takes a width and height in pixels, up to 1,024 a side in steps of 16. Your image stands in the middle; the rest is painted.", "create", "Create"),

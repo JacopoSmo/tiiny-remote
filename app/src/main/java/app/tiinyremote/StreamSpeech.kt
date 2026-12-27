@@ -196,10 +196,12 @@ object StreamSpeech {
         } catch (e: NpuFeed.FeedRefused) {
             return give("refused (${e.message})")
         } catch (e: Exception) {
-            // Closed by the watcher: a stop is a stop; a wait that ran out goes the usual way (this once: the model may be quick next time).
+            // Closed by the watcher: a stop is a stop. A wait that ran out goes the usual way, and so does this model from
+            // then on until the app is started anew (5.8.122): MOSS-TTS-Nano's live channel sent one progress message
+            // and nothing more (27 Dec 2026), so every reading began with 20 s of waiting for nothing.
             when (cutBy.get()) {
                 "stop" -> throw MediaException("Stopped")
-                "wait" -> return give("no piece of audio within ${firstPieceWait(lastProgress.get().takeIf { it > 0 }?.let { System.currentTimeMillis() - it }) / 1000} s of asking", keep = true)
+                "wait" -> return give("no piece of audio within ${firstPieceWait(lastProgress.get().takeIf { it > 0 }?.let { System.currentTimeMillis() - it }) / 1000} s of asking")
             }
             return give("${e.javaClass.simpleName}: ${e.message?.take(80)}")
         } finally {

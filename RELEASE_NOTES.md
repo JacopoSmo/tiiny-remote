@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.122 (NAS agent stays 2.9.48)
+
+- Folders in the Gallery: groups of your own, like folders on a computer. 📁 New folder makes one; mark items (long-press), then Move to folder puts them in, takes them out ("No folder") or makes a new folder for them. An item is in one folder or in none. The folders stand as chips under the kinds ("All folders", each folder with its count, "No folder"); the kinds, the search and the headings by day work inside a folder, and a card says which folder it is in. Rename folder and Remove folder show for the folder you are in; removing a folder never deletes anything, its items are in no folder afterwards. The files stay where they are, and the folders go into the backup with the Gallery. They are called folders because "No groups" is already the Gallery's word for a list without date headings.
+- Code projects in the Gallery: the 💻 Code chip after the kinds lists your projects, the one changed last first, each with its number of files, size and date. Delete (asks first: there is no Undo for a project), Edit (opens the project in Code) and, for a project with a web page, Preview (opens it in Code with the page shown). The search finds a project by its name.
+- Recommended models in three chapters: "By your tests", "From the set: your tests agree, or haven't measured it" and "From the set: no test ranks these". Since 5.8.113 that stood after every function's title and made each title two or three lines long. Within a chapter the functions keep their order.
+- Translate's Translating model menu is ordered by your Translate test, best first, where it was A to Z: by the mark for the direction chosen (English → Czech, say) where a model was tested in it, else by its mark over all directions (said so); the untested follow A to Z, and Automatic stays on top. In 5.8.116 only the two grader menus were ordered this way.
+- The Temperature test takes any number of models. The limit of 12 had no reason but the time (about ten minutes a model), which the page says; Quality keeps its 12, because its grader's room grows with the models.
+- Speech: a voice model whose live channel gave no audio is asked for the whole file at once from then on, until the app is started anew. MOSS-TTS-Nano sent one progress message and nothing more (27 Dec), so each reading began with 20 seconds of waiting.
+
 ## What's new in 5.8.121 (NAS agent stays 2.9.48)
 
 - 📥 Import in the Gallery: images from the phone become Gallery entries (up to ten at once), read as the edit tools read them (upright, at most 1,536 pixels on the long side). A reference, such as a character you want in several scenes, is then at hand for every edit. Nothing is sent anywhere.

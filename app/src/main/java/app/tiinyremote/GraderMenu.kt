@@ -55,3 +55,41 @@ internal fun GraderMenu(label: String, t: Tests, models: List<ModelInfo>, chosen
     val options = remember(models, chosen.id, tick) { t.graderOptions(models, chosen.id) }
     SettingDropdown(label, options, chosen.id, shown = { chosen.name }) { id -> models.firstOrNull { it.id == id }?.let(onSelect) }
 }
+
+/**
+ * Translate's "Translating model" menu (5.8.122): by your Translate test, best first, where before every chat model
+ * stood A to Z. A model is ranked by its mark for the direction chosen above (English → Czech, say) when it has one
+ * that counts, else by its mark over all its directions (said so); under them the models without a result, A to Z.
+ */
+object TranslatorList {
+    const val TESTED = "By your Translate test, best first"
+
+    /**
+     * The menu's options after "Automatic" ([MENU_HEADING] rows are headings). [direction]: marks for the chosen
+     * direction by model id; [overall]: marks over all directions; [way]: the direction in words, or null when none is chosen.
+     */
+    fun options(models: List<GraderList.Row>, direction: Map<String, Double>, overall: Map<String, Double>, way: String?): List<Pair<String, String>> {
+        fun mark(r: GraderList.Row) = direction[r.id] ?: overall[r.id]
+        fun label(r: GraderList.Row) = (if (r.running) "● " else "○ ") + r.name + when {
+            direction[r.id] != null -> " · ${n1(direction.getValue(r.id))}"
+            overall[r.id] != null -> " · ${n1(overall.getValue(r.id))}" + if (way != null) " over all directions" else ""
+            else -> ""
+        }
+        val top = models.filter { mark(it) != null }.sortedWith(compareByDescending<GraderList.Row> { mark(it) }.thenBy { it.name.lowercase() })
+        val below = models.filter { mark(it) == null }.sortedBy { it.name.lowercase() }
+        if (top.isEmpty()) return below.map { it.id to label(it) }
+        return listOf(MENU_HEADING to TESTED + (if (way != null && top.any { direction[it.id] != null }) " ($way)" else "")) + top.map { it.id to label(it) } +
+            (if (below.isEmpty()) emptyList() else listOf(MENU_HEADING to GraderList.UNTESTED)) + below.map { it.id to label(it) }
+    }
+}
+
+/** The Translating model menu for [models] by this Tiiny's results that still count; [from] and [to] as chosen in Translate (blank: none). */
+internal fun Tests.translatorOptions(models: List<ModelInfo>, from: String, to: String): List<Pair<String, String>> {
+    val old = translateOld(models)
+    val counting = TranslateTest.counting(_translateHistory.value) { ModelFresh.updated(it) }.filter { it.id !in old }
+    val overall = TranslateTest.table(counting).filter { !it.mark.isNaN() }.associate { it.id to it.mark }
+    val direction = if (from.isBlank() || to.isBlank()) emptyMap() else counting.filter { it.from == from && it.to == to && !it.own && !it.mark.isNaN() }
+        .groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at }.mark }
+    return TranslatorList.options(models.map { GraderList.Row(it.id, it.name.substringAfterLast('/'), it.running) }, direction, overall,
+        "$from → $to".takeIf { from.isNotBlank() && to.isNotBlank() })
+}

@@ -261,7 +261,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⤓" to "Down a long page: one message, entry or result; twice quickly, to the end (bottom right, beside ⤒)",
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⇓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
-        "📁" to "Code's projects; a chat's project (its name above the message)",
+        "📁" to "Code's projects; a chat's project (its name above the message); a folder in the Gallery",
+        "💻" to "Your Code projects, in the Gallery",
         "📅" to "Back up weekly by itself (Settings → Privacy and backup)",
     )
     ScaledAlertDialog(
