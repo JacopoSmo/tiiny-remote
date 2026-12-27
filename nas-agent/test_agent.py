@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.50")
+        self.assertEqual(agent.VERSION, "2.9.51")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -1796,6 +1796,34 @@ class SongKind(unittest.TestCase):
     def test_songgeneration_keeps_its_preview(self):
         sent = self._run("tencent/SongGeneration-v2-large", False, "SongGeneration")
         self.assertEqual([p for p, _ in sent], ["/v1/music/generate/preview"])
+
+class Agent2951(unittest.TestCase):
+    """2.9.51: a question of the two decision sets that got no answer is said once; it counted as wrong without a word."""
+
+    def _patches(self, said):
+        return (mock.patch.object(agent, "check_stop"), mock.patch.object(agent, "phone_first"),
+                mock.patch.object(agent, "taken_away", return_value=False), mock.patch.object(agent, "log", side_effect=said.append))
+
+    def test_project_search_says_its_first_failure(self):
+        said = []
+        a, b, c, d = self._patches(said)
+        with a, b, c, d, mock.patch.object(agent, "passage_yes", side_effect=RuntimeError("HTTP 502")):
+            right, lost, misses = agent.passages_asked("j", {"id": "v/d3", "name": "d3"}, [["s1", True, "one"], ["s2", False, "two"]], {}, lambda m: None)
+        lines = [x for x in said if "no answer" in x]
+        self.assertEqual(1, len(lines))
+        self.assertIn("d3: project search, pair 1: no answer (HTTP 502); it counts as wrong", lines[0])
+        self.assertEqual((0, 2), (right, len(misses)))
+
+    def test_web_and_files_says_its_first_failure(self):
+        said = []
+        a, b, c, d = self._patches(said)
+        with a, b, c, d, mock.patch.object(agent, "route_probs", side_effect=RuntimeError("timed out")):
+            out = agent.routes_asked("j", {"id": "v/d3", "name": "d3"}, [["s1", "web", "one"], ["s2", "nothing", "two"]], {}, lambda m: None)
+        lines = [x for x in said if "no answer" in x]
+        self.assertEqual(1, len(lines))
+        self.assertIn("web and files, message 1: no answer (timed out)", lines[0])
+        self.assertEqual(0, out[0])
+
 
 if __name__ == "__main__":
     unittest.main()

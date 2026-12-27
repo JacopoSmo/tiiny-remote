@@ -65,6 +65,7 @@ def passages_asked(jid, m, pairs, s, say_m):
     goes_at = float(s.get("passage_goes_at", 0.25))
     right = lost = 0
     misses = []
+    failed = False
     k = 0
     while k < len(pairs):
         state, helps = pairs[k][0], bool(pairs[k][1])
@@ -75,10 +76,13 @@ def passages_asked(jid, m, pairs, s, say_m):
             yes = passage_yes(m["id"], state, s)
         except (Stopped, NightOver):
             raise
-        except Exception:  # noqa: BLE001  (no answer counts as wrong, as in the app)
+        except Exception as e:  # noqa: BLE001  (no answer counts as wrong, as in the app)
             check_stop(jid, False)
             if taken_away(jid, [m["id"]], say_m):
                 continue  # the same pair once more
+            if not failed:  # 2.9.51: the first one is said; it counted as wrong without a word
+                failed = True
+                log(f"Decision test, {m.get('name')}: project search, pair {k + 1}: no answer ({str(e)[:120]}); it counts as wrong")
             yes = None
         k += 1
         goes = yes is not None and yes <= goes_at
@@ -145,6 +149,7 @@ def routes_asked(jid, m, routes, s, say_m):
     leave_at = float(s.get("route_leave_at", 0.25))
     right = lost = 0
     misses = []
+    failed = False
     k = 0
     while k < len(routes):
         state, want = routes[k][0], routes[k][1]
@@ -155,10 +160,13 @@ def routes_asked(jid, m, routes, s, say_m):
             probs = route_probs(m["id"], state, s)
         except (Stopped, NightOver):
             raise
-        except Exception:  # noqa: BLE001  (no answer counts as wrong, as in the app)
+        except Exception as e:  # noqa: BLE001  (no answer counts as wrong, as in the app)
             check_stop(jid, False)
             if taken_away(jid, [m["id"]], say_m):
                 continue  # the same message once more
+            if not failed:  # 2.9.51: the first one is said; it counted as wrong without a word
+                failed = True
+                log(f"Decision test, {m.get('name')}: web and files, message {k + 1}: no answer ({str(e)[:120]}); it counts as wrong")
             probs = None
         k += 1
         ok = out = False

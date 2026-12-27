@@ -194,6 +194,15 @@ object AskedOnce {
         }
     }
 
+    private val whySaid = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Why the update check wasn't put this time: the network, the request, or no answer; addresses left out. */
+    internal fun notAsked(atHome: Boolean, error: String?): String = "$UPDATE_NAME: not asked this time (" + when {
+        !atHome -> "the app doesn't take this network for your home network"
+        error != null -> "the request on port 5555 failed: " + error.replace(Regex("[0-9a-fA-F:.]*\\d+[.:]\\d+[0-9a-fA-F:.]*"), "…").take(120)
+        else -> "the Tiiny gave no answer on port 5555"
+    } + "); it is asked again at the next version check"
+
     internal val ALL = ASKED.map { it.first } + CLEANUP_NAME + SUMMARY.map { it.first } + UPLOAD_NAME + UPDATE_NAME
 
     /** Off the main thread, after the Tiiny said its version [os]: each question once per version. */
@@ -203,7 +212,14 @@ object AskedOnce {
         val done = done(os, prefs.getString("asked_once", "").orEmpty(), prefs.getString("asked_done", "").orEmpty()).toMutableSet()
         for (name in ALL) {
             if (name in done) continue
-            val said = runCatching { answer(c, name, atHome) }.getOrNull() ?: continue
+            val got = runCatching { answer(c, name, atHome) }
+            val said = got.getOrNull()
+            if (said == null) {
+                // The update check, when it couldn't be put (5.8.127: at home on 27 Dec 2026 nothing was said, and
+                // nothing told why). Once per start of the app; it is asked again all the same.
+                if (name == UPDATE_NAME && whySaid.compareAndSet(false, true)) ApiLog.add(notAsked(atHome, got.exceptionOrNull()?.message), "Device")
+                continue
+            }
             ApiLog.add(said, "Device")
             done += name
             // Kept after each answer: a Tiiny out of reach half-way is asked only the rest next time.

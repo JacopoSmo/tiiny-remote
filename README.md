@@ -59,7 +59,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   result are your own marks, counted per model.
 - **Recommended models:** 👍 in every model menu and beside each model, a table with why, and ✦ a review by the
   Tiiny's own AI that weighs your own measurements and marks, now or 🌙 tonight on the NAS: up to three models review in turn, and a
-  change two of them agree on, with its evidence, is proposed for you to accept (5.8.115; before, the review wrote a new set). Every Store model is a candidate, and Scientific work is a function the review names a model for (5.8.126). Chat, Code and Create open with theirs (one
+  change two of them agree on, with its evidence, is proposed for you to accept (5.8.115; before, the review wrote a new set). Every Store model is a candidate, and Scientific work is a function the review names a model for (5.8.126). A pick your tests confirm carries their 🏆 too (5.8.127). Chat, Code and Create open with theirs (one
   already loaded first).
 - **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. What a chat makes (an image, an edit, a song) doesn't unload the chat model (📌 Keep chat model, 5.8.45): a model that fits beside it is used, or the chat says it doesn't fit and offers Make it anyway. A creation that fails beside the chat model is tried once more with the other models unloaded; nothing loads by itself meanwhile, and ♻ Make more with it? asks before the unloaded models swap back (5.8.46). Images are asked for in a size Create offers for the model (5.8.47). Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
   Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more; older ones shrink to 1024 px unless marked ◎ Full size) and files attached with ＋ (PDF, Word, Excel,
@@ -78,7 +78,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.50; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.51; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent

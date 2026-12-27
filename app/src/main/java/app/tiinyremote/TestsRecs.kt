@@ -43,14 +43,17 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
 /** The picks follow the tests: reckoned again with the model list in hand and when results come in. Said in the log when a pick changes. */
 internal fun Tests.recsNow(models: List<ModelInfo>) {
     if (models.isEmpty()) return
+    // [picks]: where the tests put another model first (said in the log). [kept]: the set's picks they measured and
+    // left first (5.8.127): marked and worded by the tests too, with today's figures.
+    var kept = emptyMap<String, Rec>()
     val picks = runCatching {
         val (tested, where) = testedForRecs(models)
-        RecRank.picks(tested, Recs.basePicks(), where)
+        RecRank.picks(tested, Recs.basePicks(), where).also { kept = RecRank.confirmed(tested, Recs.basePicks(), where, it.keys) }
     }.getOrElse { ApiLog.add("Recommendations by your tests: not reckoned (${it.message ?: it.javaClass.simpleName})", "Models", isProblem = true); return }
     val said = picks.values.joinToString("; ") { "${Recs.TASKS.firstOrNull { t -> t.key == it.task }?.label ?: it.task}: ${it.id.substringAfterLast('/')}" }
     if (said != recsSaid) {
         recsSaid = said
         ApiLog.add(if (said.isEmpty()) "Recommendations by your tests: none differs from the set's picks" else "Recommendations by your tests put first: $said", "Models")
     }
-    Recs.applyTests(picks)
+    Recs.applyTests(picks + kept)
 }

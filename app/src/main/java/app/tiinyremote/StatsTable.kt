@@ -39,6 +39,8 @@ class StatCol<T>(
     val cap: Int = 0,
     /** Rows that can be the best of the column (the others show and sort by their number, but get no 🏆). */
     val counts: (T) -> Boolean = { true },
+    /** What a tap on a row's cell says (5.8.127): a heading and a text; null: nothing to say, the cell isn't tappable. */
+    val tap: ((T) -> Pair<String, String>?)? = null,
 ) {
     /** The row's text as shown: cut to [cap] characters, the last of them "…". */
     fun shown(row: T): String = text(row).let { t ->
@@ -89,6 +91,12 @@ fun <T> StatsTable(
     // A tapped heading sorts by that column (-1: a chip's order instead); tapped again, the other way round.
     var byCol by rememberSaveable(title) { mutableStateOf(-1) }
     var flipped by rememberSaveable(title) { mutableStateOf(false) }
+    // A tapped cell that has something to say (a grader's reason for a mark, 5.8.127).
+    var said by remember { mutableStateOf<Pair<String, String>?>(null) }
+    said?.let { (head, text) ->
+        ScaledAlertDialog(onDismissRequest = { said = null }, confirmButton = {},
+            title = { ClosableTitle({ said = null }) { Text(head, style = MaterialTheme.typography.titleMedium) } }, text = { Text(text) })
+    }
     val sorted = cols.getOrNull(byCol)?.let { c -> rows.sortedWith(columnOrder(c, flipped)) }
         ?: sorts.getOrNull(sortAt)?.let { rows.sortedWith(it.comparator) } ?: rows
     // The best of each column (only when more than one row has a value: one alone isn't "best").
@@ -143,7 +151,9 @@ fun <T> StatsTable(
             for (r in sorted) Row {
                 for ((i, c) in cols.withIndex()) {
                     val top = best[i] != null && c.counts(r) && c.value?.invoke(r).real() == best[i]
-                    TableCell(if (top) "🏆 " + c.shown(r) else c.shown(r), widths[i], bold = top, centred = centred(i))
+                    val says = c.tap?.invoke(r)
+                    TableCell(if (top) "🏆 " + c.shown(r) else c.shown(r), widths[i], bold = top, centred = centred(i),
+                        modifier = if (says == null) Modifier else Modifier.clickable { said = says })
                 }
             }
         }

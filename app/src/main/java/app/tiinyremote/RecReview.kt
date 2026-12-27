@@ -102,6 +102,9 @@ object RecReview {
         return out
     }
 
+    /** The functions a review asked about ([scope]) that no reviewer answered for ([voted]: each reviewer's functions). */
+    fun missed(scope: List<String>, voted: List<Set<String>>): Set<String> = scope.toSet() - voted.flatten().toSet()
+
     /** The functions whose results get your own 👍/👎 (Create's kinds). */
     val MARKED = setOf("image", "edit", "speech", "speechfast", "clone", "dialogue", "voicechange", "song", "loop", "video", "mesh", "vector")
 }
