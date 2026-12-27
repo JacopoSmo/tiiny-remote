@@ -13,14 +13,15 @@ class Step113Test {
         tasks: Map<String, Double> = emptyMap(), job: Double = Double.NaN, npu: Double = 50.0, right: Double = Double.NaN, fits: Boolean = false) =
         RecRank.Tested(id, id.substringAfterLast('/'), overall, tasks, chat, code, tr, right, 0.1, fits, job, npu)
 
-    @Test fun `thirty-two functions, seven of them kept loaded`() {
-        assertEquals(32, Recs.TASKS.size)
-        assertEquals(32, Recs.TASKS.map { it.key }.toSet().size)
+    @Test fun `thirty-three functions, seven of them kept loaded`() {
+        assertEquals(33, Recs.TASKS.size) // 33 since 5.8.126: Scientific work
+        assertEquals(33, Recs.TASKS.map { it.key }.toSet().size)
         assertEquals(setOf("decide", "helper", "ocr", "transcribe", "speechfast", "embed", "rerank"), Recs.TASKS.filter { it.kept }.map { it.key }.toSet())
         // Every function has a pick in the built-in set, GLM-OCR is none, and no pick is a model made to drop its safety training.
         val picks = Recs.basePicks()
-        for (task in Recs.TASKS) assertTrue(task.key, picks[task.key].orEmpty().isNotEmpty())
-        assertTrue(picks.values.flatten().none { "GLM-OCR" in it || Recs.uncensored(it) })
+        // (But for Scientific work, which the review names a model for: Recs.NO_BUILT_IN.)
+        for (task in Recs.TASKS) assertEquals(task.key, task.key !in Recs.NO_BUILT_IN, picks[task.key].orEmpty().isNotEmpty())
+        assertTrue(picks.values.flatten().none { "GLM-OCR" in it || Regex("(?i)abliterat|heretic|uncensor").containsMatchIn(it) })
         assertEquals("Qwen/Qwen4-35B-A3B", picks.getValue("chatfast")[0])
         assertEquals("vllm-sr/d3-lite", picks.getValue("decide")[0])
         // Every function the tests rank is a function, and every review round's function is one too.

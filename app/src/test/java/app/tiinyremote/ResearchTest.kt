@@ -31,11 +31,4 @@ class ResearchTest {
         assertTrue(Recs.cardRows("Most models score well on this benchmark; the power of it is certain.").isEmpty())
     }
 
-    @Test
-    fun uncensoredModelsAreNoCandidates() {
-        assertTrue(Recs.uncensored("huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated-Turbo"))
-        assertTrue(Recs.uncensored("trohrbaugh/Qwen3.8-27B-heretic-ara-Turbo"))
-        assertTrue(Recs.uncensored("abenzerps/Qwen-Image-2.1-Uncensored-Quantized"))
-        assertFalse(Recs.uncensored("NousResearch/Arete-27B-Turbo"))
-    }
 }

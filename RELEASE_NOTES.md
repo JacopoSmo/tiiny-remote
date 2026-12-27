@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.126 (with NAS agent 2.9.50)
+
+- Scientific work, a new function in 👍 Recommended models: for research-level questions in the natural and life sciences and in medicine, where being right comes before speed. The built-in set names no model for it, so its row says "No pick yet". ✦ Update with the Tiiny's AI looks for one among the Store's chat models, by the benchmarks that measure science (GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench); as with every change, two reviewers must agree and name a figure, and you accept it or not. No test of this app ranks it yet.
+- Every Store model is a candidate in the review: models with "abliterated", "heretic" or "uncensored" in the name were left out of the review's list, thrown away when a reviewer picked one, and told to the reviewers as "never picked". All three are gone, as decided on 26 Dec (5.8.114 had done it only for the ranking by your own tests). The built-in set still names none of them.
+- The next review looks at every function again, not only at what is new in the Store: its question has changed. A review queued before this update keeps the old question and doesn't count as the new one.
+- NAS agent 2.9.50: the benchmark lookup before a review's question covers those models too.
+
 ## What's new in 5.8.125 (NAS agent stays 2.9.49)
 
 - Live speech stays on after one error: on 27 Dec MOSS-TTS-Nano's live channel sent an error of the Tiiny's ("internal_error") after 13 seconds of sound, and the app then took MOSS the usual way until it was started again. Now only that text is finished the usual way, and the next one is tried live again. A model that sends no sound at all within the wait still goes the usual way for the session.

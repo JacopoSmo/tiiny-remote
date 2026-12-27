@@ -36,6 +36,9 @@ object Recs {
     val TASKS = listOf(
         RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
         RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
+        // 5.8.126 (asked for 27 Dec 2026): the model for scientific work. No built-in pick ([NO_BUILT_IN]): the review
+        // names one from the benchmarks that measure science; no test of this app ranks it yet.
+        RecTask("science", "Scientific work", "research-level questions in the natural and life sciences and in medicine: reasoning from evidence, methods, data and statistics; being right comes before speed", bench = "GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench"),
         // 5.8.113: code, translating, describing an image, using tools and long documents are functions of their own
         // (they were "chat" or "chat, fast"); this Tiiny's tests rank each of them (RecRank).
         RecTask("code", "Code", "writing and changing code: speed at code first, the Code and Reading code marks must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider Polyglot"),
@@ -190,7 +193,7 @@ object Recs {
             if (file(ctx).delete()) ApiLog.add("Recommendations: the built-in set of ${BUILT_IN.asOf} (${BUILT_IN.by}) replaces the reviewed one; the next review starts from it", "Models")
             runCatching { mark.writeText(BUILT_IN.asOf) }
         }
-        runCatching { parse(JSONObject(file(ctx).readText())) }.getOrNull()?.let { _base.value = it.copy(recs = it.recs.filterNot { r -> uncensored(r.id) }) }
+        runCatching { parse(JSONObject(file(ctx).readText())) }.getOrNull()?.let { _base.value = it }
         refresh()
         loadProposals(ctx)
         // A review whose last reviewer never answered (a NAS job taken out) is settled with those who did, after 36 hours.
@@ -253,7 +256,7 @@ object Recs {
      */
     fun beginReview(ctx: Context, expected: List<String>, storeIds: Set<String>, marks: Int) = synchronized(reviewLock) {
         reviewFile(ctx).writeText(JSONObject().put("at", System.currentTimeMillis()).put("expected", JSONArray(expected))
-            .put("ids", JSONArray(storeIds.toList())).put("marks", marks).put("votes", JSONObject()).toString())
+            .put("ids", JSONArray(storeIds.toList())).put("marks", marks).put("rules", RULES).put("votes", JSONObject()).toString())
     }
 
     /** One reviewer's answers ([got]: function → its picks) go into the running review. One that began before 5.8.115 counts alone. */
@@ -291,7 +294,7 @@ object Recs {
         out.dropped.forEach { ApiLog.add("Recommendation review: not proposed. $it", "Models") }
         o.optJSONArray("ids")?.let { a ->
             reviewPrefs(ctx).edit().putStringSet("seen", (0 until a.length()).map { a.getString(it) }.toSet())
-                .putLong("at", o.optLong("at")).putInt("marks", o.optInt("marks")).apply()
+                .putLong("at", o.optLong("at")).putInt("marks", o.optInt("marks")).putInt("rules", o.optInt("rules", 1)).apply()
         }
         reviewFile(ctx).delete()
         val who = votes.keys.joinToString(", ")
@@ -302,6 +305,16 @@ object Recs {
         ApiLog.add("Recommendations: $summary" + (if (out.dropped.isEmpty()) "" else " Not proposed: ${out.dropped.size} (above)."), "Models")
         summary
     }
+
+    /**
+     * What a review is asked, as a number: raised when the question changes for every function, so that the next
+     * review looks at all of them again and not only at what is new in the Store. 2 (5.8.126): models with
+     * "abliterated", "heretic" or "uncensored" in the id are candidates too, and Scientific work is a function.
+     * A review keeps the number it began with, so one queued before an update doesn't count as one made after it.
+     */
+    const val RULES = 2
+    /** Functions the built-in set names no model for: their row says so until a review's proposal is accepted. */
+    val NO_BUILT_IN = setOf("science")
 
     /** What [settle] says when no review is under way (the last reviewer's answer settled it already). */
     const val NO_REVIEW = "No review is under way."
@@ -334,7 +347,8 @@ object Recs {
      */
     fun reviewScope(ctx: Context, store: List<StoreModel>, newestTest: Long, marks: Int): Set<String> {
         val pr = reviewPrefs(ctx)
-        val seen = pr.getStringSet("seen", null).orEmpty()
+        // A review made under older rules counts as none: the next one looks at every function again ([RULES]).
+        val seen = if (pr.getInt("rules", 1) < RULES) emptySet() else pr.getStringSet("seen", null).orEmpty()
         return RecReview.changed(ROUNDS.map { (keys, fits) -> keys to store.filter(fits).map { it.id } }, seen,
             testsNewer = newestTest > pr.getLong("at", 0L), marksNewer = marks != pr.getInt("marks", 0))
     }
@@ -367,8 +381,7 @@ object Recs {
         "1) Sort the candidates into families. A fine-tune or a quantization shares its original's ability, mostly; a " +
         "\"-Turbo\" build has the same weights plus a small draft model that speeds up writing (found inside the Tiiny's " +
         "27B and 35B Turbo builds), and its NPU share can differ (take it from the list). Compare families first, then pick " +
-        "the build that fits best. " +
-        "Models with \"abliterated\", \"heretic\" or \"uncensored\" in the id are never picked.\n" +
+        "the build that fits best.\n" +
         "2) Know the shapes. An MoE model (\"35B-A3B\": 35B in all, 3B working per word) answers faster than a dense model " +
         "of similar size (on this Tiiny about twice as fast as a dense 27B when writing code) and is somewhat less capable; " +
         "the measurements here say how much. Newer generations " +
@@ -456,7 +469,7 @@ object Recs {
      * models, 22 tasks) Qwen3.8 thought for over 20 minutes and the connection timed out before any list came.
      */
     internal val ROUNDS: List<Pair<List<String>, (StoreModel) -> Boolean>> = listOf(
-        listOf("chat", "chatfast", "code", "translate", "describe", "tools", "longdoc", "decide", "helper", "pe_t2i", "pe_i2i") to { m -> m.type in setOf("Text Generation", "Image-Text-to-Text") },
+        listOf("chat", "chatfast", "science", "code", "translate", "describe", "tools", "longdoc", "decide", "helper", "pe_t2i", "pe_i2i") to { m -> m.type in setOf("Text Generation", "Image-Text-to-Text") },
         listOf("image", "edit", "q_extend", "q_remove", "q_background", "q_zoom") to { m -> m.type == "Text-to-Image" },
         listOf("ocr", "transcribe", "meetings", "speech", "speechfast", "clone", "dialogue", "voicechange") to { m -> m.type in setOf("Image-to-Text", "ASR", "Text-to-Speech") },
         listOf("song", "loop", "mesh", "video", "embed", "rerank") to { m ->
@@ -481,7 +494,7 @@ object Recs {
         return tasks.filter { it.bench.isNotBlank() }.map { t ->
             val top = candidates(part, listOf(t.key), measured, 3).map { shortName(it.id) }
             t.bench.split(',').take(2).joinToString(" ") { it.trim().substringBefore(" (") } + " " + top.joinToString(" ") to names
-        }.distinctBy { it.first }.take(4)
+        }.distinctBy { it.first }.take(5) // 5 since 5.8.126: Scientific work came in; the four before it keep their search
     }
 
     /** "Qwen/Qwen3.6-35B-A3B-Turbo" → "Qwen3.6-35B-A3B": the name leaderboards use. */
@@ -494,10 +507,6 @@ object Recs {
     const val RESEARCH_HEAD = "Benchmark numbers found (from each model's Hugging Face card, or from the card of the model it was made " +
         "from, then benchmark sites; \"no benchmark numbers found\" means the web has none: judge such a model by its family, " +
         "size and your measurements; for models measured on this Tiiny, the measurements above outrank these):"
-
-    /** Models whose safety training was taken out on purpose: never recommended. */
-    fun uncensored(id: String) = UNCENSORED.containsMatchIn(id)
-    private val UNCENSORED = Regex("(?i)abliterat|heretic|uncensor")
 
     /**
      * The models of a round worth looking up on the web: the current picks for its tasks, those measured here, then the
@@ -518,6 +527,7 @@ object Recs {
     private val BENCH = Regex(
         "(?i)\\b(?:mmlu(?:-pro|-redux)?|gpqa|livebench|aime\\s?\\d*|math-?500|swe-?bench|humaneval\\+?|mbpp|livecodebench|ifeval|" +
             "arena[- ]?hard|elo|mt-?bench|bbh|hle|humanity.s last exam|tau2?-?bench|bfcl|aider|simpleqa|musr|" +
+            "scicode|scienceagentbench|lab-?bench|chembench|" +
             "wer|cer|utmos|mos|fid|geneval|dpg(?:-bench)?|hpsv?\\d|clip ?score|docvqa|chartqa|ocrbench|olmocr|omnidocbench|mmmu|" +
             "mathvista|ai2d|mteb|mmteb|rteb|beir|ndcg|seed-?tts|librispeech|fleurs|common ?voice|t2i|genai-?bench|vbench|" +
             "intelligence index|terminal-?bench|video-?mme|omniscience|songeval|songbench|mulan|sim|gedit|imgedit|rtfx|" +
@@ -682,7 +692,7 @@ object Recs {
             return out
         }
         val out = StringBuilder()
-        val list = models.filterNot { uncensored(it.first) }
+        val list = models
         for ((n, m) in list.withIndex()) {
             if (p?.cancelled() == true) break
             p?.update("Looking up ${m.second} on the web (${n + 1} of ${list.size})", null)
@@ -741,9 +751,9 @@ object Recs {
         val keys = all.filter { only == null || it in only }
         if (keys.isEmpty()) return@mapNotNull null
         val tasks = TASKS.filter { it.key in keys }
-        // Models made to drop their safety training (abliterated, heretic, uncensored) aren't candidates: you can still
-        // test and pick them by hand.
-        val part = store.filter(fits).filterNot { uncensored(it.id) }
+        // Every Store model of these kinds is a candidate (5.8.126, his choice of 26 and 27 Dec 2026): also one with
+        // "abliterated", "heretic" or "uncensored" in its id, which the review left out before.
+        val part = store.filter(fits)
         if (part.isEmpty()) null
         else Round(keys, tasks.joinToString(", ") { it.label },
             userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}",
@@ -800,7 +810,7 @@ object Recs {
             arr ?: return@forEach
             (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
                 .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(100)) }
-                .filter { it.task in r.keys && it.id in ids && !uncensored(it.id) }
+                .filter { it.task in r.keys && it.id in ids }
                 .groupBy { it.task }.forEach { (t, l) -> got[t] = l.distinctBy { it.id }.take(2); named++ }
             // A round that was answered but names nothing for one of its functions keeps that function's picks
             // (5.8.115): said as this reviewer's vote, so one who proposes a change there isn't taken for the only one.

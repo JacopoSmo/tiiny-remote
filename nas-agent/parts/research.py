@@ -22,8 +22,6 @@ BENCH_NAMES = re.compile(
 NUMBER = re.compile(r"(?<![\w.])\d{1,3}(?:[.,]\d+)?\s?%?(?![\w.])")
 # For comparisons (several models on one page) also arena.ai and Hugging Face's leaderboard spaces and cards.
 COMPARE_SITES = BENCH_SITES + ("arena.ai", "huggingface.co", "opendatalab.com")
-# Models whose safety training was taken out on purpose: tested if you like, never recommended (2.6.1).
-UNCENSORED = re.compile(r"(?i)abliterat|heretic|uncensor")
 
 RESEARCH_PER_MODEL = 1500  # characters of findings per model
 
@@ -210,9 +208,9 @@ def research(models, say=lambda m: None):
        for a fine-tune or quantization, the model it was made from (labelled so);
     2. only if those have no numbers: sentences naming the model with a benchmark and a number, from benchmark sites;
     3. else "no benchmark numbers found", said plainly.
-    Each model gets RESEARCH_PER_MODEL; models made to drop their safety training are left out."""
+    Each model gets RESEARCH_PER_MODEL."""
     out, memo = [], {}
-    models = [m for m in models if not UNCENSORED.search(str(m.get("id", "")))][:14]
+    models = models[:14]  # 2.9.50: every model asked for, also "abliterated", "heretic" or "uncensored" ones (left out before)
     share = RESEARCH_PER_MODEL
     for n, m in enumerate(models):
         mid = str(m.get("id", ""))

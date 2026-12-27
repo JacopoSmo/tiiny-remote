@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.49")
+        self.assertEqual(agent.VERSION, "2.9.50")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -1931,12 +1931,13 @@ class Research(unittest.TestCase):
             t = agent.research([{"id": "a/b"}])
         self.assertIn("no benchmark numbers found", t)
 
-    def test_uncensored_models_are_left_out(self):
+    def test_uncensored_models_are_looked_up_too(self):
+        # 2.9.50: they were left out before; the app offers them to the reviewers now.
         with mock.patch.object(agent, "http", side_effect=RuntimeError("404")), \
                 mock.patch.object(agent, "search", return_value=([], "")):
             t = agent.research([{"id": "h/Ornith-35B-abliterated-Turbo"}, {"id": "t/Qwen-heretic"}, {"id": "a/b"}])
-        self.assertNotIn("abliterated", t)
-        self.assertNotIn("heretic", t)
+        self.assertIn("abliterated", t)
+        self.assertIn("heretic", t)
         self.assertIn("a/b:", t)
 
     def test_research_goes_before_the_question(self):
