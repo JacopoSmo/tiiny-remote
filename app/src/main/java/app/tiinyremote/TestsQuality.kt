@@ -855,30 +855,11 @@ fun Tests.taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pai
 // ---------- the switches: tests that run by themselves on the NAS ----------
 
 /**
- * Who may be chosen to write the next Quality set, with their place: everyone at 1st and 2nd place (ties by the
- * grade shown, one decimal); 3rd place too (with its ties) only when 1st and 2nd are one model each and it's at most
- * 0.3 below 2nd. Installed models only, by the same grades as [bestModels].
+ * The chosen writer of the next Quality set; null: automatic (task by task). Any chat model on the Tiiny (5.8.128;
+ * before, only 1st and 2nd place of the hardest test with results, 3rd when close).
  */
-fun Tests.freshRanked(models: List<ModelInfo>): List<Pair<ModelInfo, Int>> {
-    val graded = hardestGraded(models)?.second ?: return emptyList()
-    val shown = { a: Double -> Math.round(a * 10) / 10.0 }
-    val places = graded.groupBy { shown(it.second) }.toSortedMap(compareByDescending { it })
-        .values.map { l -> l.sortedWith(compareByDescending<Pair<ModelInfo, Double>> { it.second }.thenBy { it.first.name.lowercase() }) }
-    val out = ArrayList<Pair<ModelInfo, Int>>()
-    places.getOrNull(0)?.forEach { out += it.first to 1 }
-    places.getOrNull(1)?.forEach { out += it.first to 2 }
-    val third = places.getOrNull(2)
-    if (third != null && places[0].size == 1 && places[1].size == 1 && shown(places[1][0].second) - shown(third[0].second) <= 0.3 + 1e-9)
-        third.forEach { out += it.first to 3 }
-    return out
-}
-
-/** The models that may write the next Quality set (see [freshRanked]). */
-fun Tests.freshCandidates(models: List<ModelInfo>): List<ModelInfo> = freshRanked(models).map { it.first }
-
-/** The chosen writer of the next Quality set, while it may still be chosen (freshRanked); null: automatic (task by task). */
 fun Tests.freshWriter(models: List<ModelInfo>): ModelInfo? =
-    prefs.getString("fresh_writer", "").orEmpty().takeIf { it.isNotBlank() }?.let { id -> freshCandidates(models).firstOrNull { it.id == id } }
+    prefs.getString("fresh_writer", "").orEmpty().takeIf { it.isNotBlank() }?.let { id -> testable(models).firstOrNull { it.id == id } }
 
 fun Tests.setFreshWriter(id: String) = prefs.edit().putString("fresh_writer", id).apply()
 

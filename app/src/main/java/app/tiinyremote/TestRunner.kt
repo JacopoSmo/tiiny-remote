@@ -476,6 +476,16 @@ class Tests(
         ApiLog.add("Quality statistics: cleared by you (Clear history)", "Test")
     }
 
+    /** One table's results alone (5.8.128): its kept results and its unfinished tests go; every other set stays. */
+    fun clearQualitySet(setId: String, title: String) {
+        val list = _qualityHistory.value.filter { it.set != setId }
+        val gone = _qualityHistory.value.size - list.size
+        prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
+        _qualityHistory.value = list
+        setIncomplete(_incomplete.value.filter { it.raw.set != setId })
+        ApiLog.add("Quality statistics: $title cleared by you (${count(gone, "result")}; the other tables stay)", "Test")
+    }
+
     // ---------- three levels: Quick check (the floor), Reference (fixed), Quality (the one current set) ----------
 
     internal val _sets = MutableStateFlow(loadSets().take(1))

@@ -161,26 +161,21 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing && nothing == null,
             modifier = Modifier.whyOff(off(writing to "Writing a set already…", (nothing != null) to (nothing ?: ""))))
     }
-    // Who writes the next set: automatic (task by task), or a model at 1st or 2nd place (3rd when close), for the whole set or only for ties.
-    val ranked = remember(history, s.models) { t.freshRanked(s.models) }
-    val candidates = ranked.map { it.first }
+    // Who writes the next set: automatic (task by task), or any chat model on the Tiiny, for the whole set or only
+    // for ties. Since 5.8.128 every one can be chosen, by result as in the grader menus (grade, Translate mark): until
+    // then only 1st and 2nd place (3rd when close) of the newest set, so on 27 Dec 2026 one faulty task kept
+    // DaisyRose and Arete out of the menu.
+    val noGrades = remember(history, s.models) { t.hardestGraded(s.models) == null }
+    val candidates = remember(s.models) { t.testable(s.models) }
     if (candidates.isNotEmpty()) {
         var chosen by remember(candidates) { mutableStateOf(t.freshWriter(s.models)) }
         var whole by remember { mutableStateOf(t.freshWhole()) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                var open by remember { mutableStateOf(false) }
-                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().hint("Choose which model writes new tasks")) {
-                    Text("Writer: " + (chosen?.name ?: "Automatic (task by task)") + "  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    WideMenuItem(text = { Text((if (chosen == null) "● " else "○ ") + "Automatic (task by task)", maxLines = 1, softWrap = false) },
-                        onClick = { chosen = null; t.setFreshWriter(""); picked++; open = false })
-                    // Tied models share their place's number.
-                    for ((m, place) in ranked) WideMenuItem(
-                        text = { Text((if (chosen?.id == m.id) "● " else "○ ") + "$place. ${m.name}", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                        onClick = { chosen = m; t.setFreshWriter(m.id); picked++; open = false },
-                    )
+                val options = remember(history, s.models, chosen?.id) { listOf("" to WRITER_AUTO) + t.graderOptions(s.models, chosen?.id.orEmpty()) }
+                SettingDropdown("Writer", options, chosen?.id.orEmpty(), shown = { chosen?.name ?: WRITER_AUTO }) { id ->
+                    chosen = candidates.firstOrNull { it.id == id }
+                    t.setFreshWriter(chosen?.id.orEmpty()); picked++
                 }
             }
             Spacer(Modifier.width(Space.gap))
@@ -198,13 +193,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         // What a tap would do now, by the grades as they stand (always shown: it's the answer to "what will this write?").
         if (writer != null) {
             val say = remember(history, s.models, chosen, whole) { t.freshSay(writer, s.models) }
-            Text(say, style = MaterialTheme.typography.bodySmall)
+            Text((if (noGrades) "No installed model has a Quality result yet, so the menu has no grades to go by. " else "") + say, style = MaterialTheme.typography.bodySmall)
         }
-    } else if (writer != null) {
-        // No results to rank writers by (5.8.87: with no result of an installed model the button stayed lit and nothing said what
-        // a tap would write, as the Writer menu shows only with a ranking).
-        val say = remember(history, s.models) { t.freshSay(writer, s.models) }
-        Text("No installed model has a Quality result yet, so there is no ranking to choose a writer from. $say", style = MaterialTheme.typography.bodySmall)
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (it.isQueued()) { NasJobState(st, "fresh"); QueueLink() } }
     // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
@@ -522,6 +512,11 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
                         ), centre = true
                     )
+                    // This table's results alone (5.8.128): "Clear history" below takes every table.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                        DangerButton("Clear this table", onClick = { st.tests.clearQualitySet(set.id, set.title) }, twice = true,
+                            note = "Delete the kept results of ${set.title} only; the other tables stay. Tap twice")
+                    }
                     if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) Text(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Test page.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
@@ -601,6 +596,9 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
         .append("  ${r.model}: ${SpeedMath.f(r.average)} · ${gradedBy(r.judge)}\n")
     if (all.isEmpty()) append("(none yet)\n")
 }
+
+/** The Writer menu's first line: each task by the model best at it. */
+internal const val WRITER_AUTO = "Automatic (task by task)"
 
 /** The ⓘ beside the quality test: the tasks, and how grading works. */
 @Composable
