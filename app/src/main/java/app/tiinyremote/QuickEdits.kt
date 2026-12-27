@@ -329,7 +329,7 @@ private fun ExtendDialog(srcW: Int, srcH: Int, keptAtStart: List<Pair<Int, Int>>
                 }
                 if (exact != null) {
                     if (exact in kept) TextButton(onClick = { kept = ExtendSize.forget(kept, exact.first, exact.second); onKept(kept) }) {
-                        BtnLabel("Forget this size", androidx.compose.material.icons.Icons.Filled.Delete, note = "Take ${ExtendSize.label(exact)} off your kept sizes")
+                        BtnLabel("Forget this size", symbol = "⊘", note = "Take ${ExtendSize.label(exact)} off your kept sizes")
                     } else TextButton(onClick = { kept = ExtendSize.keep(kept, exact.first, exact.second); onKept(kept) }) {
                         BtnLabel("Keep this size", symbol = "★", note = "Keep ${ExtendSize.label(exact)} as one of your sizes: a tap fills it in next time (up to ${ExtendSize.KEPT_MOST})")
                     }
