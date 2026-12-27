@@ -152,7 +152,7 @@ fun StudioViewModel.reviewRecommendationsTonight(store: List<StoreModel>, models
                 }
                 // Shown while it waits; once it runs, the queue's line shows its round, and when it's back, the outcome.
                 Recs.nasNote.value = NightShift.queuedText(getApplication(), ms.joinToString(", ") { it.name } + (if (ms.size == 1) " reviews" else " review") + " the recommended models",
-                    "Their changes are put to you when all are done.")
+                    "", always = "Their changes are put to you when all are done.")
             }
             null
         } catch (e: Exception) {
