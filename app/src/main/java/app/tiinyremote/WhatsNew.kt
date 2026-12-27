@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.123" to listOf(
+            Item("🖼", "A video's first frame, fitted", "When your image has another shape than the clip, Video says so and offers to extend it to the clip's shape; the result becomes the first frame.", "create", "Create"),
+            Item("★", "Sizes you keep in Extend", "★ Keep this size keeps a width and height as a chip. The two sizes of a 480p video's first frame are offered beside your own."),
+            Item("■", "A stop is a stop", "The ■ Stop in the status line while something is read aloud was logged as a failure. Fixed, for Translate too."),
+            Item("🏠", "NAS agent 2.9.49", "An answer the Tiiny cuts off with an error of its own is asked once more, so a test's task no longer stays empty for it."),
+        ),
         "5.8.122" to listOf(
             Item("📁", "Folders in the Gallery", "Groups of your own: New folder, then mark items and Move to folder. An item is in one folder or none; removing a folder never removes what is in it.", "gallery", "Gallery"),
             Item("💻", "Code projects in the Gallery", "The 💻 Code chip lists your projects with Delete, Edit (opens it in Code) and Preview for a web page.", "gallery", "Gallery"),

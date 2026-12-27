@@ -143,7 +143,7 @@ internal fun sizeLabel(c: String): String {
 }
 
 @Composable
-internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel) {
+internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel, models: List<ModelInfo> = emptyList()) {
     var info by remember { mutableStateOf<Tools.VideoInfo?>(null) }
     LaunchedEffect(model?.id, model?.running) {
         info = if (model?.running == true) withContext(Dispatchers.IO) { runCatching { Tools.videoInfo(st.client(), model.id) }.getOrNull() } else null
@@ -200,6 +200,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         Text("optional", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     ImagePickerRow(images, 1, st) { images = it }
+    FirstFrameFit(images.firstOrNull(), sz, models, st) { images = listOf(it) }
 
     // Format, then Resolution (5.8.50): the size in pixels follows from the two and is shown, not picked from a list.
     val format = videoFormat(sz)
@@ -440,5 +441,54 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             cutoutSize = cutoutSize(pic.preview.width, pic.preview.height),
         )
         st.run("mesh") { c, store, p, rj -> Tools.mesh(c, store, id, pic.bytes, pic.mime, opts, rj, p) }
+    }
+}
+
+
+/**
+ * A first frame of another shape than the clip (5.8.123): said, with a button that extends the image to the clip's
+ * shape and takes the result as the first frame. The app sends the image as it is, beside the clip's size; what the
+ * Tiiny does with another shape isn't known, so the shape is matched here: the image in the middle, the rest painted.
+ */
+@Composable
+internal fun FirstFrameFit(frame: PickedImage?, clip: String, models: List<ModelInfo>, st: StudioViewModel, onFitted: (PickedImage) -> Unit) {
+    val (cw, ch) = clip.split("x").map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }
+    val job by st.job.collectAsState()
+    // Waiting for the extended image: set when the button starts the job, cleared when its result was taken (or it ended without one).
+    var waiting by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf("") }
+    LaunchedEffect(job, waiting) {
+        val j = job
+        if (!waiting || j == null || j.running) return@LaunchedEffect
+        waiting = false
+        val made = j.result?.takeIf { j.tool == "edit" }?.mainFile
+        val pic = made?.let { withContext(Dispatchers.IO) { Inputs.fromFile(st.store.file(it)) } }
+        // Without a result the page says so here: the job's own line stands on the Edit page, not on this one.
+        failed = if (pic != null) "" else if (j.stopped) "Extending was stopped; the first frame is as it was." else "Extending didn't work: ${j.error ?: "no image came back"}. The first frame is as it was."
+        pic?.let(onFitted)
+    }
+    if (waiting) {
+        Text("Extending the first frame to the clip's shape: ${job?.message.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val pic = frame?.preview ?: return
+    if (cw <= 0 || ch <= 0 || ExtendSize.sameShape(pic.width, pic.height, cw, ch)) return
+    val (w, h) = ExtendSize.forShape(cw, ch)
+    val model = extendModel(models)
+    if (failed.isNotEmpty()) Text(failed, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    Text("This image is ${pic.width} × ${pic.height}, the clip ${cw} × ${ch}: another shape. Extended to the clip's shape, nothing of it is stretched or cut.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val why = off((model == null) to "This needs the model that extends images (FLUX.2-klein-4B-Outpaint): get it in Create → Edit images → Extend the image.",
+        (job?.running == true) to "Something is already running on the Tiiny.")
+    TextButton(onClick = {
+        if (model != null) {
+            failed = ""
+            st.extendTo(model, pic, w, h)
+            // Only when the job did start (it doesn't with the Tiiny's disk nearly full or a chat at work): else an
+            // older edit's result would be taken for the frame.
+            waiting = st.job.value?.let { it.running && it.tool == "edit" } == true
+        }
+    }, enabled = why == null, modifier = Modifier.whyOff(why)) {
+        BtnLabel("Extend to $w × $h", symbol = "🖼", tag = "$w × $h", note = "Paint the image out to the clip's shape (it stands in the middle) and use the result as the first frame; it is kept in the Gallery too")
     }
 }

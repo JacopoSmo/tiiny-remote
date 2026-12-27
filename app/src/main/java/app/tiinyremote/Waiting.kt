@@ -115,7 +115,7 @@ internal fun HelperLine(st: StudioViewModel, modifier: Modifier = Modifier, only
         androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = Space.gap).size(14.dp), strokeWidth = 2.dp)
         Text(w, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         when {
-            w.startsWith("Speaking") -> TextButton(onClick = { st.stopTranslateSpeaking() }) { BtnLabel("Stop", symbol = "■", note = "Stop saying it; the translation stays") }
+            w.startsWith("Speaking") -> TextButton(onClick = { st.stopTranslateSpeaking() }) { BtnLabel("Stop", symbol = "■", note = "Stop saying it; what was written stays") }
             w != "Stopping…" -> StopAsking("this step", "Nothing of it is kept. Models unloaded for it are loaded back.", onStop = { st.stopHelper() })
         }
     }

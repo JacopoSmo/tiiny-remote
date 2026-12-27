@@ -156,7 +156,7 @@ internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioVie
             "transcribe" -> TranscribeTool(model, notReady, st)
             "loop" -> LoopTool(model, notReady, st, s.models)
             "song" -> SongTool(model, notReady, st, s.models)
-            "video" -> VideoTool(model, notReady, st)
+            "video" -> VideoTool(model, notReady, st, s.models)
             "embed" -> EmbedTool(model, notReady, st)
             "rerank" -> RerankTool(model, notReady, st)
             "classify" -> ClassifyTool(model, notReady, st)

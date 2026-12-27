@@ -41,6 +41,6 @@ class Step119Test {
         assertTrue("a remark on the conversation" in c.getString("nothing"))
         // Every message is read the same way, in a project's chat or not.
         assertEquals(RouteCheck.STATE_PREFIX + "When does the contract end?", RouteCheck.SET[6].state)
-        assertEquals("2.9.48", NasAgent.NEWEST)
+        assertEquals("2.9.49", NasAgent.NEWEST)
     }
 }
