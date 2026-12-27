@@ -15,6 +15,7 @@ BENCH_SITES = ("artificialanalysis.ai", "lmarena.ai", "livebench.ai", "llm-stats
 BENCH_NAMES = re.compile(
     r"(?i)\b(?:mmlu(?:-pro|-redux)?|gpqa|livebench|aime\s?\d*|math-?500|swe-?bench|humaneval\+?|mbpp|livecodebench|ifeval|"
     r"arena[- ]?hard|elo|mt-?bench|bbh|hle|humanity.s last exam|tau2?-?bench|bfcl|aider|simpleqa|musr|"
+    r"scicode|scienceagentbench|lab-?bench|chembench|"  # 2.9.50: the benchmarks of Scientific work (app 5.8.126)
     r"wer|cer|utmos|mos|fid|geneval|dpg(?:-bench)?|hpsv?\d|clip ?score|docvqa|chartqa|ocrbench|olmocr|omnidocbench|mmmu|"
     r"mathvista|ai2d|mteb|mmteb|rteb|beir|ndcg|seed-?tts|librispeech|fleurs|common ?voice|t2i|genai-?bench|vbench|"
     r"intelligence index|terminal-?bench|video-?mme|omniscience|songeval|songbench|mulan|sim|gedit|imgedit|rtfx|"
@@ -169,7 +170,7 @@ def compare(queries, say=lambda m: None):
     leaderboard or paper pages and their snippets that name one of the round's candidates and hold a number.
     "site: sentence", at most 6 per query, 4000 characters. Such searches find the pages that rank several of them."""
     out = []
-    for item in queries[:4]:
+    for item in queries[:5]:  # 5 since 2.9.50 (4 before): the app sends one more, for Scientific work
         q = str(item.get("q", ""))[:200] if isinstance(item, dict) else ""
         names = [str(x) for x in (item.get("names") or [])][:20] if isinstance(item, dict) else []
         if not q or not names:

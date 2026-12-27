@@ -75,7 +75,8 @@ file)? Build it again: `sudo docker compose up -d --build`. Optionally free spac
 nothing uses any more: `sudo docker image prune -f`.
 
 What 2.9.50 changes (with app 5.8.126): the benchmark lookup before a review's question no longer leaves out models
-with "abliterated", "heretic" or "uncensored" in the id; the app offers them to the reviewers now.
+with "abliterated", "heretic" or "uncensored" in the id; the app offers them to the reviewers now. It knows the benchmarks of
+Scientific work (SciCode, ScienceAgentBench, LAB-Bench, ChemBench) and runs five comparison searches a round (four before).
 
 What 2.9.49 changes (with app 5.8.123): an answer the Tiiny ends before its end with an error of its own ("Upstream
 chat stream failed", "… timed out waiting for data") is asked once more after 10 seconds, where before the task stayed
