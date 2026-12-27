@@ -174,8 +174,8 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
     androidx.compose.runtime.LaunchedEffect(projectNames) { projectCards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.projectCards() } }
     var deletingProject by remember { mutableStateOf<CodeViewModel.ProjectCard?>(null) }
     // start: a tool id (from Create's link) or a kind's id; null = everything.
-    var cat by rememberSaveable(start) { mutableStateOf(start?.let { s -> CATEGORIES.firstOrNull { it.id == s }?.id ?: categoryOf(s).id }) }
-    var sub by rememberSaveable(start) { mutableStateOf(start?.takeIf { s -> CATEGORIES.none { it.id == s } }) }
+    var cat by rememberSaveable(start) { mutableStateOf(start?.let { s -> if (s == GALLERY_CODE) s else CATEGORIES.firstOrNull { it.id == s }?.id ?: categoryOf(s).id }) }
+    var sub by rememberSaveable(start) { mutableStateOf(start?.takeIf { s -> s != GALLERY_CODE && CATEGORIES.none { it.id == s } }) }
     var query by rememberSaveable { mutableStateOf("") }
     var newest by rememberSaveable { mutableStateOf(true) }
     var group by rememberSaveable { mutableStateOf("day") }
@@ -303,11 +303,12 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                 }
                 OutlinedTextField(
                     query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search titles, texts and models") },
+                    placeholder = { Text(if (cat == GALLERY_CODE) "Search project names" else "Search titles, texts and models") },
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text(if (newest) "Newest first ↓" else "Oldest first ↑") }, modifier = Modifier.hint("Turn the order round"))
-                    for ((k, l) in listOf("day" to "By day", "month" to "By month", "year" to "By year", "none" to "No groups")) {
+                    // Not under 💻 Code (5.8.125): projects are one list, without date headings.
+                    if (cat != GALLERY_CODE) for ((k, l) in listOf("day" to "By day", "month" to "By month", "year" to "By year", "none" to "No groups")) {
                         FilterChip( /* value chip */ selected = group == k, onClick = { group = k }, label = { Text(l) })
                     }
                 }
@@ -320,12 +321,13 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                 }) {
                     ClearSearch(query) { query = "" }
                     // 📥 Import (5.8.121): images from the phone into the Gallery, at hand as references for edits.
-                    TextButton(onClick = { importer.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    // Not under 💻 Code (5.8.125): it takes images only, and folders don't hold projects.
+                    if (cat != GALLERY_CODE) TextButton(onClick = { importer.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         BtnLabel("Import", symbol = "📥", note = "Add images from the phone to the Gallery, to have them at hand for edits (up to ${GalleryImport.MOST} at once)")
                     }
                     // 📁 New folder, and for the folder shown its own two: Remove folder, Rename folder (A to Z).
                     if (cat != GALLERY_CODE) TextButton(onClick = { naming = null to false }) { BtnLabel("New folder", symbol = "📁", note = "A folder of your own to sort the Gallery by; mark items and Move to folder puts them in") }
-                    folder?.takeIf { it != GalleryFolders.NONE }?.let { f ->
+                    folder?.takeIf { it != GalleryFolders.NONE && cat != GALLERY_CODE }?.let { f ->
                         TextButton(onClick = { removing = f }) { BtnLabel("Remove folder", androidx.compose.material.icons.Icons.Filled.Delete, note = "Remove this folder; what is in it stays in the Gallery, in no folder") }
                         TextButton(onClick = { naming = f to false }) { BtnLabel("Rename folder", symbol = SIGN_EDIT, note = "Give this folder another name") }
                     }

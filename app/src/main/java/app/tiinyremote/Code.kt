@@ -95,7 +95,7 @@ private val MODE_HINTS = mapOf(
  * as .zip and GitHub. Everything stays at home unless you push it to GitHub.
  */
 @Composable
-fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
+fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: () -> Unit = {}) {
     val cv: CodeViewModel = viewModel()
     val ctx = LocalContext.current
     val ui = LocalUi.current
@@ -534,8 +534,15 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     editing?.let { path -> FileEditor(cv, path) { editing = null } }
     // The Gallery's ▶ Preview on a project (5.8.122): shown once the project is open here.
     val previewAsked by cv.previewAsked.collectAsState()
-    LaunchedEffect(previewAsked, current) { if (previewAsked) { cv.previewShown(); if (cv.previewFile() != null) preview = true } }
-    if (preview) cv.previewFile()?.let { f -> WebPreview(f, onToBox = { t -> if (t.isNotEmpty()) input = t + input; preview = false }) { preview = false } }
+    // Closed, such a preview goes back to the Gallery it came from (5.8.125); what is sent to the box stays here, in Code.
+    var previewFromGallery by remember { mutableStateOf(false) }
+    LaunchedEffect(previewAsked, current) { if (previewAsked) { cv.previewShown(); if (cv.previewFile() != null) { preview = true; previewFromGallery = true } } }
+    if (preview) cv.previewFile()?.let { f ->
+        WebPreview(f, onToBox = { t -> if (t.isNotEmpty()) input = t + input; preview = false; previewFromGallery = false }) {
+            preview = false
+            if (previewFromGallery) { previewFromGallery = false; toGallery() }
+        }
+    }
     if (github) GitHubDialog(cv, current) { github = false }
 }
 

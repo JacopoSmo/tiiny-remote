@@ -832,6 +832,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val reading: StateFlow<String?> = _reading.asStateFlow()
     /** The answer whose spoken file plays now (it wasn't heard as it was spoken); read while [Player.playing] is that file. */
     internal var readPlaying: String? = null
+    /** A video's first frame being extended to the clip's shape (5.8.125: kept here, so leaving the Video page doesn't lose it). */
+    internal val _frameFit = MutableStateFlow(FrameFit())
+    val frameFit: StateFlow<FrameFit> = _frameFit.asStateFlow()
     /** The answer read aloud as it is written (5.8.124, [ReadLive]): its reading, the chat it is in, and the line under it. */
     @Volatile internal var liveRead: LiveRead? = null
     internal val _liveReading = MutableStateFlow<String?>(null)

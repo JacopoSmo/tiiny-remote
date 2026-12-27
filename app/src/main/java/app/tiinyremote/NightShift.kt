@@ -28,10 +28,18 @@ object NightShift {
     }
 
     /** What to say after something went into tonight's queue: when it comes, and that the night shift may be on now. */
-    fun queuedText(ctx: Context, what: String, comes: String): String =
-        "🌙 Added to tonight's queue on the NAS: $what. " + if (openNow(Store(ctx).load()))
-            "The night shift is on right now, so it starts as soon as the Tiiny is free (not while you use it)."
-        else comes
+    fun queuedText(ctx: Context, what: String, comes: String, always: String = ""): String =
+        queuedText(what, comes, always, openNow(Store(ctx).load()))
+
+    /**
+     * [comes]: when it is there, said only while the night shift's hours are still ahead. [always] (5.8.125): what
+     * happens with the outcome, said either way (the review's "Their changes are put to you" was dropped whenever the
+     * night shift was on already, 27 Dec 2026).
+     */
+    internal fun queuedText(what: String, comes: String, always: String, open: Boolean): String =
+        listOf("🌙 Added to tonight's queue on the NAS: $what.",
+            if (open) "The night shift is on right now, so it starts as soon as the Tiiny is free (not while you use it)." else comes,
+            always).filter { it.isNotBlank() }.joinToString(" ")
 
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {

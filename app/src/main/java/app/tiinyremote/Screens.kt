@@ -525,7 +525,7 @@ fun AppRoot(vm: MainViewModel) {
                                 .putStringSet("types", setOf("Automate")).putBoolean("problems", false).apply()
                             goTab(3)
                         })
-                        8 -> CodeScreen(s, vm, st)
+                        8 -> CodeScreen(s, vm, st, toGallery = { galleryStart = GALLERY_CODE; if (history.lastOrNull()?.first == 6) back() else goTab(6) })
                         9 -> StartScreen(st, { goTab(it) }, { openCreate(it) })
                         10 -> TestScreen(s, vm, st)
                         else -> SettingsScreen(s, vm, st)

@@ -1,5 +1,8 @@
 package app.tiinyremote
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -284,6 +287,35 @@ internal fun StudioViewModel.extendTo(model: ModelInfo, src: Bitmap, w: Int, h: 
         }
     }
 }
+
+/** Where the extending of a video's first frame stands: at work, done ([file], until the Video page has taken it), or not done ([failed]). */
+data class FrameFit(val waiting: Boolean = false, val file: String? = null, val failed: String = "") {
+    companion object {
+        /** What the Video page says when the job ended without an image. */
+        fun failed(stopped: Boolean, error: String?) =
+            if (stopped) "Extending was stopped; the first frame is as it was." else "Extending didn't work: ${error ?: "no image came back"}. The first frame is as it was."
+    }
+}
+
+/**
+ * [extendTo] for a video's first frame, with its result kept in [StudioViewModel.frameFit] (5.8.125). 27 Dec 2026: he
+ * left the Video page while it worked; back there, the image wasn't taken as the first frame.
+ */
+internal fun StudioViewModel.extendFrameTo(model: ModelInfo, src: Bitmap, w: Int, h: Int) {
+    extendTo(model, src, w, h)
+    // Only when the job did start (it doesn't with the Tiiny's disk nearly full or a chat at work): else an older
+    // edit's result would be taken for the frame.
+    if (job.value?.let { it.running && it.tool == "edit" } != true) { _frameFit.value = FrameFit(); return }
+    _frameFit.value = FrameFit(waiting = true)
+    viewModelScope.launch {
+        val j = job.first { it == null || !it.running }
+        val made = j?.result?.takeIf { j.tool == "edit" }?.mainFile
+        _frameFit.value = if (made != null) FrameFit(file = made) else FrameFit(failed = FrameFit.failed(j?.stopped == true, j?.error))
+    }
+}
+
+/** The Video page has taken the extended image as its first frame. */
+internal fun StudioViewModel.frameFitTaken() { _frameFit.value = FrameFit() }
 
 /** Which way to extend, and by how much. */
 @OptIn(ExperimentalLayoutApi::class)

@@ -454,40 +454,31 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 internal fun FirstFrameFit(frame: PickedImage?, clip: String, models: List<ModelInfo>, st: StudioViewModel, onFitted: (PickedImage) -> Unit) {
     val (cw, ch) = clip.split("x").map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }
     val job by st.job.collectAsState()
-    // Waiting for the extended image: set when the button starts the job, cleared when its result was taken (or it ended without one).
-    var waiting by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf("") }
-    LaunchedEffect(job, waiting) {
-        val j = job
-        if (!waiting || j == null || j.running) return@LaunchedEffect
-        waiting = false
-        val made = j.result?.takeIf { j.tool == "edit" }?.mainFile
-        val pic = made?.let { withContext(Dispatchers.IO) { Inputs.fromFile(st.store.file(it)) } }
-        // Without a result the page says so here: the job's own line stands on the Edit page, not on this one.
-        failed = if (pic != null) "" else if (j.stopped) "Extending was stopped; the first frame is as it was." else "Extending didn't work: ${j.error ?: "no image came back"}. The first frame is as it was."
+    // Kept in the view model (5.8.125), so it goes on when you leave this page and is taken when you are back.
+    val fit by st.frameFit.collectAsState()
+    LaunchedEffect(fit.file) {
+        val made = fit.file ?: return@LaunchedEffect
+        val pic = withContext(Dispatchers.IO) { runCatching { Inputs.fromFile(st.store.file(made)) }.getOrNull() }
+        st.frameFitTaken()
         pic?.let(onFitted)
     }
-    if (waiting) {
+    if (fit.waiting || fit.file != null) {
         Text("Extending the first frame to the clip's shape: ${job?.message.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
+    // Without a result the page says so here: the job's own line stands on the Edit page, not on this one.
+    if (fit.failed.isNotEmpty()) Text(fit.failed, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     val pic = frame?.preview ?: return
     if (cw <= 0 || ch <= 0 || ExtendSize.sameShape(pic.width, pic.height, cw, ch)) return
     val (w, h) = ExtendSize.forShape(cw, ch)
     val model = extendModel(models)
-    if (failed.isNotEmpty()) Text(failed, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    Text("This image is ${pic.width} × ${pic.height}, the clip ${cw} × ${ch}: another shape. Extended to the clip's shape, nothing of it is stretched or cut.",
+    // No pixel numbers for the image (5.8.125): what is at hand here is its preview, made smaller above 1,536 a side.
+    Text("This image has another shape than the clip ($cw × $ch). Extended to the clip's shape, nothing of it is stretched or cut.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val why = off((model == null) to "This needs the model that extends images (FLUX.2-klein-4B-Outpaint): get it in Create → Edit images → Extend the image.",
         (job?.running == true) to "Something is already running on the Tiiny.")
     TextButton(onClick = {
-        if (model != null) {
-            failed = ""
-            st.extendTo(model, pic, w, h)
-            // Only when the job did start (it doesn't with the Tiiny's disk nearly full or a chat at work): else an
-            // older edit's result would be taken for the frame.
-            waiting = st.job.value?.let { it.running && it.tool == "edit" } == true
-        }
+        if (model != null) st.extendFrameTo(model, pic, w, h)
     }, enabled = why == null, modifier = Modifier.whyOff(why)) {
         BtnLabel("Extend to $w × $h", symbol = "🖼", tag = "$w × $h", note = "Paint the image out to the clip's shape (it stands in the middle) and use the result as the first frame; it is kept in the Gallery too")
     }
