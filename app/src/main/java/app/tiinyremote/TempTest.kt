@@ -44,12 +44,12 @@ import org.json.JSONObject
  * It says whether the Tiiny stops at the end of the thinking when asked, whether it continues a started answer, how
  * much of the conversation it reuses instead of reading again, and what the split adds in seconds.
  *
- * 5.8.28: up to [MAX_MODELS] models in turn (each loaded for it), on the phone, on the NAS (agent 2.9.9, which sends
+ * 5.8.28: several models in turn (each loaded for it; any number from 5.8.122: the limit of 12 had no reason but
+ * the time, about ten minutes a model, which the page says), on the phone, on the NAS (agent 2.9.9, which sends
  * the measurements back; the report is written here from them, the same way) or tonight; the results kept per
  * model and TiinyOS service version (📊 Statistics).
  */
 object TempTest {
-    const val MAX_MODELS = 12  // 5.8.31 (9 before)
 
     const val QUESTION = "Three friends split a bill of 87.60 francs. Anna pays twice as much as Ben, and Cara pays 10 francs " +
         "less than Anna. How much does Ben pay? Give the amount in francs on the last line."
@@ -458,7 +458,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     Box {
         var open by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { open = true }, enabled = !testing || nas,
-            modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test (up to ${TempTest.MAX_MODELS})")) {
+            modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test")) {
             Text("Models: ${chosen.size} of ${candidates.size}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -467,12 +467,12 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             // The list stays open after each of these (5.8.45), as in the other tests.
             DropdownMenuItem(text = { Text("Clear the list") }, onClick = { picked = emptyList(); t.setTemperatureSet(picked) })
             DropdownMenuItem(text = { Text("Not tested on this TiinyOS yet") }, onClick = {
-                picked = candidates.filter { it.id !in tested }.take(TempTest.MAX_MODELS).map { it.id }; t.setTemperatureSet(picked)
+                picked = candidates.filter { it.id !in tested }.map { it.id }; t.setTemperatureSet(picked)
             })
             DropdownMenuItem(
                 text = { Text("Those the split works for (${gains.size})") }, enabled = gains.isNotEmpty(),
                 modifier = Modifier.whyOff(off(gains.isEmpty() to "None: no model with a split that works is still without Sampling values of its own.")),
-                onClick = { picked = candidates.filter { it.id in gains }.take(TempTest.MAX_MODELS).map { it.id }; t.setTemperatureSet(picked) },
+                onClick = { picked = candidates.filter { it.id in gains }.map { it.id }; t.setTemperatureSet(picked) },
             )
             for (m in candidates) {
                 val on = m.id in picked
@@ -480,8 +480,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 WideMenuItem(
                     text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name, marks = if (own != null) "\u00A0*" else if (m.id in gains) "\u00A0🎛" else "") },
                     onClick = {
-                        if (!on && picked.size >= TempTest.MAX_MODELS) WhyOff.say(ctx, "Up to ${TempTest.MAX_MODELS} models at a time.")
-                        else { picked = if (on) picked - m.id else picked + m.id; t.setTemperatureSet(picked) }
+                        picked = if (on) picked - m.id else picked + m.id; t.setTemperatureSet(picked)
                     },
                 )
             }

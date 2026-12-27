@@ -46,6 +46,28 @@ import java.util.Locale
 /** One of Create's five kinds, with its choices (tool ids), in Tiiny Studio's order. */
 data class Category(val id: String, val label: String, val icon: String, val tools: List<String>)
 
+/** The Gallery's filter value for the Code projects (5.8.122): not a kind of result, so not one of the [CATEGORIES]. */
+internal const val GALLERY_CODE = "code-projects"
+
+/** The Code projects as the Gallery lists them. */
+object GalleryCode {
+    const val BUSY = "Code is writing an answer in another project: wait until it is finished, or stop it there."
+
+    /** Those whose name holds the search words, the one changed last first. */
+    fun shown(cards: List<CodeViewModel.ProjectCard>, query: String): List<CodeViewModel.ProjectCard> =
+        cards.filter { query.isBlank() || it.name.contains(query.trim(), true) }.sortedByDescending { it.changed }
+
+    fun size(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+        else -> String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
+    }
+
+    /** The line under a project's name. */
+    fun line(p: CodeViewModel.ProjectCard, changed: String): String =
+        if (p.files == 0) "No files yet" else "${count(p.files, "file")} · ${size(p.bytes)} · changed $changed" + if (p.page) " · has a web page" else ""
+}
+
 internal val CATEGORIES = listOf(
     Category("3d", "3D", "🧊", listOf("mesh")),
     Category("audio", "Audio", "🎧", listOf("transcribe", "loop", "song", "speech")),
@@ -142,8 +164,15 @@ private val yearFmt get() = DateTimeFormatter.ofPattern("yyyy", SCREEN)
  * to the matching place in Create.
  */
 @Composable
-fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> Unit) {
+fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = {}, openTool: (String) -> Unit) {
     val results by st.results.collectAsState()
+    // Code projects (5.8.122): a section of their own, shown by the 💻 Code chip. They live in Code; here they are
+    // found, previewed, opened for editing and deleted.
+    val cv: CodeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val projectNames by cv.projects.collectAsState()
+    var projectCards by remember { mutableStateOf(emptyList<CodeViewModel.ProjectCard>()) }
+    androidx.compose.runtime.LaunchedEffect(projectNames) { projectCards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.projectCards() } }
+    var deletingProject by remember { mutableStateOf<CodeViewModel.ProjectCard?>(null) }
     // start: a tool id (from Create's link) or a kind's id; null = everything.
     var cat by rememberSaveable(start) { mutableStateOf(start?.let { s -> CATEGORIES.firstOrNull { it.id == s }?.id ?: categoryOf(s).id }) }
     var sub by rememberSaveable(start) { mutableStateOf(start?.takeIf { s -> CATEGORIES.none { it.id == s } }) }
@@ -158,6 +187,14 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     var viewed by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Long-press marks results; then a tap marks or unmarks, and the bar on top shares or deletes them.
     var selected by remember { mutableStateOf(setOf<String>()) }
+    // Folders (5.8.122): null shows every folder, GalleryFolders.NONE what is in none, else that folder.
+    val folders by st.folders.collectAsState()
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(folders) { if (folder != null && folder != GalleryFolders.NONE && folder !in folders) folder = null }
+    // The folder's name is asked for: a new one (null), or a new name for this one; [moveAfter]: the marked ones go into it.
+    var naming by remember { mutableStateOf<Pair<String?, Boolean>?>(null) }
+    var moveMenu by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<String?>(null) }
     fun toggle(e: ResultEntry) { selected = if (e.id in selected) selected - e.id else selected + e.id }
     // The Answer chip goes with the last NAS answer: it no longer filters then (it left an empty list behind).
     androidx.compose.runtime.LaunchedEffect(results.size) { if (sub == ANSWER && results.none { it.kind == "answer" }) sub = null }
@@ -165,7 +202,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     val shown = results
         .filter { e ->
             val t = toolOf(e)
-            (cat == null || categoryOf(t).id == cat) && (sub == null || t == sub) &&
+            (cat == null || categoryOf(t).id == cat) && (sub == null || t == sub) && GalleryFolders.shows(folder, e.folder) &&
                 (q.isEmpty() || e.title.lowercase().contains(q) || e.text.lowercase().contains(q) || e.model.lowercase().contains(q))
         }
         .sortedBy { if (newest) -it.created else it.created }
@@ -179,6 +216,35 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     else shown.groupBy { fmt.format(Instant.ofEpochMilli(it.created).atZone(ZoneId.systemDefault())) }.toList()
 
     val marked = results.filter { it.id in selected }
+    deletingProject?.let { p ->
+        ScaledAlertDialog(
+            onDismissRequest = { deletingProject = null },
+            title = { Text("Delete the project \"${p.name}\"?") },
+            text = { Text("Its ${count(p.files, "file")} and its conversation are deleted from the phone for good; there is no Undo. A copy pushed to GitHub stays there.") },
+            confirmButton = { TextButton(onClick = { cv.deleteProject(p.name); deletingProject = null }) { BtnLabel("Delete", symbol = "✓", note = "Delete the project from the phone for good") } },
+            dismissButton = { TextButton(onClick = { deletingProject = null }) { BtnLabel("Keep", symbol = "✕", note = "Keep the project") } },
+        )
+    }
+    removing?.let { f ->
+        val inside = results.count { it.folder == f }
+        ScaledAlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Remove the folder \"$f\"?") },
+            text = { Text(if (inside == 0) "It is empty." else "Its ${count(inside, "item")} ${if (inside == 1) "stays" else "stay"} in the Gallery, in no folder. Nothing is deleted.") },
+            confirmButton = { TextButton(onClick = { st.removeFolder(f); if (folder == f) folder = null; removing = null }) { BtnLabel("Remove", symbol = "✓", note = "Remove the folder; what is in it stays in the Gallery") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { BtnLabel("Keep", symbol = "✕", note = "Keep the folder as it is") } },
+        )
+    }
+    naming?.let { (old, moveAfter) ->
+        FolderNameDialog(old, folders, onClose = { naming = null }) { typed ->
+            val name = if (old == null) st.newFolder(typed) else st.renameFolder(old, typed)
+            if (name != null) {
+                if (old != null && folder == old) folder = name
+                if (moveAfter) { st.moveToFolder(marked, name); selected = emptySet() }
+            }
+            naming = null
+        }
+    }
     val importer = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(GalleryImport.MOST),
     ) { uris -> st.importImages(uris) }
@@ -192,6 +258,16 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
         TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark everything shown") }
         // Deleted at once; the Undo bar brings them back.
         TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked ones (Undo brings them back)") }
+        // Move to folder (5.8.122): the folders A to Z, then out of any folder, then a new one.
+        Box {
+            TextButton(onClick = { moveMenu = true }) { BtnLabel("Move to folder", symbol = "📁", note = "Put the marked ones into a folder of the Gallery, or take them out of theirs") }
+            ScaledDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                MenuTop("Move ${marked.size} to") { moveMenu = false }
+                for (f in folders) WideMenuItem(text = { Text(f, maxLines = 1, overflow = TextOverflow.Ellipsis) }, onClick = { moveMenu = false; st.moveToFolder(marked, f); selected = emptySet() })
+                WideMenuItem(text = { Text("No folder") }, onClick = { moveMenu = false; st.moveToFolder(marked, ""); selected = emptySet() }, enabled = marked.any { it.folder.isNotBlank() })
+                WideMenuItem(text = { Text("New folder…") }, onClick = { moveMenu = false; naming = null to true })
+            }
+        }
         if (marked.any { it.files.isNotEmpty() }) TextButton(onClick = { st.saveManyToPhone(marked) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save copies of the marked ones where the phone's own apps find them") }
         TextButton(onClick = { st.shareMany(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked ones to another app") }
         TextButton(onClick = { selected = emptySet() }) { BtnLabel("Done", symbol = "✕", note = "Done choosing: nothing stays marked") }
@@ -207,6 +283,14 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                         val n = results.count { categoryOf(toolOf(it)).id == c.id }
                         FilterChip(selected = cat == c.id, onClick = { cat = c.id; sub = null }, label = { SignText(choiceLabel(c.icon, c.label) + " $n") }, modifier = Modifier.hint("Only ${c.label}"))
                     }
+                    // After the kinds of things made: the Code projects (they aren't counted in "All").
+                    FilterChip(selected = cat == GALLERY_CODE, onClick = { cat = GALLERY_CODE; sub = null }, label = { SignText(choiceLabel("💻", "Code") + " ${projectNames.size}") }, modifier = Modifier.hint("Your Code projects: preview, edit in Code, delete"))
+                }
+                // Your folders (5.8.122), when there is one: All, the folders A to Z with what each holds, then what is in none.
+                if (folders.isNotEmpty() && cat != GALLERY_CODE) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    FilterChip(selected = folder == null, onClick = { folder = null }, label = { SignText(choiceLabel("📁", "All folders")) }, modifier = Modifier.hint("Everything, whichever folder it is in"))
+                    for (f in folders) FilterChip(selected = folder == f, onClick = { folder = f }, label = { Text("$f ${results.count { it.folder == f }}") }, modifier = Modifier.hint("Only what is in this folder"))
+                    FilterChip(selected = folder == GalleryFolders.NONE, onClick = { folder = GalleryFolders.NONE }, label = { Text("No folder ${results.count { it.folder.isBlank() }}") }, modifier = Modifier.hint("Only what is in no folder"))
                 }
                 val c = CATEGORIES.firstOrNull { it.id == cat }
                 if (c != null && c.tools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
@@ -229,7 +313,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                 }
                 TextWithButtons(text = {
                     Text(
-                        "${shown.size} shown" + searchNote(query),
+                        (if (cat == GALLERY_CODE) count(GalleryCode.shown(projectCards, query).size, "project") else "${shown.size} shown") + searchNote(query),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -239,12 +323,36 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     TextButton(onClick = { importer.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         BtnLabel("Import", symbol = "📥", note = "Add images from the phone to the Gallery, to have them at hand for edits (up to ${GalleryImport.MOST} at once)")
                     }
+                    // 📁 New folder, and for the folder shown its own two: Remove folder, Rename folder (A to Z).
+                    if (cat != GALLERY_CODE) TextButton(onClick = { naming = null to false }) { BtnLabel("New folder", symbol = "📁", note = "A folder of your own to sort the Gallery by; mark items and Move to folder puts them in") }
+                    folder?.takeIf { it != GalleryFolders.NONE }?.let { f ->
+                        TextButton(onClick = { removing = f }) { BtnLabel("Remove folder", androidx.compose.material.icons.Icons.Filled.Delete, note = "Remove this folder; what is in it stays in the Gallery, in no folder") }
+                        TextButton(onClick = { naming = f to false }) { BtnLabel("Rename folder", symbol = SIGN_EDIT, note = "Give this folder another name") }
+                    }
                     // Back to Create, at the place that makes this kind of thing.
                     val target = (sub ?: c?.tools?.first()).takeIf { it != ANSWER } // an answer is made in Chat, not in Create
                     if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText("$SIGN_LINK " + choiceLabel("✦", "Create more")) }
                 }
-                if (results.isEmpty()) Text("Nothing made yet: what you create appears here.", style = MaterialTheme.typography.bodyMedium)
+                if (cat == GALLERY_CODE) {
+                    if (projectNames.isEmpty()) Text("No Code project yet: they are made in Code.", style = MaterialTheme.typography.bodyMedium)
+                    else if (GalleryCode.shown(projectCards, query).isEmpty() && projectCards.isNotEmpty()) Text("Nothing matches.", style = MaterialTheme.typography.bodyMedium)
+                } else if (results.isEmpty()) Text("Nothing made yet: what you create appears here.", style = MaterialTheme.typography.bodyMedium)
                 else if (shown.isEmpty()) Text("Nothing matches.", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        // The Code projects, newest change first: one card each, with what Code's own menu does for it.
+        if (cat == GALLERY_CODE) items(GalleryCode.shown(projectCards, query).let { l -> if (newest) l else l.reversed() }, key = { "code-" + it.name }) { p ->
+            androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(Space.card)) {
+                    Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(GalleryCode.line(p, dayFmt.format(Instant.ofEpochMilli(p.changed).atZone(ZoneId.systemDefault()))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
+                        // A to Z: Delete, Edit, Preview.
+                        TextButton(onClick = { deletingProject = p }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this project and its files from the phone") }
+                        TextButton(onClick = { if (cv.openFromGallery(p.name, preview = false)) openCode() else st.note(GalleryCode.BUSY) }) { BtnLabel("Edit", symbol = SIGN_EDIT, note = "Open this project in Code") }
+                        if (p.page) TextButton(onClick = { if (cv.openFromGallery(p.name, preview = true)) openCode() else st.note(GalleryCode.BUSY) }) { BtnLabel("Preview", symbol = SIGN_PLAY, note = "Show the project's web page (in Code)") }
+                    }
+                }
             }
         }
         for ((title, list) in sections) {

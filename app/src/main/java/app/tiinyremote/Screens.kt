@@ -515,7 +515,7 @@ fun AppRoot(vm: MainViewModel) {
                     Box(Modifier.weight(1f).fillMaxWidth()) { pages.SaveableStateProvider("tab$tab") { when (tab) {
                         0 -> ModelsScreen(s, vm, st, onOpenSettings = { goTab(4) })
                         1 -> CreateScreen(s, vm, st, toolId, { openToolNav(it) }, openGallery = { galleryStart = it; goTab(6) })
-                        6 -> CreationsScreen(st, galleryStart) { t -> openCreate(t) }
+                        6 -> CreationsScreen(st, galleryStart, openCode = { go(8) }) { t -> openCreate(t) }
                         7 -> TranslateScreen(s, st)
                         2 -> ChatScreen(s, vm, st)
                         3 -> UnlockScreen(s, vm, st)

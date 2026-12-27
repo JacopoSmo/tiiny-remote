@@ -532,6 +532,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         )
     }
     editing?.let { path -> FileEditor(cv, path) { editing = null } }
+    // The Gallery's ▶ Preview on a project (5.8.122): shown once the project is open here.
+    val previewAsked by cv.previewAsked.collectAsState()
+    LaunchedEffect(previewAsked, current) { if (previewAsked) { cv.previewShown(); if (cv.previewFile() != null) preview = true } }
     if (preview) cv.previewFile()?.let { f -> WebPreview(f, onToBox = { t -> if (t.isNotEmpty()) input = t + input; preview = false }) { preview = false } }
     if (github) GitHubDialog(cv, current) { github = false }
 }

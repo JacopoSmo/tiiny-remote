@@ -113,7 +113,8 @@ fun ResultCard(
             }
             Text(
                 // No model: an image imported from the phone (5.8.121).
-                dateFmt.format(Date(e.created)) + (if (e.model.isBlank()) "" else " · ${e.model.substringAfterLast('/')}"),
+                dateFmt.format(Date(e.created)) + (if (e.model.isBlank()) "" else " · ${e.model.substringAfterLast('/')}") +
+                    (if (e.folder.isBlank()) "" else " · 📁 ${e.folder}"), // the Gallery's folder it is in (5.8.122)
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

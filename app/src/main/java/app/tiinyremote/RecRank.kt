@@ -19,6 +19,27 @@ package app.tiinyremote
  *
  * Pure: what was measured comes in as [Tested], the picks go out as [Rec]s marked [Rec.tested].
  */
+/**
+ * The chapters of the Recommended models window (5.8.122): where a function's picks are from. First what this
+ * Tiiny's tests chose, then what the set chose where tests could rank but agree or haven't measured, then the
+ * functions no test ranks. Within a chapter the functions keep their order.
+ */
+object RecChapters {
+    const val TESTS = "By your tests"
+    const val AGREE = "From the set: your tests agree, or haven't measured it"
+    const val UNRANKED = "From the set: no test ranks these"
+    val ALL = listOf(TESTS, AGREE, UNRANKED)
+
+    fun of(task: String, tested: Boolean): String = when {
+        tested -> TESTS
+        task in RecRank.RANKED -> AGREE
+        else -> UNRANKED
+    }
+
+    /** The functions in the order shown: by chapter, each chapter in the order given. [tested]: functions with a pick by your tests. */
+    fun sorted(tasks: List<String>, tested: Set<String>): List<String> = tasks.sortedBy { ALL.indexOf(of(it, it in tested)) }
+}
+
 object RecRank {
     const val BAND = 0.3
     /** Marks are averages: 9.8 − 9.5 comes out a hair over 0.3, and exactly the band is still within it. */

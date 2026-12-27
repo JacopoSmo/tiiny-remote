@@ -88,7 +88,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   model (Speaking model: Off, Automatic or your choice; 🗣 Say aloud says a finished translation whenever you like).
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS service 0.1.61 heard while it's spoken), transcription, loops and
   songs, video (Format, Resolution and the lengths the model takes; played by the app's own player, 5.8.50), 3D models, vectorising an image into an editable drawing (SVG), text embedding, reranking and classification. Results are kept in the Gallery (search,
-  filters, grouped by day, month or year) and can be saved to the phone or shared. What you write stays while you're on
+  filters, grouped by day, month or year; folders of your own; images imported from the phone; your Code projects under 💻 Code) and can be saved to the phone or shared. What you write stays while you're on
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
