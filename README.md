@@ -99,7 +99,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   network on Tailscale's own page, switch remote access on and off, sign out. The app doesn't use the Tailscale address by itself yet.
 - **TiinyOS update notice** (5.8.131): the app asks the Tiiny once a day, and when Settings → Tiiny or About opens, whether a
   newer TiinyOS is offered, and tells a new version once, with Tiiny's notes if it gives any. It installs nothing.
-- **Disk clean-up** (Settings → Tiiny, TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
+- **Disk clean-up** (Models, beside the free space; Settings → Tiiny before 5.8.134; TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
   disk (broken downloads, files from installing models, unused agent and update files); you tick the kinds and it
   removes them after asking. Not while a download or a job runs. The requests were learnt from
   [tiiny-control-panel](https://github.com/0xStian/tiiny-control-panel) (MIT).

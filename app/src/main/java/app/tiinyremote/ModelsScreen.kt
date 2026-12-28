@@ -83,6 +83,13 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     // Filters, sorting and favourites are remembered.
     var filters by remember { mutableStateOf(prefs.getStringSet("filters", emptySet())!!.toSet()) }
     var sort by remember { mutableStateOf(prefs.getString("sort", "name") ?: "name") }
+    var cleanUp by remember { mutableStateOf(false) }
+    if (cleanUp) ScaledAlertDialog(
+        onDismissRequest = { cleanUp = false },
+        confirmButton = { TextButton(onClick = { cleanUp = false }) { BtnLabel("Close", symbol = "✕", note = "Close this window; a clean-up already started goes on on the Tiiny") } },
+        title = { Text("Disk clean-up") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) { CleanUpCard(s, heading = false) } },
+    )
     var descending by remember { mutableStateOf(prefs.getBoolean("desc", false)) }
     var favs by remember { mutableStateOf(prefs.getStringSet("favs", emptySet())!!.toSet()) }
     var loadedFirst by remember { mutableStateOf(prefs.getBoolean("loaded_first", false)) }
@@ -222,12 +229,15 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    stats?.diskFreeGb?.let { freeGb ->
+                    // Disk clean-up beside the figure it changes (5.8.134: it sat in Settings → Tiiny, where nobody looked for it).
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Free on the Tiiny: ${Math.round(freeGb)} GB",
+                            stats?.diskFreeGb?.let { "Free on the Tiiny: ${Math.round(it)} GB" }.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (freeGb < 20) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if ((stats?.diskFreeGb ?: 99.0) < 20) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
+                        TextButton(onClick = { cleanUp = true }) { BtnLabel("Disk clean-up", symbol = "🧹", note = "Look for what is left over on the Tiiny's disk and remove the kinds you tick. Asks first") }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FilterChipsRow(filters, s.settings.showRecs, Modifier.weight(1f)) {

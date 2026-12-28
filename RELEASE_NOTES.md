@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.134 (NAS agent stays 2.9.52)
+
+- Disk clean-up moved to the Models page: a button beside "Free on the Tiiny" above the installed models opens it in a window. It is gone from Settings → Tiiny. The steps are unchanged (Look, tick, Clean up).
+- Tailscale, a trial: "Try over Tailscale" in Settings → Tiiny, shown when the Tiiny is signed in, on and has a Tailscale address. With the Tailscale app on on the phone it asks the Tiiny once, read-only, at that address. It only goes out to an address in Tailscale's own range (100.64.0.0/10), since the request carries the API key. The card and the log say whether the Tiiny answered and which kinds of addresses it names for this; no address, account or key is logged. This is the first of three steps towards a VPN page with Tailscale beside WireGuard; the app still doesn't use the Tailscale address by itself.
+
 ## What's new in 5.8.133 (NAS agent stays 2.9.52)
 
 - Tailscale on the Tiiny: while the Tiiny is still switching on or off, the card says so and its ✕ button reads "Cancel". It read "Cancel the sign-in" for any change under way (my fault, found in the log of 28 Dec). Sign in, Switch on and Switch off were tried on a Tiiny that day and worked.
