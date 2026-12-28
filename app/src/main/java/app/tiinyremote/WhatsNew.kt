@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.132" to listOf(
+            Item("📡", "Tailscale on the Tiiny", "Settings → Tiiny shows how the Tiiny's own Tailscale stands and lets you sign it in, switch remote access on and off, and sign out. You sign in on Tailscale's own page. First build: tried on no Tiiny yet beyond the status."),
+        ),
         "5.8.131" to listOf(
             Item("🔌", "A notice for a newer TiinyOS", "The app looks once a day, and when Settings → Tiiny or About opens. A new version is told once, with Tiiny's notes when it gives any. Installing stays with the TiinyOS app on your PC."),
         ),
