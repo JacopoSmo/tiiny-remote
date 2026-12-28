@@ -231,6 +231,26 @@ object Notifier {
 
     private const val UPDATE_ID = 2
 
+    /** "TiinyOS x is offered" (5.8.131): once per version, with Tiiny's notes when there are any; opens the app. */
+    fun osUpdate(ctx: Context, o: OsUpdate.Offer) {
+        val app = ctx.applicationContext
+        if (!allowed(app)) return
+        app.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("tiinyos", "TiinyOS updates", NotificationManager.IMPORTANCE_DEFAULT))
+        val text = OsUpdate.WHERE + (if (o.notes.isEmpty()) "" else "\n\n" + o.notes)
+        val n = NotificationCompat.Builder(app, "tiinyos")
+            .setSmallIcon(R.drawable.ic_stat_tiiny)
+            .setContentTitle("TiinyOS ${o.version} is offered")
+            .setContentText(OsUpdate.WHERE)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(app))
+            .build()
+        app.getSystemService(NotificationManager::class.java).notify(OS_UPDATE_ID, n)
+    }
+
+    private const val OS_UPDATE_ID = 7506
+
     /** An automation's result (or failure): always, on its own channel, private on the lock screen; opens Automate. */
     fun automation(ctx: Context, run: AutoRun) {
         val app = ctx.applicationContext

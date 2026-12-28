@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.131 (NAS agent stays 2.9.52)
+
+- A notice for a newer TiinyOS: the app asks the Tiiny once a day, and when Settings → Tiiny or About opens, whether a newer TiinyOS is offered. A new version is told once: a notice on the phone, a line in the log, and a line in Settings → Tiiny, with Tiiny's release notes when its version list gives a text for it. Nothing is downloaded or installed; that stays with the TiinyOS app on your PC. No update has been on offer while this was built, so the first real one will show whether the notes are read rightly; the log then names the fields of that version's entry (names only).
+
 ## What's new in 5.8.130 (NAS agent 2.9.52)
 
 - NAS agent 2.9.52, the Tiiny's daily summary: a test pauses only when the Tiiny says a summary run has started and its deadline is still ahead. Until now a model the Tiiny listed as running counted too; on 28 Dec that was the test's own model, and a Reference test paused for a summary nobody wrote. Update the agent to 2.9.52.
