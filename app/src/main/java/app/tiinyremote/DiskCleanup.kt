@@ -254,12 +254,14 @@ internal fun CleanUpCard(s: UiState, heading: Boolean = true) {
     }
 
     if (heading) Text("Disk clean-up", style = MaterialTheme.typography.labelMedium)
+    // How it stands is said in plain text, not as an explanation (5.8.134): with explanations off the window was empty
+    // while the Tiiny couldn't be reached or didn't have this yet.
     val c = can
     when {
-        !online -> Explain("Disk clean-up: shown when the Tiiny is reachable.")
-        !asked -> Explain(note.ifBlank { "Disk clean-up: asking the Tiiny…" })
-        c == null -> Explain("Disk clean-up comes with TiinyOS service ${CleanUp.SINCE}: this Tiiny doesn't have it yet.")
-        !c.enabled -> Explain(c.why.ifBlank { "The Tiiny says disk clean-up isn't available on it." })
+        !online -> Text("Disk clean-up: shown when the Tiiny is reachable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        !asked -> Text(note.ifBlank { "Disk clean-up: asking the Tiiny…" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        c == null -> Text("Disk clean-up comes with TiinyOS service ${CleanUp.SINCE}: this Tiiny doesn't have it yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        !c.enabled -> Text(c.why.ifBlank { "The Tiiny says disk clean-up isn't available on it." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else -> {
             val why = CleanUp.notNow(s.downloads.isNotEmpty(), Work.jobRunning() || busy, NasNow.running?.ifBlank { "a job" })
             val sc = scan

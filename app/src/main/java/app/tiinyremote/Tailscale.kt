@@ -282,9 +282,9 @@ internal fun TailscaleCard(s: UiState) {
     Text("Tailscale on the Tiiny", style = MaterialTheme.typography.labelMedium)
     val now = st
     when {
-        !online -> Explain("Tailscale: shown when the Tiiny is reachable.")
-        !asked -> Explain(note.ifBlank { "Tailscale: asking the Tiiny…" })
-        now == null -> Explain("Tailscale comes with TiinyOS service ${Tailscale.SINCE}: this Tiiny doesn't have it yet.")
+        !online -> Text("Tailscale: shown when the Tiiny is reachable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        !asked -> Text(note.ifBlank { "Tailscale: asking the Tiiny…" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        now == null -> Text("Tailscale comes with TiinyOS service ${Tailscale.SINCE}: this Tiiny doesn't have it yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else -> {
             Text(Tailscale.line(now).replaceFirstChar { it.uppercase() } + ".", style = MaterialTheme.typography.bodySmall)
             if (now.signedIn && now.account.isNotBlank()) Text("Account: ${now.account}" + (if (now.name.isBlank()) "" else " · the Tiiny's name there: ${now.name}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
