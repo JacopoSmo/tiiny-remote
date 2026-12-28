@@ -13,6 +13,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 ## What's new in 5.8.135 (NAS agent stays 2.9.52)
 
 - Tailscale, the second trial: "Phone: Tailscale on" and "Phone: Tailscale off" in the Tailscale card (Settings → Tiiny) ask the Tailscale app on this phone to switch its VPN. The app first sends it a message and waits 15 seconds; with no reaction it opens the Tailscale app's own switch page, which shows nothing, and waits 15 seconds more. The card and the log say which way worked and how fast. It is not tried while another VPN is on, WireGuard is left alone, and nothing switches by itself.
+- TiinyOS update notice: the release notes are now also looked for where another project's code finds them (inside each version's "info" part). The notice of 5.8.131 would have come without notes. Still not seen at work: no update has been on offer.
 - Proved with 5.8.134 on a Tiiny (service 0.1.64): the Tiiny answers the app at its Tailscale address with its usual API, and Sign out works.
 
 ## What's new in 5.8.134 (NAS agent stays 2.9.52)

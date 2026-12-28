@@ -28,6 +28,14 @@ class Step135Test {
         assertNull(TailscaleApp.notTried(false, true, ts))
     }
 
+    @Test fun `a newer TiinyOS is found by the version inside its info part`() {
+        val list = org.json.JSONObject("""{"data":{"current_version":"0.1.64","versions":[
+            {"info":{"version":"0.1.64","description":"Old."}},
+            {"info":{"version":"0.1.65","title":"Winter","description":"Faster loading.","required":false}}]}}""")
+        assertEquals("Faster loading.", OsUpdate.notesOf(OsUpdate.entryOf(list, "0.1.65")))
+        assertNull(OsUpdate.entryOf(list, "0.2.0"))
+    }
+
     @Test fun `what happened names the way that worked`() {
         assertEquals("the Tailscale app switched its VPN on after a message to it (the first way), within 2 s.", TailscaleApp.said(true, 1, 2, true))
         assertTrue("the second way" in TailscaleApp.said(false, 2, 3, true))
