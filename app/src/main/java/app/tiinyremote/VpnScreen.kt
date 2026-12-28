@@ -34,8 +34,8 @@ import androidx.compose.ui.Modifier
  * The VPN page (5.8.136): the two ways to reach the Tiiny from away, side by side. WireGuard leads into the home
  * network, so the Tiiny and the NAS keep their addresses; Tailscale reaches only what joined the Tailscale network,
  * which is the Tiiny ([Route]), not the NAS. Which of the two the one-tap button switches first is chosen here. Both
- * are switched by hand on this page; by itself only WireGuard is switched, as before (the automatic part for the
- * primary and the change-over to the secondary are the next build's).
+ * are switched by hand on this page, each by its name. By itself the primary is switched (5.8.140, [VpnAuto]): on away
+ * from home, off again at home, with a change-over to the secondary when the primary doesn't reach the Tiiny.
  *
  * WireGuard's part came from Settings → WireGuard VPN and Tailscale's from Settings → Tiiny, both unchanged in what
  * they do.
@@ -70,7 +70,36 @@ internal fun VpnScreen(s: UiState, vm: MainViewModel) {
             )
         }
         Text(VpnPage.choice(first, wireGuardReady, v.tailscaleReady), style = MaterialTheme.typography.bodySmall)
-        Explain("The primary VPN is the one the VPN button switches on. The other is the secondary. Switching by itself is WireGuard's only for now; the same for the primary, and the change to the secondary when the primary doesn't work, come with the next version.")
+        Explain("The primary VPN is the one the VPN button switches on, and the one switched by itself. The other is the secondary. With both set up: if the primary doesn't reach the Tiiny within 30 seconds of being switched on, it is switched off and the secondary on. The primary is tried again when your network changes. The buttons by name below switch just that one.")
+
+        // By itself (5.8.140: for the primary, whichever it is; WireGuard's only before, in its part below).
+        val anyReady = wireGuardReady || v.tailscaleReady
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Switch the primary VPN on automatically when I'm away from home (or the Tiiny can't be reached)", modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(Space.section))
+            Switch(
+                checked = cur.autoVpn,
+                onCheckedChange = { vm.saveSettings(cur.copy(autoVpn = it), said = if (it) "The VPN switches on by itself when you're away" else "The VPN no longer switches by itself") },
+                // Switching it off stays possible when nothing is set up any more.
+                enabled = anyReady || cur.autoVpn,
+                modifier = Modifier.whyOff(off((!anyReady && !cur.autoVpn) to "Set up WireGuard or Tailscale below first.")),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("…and off again when I'm back on my home network", modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(Space.section))
+            Switch(
+                checked = cur.vpnOffAtHome,
+                onCheckedChange = { vm.saveSettings(cur.copy(vpnOffAtHome = it), said = if (it) "The VPN goes off again at home" else "The VPN stays on at home") },
+                enabled = cur.autoVpn,
+                modifier = Modifier.whyOff(off(!cur.autoVpn to "Switch on \"Switch the primary VPN on automatically\" first.")),
+            )
+        }
+        Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x) and being the network " +
+            "the app remembers as home; no location access is needed. Another Wi-Fi with the same addresses (a hotel, a café) " +
+            "is asked about once (\"Is this home?\"): until you answer, nothing is sent to the Tiiny's address there and the VPN " +
+            "is left as it is. Automatic switching runs while this app is open, within seconds of the Wi-Fi coming or going, and pauses for 10 minutes after " +
+            "you switch a VPN yourself. At home, WireGuard and a Tailscale set up for the Tiiny here are switched off; another app's VPN is left alone.")
 
         // The parts, A to Z.
         Fold("vpn_tailscale", "Tailscale", VpnPage.tailscaleLine(v), open = true) {
@@ -81,17 +110,17 @@ internal fun VpnScreen(s: UiState, vm: MainViewModel) {
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
                 // A–Z by their word.
-                OutlinedButton(onClick = { vm.switchTailscale(false) }, enabled = !v.switching && v.tailscale, modifier = Modifier.whyOff(off(!v.tailscale to "The Tailscale app's VPN is off already."))) {
+                OutlinedButton(onClick = { vm.switchByName(VpnChoice.TAILSCALE, false) }, enabled = !v.switching && v.tailscale, modifier = Modifier.whyOff(off(!v.tailscale to "The Tailscale app's VPN is off already."))) {
                     BtnLabel("Tailscale off", symbol = "⊘", note = "Ask the Tailscale app on this phone to switch its VPN off")
                 }
-                OutlinedButton(onClick = { vm.switchTailscale(true) }, enabled = !v.switching && !v.tailscale, modifier = Modifier.whyOff(off(v.tailscale to "The Tailscale app's VPN is on already."))) {
+                OutlinedButton(onClick = { vm.switchByName(VpnChoice.TAILSCALE, true) }, enabled = !v.switching && !v.tailscale, modifier = Modifier.whyOff(off(v.tailscale to "The Tailscale app's VPN is on already."))) {
                     BtnLabel("Tailscale on", symbol = "📲", note = "Ask the Tailscale app on this phone to switch its VPN on. Not while another VPN is on: switch that one off first")
                 }
             }
             Text("Over Tailscale only the Tiiny is reached. The NAS agent isn't in the Tailscale network: Automate, the tests on the NAS and its alerts need WireGuard or home. Unlocking after a restart isn't done over Tailscale either.", style = MaterialTheme.typography.bodySmall)
             TailscaleCard(s, onAddress = { vm.updateVpnStatus() })
         }
-        Fold("vpn_wireguard", "WireGuard", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (cur.autoVpn) " · switches by itself" else ""), open = true) {
+        Fold("vpn_wireguard", "WireGuard", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (v.active) " · on" else ""), open = true) {
             WireGuardPart(s, vm)
         }
     }
@@ -141,8 +170,6 @@ internal object VpnPage {
 private fun WireGuardPart(s: UiState, vm: MainViewModel) {
     val cur = s.settings
     var tunnel by rememberSaveable(cur.wgTunnel) { mutableStateOf(cur.wgTunnel) }
-    var autoVpn by rememberSaveable(cur.autoVpn) { mutableStateOf(cur.autoVpn) }
-    var offHome by rememberSaveable(cur.vpnOffAtHome) { mutableStateOf(cur.vpnOffAtHome) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.permissionResult(granted)
     }
@@ -172,27 +199,26 @@ private fun WireGuardPart(s: UiState, vm: MainViewModel) {
         DangerButton("Forget the learnt address", onClick = { vm.forgetWireGuard("you asked") }, twice = true, symbol = "⌫",
             note = "Forget which VPN address is WireGuard's; learnt again when the app next switches the VPN on away from home. Tap twice")
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Switch WireGuard on automatically when I'm away from home (or the Tiiny can't be reached)", modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(Space.section))
-        Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
+    // By name (5.8.140), as Tailscale's two: just WireGuard, and no change-over to the secondary.
+    val ready = cur.vpnConfigured && s.vpn.wireguardInstalled && s.vpn.permitted
+    val notReady = "WireGuard needs its tunnel's name (saved), its app and the permission above first."
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
+        // A–Z by their word.
+        OutlinedButton(onClick = { vm.switchByName(VpnChoice.WIREGUARD, false) }, enabled = ready && !s.vpn.switching && s.vpn.active,
+            modifier = Modifier.whyOff(off(!ready to notReady, !s.vpn.active to "WireGuard's VPN is off already."))) {
+            BtnLabel("WireGuard off", symbol = "⊘", note = "Ask the WireGuard app to switch your tunnel off")
+        }
+        OutlinedButton(onClick = { vm.switchByName(VpnChoice.WIREGUARD, true) }, enabled = ready && !s.vpn.switching && !s.vpn.active,
+            modifier = Modifier.whyOff(off(!ready to notReady, s.vpn.active to "WireGuard's VPN is on already."))) {
+            BtnLabel("WireGuard on", symbol = "📲", note = "Ask the WireGuard app to switch your tunnel on. The Tailscale app's VPN goes off then: Android runs one VPN at a time")
+        }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("…and off again when I'm back on my home network", modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(Space.section))
-        Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Switch on \"Switch WireGuard on automatically\" first.")))
-    }
-    Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x) and being the network " +
-        "the app remembers as home; no location access is needed. Another Wi-Fi with the same addresses (a hotel, a café) " +
-        "is asked about once (\"Is this home?\"): until you answer, nothing is sent to the Tiiny's address there and the VPN " +
-        "is left as it is. Automatic switching runs while this app is open, within seconds of the Wi-Fi coming or going, and pauses for 10 minutes after " +
-        "you switch the VPN yourself.")
     // A "No" to "Is this home?" can be taken back here: the question then comes again on that Wi-Fi.
     val homeCtx = androidx.compose.ui.platform.LocalContext.current
     var deniedHere by remember { mutableStateOf(runCatching { Vpn.homeSeen(homeCtx, cur.tiinyUrl, cur.tiinyUrlAlt) == Vpn.HomeSeen.DENIED }.getOrDefault(false)) }
     if (deniedHere) TextButton(onClick = { Vpn.forgetNotHome(homeCtx); deniedHere = false; vm.refreshNow() }) {
         BtnLabel("Ask again: is this home?", symbol = SIGN_REFRESH, note = "You said this Wi-Fi isn't home; this takes that back, and the question comes again")
     }
-    val changed = tunnel.trim() != cur.wgTunnel || autoVpn != cur.autoVpn || offHome != cur.vpnOffAtHome
-    if (changed) Button(onClick = { vm.saveSettings(cur.copy(wgTunnel = tunnel.trim(), autoVpn = autoVpn, vpnOffAtHome = offHome)) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed here") }
+    val changed = tunnel.trim() != cur.wgTunnel
+    if (changed) Button(onClick = { vm.saveSettings(cur.copy(wgTunnel = tunnel.trim())) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed here") }
 }

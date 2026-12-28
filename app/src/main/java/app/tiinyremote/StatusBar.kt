@@ -190,6 +190,6 @@ internal fun VpnButton(s: UiState, vm: MainViewModel, onSettings: () -> Unit) {
         wireGuard && !v.wireguardInstalled -> TextButton(onClick = onSettings) { BtnLabel("Set up VPN", symbol = "🛡", note = "Opens the VPN page", link = true) }
         wireGuard && !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow VPN", symbol = "🛡", note = "Android asks once: lets this app switch WireGuard tunnels") }
         v.anyOn -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN off", symbol = "🛡", note = "Switch the VPN that is on off (WireGuard's tunnel or the Tailscale app's); automatic switching pauses for 10 minutes") }
-        else -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN on", symbol = "🛡", note = "Switch your primary VPN on (VPN page), to reach the Tiiny from away") }
+        else -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN on", symbol = "🛡", note = "Switch your primary VPN on (VPN page), to reach the Tiiny from away. With both set up, the secondary takes over if it doesn't reach the Tiiny in 30 seconds") }
     }
 }

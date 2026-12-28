@@ -234,13 +234,17 @@ object Tailscale {
  * without a permission. A message to its receiver (IPNReceiver, the older way), and a page of its own that shows
  * nothing and switches (AutomationActivity; newer, made because the message doesn't reliably wake a sleeping
  * Tailscale app). Which of them the installed version has isn't known beforehand, so the message is tried first, for
- * 15 seconds, then the page. Only by button; WireGuard and any other VPN are left alone.
+ * 15 seconds, then the page. By button, and since 5.8.140 by itself where Tailscale is the primary VPN or the secondary
+ * taking over ([VpnAuto]); WireGuard and any other VPN are left alone by it.
  */
 object TailscaleApp {
     const val PACKAGE = "com.tailscale.ipn"
     private const val ON = "com.tailscale.ipn.CONNECT_VPN"
     private const val OFF = "com.tailscale.ipn.DISCONNECT_VPN"
     const val WAIT_S = 15
+
+    /** The last [switch] opened the Tailscale app's own switch page (the second way), which comes to the front. */
+    @Volatile var pageOpened = false
 
     fun installed(ctx: android.content.Context): Boolean = runCatching { ctx.packageManager.getPackageInfo(PACKAGE, 0); true }.getOrDefault(false)
 
@@ -280,6 +284,7 @@ object TailscaleApp {
 
     /** The trial: asks the Tailscale app, waits, and tells what happened in words for the card and the log. */
     suspend fun switch(ctx: android.content.Context, up: Boolean): String {
+        pageOpened = false
         notTried(up, installed(ctx), runCatching { Vpn.addresses(ctx) }.getOrDefault(emptySet()))?.let { return it }
         val action = if (up) ON else OFF
         runCatching {
@@ -296,6 +301,7 @@ object TailscaleApp {
             )
         }.isSuccess
         if (!page) return said(up, 0, 0, false)
+        pageOpened = true
         return waitFor(ctx, up)?.let { said(up, 2, it, true) } ?: said(up, 0, 0, true)
     }
 }
@@ -416,5 +422,5 @@ internal fun TailscaleCard(s: UiState, onAddress: () -> Unit = {}) {
             }
         }
     }
-    Explain("Tailscale: another way to reach the Tiiny from away, for those without WireGuard. The Tiiny joins your Tailscale network; you sign in on Tailscale's own page, and the app never sees that login. Nothing here changes by itself. Android runs one VPN at a time, so the Tailscale app and WireGuard can't both be on. While the Tailscale app's VPN is on away from home, the app reaches the Tiiny at its Tailscale address.")
+    Explain("Tailscale: another way to reach the Tiiny from away, for those without WireGuard. The Tiiny joins your Tailscale network; you sign in on Tailscale's own page, and the app never sees that login. The Tiiny's own Tailscale (its sign-in, remote access) never changes by itself. Android runs one VPN at a time, so the Tailscale app and WireGuard can't both be on. While the Tailscale app's VPN is on away from home, the app reaches the Tiiny at its Tailscale address.")
 }

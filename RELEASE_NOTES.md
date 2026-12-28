@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.140 (NAS agent stays 2.9.53)
+
+- VPN page, switching by itself: the two switches ("on automatically when I'm away", "off again at home") moved from WireGuard's part to the top of the page and apply to your primary VPN, whichever it is. They take effect at once, without Save. Your choices are kept. Until now only WireGuard was switched by itself.
+- At home with "off again" on, the one of yours that is on goes off: WireGuard (known by its learnt address) or a Tailscale that is set up for the Tiiny here. A Tailscale app you use for other things only, and any other app's VPN, are left alone.
+- Change to the secondary, with both set up: when the primary was switched on by itself or by Turn VPN on and the Tiiny still isn't reached 30 seconds after that began (WireGuard's own asking can take longer: then 6 seconds after it ended), the primary is switched off and the secondary on, with a line in Activity and a short notice. The primary is tried again only when your network changes. If the secondary doesn't reach the Tiiny either, nothing more is switched by itself until then.
+- "WireGuard on" and "WireGuard off" in WireGuard's part, like Tailscale's two. A button by name switches just that VPN: no change to the secondary, and switching by itself pauses for 10 minutes as after any switch of your own.
+- As before: switching by itself only while the app is on screen, at most once a minute (15 seconds after a change of network), and not during Find on my Wi-Fi.
+- Not tried on a device yet: everything here was built from the code and the log of 28 December; the change-over in particular needs a real try away from home.
+
 ## What's new in 5.8.139 (NAS agent 2.9.53)
 
 - The page "Test" is called "Tests", there being many of them: in the menu, the page's title and its ? guide, the Guide, the legend, every pointer of the kind "Tests → Decision test" in the app's texts and messages, the links in What's new, and this README. The chip of the tests' entries on the Activity page reads "Tests" as well, and so does a shared log; kept entries and your chosen filters are unchanged. A tile on Start is still a "Test", each being one test. The NAS agent's "Test" button in Connectors keeps its name: it is a button, not the page.
