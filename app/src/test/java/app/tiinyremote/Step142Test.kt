@@ -74,6 +74,7 @@ class Step142Test {
         assertEquals(" 42**", ScienceCheck.answerLine("**ANSWER: 42**"))
         assertEquals(" 7", ScienceCheck.answerLine("ANSWER: 5\nwait\nFinal answer: 7"))
         assertNull(ScienceCheck.answerLine("The result is 42."))
+        assertEquals("42", ScienceCheck.answerLine("ANSWER:\n\n42"))
     }
 
     @Test fun `right, wrong, not readable and not answered are four outcomes`() {

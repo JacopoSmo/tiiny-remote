@@ -50,6 +50,9 @@ fun Tests.chosenTaskSet(): QualitySet = (prefs.getString("quality_set", QualityM
  * The Quality set a renewal starts from: the one in the picker when that is a Quality set, else the newest one
  * (5.8.28: with Reference or Quick check in the picker, "New Quality set" took their tasks as the base, or none).
  */
+/** Where no Quality set was written yet, a new one starts from the chosen tasks; never from the Science questions (5.8.142), which are no level of the Quality test. */
+internal fun Tests.freshFallback(): QualitySet = chosenTaskSet().let { if (QualityMath.isScience(it.id)) QualityMath.REFERENCE_SET else it }
+
 internal fun Tests.freshBase(): QualitySet? = chosenTaskSet().id.let { id -> _sets.value.firstOrNull { it.id == id } } ?: _sets.value.firstOrNull()
 
 /**
@@ -228,7 +231,7 @@ fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<Fresh
  */
 fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): String {
     val pick = freshWriter(models)
-    val all = (freshBase() ?: chosenTaskSet()).tasks.count { it.check.isBlank() }
+    val all = (freshBase() ?: freshFallback()).tasks.count { it.check.isBlank() }
     if (!(pick != null && freshWhole())) freshUnrun()?.let { return it }
     val plan = if (pick != null && freshWhole()) null else freshPlan(models, pick)
     return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all, restSay())
@@ -316,7 +319,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
         return
     }
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
-    fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: chosenTaskSet()).tasks }, taskResults())
+    fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: freshFallback()).tasks }, taskResults())
     // 5.8.101: the best other model checks a writer's tasks before they are used (5.8.106: unchecked, they aren't used).
     // 5.8.102: for a task written by the model best at it, the second best at that task; else the second best overall.
     // 5.8.106: the next best stands by, for a checker that can't be loaded or gives no answer.
@@ -327,7 +330,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     // A part's job is remembered with the set it renews (NightShift.rememberFreshFor), so a reply that comes after
     // the set changed is dropped; its title names its tasks, and its writer by test name, which per-task grading
     // matches. (The set's own id stood in the title until 5.8.80: "… · for fresh1797767079709 · …".)
-    val baseId = (freshBase() ?: chosenTaskSet()).id
+    val baseId = (freshBase() ?: freshFallback()).id
     fun titleOf(p: FreshPart) = FRESH_TITLE + (if (p.tasks.isEmpty()) "" else " · tasks ${p.tasks.joinToString(",") { it.id }}") +
         " · by ${p.writer.testKey}"
     if (night) {
@@ -569,7 +572,7 @@ internal fun Tests.writeTasks(c: DeviceClient, writer: ModelInfo, prompt: String
  * For the writer's prompt, so it sees which kinds have become too easy.
  */
 internal fun Tests.taskResults(): Map<String, Pair<Double, Int>> {
-    val base = freshBase() ?: chosenTaskSet()
+    val base = freshBase() ?: freshFallback()
     val seen = json("result_versions")
     val newest = _qualityHistory.value.filter { it.set == base.id && !it.average.isNaN() }.groupBy { it.model }.values.map { l -> l.maxBy { it.at } }
         .filter { r -> knownModels.firstOrNull { it.testKey == r.model }?.let { oldVersion(seen, "${base.id}:${r.model}", it) } != true }
@@ -637,7 +640,7 @@ fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: 
 private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, base: String?, check: String?, checker: String): String {
     val key = knownModels.firstOrNull { it.name == by || it.testKey == by }?.testKey ?: by
     if (ids != null) {
-        val now = (freshBase() ?: chosenTaskSet()).id
+        val now = (freshBase() ?: freshFallback()).id
         if (base != null && base != now && prefs.getString("fresh_parent_$now", null) != base) {
             ApiLog.add("Quality test: $by's tasks were written for a set that has since been replaced: not used", "Test")
             return "$by's renewed tasks came for an earlier Quality set: not used."
@@ -658,7 +661,7 @@ private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, bas
     // A task the second model found a fault in gives way to the one of the same kind in the set before (same id).
     val bad = checkedOut(written, by, check, checker)
     // It keeps its own writer: a task without one named was its set's author's, not the new writer's.
-    val baseSet = freshBase() ?: chosenTaskSet()
+    val baseSet = freshBase() ?: freshFallback()
     val baseBy = knownModels.firstOrNull { it.name == baseSet.by || it.testKey == baseSet.by }?.testKey.orEmpty()
     val before = baseSet.tasks.filter { it.check.isBlank() }.associateBy { it.id }.mapValues { (_, o) -> if (o.by.isBlank()) o.copy(by = baseBy) else o }
     val tasks = written.mapNotNull { t -> if (t.id in bad) before[t.id] else t.copy(by = key) }

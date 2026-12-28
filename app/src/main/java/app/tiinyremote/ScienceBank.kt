@@ -159,8 +159,11 @@ object ScienceCheck {
     /** What follows "ANSWER:" on the last line that holds it (in bold or not, also after other words), or null. */
     internal fun answerLine(text: String): String? {
         val mark = Regex("(?i)\\banswer\\b[\\s*_`]*[:=]")
-        val line = text.lines().lastOrNull { mark.containsMatchIn(it) } ?: return null
-        return line.substring(mark.findAll(line).last().range.last + 1)
+        val lines = text.lines()
+        val at = lines.indexOfLast { mark.containsMatchIn(it) }.takeIf { it >= 0 } ?: return null
+        val rest = lines[at].substring(mark.findAll(lines[at]).last().range.last + 1)
+        // "ANSWER:" with the number on the next line: that line counts.
+        return if (rest.none { it.isDigit() }) lines.drop(at + 1).firstOrNull { it.isNotBlank() } ?: rest else rest
     }
 
     fun judge(item: ScienceBank.Item, answer: String): Result {
