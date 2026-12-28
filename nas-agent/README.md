@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.51
+# Tiiny Remote NAS agent 2.9.52
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,14 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.51#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.52#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.52 changes (with app 5.8.130): a test pauses for the Tiiny's daily summary only when the Tiiny says a run has
+started and its deadline is still ahead. A model the Tiiny lists as running no longer counts: on 28 Dec that was the
+test's own model, and the test paused for a summary nobody wrote.
 
 What 2.9.51 changes (with app 5.8.127): in the Decision test's two extra sets (project search; web and files) the
 first question that gets no answer is written to the log with its reason. It counted as wrong without a word.
@@ -111,8 +115,8 @@ What 2.9.43 changed (with app 5.8.110):
 
 - **A test waits for the Tiiny's own daily summary.** TiinyOS writes a daily summary in hours of its own (yours are
   read from the Tiiny: `GET /kb/memory/schedule` and `/kb/memory/model` with `Host: kb.tiiny.local`, both only read).
-  While the Tiiny reports a summary run (its summary model listed as running, or a run started whose deadline is still
-  ahead), a test pauses before its next question, model or grade, and goes on 5 minutes after. One pause lasts an hour
+  While the Tiiny reports a summary run (a run started whose deadline is still ahead; since 2.9.52 a model listed as
+  running alone no longer counts), a test pauses before its next question, model or grade, and goes on 5 minutes after. One pause lasts an hour
   at most, and the same run is then not waited for again. The reading comes from the field names alone, so the log
   gets those fields whenever they change: names, times and state words, never an outcome's text.
 

@@ -30,6 +30,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.130" to listOf(
+            Item("🏠", "NAS agent 2.9.52", "A test no longer pauses for the Tiiny's daily summary because its own model is running; only when the Tiiny says a summary run has started."),
             Item("🏠", "Update check at home", "With a Tiiny on Wi-Fi and cable, the one-time TiinyOS update check held the home Wi-Fi for not home and was never asked. It now looks at both addresses."),
         ),
         "5.8.129" to listOf(

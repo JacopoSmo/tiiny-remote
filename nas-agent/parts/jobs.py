@@ -596,8 +596,8 @@ def on_npu():
 # ---------- the Tiiny's own daily summary (2.9.43) ----------
 # TiinyOS writes a daily summary by itself in hours of its own (GET /kb/memory/schedule and /kb/memory/model with
 # "Host: kb.tiiny.local"; Tiiny's developer pages, Vault). A test pauses while that summary runs, as it does for the phone.
-# What "runs" looks like is read from the field names alone (25 Dec 2026: no run seen yet): the summary's model is listed
-# as running, or a run has started whose deadline is still ahead. Every change of those fields is logged, so the first
+# What "runs" looks like is read from the field names alone (25 Dec 2026: no run seen yet): a run has started whose
+# deadline is still ahead (until 2.9.52 also: a model listed as running; that was the test's own model). Every change of those fields is logged, so the first
 # night shows whether that reading holds.
 KB_HOST = {"Host": "kb.tiiny.local"}
 SUMMARY_IN_S = 120      # asked at most this often inside the Tiiny's summary hours
@@ -613,8 +613,9 @@ def summary_runs(sched, model):
     """Do the Tiiny's two answers say its daily summary is running now? (the reading described above)"""
     w = (sched or {}).get("summary_worker")
     w = w if isinstance(w, dict) else {}
-    if isinstance((model or {}).get("running_models"), list) and model["running_models"]:
-        return True
+    # 2.9.52: a model listed as running is no run. On 28 Dec 2026 the Tiiny listed the test's own model (Sage, loaded
+    # three minutes before) with "run started none", and the test paused for a summary nobody wrote. [model] is still
+    # read for the log line.
     if not w.get("run_started_at"):
         return False
     left = w.get("seconds_until_run_deadline")
