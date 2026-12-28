@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,7 +55,8 @@ internal fun VpnScreen(s: UiState, vm: MainViewModel) {
         Text(VpnPage.now(v), style = MaterialTheme.typography.bodyMedium)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(vpnWhere(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            if (s.vpnSetUp) VpnButton(s, vm, onSettings = {})
+            // Not where WireGuard's own app is missing and Tailscale isn't ready: the button would only point to this page.
+            if (v.tailscaleReady || (cur.vpnConfigured && v.wireguardInstalled)) VpnButton(s, vm, onSettings = {})
         }
         // Which one first.
         Row(verticalAlignment = Alignment.CenterVertically) {
