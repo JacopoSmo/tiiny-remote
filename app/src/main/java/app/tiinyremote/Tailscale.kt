@@ -100,7 +100,7 @@ object Tailscale {
 
     /** What the status line says: no account name, no address. */
     internal fun line(s: State): String = when {
-        !s.signedIn && s.op?.active == true -> "a sign-in is under way (${s.op.state})"
+        !s.signedIn && s.op?.active == true && s.op.signIn -> "a sign-in is under way (${s.op.state})"
         !s.signedIn -> "not signed in"
         s.approval -> "signed in; your Tailscale network still has to let the Tiiny in (its admin page, Machines)"
         !s.on -> "signed in, remote access off"
