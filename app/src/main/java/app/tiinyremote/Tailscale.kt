@@ -131,6 +131,64 @@ object Tailscale {
         }
     }
 
+    private val V4 = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})""")
+    private val SAFE_NAME = Regex("[A-Za-z0-9_.-]{1,40}")
+
+    /** An IPv4 address in Tailscale's own range, 100.64.0.0/10. Only such an address is ever asked with the API key. */
+    internal fun ownRange(a: String): Boolean {
+        val n = V4.matchEntire(a)?.groupValues?.drop(1)?.map { it.toIntOrNull() ?: 999 } ?: return false
+        return n.all { it in 0..255 } && n[0] == 100 && n[1] in 64..127
+    }
+
+    /** What kind of address a link is, without the address: "http, its Tailscale address, port 8080". */
+    internal fun kindOf(link: String): String = runCatching {
+        val u = java.net.URL(link)
+        val host = u.host.trim('[', ']').lowercase()
+        val where = when {
+            ownRange(host) || host.startsWith("fd7a:115c:a1e0:") -> "its Tailscale address"
+            host.endsWith(".ts.net") -> "its Tailscale name"
+            V4.matches(host) || ':' in host -> "another address"
+            else -> "another name"
+        }
+        u.protocol.lowercase() + ", " + where + (if (u.port > 0) ", port ${u.port}" else "") + u.path.takeIf { it.length > 1 && Regex("[/\\w.-]{2,40}").matches(it) }?.let { ", path $it" }.orEmpty()
+    }.getOrDefault("not a link")
+
+    /** The ways the Tiiny names for reaching it over Tailscale ("api_base_urls"), by kind only. */
+    internal fun waysOf(o: JSONObject): List<String> {
+        fun links(v: Any?): List<String> = when (v) {
+            is String -> listOf(v)
+            is org.json.JSONArray -> (0 until v.length()).flatMap { links(v.opt(it)) }
+            is JSONObject -> v.keys().asSequence().toList().flatMap { k -> links(v.opt(k)) }
+            else -> emptyList()
+        }
+        return when (val all = o.opt("api_base_urls")) {
+            is JSONObject -> all.keys().asSequence().toList().sorted().take(8).flatMap { k -> links(all.opt(k)).take(3).map { (if (SAFE_NAME.matches(k)) k else "?") + ": " + kindOf(it) } }
+            else -> links(all).take(8).map { kindOf(it) }
+        }
+    }
+
+    private fun noAddress(s: String) = s.replace(Regex("""/?\d{1,3}(\.\d{1,3}){3}(:\d+)?"""), "…").take(160)
+
+    /**
+     * The trial of 5.8.134: asks the Tiiny how its Tailscale stands, once, at its Tailscale [address] (off the main
+     * thread). What comes back is told in words that hold no address, account or key, for the card and the log.
+     * [vpnOn]: the phone has a VPN with an address in Tailscale's range, so the Tailscale app is on.
+     */
+    fun tryOver(key: String, address: String, vpnOn: Boolean): String {
+        if (!ownRange(address)) return "not tried: the address the Tiiny names isn't in Tailscale's range, so the API key isn't sent there."
+        if (!vpnOn) return "not tried: the Tailscale app's VPN isn't on on this phone. Switch it on there (WireGuard off), then try again."
+        val r = try {
+            DeviceClient("http://$address", key).plain("GET", BASE, null, 10)
+        } catch (e: Exception) {
+            return "no answer at the Tiiny's Tailscale address (${noAddress(e.message ?: e.javaClass.simpleName)})."
+        }
+        if (!r.ok) return "the Tiiny answered at its Tailscale address, but with HTTP ${r.code}."
+        val o = r.json()
+        val ways = waysOf(o)
+        return "the Tiiny answered at its Tailscale address (HTTP ${r.code}). It says the request came over Tailscale: " + (if (o.optBoolean("via_tailscale")) "yes" else "no") +
+            ". The ways it names for this: " + (if (ways.isEmpty()) "none" else ways.joinToString("; ")) + "."
+    }
+
     private val NAMES = mapOf("login" to "sign in", "on" to "switch on", "off" to "switch off", "logout" to "sign out", "cancel" to "cancel the sign-in")
 
     /** Asks the Tiiny how its Tailscale stands (off the main thread). Null: this TiinyOS has none. */
@@ -167,6 +225,8 @@ internal fun TailscaleCard(s: UiState) {
     var note by remember(client) { mutableStateOf("") }
     var sure by remember(client) { mutableStateOf("") } // the change the Tiiny asked a confirmation for: sent with its next tap
     var said by remember(client) { mutableStateOf("") }
+    var tried by remember(client) { mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     suspend fun look() {
         try {
@@ -233,7 +293,9 @@ internal fun TailscaleCard(s: UiState) {
             now.op?.takeIf { it.oddUrl }?.let { Text("The Tiiny gave a sign-in link that doesn't lead to ${Tailscale.LOGIN_PAGE}: the app doesn't open it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             now.op?.takeIf { !it.active && it.error.isNotBlank() }?.let { Text("The last change didn't work: ${it.error}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            if (tried.isNotBlank()) Text("Tried over Tailscale: $tried", style = MaterialTheme.typography.bodySmall)
             val op = now.op?.takeIf { it.active }
+            val own = now.addresses.firstOrNull { Tailscale.ownRange(it) }
             if (op != null && !op.signIn) Text("The Tiiny is still making the last change.", style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
                 // A–Z by their word, the ✕ last. Which ones stand here follows from the Tiiny's state.
@@ -247,6 +309,19 @@ internal fun TailscaleCard(s: UiState) {
                 }
                 // 5.8.133: "Cancel", not "Cancel the sign-in". Switching on or off is such a change too while the Tiiny is at it
                 // (28 Dec 2026: switch off answered state "running", type "down"), and it stood here under the sign-in's name.
+                // A trial (5.8.134): does the Tiiny answer the app at its Tailscale address? Read-only, once per tap.
+                if (op == null && now.signedIn && now.on && own != null) OutlinedButton(onClick = {
+                    busy = true; tried = ""
+                    scope.launch {
+                        val words = withContext(Dispatchers.IO) {
+                            val vpnOn = runCatching { Vpn.addresses(ctx).any { Tailscale.ownRange(it) } }.getOrDefault(false)
+                            runCatching { Tailscale.tryOver(s.settings.apiKey, own, vpnOn) }.getOrElse { "it couldn't be tried (${it.javaClass.simpleName})." }
+                        }
+                        tried = words
+                        ApiLog.add("Tailscale, tried at the Tiiny's Tailscale address: $words", "Device")
+                        busy = false
+                    }
+                }, enabled = !busy) { BtnLabel("Try over Tailscale", symbol = "📶", note = "Ask the Tiiny once at its Tailscale address, with the Tailscale app on on this phone. Nothing changes") }
                 if (op != null) OutlinedButton(onClick = { press("cancel", op.id) }, enabled = !busy) { BtnLabel("Cancel", symbol = "✕", note = if (op.signIn) "Give up this sign-in; nothing else changes on the Tiiny" else "Stop the change the Tiiny is still making") }
             }
         }

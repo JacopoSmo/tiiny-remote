@@ -185,9 +185,9 @@ object CleanUp {
     }
 }
 
-/** Settings → Tiiny: look for what can go, tick the kinds, confirm, see what was freed. */
+/** Models, beside the free space (5.8.134; Settings → Tiiny before): look for what can go, tick the kinds, confirm, see what was freed. */
 @Composable
-internal fun CleanUpCard(s: UiState) {
+internal fun CleanUpCard(s: UiState, heading: Boolean = true) {
     val scope = rememberCoroutineScope()
     val online = s.device == DeviceState.ONLINE
     val client = remember(s.settings.tiinyUrl, s.settings.apiKey) { DeviceClient(s.settings.tiinyUrl, s.settings.apiKey) }
@@ -253,7 +253,7 @@ internal fun CleanUpCard(s: UiState) {
         job = null // the buttons come back: Look again says how the disk stands
     }
 
-    Text("Disk clean-up", style = MaterialTheme.typography.labelMedium)
+    if (heading) Text("Disk clean-up", style = MaterialTheme.typography.labelMedium)
     val c = can
     when {
         !online -> Explain("Disk clean-up: shown when the Tiiny is reachable.")

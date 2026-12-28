@@ -222,7 +222,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
-        "🧹" to "Clear this conversation (Code; asks first), what you drew (Edit a part of an image), or the preview's console (Code); Clean up the Tiiny's disk (Settings → Tiiny; asks first)",
+        "🧹" to "Clear this conversation (Code; asks first), what you drew (Edit a part of an image), or the preview's console (Code); Clean up the Tiiny's disk (Models, beside the free space; asks first)",
         "📟" to "Console (Code's preview): what the page's JavaScript wrote, errors with file and line",
         "↳" to "To the request (Code's preview): the console's errors into the request box",
         "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
@@ -242,7 +242,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎯" to "Tour: Always ready (Settings → In the background)",
         "🐙" to "GitHub (Code): copy a repository, ⇓ Pull, ⤴ Push",
         "📍" to "Tour: where to find it",
-        "📶" to "Tour: Stay connected and In the background (Settings)",
+        "📶" to "Tour: Stay connected and In the background (Settings). Try over Tailscale: ask the Tiiny once at its Tailscale address (Settings → Tiiny)",
         "🖥" to "Tour: Display (Settings)",
         "🗂" to "Tour: choose what (Create), filter and search (Gallery), what to translate",
         "🙂" to "Tour: characters (Create → Image)",
@@ -584,7 +584,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "🔄", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
             Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (by the app itself where Unlocking after a restart is set up for it); after power off, its power button starts it again.")
-            CleanUpCard(s)
             TailscaleCard(s)
             powerAsk?.let { restart ->
                 val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
