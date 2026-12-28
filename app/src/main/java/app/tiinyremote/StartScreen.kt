@@ -77,7 +77,8 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val speeds by st.tests.speedHistory.collectAsState()
     val grades by st.tests.qualityHistory.collectAsState()
     val speedLatest = speeds.firstOrNull()?.let { "Last: ${it.big} + ${it.small}, ${SpeedMath.verdictWord(it.bothGain).substringBefore(':')}" }
-    val qualityLatest = grades.maxByOrNull { it.at }?.let { last ->
+    // (Not the Science questions' results: they are no Quality level, 5.8.142.)
+    val qualityLatest = grades.filter { !QualityMath.isScience(it.set) }.maxByOrNull { it.at }?.let { last ->
         grades.filter { it.at == last.at && !it.average.isNaN() }.maxByOrNull { it.average }?.let { "Best last time: ${it.model}, ${SpeedMath.f(it.average)}/10" }
     }
     val decisions by st.tests.decisionHistory.collectAsState()

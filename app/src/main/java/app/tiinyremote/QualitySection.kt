@@ -91,7 +91,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
     val set = t.taskSet(setId)
     // The Quick check (5.8.28: chosen here to run it again by hand) needs no grader: the app checks every answer.
-    val quick = setId == QualityMath.QUICK
+    // The Science questions likewise (5.8.142).
+    val science = QualityMath.isScience(setId)
+    val quick = setId == QualityMath.QUICK || science
     // The same grader as the tests by themselves: the Reference's kept one, else the best model by quality so far.
     // For the Quick check a model stands in (the request needs one named; it grades nothing).
     val judge = remember(s.models, history0, setId, graderTick, chosen) {
@@ -131,7 +133,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // Which tasks: the Reference (fixed, comparable over months) or the current Quality set the best model wrote.
     SettingDropdown(
         "Tasks",
-        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE && it.id != QualityMath.QUICK) " · by ${it.by}" else "") },
+        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE && it.id != QualityMath.QUICK && !QualityMath.isScience(it.id)) " · by ${it.by}" else "") },
         setId,
     ) { setId = it; t.chooseTaskSet(it) }
     // The Reference keeps its grader, so its results compare over months; it can be changed here.
@@ -144,7 +146,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     val fresh by t.fresh.collectAsState()
     val writing = fresh?.startsWith("Writing") == true
-    if (QualityMath.tooEasy(latestInSet)) Text(
+    if (!science && QualityMath.tooEasy(latestInSet)) Text(
         "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
@@ -214,6 +216,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val ownGraders = remember(set.id, s.models, history, judge?.id) { judge != null && t.taskGraders(set, s.models).values.any { it.first.id != judge.id } }
     Text(
         when {
+            science && chosen.isEmpty() -> "Choose the models to ask. Each answers ${set.tasks.size} science questions (physics, chemistry, life sciences, medicine and pharmacy, statistics) with one right number each; the app checks them. No grader, and no calculator: the model reckons by itself."
+            science -> (if (nas) "On the NAS: " else "") + "Each model answers ${set.tasks.size} science questions with one right number each; the app checks them (no grader). A wrong number counts against a model; no answer, or one without a readable \"ANSWER:\" line, counts as not answered. " +
+                took + "; a thinking model can take minutes a question, so this is one for 🌙 Tonight. Your models are loaded back at the end."
             quick && chosen.isEmpty() -> "Choose the models to check. Each answers the ${set.tasks.size} tasks with one right answer; the app checks them. No grader."
             quick -> (if (nas) "On the NAS: " else "") + "Each model answers the ${set.tasks.size} tasks with one right answer; the app checks them (no grader). " +
                 took + "; it keeps going in the background, and your models are loaded back at the end."
@@ -244,12 +249,12 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
                 if (judge != null) {
                     val judge2 = if (quick) null else t.secondGrader(s.models, judge, models)
-                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
+                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (science) "The science test" else if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
                 }
             },
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
-        ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
+        ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (science) "Science test" else if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
         // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
@@ -517,7 +522,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         DangerButton("Clear this table", onClick = { st.tests.clearQualitySet(set.id, set.title) }, twice = true,
                             note = "Delete the kept results of ${set.title} only; the other tables stay. Tap twice")
                     }
-                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) Text(
+                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && !QualityMath.isScience(set.id) && QualityMath.tooEasy(latest)) Text(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Tests page.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
@@ -612,7 +617,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
-                    "${set.title}" + (if (set.id != QualityMath.REFERENCE) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word.",
+                    "${set.title}" + (if (set.id != QualityMath.REFERENCE && !QualityMath.isScience(set.id)) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 for (task in set.tasks) {

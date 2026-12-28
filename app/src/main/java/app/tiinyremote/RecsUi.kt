@@ -331,7 +331,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
         val key = keyOf(id)
         val q = quality.filter { it.model == key && !it.average.isNaN() }.groupBy { it.set }.mapNotNull { (setId, l) ->
             val r = l.maxBy { it.at }
-            val name = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
+            val name = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science questions" else "Quality set" }
             "$name ${SpeedMath.f(r.average)} of 10 (" + (if (r.judge == CHECKED_BY) "checked by the app" else if (r.judge == key) "graded by itself" else "graded by ${r.judge}") + ")"
         }
         val writes = speed.flatMap { r -> listOfNotNull(r.bigRate.takeIf { r.big == key && !it.isNaN() }, r.smallRate.takeIf { r.small == key && !it.isNaN() }) }

@@ -28,18 +28,19 @@ internal fun Tests.loadSets(): List<QualitySet> = try {
 }
 
 /** The sets to choose for a test, by rising complexity (5.8.78, a named exception to A–Z): Quick check, the Reference, the current Quality set. */
-fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value
+fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value + QualityMath.SCIENCE_SET // Science last: no level of the three
 
 /** The sets in the statistics, as the three levels: Quick check, Reference, Quality, and the Quality set before the current one (5.8.82). */
 fun Tests.statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value + listOfNotNull(setBefore()) +
     // The first Reference and its quick check (until 5.8.26), while results of theirs are kept.
-    listOf(QualityMath.QUICK_1_SET, QualityMath.REFERENCE_1_SET).filter { old -> _qualityHistory.value.any { it.set == old.id } }
+    listOf(QualityMath.QUICK_1_SET, QualityMath.REFERENCE_1_SET, QualityMath.SCIENCE_SET).filter { old -> _qualityHistory.value.any { it.set == old.id } }
 
 /** Any set by its id (the quick check's too; an old Quality set's title from History when it's gone). */
 fun Tests.taskSet(id: String): QualitySet = statSets().firstOrNull { it.id == id }
     ?: QualityMath.REFERENCE_SET.takeIf { id == QualityMath.REFERENCE }
     ?: QualityMath.REFERENCE_1_SET.takeIf { id == QualityMath.REFERENCE_1 }
     ?: QualityMath.QUICK_1_SET.takeIf { id == QualityMath.QUICK_1 }
+    ?: QualityMath.SCIENCE_SET.takeIf { id == QualityMath.SCIENCE }
     ?: QualitySet(id, "an earlier Quality set", 0L, "", emptyList())
 
 fun Tests.chosenTaskSet(): QualitySet = (prefs.getString("quality_set", QualityMath.REFERENCE) ?: QualityMath.REFERENCE)
@@ -67,7 +68,8 @@ internal fun Tests.setBefore(): QualitySet? = beforeSet(
 internal fun beforeSet(now: QualitySet?, stored: QualitySet?, history: List<QualityRecord>): QualitySet? {
     val ids = setOf(QualityMath.QUICK, QualityMath.REFERENCE, QualityMath.QUICK_1, QualityMath.REFERENCE_1, now?.id)
     val set = stored?.takeIf { b -> b.id !in ids && history.any { it.set == b.id } } ?: run {
-        val recs = history.filter { it.set !in ids }
+        // (The Science questions are no Quality set written before: 5.8.142.)
+        val recs = history.filter { it.set !in ids && !QualityMath.isScience(it.set) }
         // The newest set by its own time (its id), not the set of the newest result (5.8.83): a late result of an
         // even older set would have shown that one.
         val id = recs.map { it.set }.distinct().maxWithOrNull(compareBy<String>({ it.removePrefix("fresh").toLongOrNull() ?: 0L }, { it })) ?: return null
@@ -860,7 +862,7 @@ internal fun Tests.ownScoresAtTask(models: List<ModelInfo>, setId: String, taskI
  * answer by the second best at that task (else the best model after it). Tasks not in the map: the set's grader.
  */
 fun Tests.taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pair<ModelInfo, ModelInfo?>> {
-    if (set.id == QualityMath.REFERENCE || set.id == QualityMath.QUICK) return emptyMap()
+    if (set.id == QualityMath.REFERENCE || set.id == QualityMath.QUICK || QualityMath.isScience(set.id)) return emptyMap()
     val chats = testable(models)
     return set.tasks.filter { it.check.isBlank() && it.by.isNotBlank() }.mapNotNull { t ->
         val author = chats.firstOrNull { it.testKey == t.by } ?: return@mapNotNull null

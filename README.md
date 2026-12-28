@@ -19,6 +19,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with ↗ Go to job, 5.8.53).
+- **Science test (pilot, 5.8.142):** in the Quality test, Tasks: Science asks 35 numerical questions (physics, chemistry, life
+  sciences, medicine and pharmacy, statistics, and five harder ones) with one right number each, checked by the app against a
+  tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line is not counted. Its results have their own table.
 - **Tests:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; without a helper the chat model
   does follow-ups and a long file's summary itself at low priority, so your next question goes first; ⚡ in the chat's

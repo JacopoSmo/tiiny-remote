@@ -68,7 +68,7 @@ internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
 internal fun count(n: Long, word: String) = "$n $word" + if (n != 1L) "s" else ""
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
-internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
+internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science" else "Quality set" }
 
 /**
  * The speed and quality tests of the Tests page: run on the phone, or on the NAS agent (which measures the same and
