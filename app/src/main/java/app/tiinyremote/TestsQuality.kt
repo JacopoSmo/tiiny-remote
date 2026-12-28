@@ -209,7 +209,7 @@ fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<Fresh
     // A task written anew rests until the automatic renewal (5.8.47): not again at the next tap.
     val rest = resting(base).first
     for (t in base.tasks.filter { it.check.isBlank() && it.id !in rest }) {
-        val ranked = scoresAtTask(models, base.id, t.id)
+        val ranked = scoresAtTask(models, base.id, t)
         val (top, topScore) = ranked.firstOrNull() ?: continue
         val author = t.by.ifBlank { models.firstOrNull { it.name == base.by }?.testKey ?: base.by }
         val tops = ranked.filter { it.second == topScore }.map { it.first }
@@ -319,7 +319,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     // 5.8.102: for a task written by the model best at it, the second best at that task; else the second best overall.
     // 5.8.106: the next best stands by, for a checker that can't be loaded or gives no answer.
     fun checkersOf(p: FreshPart): List<ModelInfo> = QualityMath.checkers(
-        p.writer.id, freshBase()?.let { b -> p.tasks.map { t -> bestAtTask(models, b.id, t.id).map { it.id } } }.orEmpty(), bestModels(models).map { it.id },
+        p.writer.id, freshBase()?.let { b -> p.tasks.map { t -> bestAtTask(models, b.id, t).map { it.id } } }.orEmpty(), bestModels(models).map { it.id },
     ).mapNotNull { id -> models.firstOrNull { it.id == id } }
     fun checkerOf(p: FreshPart) = checkersOf(p).firstOrNull()
     // A part's job is remembered with the set it renews (NightShift.rememberFreshFor), so a reply that comes after
@@ -822,12 +822,30 @@ internal fun Tests.qSpec(
 
 /**
  * The models best at one task of a set, best first: by their newest grade in that task, ties by their overall
- * grade in the set. Only chat models on the Tiiny.
+ * grade in the set; the translation task by the Translate test (5.8.129). Only chat models on the Tiiny.
  */
-internal fun Tests.bestAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<ModelInfo> = scoresAtTask(models, setId, taskId).map { it.first }
+internal fun Tests.bestAtTask(models: List<ModelInfo>, setId: String, task: QualityTask): List<ModelInfo> = scoresAtTask(models, setId, task).map { it.first }
+
+/**
+ * The chat models on the Tiiny by their mark in the Translate test, best first (the grader menu's figures: a result
+ * measured before its model was updated doesn't count). Empty: none has a mark that counts.
+ */
+internal fun Tests.translateRanked(models: List<ModelInfo>): List<Pair<ModelInfo, Double>> {
+    val chats = testable(models)
+    val old = translateOld(models)
+    return TranslateTest.table(TranslateTest.counting(_translateHistory.value) { ModelFresh.updated(it) })
+        .filter { !it.mark.isNaN() && it.id !in old }
+        .mapNotNull { m -> chats.firstOrNull { it.id == m.id }?.let { it to m.mark } }
+}
 
 /** [bestAtTask] with each model's grade in that task (the same records the ranking used). */
-internal fun Tests.scoresAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<Pair<ModelInfo, Double>> {
+internal fun Tests.scoresAtTask(models: List<ModelInfo>, setId: String, task: QualityTask): List<Pair<ModelInfo, Double>> {
+    val translation = QualityMath.isTranslation(task.id, task.title)
+    return QualityMath.bestBy(translation, ownScoresAtTask(models, setId, task.id), if (translation) translateRanked(models) else emptyList())
+}
+
+/** Each model's newest grade in one task of a set, best first. */
+internal fun Tests.ownScoresAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<Pair<ModelInfo, Double>> {
     val chats = testable(models)
     val seen = json("result_versions")
     return _qualityHistory.value.filter { it.set == setId && !it.average.isNaN() }.groupBy { it.model }
@@ -846,7 +864,7 @@ fun Tests.taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pai
     val chats = testable(models)
     return set.tasks.filter { it.check.isBlank() && it.by.isNotBlank() }.mapNotNull { t ->
         val author = chats.firstOrNull { it.testKey == t.by } ?: return@mapNotNull null
-        val second = bestAtTask(models, set.id, t.id).firstOrNull { it.id != author.id }
+        val second = bestAtTask(models, set.id, t).firstOrNull { it.id != author.id }
             ?: bestModels(models).firstOrNull { it.id != author.id }
         t.id to (author to second)
     }.toMap()
