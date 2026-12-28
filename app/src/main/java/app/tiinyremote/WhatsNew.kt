@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.130" to listOf(
+            Item("🏠", "Update check at home", "With a Tiiny on Wi-Fi and cable, the one-time TiinyOS update check held the home Wi-Fi for not home and was never asked. It now looks at both addresses."),
+        ),
         "5.8.129" to listOf(
             Item("🌐", "The Translate test chooses for the translation task", "With Writer on Automatic, a Quality set's translation task is written, checked and graded by the best models in the Translate test, not by that task's own marks."),
         ),

@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.130 (NAS agent stays 2.9.51)
+
+- TiinyOS update check, at home: it now takes both of the Tiiny's addresses to tell whether the phone is at home, as the rest of the app does. With a Tiiny on Wi-Fi and cable the check held "not at home" on the home Wi-Fi and was never asked (my fault, seen in the log of 28 Dec).
+
 ## What's new in 5.8.129 (NAS agent stays 2.9.51)
 
 - Quality test, the translation task: with Writer on Automatic, who writes it anew, who checks the new task and who grades it now follow the Translate test, not the task's own marks. On 26 Dec a faulty translation task gave its own marks and by them chose its next writer. With no Translate mark that counts, the task's own marks are used as before. A writer you choose by hand still writes the whole set.
