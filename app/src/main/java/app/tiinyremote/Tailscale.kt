@@ -242,6 +242,9 @@ object TailscaleApp {
     private const val OFF = "com.tailscale.ipn.DISCONNECT_VPN"
     const val WAIT_S = 15
 
+    /** The last [switch] opened the Tailscale app's own switch page (the second way), which comes to the front. */
+    @Volatile var pageOpened = false
+
     fun installed(ctx: android.content.Context): Boolean = runCatching { ctx.packageManager.getPackageInfo(PACKAGE, 0); true }.getOrDefault(false)
 
     /** An address of Tailscale's own: its IPv4 range or its IPv6 one. */
@@ -280,6 +283,7 @@ object TailscaleApp {
 
     /** The trial: asks the Tailscale app, waits, and tells what happened in words for the card and the log. */
     suspend fun switch(ctx: android.content.Context, up: Boolean): String {
+        pageOpened = false
         notTried(up, installed(ctx), runCatching { Vpn.addresses(ctx) }.getOrDefault(emptySet()))?.let { return it }
         val action = if (up) ON else OFF
         runCatching {
@@ -296,6 +300,7 @@ object TailscaleApp {
             )
         }.isSuccess
         if (!page) return said(up, 0, 0, false)
+        pageOpened = true
         return waitFor(ctx, up)?.let { said(up, 2, it, true) } ?: said(up, 0, 0, true)
     }
 }

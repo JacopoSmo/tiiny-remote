@@ -1119,6 +1119,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     internal var autoNet: String? = null
     internal var autoGaveUp = false
 
+    /** The watch over a primary VPN just switched on, and the change-over to the secondary (5.8.140, [watchPrimary]). */
+    internal var changeJob: kotlinx.coroutines.Job? = null
+
     @Volatile
     internal var watchDownloadsUntil = 0L
 

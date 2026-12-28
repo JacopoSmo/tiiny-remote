@@ -100,7 +100,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **VPN page** (5.8.136): WireGuard and Tailscale side by side, with a switch for which is the primary VPN (the one the VPN
   button switches). Tailscale (TiinyOS service 0.1.60 or later): sign the Tiiny in to your Tailscale network on Tailscale's own
   page, switch remote access on and off, sign out, and switch the Tailscale app on the phone. While its VPN is on away from home,
-  the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. By itself only WireGuard is switched.
+  the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. By itself the primary is switched
+  (5.8.140): on away from home, off at home; with both set up, a primary that doesn't reach the Tiiny within 30 seconds is
+  switched off and the secondary on. "WireGuard on / off" and "Tailscale on / off" switch just that one.
 - **TiinyOS update notice** (5.8.131): the app asks the Tiiny once a day, and when Settings → Tiiny or About opens, whether a
   newer TiinyOS is offered, and tells a new version once, with Tiiny's notes if it gives any. It installs nothing.
 - **Disk clean-up** (Models, beside the free space; Settings → Tiiny before 5.8.134; TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
@@ -121,7 +123,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Stay connected on, the NPU's load with the app open), and the log says so.
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
-- **VPN:** automatic WireGuard switching (on away from home, off at home, within seconds of the Wi-Fi coming or going), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
+- **VPN:** automatic switching of the primary VPN (on away from home, off at home, within seconds of the Wi-Fi coming or going), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard. WireGuard's address is learnt only when the
   Tiiny answers through the tunnel away from home. After a new WireGuard profile: VPN → WireGuard → Forget
   the learnt address.

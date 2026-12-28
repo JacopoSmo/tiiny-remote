@@ -138,6 +138,51 @@ object VpnChoice {
         tailscaleOn && !wireGuardOn && onHome != true && addressKnown
 }
 
+/**
+ * What automatic switching does now (5.8.140), for whichever VPN is the primary one. Pure, so it is tested as a table.
+ * Until 5.8.139 only WireGuard was switched by itself.
+ */
+object VpnAuto {
+    enum class Act { NONE, PRIMARY_ON, TAILSCALE_OFF, WIREGUARD_OFF }
+
+    /**
+     * [wireGuardKnown]: WireGuard's VPN is told by its learnt address (one not told apart may be another app's, which
+     * WireGuard can't switch off). [tailscaleOurs]: Tailscale is set up for the Tiiny here; a Tailscale app used for
+     * other things only is never switched off. [otherOn]: another app's VPN. [reachable]: the Tiiny answers now.
+     * [first]: the VPN to switch on ([VpnChoice.first]).
+     */
+    fun decide(
+        onHome: Boolean?, wireGuardOn: Boolean, wireGuardKnown: Boolean, tailscaleOn: Boolean, tailscaleOurs: Boolean,
+        otherOn: Boolean, reachable: Boolean, offAtHome: Boolean, first: String,
+    ): Act = when {
+        onHome == true -> when {
+            !offAtHome -> Act.NONE
+            wireGuardOn && wireGuardKnown -> Act.WIREGUARD_OFF
+            tailscaleOn && tailscaleOurs -> Act.TAILSCALE_OFF
+            else -> Act.NONE
+        }
+        wireGuardOn -> Act.NONE
+        // The primary is on already: whether it reaches the Tiiny is the change-over's matter ([watchPrimary]).
+        first == VpnChoice.TAILSCALE && tailscaleOn -> Act.NONE
+        // Away: not while a VPN is on and the Tiiny answers through it (13 Dec: nine tries in a day against a working
+        // tunnel the app didn't know, each opening WireGuard and failing).
+        onHome == false -> if ((otherOn || tailscaleOn) && reachable) Act.NONE else Act.PRIMARY_ON
+        // The app can't tell where it is: only when the Tiiny can't be reached.
+        else -> if (reachable) Act.NONE else Act.PRIMARY_ON
+    }
+
+    /** The other one of the two. */
+    fun secondary(primary: String): String = if (primary == VpnChoice.TAILSCALE) VpnChoice.WIREGUARD else VpnChoice.TAILSCALE
+
+    fun name(which: String): String = if (which == VpnChoice.TAILSCALE) "Tailscale" else "WireGuard"
+
+    /** How long the primary has to reach the Tiiny, from the moment its switch began. */
+    const val CHANGE_AFTER_MS = 30_000L
+
+    fun changingSaid(primary: String): String = "${name(primary)}, the primary VPN, didn't reach the Tiiny within ${CHANGE_AFTER_MS / 1000} s: switching it off and ${name(secondary(primary))}, the secondary, on." +
+        (if (secondary(primary) == VpnChoice.TAILSCALE) " Over Tailscale the NAS isn't reached." else "") + " The primary is tried again when your network changes."
+}
+
 /** WireGuard can be switched by the app: a tunnel is named, its app is there, and the app may control it. */
 internal fun MainViewModel.wireGuardReady(): Boolean = _state.value.vpn.let { settings.vpnConfigured && it.wireguardInstalled && it.permitted }
 
@@ -149,41 +194,121 @@ fun MainViewModel.toggleVpn() {
     val v = _state.value.vpn
     if (v.switching) return // a second tap mid-switch would start a second, crossing switch
     vpnPausedUntil = System.currentTimeMillis() + 10 * 60_000
+    changeJob?.cancel()
     when {
         v.tailscale -> switchTailscale(false)
         v.active -> switchVpn(false, reason = null)
-        VpnChoice.first(settings.vpnPrimary, wireGuardReady(), v.tailscaleReady) == VpnChoice.TAILSCALE -> switchTailscale(true)
-        else -> switchVpn(true, reason = null)
+        else -> primaryOn(reason = null)
     }
 }
 
-/** The Tailscale app's VPN on or off, by hand (5.8.136; the two ways of asking were proved on 28 Dec 2026). */
-fun MainViewModel.switchTailscale(up: Boolean) {
+/** The primary VPN on, by itself ([reason]) or by the VPN button (null), watched for the change-over ([watchPrimary]). */
+private fun MainViewModel.primaryOn(reason: String?) {
+    val first = VpnChoice.first(settings.vpnPrimary, wireGuardReady(), _state.value.vpn.tailscaleReady)
+    if (first == VpnChoice.TAILSCALE) switchTailscale(true, reason) else switchVpn(true, reason)
+    watchPrimary(first)
+}
+
+/** "WireGuard on / off" and "Tailscale on / off" on the VPN page: that one, by name. No change-over: it is your choice. */
+fun MainViewModel.switchByName(which: String, up: Boolean) {
+    if (_state.value.vpn.switching) return
+    changeJob?.cancel()
+    vpnPausedUntil = System.currentTimeMillis() + 10 * 60_000
+    if (which == VpnChoice.TAILSCALE) switchTailscale(up) else switchVpn(up, reason = null)
+}
+
+/** The Tiiny isn't reached once the switch under way has ended and [VpnAuto.CHANGE_AFTER_MS] have passed since now. */
+private suspend fun MainViewModel.unreachedAfterSwitch(): Boolean {
+    val began = System.currentTimeMillis()
+    while (true) {
+        delay(2_000)
+        if (_state.value.vpn.switching) continue
+        if (reaches()) return false
+        if (System.currentTimeMillis() - began >= VpnAuto.CHANGE_AFTER_MS) return true
+    }
+}
+
+/**
+ * The change-over (5.8.140): the primary was switched on by itself or by the VPN button, and 30 seconds after that
+ * began the Tiiny still isn't reached. Then the primary goes off and the secondary on. Only with both set up, with the
+ * app on screen and away from home. The primary isn't tried again until the network changes ([autoGaveUp]); if the
+ * secondary doesn't reach the Tiiny either, nothing more is tried until then.
+ */
+internal fun MainViewModel.watchPrimary(primary: String) {
+    changeJob?.cancel()
+    val before = _state.value.vpn
+    if (!(wireGuardReady() && before.tailscaleReady)) return
+    val secondary = VpnAuto.secondary(primary)
+    changeJob = viewModelScope.launch {
+        if (!unreachedAfterSwitch()) return@launch
+        updateVpnStatus()
+        val v = _state.value.vpn
+        if (v.onHome == true || v.onHome != before.onHome || !Background.visible) return@launch
+        // Until the network changes, switching by itself rests: the primary isn't tried again.
+        autoNet = v.onHome.toString()
+        autoGaveUp = true
+        ApiLog.add(VpnAuto.changingSaid(primary), "VPN")
+        toast("${VpnAuto.name(primary)} didn't reach the Tiiny: trying ${VpnAuto.name(secondary)}" + if (secondary == VpnChoice.TAILSCALE) " (the NAS isn't reached over it)" else "")
+        val why = "${VpnAuto.name(primary)} didn't reach the Tiiny"
+        // Android runs one VPN at a time, and the Tailscale app isn't asked while another VPN is on: the primary goes off first.
+        if (primary == VpnChoice.WIREGUARD && v.active) switchVpn(false, why)
+        if (primary == VpnChoice.TAILSCALE && v.tailscale) switchTailscale(false, why)
+        // A moment first: the switch just asked for marks itself as under way only once this coroutine rests.
+        delay(300)
+        while (_state.value.vpn.switching) delay(300)
+        lastVpnSwitch = System.currentTimeMillis()
+        if (secondary == VpnChoice.TAILSCALE) switchTailscale(true, why) else switchVpn(true, why)
+        val failed = unreachedAfterSwitch()
+        ApiLog.add(
+            if (failed) "${VpnAuto.name(secondary)}, the secondary VPN, didn't reach the Tiiny either. Nothing more is switched by itself until your network changes; the VPN page's buttons switch either one."
+            else "The Tiiny is reached over ${VpnAuto.name(secondary)}, the secondary VPN.",
+            "VPN",
+        )
+        if (failed) toast("Neither VPN reached the Tiiny: see the Activity page")
+    }
+}
+
+/**
+ * The Tailscale app's VPN on or off (5.8.136; the two ways of asking were proved on 28 Dec 2026). [reason]: why the app
+ * switches it by itself (5.8.140); null: by hand, which pauses switching by itself for 10 minutes.
+ */
+fun MainViewModel.switchTailscale(up: Boolean, reason: String? = null) {
     if (_state.value.vpn.switching) return
     lastVpnSwitch = System.currentTimeMillis()
-    vpnPausedUntil = System.currentTimeMillis() + 10 * 60_000
+    if (reason == null) vpnPausedUntil = System.currentTimeMillis() + 10 * 60_000
     viewModelScope.launch {
         _state.update { it.copy(vpn = it.vpn.copy(switching = true)) }
         val what = if (up) "on" else "off"
-        log("Switching the Tailscale app's VPN $what…")
+        log("Switching the Tailscale app's VPN $what" + (reason?.let { " because $it" } ?: "") + "…")
         val words = runCatching { withContext(Dispatchers.Default) { TailscaleApp.switch(app, up) } }.getOrElse { "it couldn't be asked (${it.javaClass.simpleName})." }
+        // Switched by itself through the Tailscale app's own page: back to this app, as after WireGuard was opened.
+        if (reason != null && TailscaleApp.pageOpened) Vpn.backToApp(app)
         _state.update { it.copy(vpn = it.vpn.copy(switching = false)) }
         updateVpnStatus()
         log("  Tailscale app: $words")
-        toast(if (TailscaleApp.on(app) == up) "Tailscale $what" else "Tailscale didn't switch: see the Activity page")
+        val done = TailscaleApp.on(app) == up
+        if (!done) toast("Tailscale didn't switch: see the Activity page") else if (reason == null) toast("Tailscale $what")
+        if (!done && reason != null && changeJob?.isActive != true) {
+            // As with WireGuard: not again every minute, but when the network changes or by a button.
+            autoGaveUp = true
+            log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
+        }
         refresh()
     }
 }
 
 /**
- * Automatic VPN (only while the app is open): on when you're away from home (or, if the app can't tell, when the
- * Tiiny can't be reached), off again at home if you chose that. At most one switch a minute (after a change of network that Android reported: 15 seconds).
+ * Automatic VPN (only while the app is open): the primary VPN on when you're away from home (or, if the app can't
+ * tell, when the Tiiny can't be reached), the one of yours that is on off again at home if you chose that. At most one
+ * switch a minute (after a change of network that Android reported: 15 seconds). What is done: [VpnAuto.decide].
  */
 internal fun MainViewModel.autoVpn(reachable: Boolean, changed: Boolean = false) {
     val st = settings
     val v = _state.value.vpn
     val now = System.currentTimeMillis()
-    if (!st.autoVpn || !st.vpnConfigured || !v.permitted || v.switching) return
+    // 5.8.140: for whichever VPN is ready, not WireGuard alone. A change-over under way is left to finish.
+    val wireGuard = wireGuardReady()
+    if (!st.autoVpn || !(wireGuard || v.tailscaleReady) || v.switching || changeJob?.isActive == true) return
     // [changed]: Android said the network changed (5.8.41): 15 s are enough then. 14 Dec: home, then out of the door
     // 44 s later, and the VPN waited for the minute to end.
     if (now < vpnPausedUntil || now - lastVpnSwitch < (if (changed) 15_000 else 60_000)) return
@@ -196,15 +321,14 @@ internal fun MainViewModel.autoVpn(reachable: Boolean, changed: Boolean = false)
         autoGaveUp = false
     }
     if (autoGaveUp) return
-    when {
+    val first = VpnChoice.first(st.vpnPrimary, wireGuard, v.tailscaleReady)
+    when (VpnAuto.decide(v.onHome, v.active, v.known, v.tailscale, v.tailscaleReady, v.other, reachable, st.vpnOffAtHome, first)) {
         // Only a VPN known to be WireGuard's (5.8.39): one not told apart yet may be another app's, which WireGuard
         // can't switch off (three asks, WireGuard opened, "didn't switch the VPN off").
-        v.onHome == true && v.active && v.known && st.vpnOffAtHome -> switchVpn(false, "you're on your home network")
-        // Not while another VPN is on and the Tiiny answers through it (13 Dec: nine tries in a day against a
-        // working tunnel the app didn't know, each opening WireGuard and failing).
-        // 5.8.136: nor while the Tailscale app's VPN is on and the Tiiny answers through it.
-        v.onHome == false && !v.active && !((v.other || v.tailscale) && reachable) -> switchVpn(true, "you're away from your home network")
-        v.onHome == null && !v.active && !reachable -> switchVpn(true, "the Tiiny can't be reached directly")
+        VpnAuto.Act.WIREGUARD_OFF -> if (wireGuard) switchVpn(false, "you're on your home network")
+        VpnAuto.Act.TAILSCALE_OFF -> switchTailscale(false, "you're on your home network")
+        VpnAuto.Act.PRIMARY_ON -> primaryOn(if (v.onHome == false) "you're away from your home network" else "the Tiiny can't be reached directly")
+        VpnAuto.Act.NONE -> Unit
     }
 }
 
@@ -366,8 +490,9 @@ internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
                 log("The VPN that's on (${still.joinToString(", ")}) didn't go off with WireGuard: it's probably another app's VPN, so it's left alone from now on.")
                 updateVpnStatus()
             }
-            if (reason != null) {
+            if (reason != null && changeJob?.isActive != true) {
                 // Don't keep trying every minute: wait until the network changes, or a tap on the VPN button.
+                // (Not said while a change-over is under way: [watchPrimary] says what happens next.)
                 autoGaveUp = true
                 log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
             }

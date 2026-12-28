@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.140" to listOf(
+            Item("🛡", "The primary VPN switches by itself", "The two switches (on away from home, off again at home) moved to the top of the VPN page and apply to your primary VPN, Tailscale as well as WireGuard.", "vpn", "VPN"),
+            Item("⇄", "Change to the secondary", "With both set up: a primary that doesn't reach the Tiiny within 30 seconds of being switched on is switched off and the secondary on. The primary is tried again when your network changes.", "vpn", "VPN"),
+            Item("🛡", "WireGuard on and off by name", "Two buttons in WireGuard's part, like Tailscale's. A button by name switches just that VPN, with no change to the secondary.", "vpn", "VPN"),
+        ),
         "5.8.139" to listOf(
             Item("🎓", "Test is called Tests", "The page with the tests is named Tests: in the menu, its guide and wherever the app points to it. The Activity chip says Tests too. A tile on Start is still one Test. NAS agent 2.9.53 says it the same way.", "test", "Tests"),
         ),
