@@ -342,6 +342,7 @@ object ApiLog {
     /** Basic logins in a header, and private keys (PEM). */
     private val basic = Regex("(?i)(Basic\\s+)[A-Za-z0-9+/=]{6,}")
     private val pem = Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)")
+    private val tailscaleAddress = Regex("(?<![\\d.])100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\.\\d{1,3}\\.\\d{1,3}(?![\\d.])|(?i)fd7a:115c:a1e0:[0-9a-f:]*")
     private val bearer = Regex("(?i)(Bearer[\\s,]+)[A-Za-z0-9._~+/=-]{1,}")
     /** The HTTP library quotes a bad header whole, line breaks included ("…in header value: Bearer …"): all of it goes. */
     private val headerValue = Regex("(in header value:\\s*)[\\s\\S]*")
@@ -377,6 +378,8 @@ object ApiLog {
         t = urlLogin.replace(t, "$1***@")
         // "failed to connect to … from /<this phone's address> (port …)": on mobile data that can be a public address.
         t = phoneAddress.replace(t, "from this phone")
+        // An address in Tailscale's range (5.8.138): a failed request over Tailscale named the Tiiny's address there.
+        t = tailscaleAddress.replace(t, "[an address in Tailscale's range]")
         return localPath.replace(t, "[local file path]")
     }
 

@@ -41,6 +41,8 @@ class LiveFeed(
     @Volatile private var said = ""
     @Volatile private var startedAt = 0L
     @Volatile private var good = false
+    /** Counts the changes of the way to the Tiiny ([retry]): a try begun before one doesn't switch the channel off. */
+    @Volatile private var way = 0
 
     /** Called on a message whose [signature] differs from the last one's. */
     @Volatile var onChange: (() -> Unit)? = null
@@ -76,6 +78,7 @@ class LiveFeed(
     /** Tried again at once (the probe found how the Tiiny takes it). */
     @Synchronized
     fun retry() {
+        way++
         offUntil = 0L
         startedAt = 0L
     }
@@ -98,6 +101,7 @@ class LiveFeed(
     }
 
     private fun run(base: String, key: String) {
+        val began = way
         var last: String? = null
         var accepted = false
         var shook = false // the handshake answered: after it, a quiet channel is normal
@@ -105,9 +109,9 @@ class LiveFeed(
             val u = URI(base)
             val host = Route.host(u.host ?: return) // the Tiiny's Tailscale address while it is reached that way (5.8.136)
             // Plain TCP on the address's port: an https address would send the key unencrypted.
-            if (u.scheme != "http") { off("only for an http address (an https one would send the key unencrypted)"); return }
+            if (u.scheme != "http") { off("only for an http address (an https one would send the key unencrypted)", began); return }
             val port = if (u.port > 0) u.port else 80
-            if (!Net.plainOk(java.net.URL("http", host, port, "/"))) { off("plain http only goes to private addresses (home, the VPN)"); return }
+            if (!Net.plainOk(java.net.URL("http", host, port, "/"))) { off("plain http only goes to private addresses (home, the VPN)", began); return }
             // The look-alike Wi-Fi (5.8.76): the handshake carries the key, so it waits for the same answer as every
             // request. It went out unchecked: a feed that opened again on such a network, before the next routine
             // check had run, sent the key. Not switched off for it: tried again in 10 s, once you have answered.
@@ -127,7 +131,7 @@ class LiveFeed(
                     val o = runCatching { JSONObject(text) }.getOrNull()
                     if (o == null || keys.none { o.has(it) }) {
                         if (!accepted) {
-                            off("its messages aren't what this app reads (they have: ${o?.keys()?.asSequence()?.take(8)?.joinToString(", ") ?: "no JSON"})")
+                            off("its messages aren't what this app reads (they have: ${o?.keys()?.asSequence()?.take(8)?.joinToString(", ") ?: "no JSON"})", began)
                             return
                         }
                         continue
@@ -144,14 +148,14 @@ class LiveFeed(
                 }
             }
         } catch (e: NpuFeed.FeedRefused) {
-            if (current()) off(e.message ?: "refused")
+            if (current()) off(e.message ?: "refused", began)
         } catch (e: java.net.SocketTimeoutException) {
             // Quiet after the handshake (the models channel sends only on a change): opened again by the next keep().
             // No answer to the handshake itself: switched off like a refusal, not tried again every few seconds.
-            if (!shook && current()) off("no answer (timeout)")
+            if (!shook && current()) off("no answer (timeout)", began)
         } catch (e: Exception) {
             // Lost (Wi-Fi changed, the Tiiny restarted): the next keep() opens it again. Closed by stop(): nothing to say.
-            if (!accepted && current()) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.let { m -> if (m.length <= 160) m else m.take(160).substringBeforeLast(' ') + "…" }})")
+            if (!accepted && current()) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.let { m -> if (m.length <= 160) m else m.take(160).substringBeforeLast(' ') + "…" }})", began)
         } finally {
             synchronized(this) {
                 if (current()) {
@@ -164,7 +168,14 @@ class LiveFeed(
         }
     }
 
-    private fun off(why: String) {
+    /**
+     * Switched off for an hour, unless the way to the Tiiny changed while this try was under way ([began] is no longer
+     * [way], 5.8.138): its failure says nothing about the new way, and the next keep() tries at once. On 28 Dec 2026 a
+     * try begun over Tailscale failed two seconds after Tailscale went off, and both channels then stood off for an
+     * hour though WireGuard had come on.
+     */
+    private fun off(why: String, began: Int) {
+        if (began != way) { startedAt = 0L; return }
         offUntil = System.currentTimeMillis() + OFF_MS
         note("$label: off, $why; the app asks as before.")
     }
@@ -236,9 +247,9 @@ object NpuFeed {
     }
 
     /**
-     * The way to the Tiiny changed (5.8.137: it is reached over Tailscale now, or no longer): both channels are tried
-     * again at once. One that couldn't connect stays off for an hour otherwise; on 28 Dec 2026 both dropped on leaving
-     * home and never came back over Tailscale.
+     * The way to the Tiiny changed (5.8.137: it is reached over Tailscale now, or no longer; 5.8.138: also when a VPN
+     * came or went, or home became away): both channels are tried again at once. One that couldn't connect stays off
+     * for an hour otherwise; on 28 Dec 2026 both dropped on leaving home and never came back over Tailscale.
      */
     fun wayChanged() {
         feed.retry()

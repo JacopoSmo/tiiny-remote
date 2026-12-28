@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.138" to listOf(
+            Item("📡", "Live channels after a VPN change", "The live NPU status and live models come back at once when a VPN comes or goes or you leave home. After switching from Tailscale to WireGuard they stood off for an hour."),
+        ),
         "5.8.137" to listOf(
             Item("🌐", "Web search in Code", "A Web search chip in Code: switched on, the model may search the web and read pages from its own results, for the documentation of a library or an API it doesn't know. Off at first.", "code"),
             Item("📁", "Folders in the pickers", "Picking an image or audio from the Gallery now shows your folders as chips, as the Gallery does, and remembers the one you chose."),
