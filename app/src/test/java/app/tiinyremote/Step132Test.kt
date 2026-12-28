@@ -24,6 +24,11 @@ class Step132Test {
         assertEquals("", odd.url); assertTrue(odd.oddUrl)
         val over = Tailscale.opOf(JSONObject("""{"operation_id":"op-3","state":"failed","login_url":"https://login.tailscale.com/a/abc","error":"timed out"}"""))!!
         assertFalse(over.active); assertEquals("", over.url); assertEquals("timed out", over.error)
+        // 5.8.133: switching off under way is no sign-in (the answer of 28 Dec 2026).
+        assertTrue(good.signIn)
+        assertFalse(Tailscale.opOf(JSONObject("""{"error":null,"login_url":null,"operation_id":"op-4","state":"running","type":"down"}"""))!!.signIn)
+        // A sign-out still under way is not called a sign-in either.
+        assertEquals("not signed in", Tailscale.line(Tailscale.stateOf(JSONObject("""{"authenticated":false,"enabled":false,"operation":{"operation_id":"op-5","state":"running","type":"down"}}"""))))
     }
 
     @Test fun `the status line names neither the account nor an address`() {

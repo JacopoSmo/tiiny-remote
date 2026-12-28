@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.133 (NAS agent stays 2.9.52)
+
+- Tailscale on the Tiiny: while the Tiiny is still switching on or off, the card says so and its ✕ button reads "Cancel". It read "Cancel the sign-in" for any change under way (my fault, found in the log of 28 Dec). Sign in, Switch on and Switch off were tried on a Tiiny that day and worked.
+
 ## What's new in 5.8.132 (NAS agent stays 2.9.52)
 
 - Tailscale on the Tiiny (Settings → Tiiny): the card shows whether the Tiiny is signed in to a Tailscale network and whether remote access is on, and has Sign in, Switch on, Switch off and Sign out. Sign in asks the Tiiny for a link and opens it only if it leads to login.tailscale.com; you sign in on Tailscale's own page, and the app never sees that login. Switch off and Sign out are tapped twice. Nothing changes by itself.

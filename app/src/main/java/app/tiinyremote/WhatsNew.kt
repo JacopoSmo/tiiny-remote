@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.133" to listOf(
+            Item("📡", "Tailscale: a change under way", "While the Tiiny is still switching on or off, the card says so and its ✕ button reads Cancel, not Cancel the sign-in."),
+        ),
         "5.8.132" to listOf(
             Item("📡", "Tailscale on the Tiiny", "Settings → Tiiny shows how the Tiiny's own Tailscale stands and lets you sign it in, switch remote access on and off, and sign out. You sign in on Tailscale's own page. First build: tried on no Tiiny yet beyond the status."),
         ),
