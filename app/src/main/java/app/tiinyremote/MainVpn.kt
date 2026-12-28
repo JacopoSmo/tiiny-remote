@@ -179,6 +179,9 @@ object VpnAuto {
     /** How long the primary has to reach the Tiiny, from the moment its switch began. */
     const val CHANGE_AFTER_MS = 30_000L
 
+    /** And at least this long after the switch itself ended (a tunnel just up isn't judged by one look). */
+    const val SETTLE_MS = 6_000L
+
     fun changingSaid(primary: String): String = "${name(primary)}, the primary VPN, didn't reach the Tiiny within ${CHANGE_AFTER_MS / 1000} s: switching it off and ${name(secondary(primary))}, the secondary, on." +
         (if (secondary(primary) == VpnChoice.TAILSCALE) " Over Tailscale the NAS isn't reached." else "") + " The primary is tried again when your network changes."
 }
@@ -220,11 +223,16 @@ fun MainViewModel.switchByName(which: String, up: Boolean) {
 /** The Tiiny isn't reached once the switch under way has ended and [VpnAuto.CHANGE_AFTER_MS] have passed since now. */
 private suspend fun MainViewModel.unreachedAfterSwitch(): Boolean {
     val began = System.currentTimeMillis()
+    var ended = 0L
     while (true) {
         delay(2_000)
-        if (_state.value.vpn.switching) continue
+        if (_state.value.vpn.switching) { ended = 0L; continue }
         if (reaches()) return false
-        if (System.currentTimeMillis() - began >= VpnAuto.CHANGE_AFTER_MS) return true
+        val now = System.currentTimeMillis()
+        if (ended == 0L) ended = now
+        // WireGuard's own asking can take longer than the 30 s: a tunnel that has only just come up gets a few
+        // seconds and two more looks before it counts as not reaching.
+        if (now - began >= VpnAuto.CHANGE_AFTER_MS && now - ended >= VpnAuto.SETTLE_MS) return true
     }
 }
 
@@ -288,10 +296,11 @@ fun MainViewModel.switchTailscale(up: Boolean, reason: String? = null) {
         log("  Tailscale app: $words")
         val done = TailscaleApp.on(app) == up
         if (!done) toast("Tailscale didn't switch: see the Activity page") else if (reason == null) toast("Tailscale $what")
-        if (!done && reason != null && changeJob?.isActive != true) {
+        if (!done && reason != null) {
             // As with WireGuard: not again every minute, but when the network changes or by a button.
             autoGaveUp = true
-            log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
+            // (Not said while a change-over is under way: [watchPrimary] says what happens next.)
+            if (changeJob?.isActive != true) log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
         }
         refresh()
     }
@@ -490,11 +499,11 @@ internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
                 log("The VPN that's on (${still.joinToString(", ")}) didn't go off with WireGuard: it's probably another app's VPN, so it's left alone from now on.")
                 updateVpnStatus()
             }
-            if (reason != null && changeJob?.isActive != true) {
+            if (reason != null) {
                 // Don't keep trying every minute: wait until the network changes, or a tap on the VPN button.
-                // (Not said while a change-over is under way: [watchPrimary] says what happens next.)
                 autoGaveUp = true
-                log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
+                // (Not said while a change-over is under way: [watchPrimary] says what happens next.)
+                if (changeJob?.isActive != true) log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
             }
             toast("VPN didn't switch: see the Activity page")
         }

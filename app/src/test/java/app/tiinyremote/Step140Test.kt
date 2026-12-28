@@ -63,6 +63,7 @@ class Step140Test {
         assertEquals(ts, VpnAuto.secondary(wg))
         assertEquals(wg, VpnAuto.secondary(ts))
         assertEquals(30_000L, VpnAuto.CHANGE_AFTER_MS)
+        assertEquals(6_000L, VpnAuto.SETTLE_MS)
         val toTailscale = VpnAuto.changingSaid(wg)
         assertTrue(toTailscale.startsWith("WireGuard, the primary VPN, didn't reach the Tiiny within 30 s"))
         assertTrue(toTailscale.contains("Tailscale, the secondary, on."))
