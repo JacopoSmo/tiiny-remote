@@ -32,6 +32,9 @@ import org.json.JSONObject
  *   POST /api/v1/sys/tailscale/login                 {"return_login_url": true}
  *   POST /api/v1/sys/tailscale/operations/ID/cancel
  *   POST /api/v1/sys/tailscale/enable, /disable, /logout
+ * Seen on a Tiiny with service 0.1.64 on 28 Dec 2026: sign in, switch on and switch off each answer HTTP 202 with
+ * {disconnect_expected, operation: {error, login_url, operation_id, state, type "up" or "down"}}; signing in switches
+ * remote access on as well. Sign out and Cancel were not pressed that day.
  * Asked over Tailscale itself, switching off and signing out want {"confirmed": true}: they cut the way they came by.
  *
  * The status answer can repeat the API key (0.1.60 did) and holds the Tailscale account's name: no answer is logged
@@ -47,7 +50,7 @@ object Tailscale {
     private val CODE = Regex("[A-Za-z0-9_.-]{1,60}")
 
     /** A sign-in (or another change) the Tiiny is busy with. [url]: Tailscale's page for it, or empty; [oddUrl]: it gave a link that leads elsewhere. */
-    data class Op(val id: String, val state: String, val active: Boolean, val url: String, val oddUrl: Boolean, val error: String)
+    data class Op(val id: String, val state: String, val active: Boolean, val url: String, val oddUrl: Boolean, val error: String, val signIn: Boolean = true)
 
     data class State(
         val signedIn: Boolean, val on: Boolean, val account: String, val name: String, val addresses: List<String>,
@@ -72,7 +75,7 @@ object Tailscale {
         val active = state.isNotEmpty() && state !in OVER
         val url = if (active) text(o, "login_url") else ""
         val good = url.startsWith(LOGIN_PAGE)
-        return Op(text(o, "operation_id").take(80), state.take(40), active, if (good) url else "", url.isNotEmpty() && !good, text(o, "error").take(200))
+        return Op(text(o, "operation_id").take(80), state.take(40), active, if (good) url else "", url.isNotEmpty() && !good, text(o, "error").take(200), signIn = state == "waiting_for_login" || url.isNotEmpty())
     }
 
     /** The Tiiny's status answer, read. */
@@ -231,6 +234,7 @@ internal fun TailscaleCard(s: UiState) {
             now.op?.takeIf { !it.active && it.error.isNotBlank() }?.let { Text("The last change didn't work: ${it.error}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             val op = now.op?.takeIf { it.active }
+            if (op != null && !op.signIn) Text("The Tiiny is still making the last change.", style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
                 // A–Z by their word, the ✕ last. Which ones stand here follows from the Tiiny's state.
                 OutlinedButton(onClick = { scope.launch { note = ""; look() } }, enabled = !busy) { BtnLabel("Look again", symbol = "↻", note = "Ask the Tiiny how its Tailscale stands now") }
@@ -241,7 +245,9 @@ internal fun TailscaleCard(s: UiState) {
                     if (now.on) DangerButton("Switch off", onClick = { press("off") }, enabled = !busy, twice = true, symbol = "⏻", note = "Remote access over Tailscale off; the Tiiny stays signed in. Tap twice")
                     else OutlinedButton(onClick = { press("on") }, enabled = !busy) { BtnLabel("Switch on", symbol = "📡", note = "Remote access over Tailscale on: the Tiiny gets an address in your Tailscale network") }
                 }
-                if (op != null) OutlinedButton(onClick = { press("cancel", op.id) }, enabled = !busy) { BtnLabel("Cancel the sign-in", symbol = "✕", note = "Give up this sign-in; nothing else changes on the Tiiny") }
+                // 5.8.133: "Cancel", not "Cancel the sign-in". Switching on or off is such a change too while the Tiiny is at it
+                // (28 Dec 2026: switch off answered state "running", type "down"), and it stood here under the sign-in's name.
+                if (op != null) OutlinedButton(onClick = { press("cancel", op.id) }, enabled = !busy) { BtnLabel("Cancel", symbol = "✕", note = if (op.signIn) "Give up this sign-in; nothing else changes on the Tiiny" else "Stop the change the Tiiny is still making") }
             }
         }
     }

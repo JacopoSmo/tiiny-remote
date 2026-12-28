@@ -24,6 +24,9 @@ class Step132Test {
         assertEquals("", odd.url); assertTrue(odd.oddUrl)
         val over = Tailscale.opOf(JSONObject("""{"operation_id":"op-3","state":"failed","login_url":"https://login.tailscale.com/a/abc","error":"timed out"}"""))!!
         assertFalse(over.active); assertEquals("", over.url); assertEquals("timed out", over.error)
+        // 5.8.133: switching off under way is no sign-in (the answer of 28 Dec 2026).
+        assertTrue(good.signIn)
+        assertFalse(Tailscale.opOf(JSONObject("""{"error":null,"login_url":null,"operation_id":"op-4","state":"running","type":"down"}"""))!!.signIn)
     }
 
     @Test fun `the status line names neither the account nor an address`() {
