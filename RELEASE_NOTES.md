@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.129 (NAS agent stays 2.9.51)
+
+- Quality test, the translation task: with Writer on Automatic, who writes it anew, who checks the new task and who grades it now follow the Translate test, not the task's own marks. On 26 Dec a faulty translation task gave its own marks and by them chose its next writer. With no Translate mark that counts, the task's own marks are used as before. A writer you choose by hand still writes the whole set.
+
 ## What's new in 5.8.128 (NAS agent stays 2.9.51)
 
 - Quality test, Writer: every chat model on your Tiiny can be chosen to write the next Quality set. The menu is the one of the grader menus: by result, best first, each with its grade and its Translate mark, then the models not tested yet. Until now it offered only 1st and 2nd place of the newest set (3rd when close), so one faulty task could keep a good writer out: on 27 Dec DaisyRose and Arete couldn't be chosen. Automatic (task by task) is unchanged.

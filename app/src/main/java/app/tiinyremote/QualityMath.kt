@@ -664,7 +664,7 @@ object QualityMath {
         // 5.8.127: on 26 Dec 2026 the set's translation task asked for Zurich dialect, and its rubric took single
         // spellings for the only right ones and contradicted the task; DaisyRose, strong in the Translate test, got 2.
         // Only where a translation task is among those to write (a renewal of other tasks must not call one up).
-        if (old.any { it.id.contains("translat", true) || it.title.contains("translat", true) }) append(TRANSLATION_RULE)
+        if (old.any { isTranslation(it.id, it.title) }) append(TRANSLATION_RULE)
         append("\n\n")
         val known = old.filter { results[it.id]?.let { r -> r.second > 0 && !r.first.isNaN() } == true }
         if (known.isNotEmpty()) append("After each kind below stands how the models did on it last time. Where the average is 9 or more, " +
@@ -716,6 +716,17 @@ object QualityMath {
         "Run a Reference test of the models you want results from first."
 
     /** What a set's translation task may be (5.8.127): said to the writer; the checker rejects what breaks it. */
+    /** A set's translation task, known by its id or title. */
+    fun isTranslation(id: String, title: String) = id.contains("translat", true) || title.contains("translat", true)
+
+    /**
+     * Who is best at a task (5.8.129): for the translation task the Translate test's order, when a model has a mark
+     * there that counts; else, and for every other task, the task's own marks. On 26 Dec 2026 a faulty translation
+     * task gave its own marks, and by them chose who wrote and graded it next.
+     */
+    fun <M> bestBy(translation: Boolean, own: List<Pair<M, Double>>, translate: List<Pair<M, Double>>): List<Pair<M, Double>> =
+        if (translation && translate.isNotEmpty()) translate else own
+
     const val TRANSLATION_RULE = "The translation task asks for a standard written language (German as written in Switzerland, " +
         "with 'ss' instead of 'ß', is one), never for a dialect: a dialect has no agreed spelling, so no rubric can grade it. " +
         "Its rubric names the meaning, the tone and the idioms a good translation carries, and takes no single spelling or " +
