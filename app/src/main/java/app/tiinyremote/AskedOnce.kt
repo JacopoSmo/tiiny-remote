@@ -99,12 +99,12 @@ object AskedOnce {
         else -> "other"
     }
 
-    /** One log line for an answer: its HTTP code and, when it is JSON, its shape (cut at 900 characters). */
-    internal fun line(what: String, path: String, code: Int, text: String, method: String = "GET", lead: String = READ): String {
+    /** One log line for an answer: its HTTP code and, when it is JSON, its shape (cut at [most] characters). */
+    internal fun line(what: String, path: String, code: Int, text: String, method: String = "GET", lead: String = READ, most: Int = 900): String {
         val t = text.trim()
         val said = runCatching { if (t.startsWith("[")) shape(JSONArray(t)) else if (t.startsWith("{")) shape(JSONObject(t)) else null }.getOrNull()
         return "$lead: $what, $method $path -> HTTP $code" +
-            (if (said != null) ": " + said.take(900) else if (t.isEmpty()) "" else " (${t.length} characters, not JSON)")
+            (if (said != null) ": " + said.take(most) else if (t.isEmpty()) "" else " (${t.length} characters, not JSON)")
     }
 
     /** The Tiiny's id as a header can carry it; null: none said, or not in that form. */
@@ -208,7 +208,9 @@ object AskedOnce {
         UPLOAD_NAME -> upload(c)
         else -> ((ASKED + UPDATE_STEPS).firstOrNull { it.first == name }?.let { it.second to emptyMap<String, String>() }
             ?: SUMMARY.firstOrNull { it.first == name }?.let { it.second to KB })?.let { (path, headers) ->
-            c.plain("GET", path, headers = headers).takeIf { it.code > 0 }?.let { line(name, path, it.code, it.text) }
+            // The update's two answers whole (5.8.143): their fields come A to Z, and the ones the buttons need most
+            // (pending_activation, reboot_pending, versions) stand late.
+            c.plain("GET", path, headers = headers).takeIf { it.code > 0 }?.let { line(name, path, it.code, it.text, most = if (UPDATE_STEPS.any { s -> s.first == name }) 2400 else 900) }
         }
     }
 
