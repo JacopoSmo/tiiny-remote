@@ -232,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
                 ALERT["mine_until"] = time.time() + 90
             return self.reply(200, public_temps())
         if path == "/check":
-            # The newest night check (2.9.5); ?now=1 runs one now (the app's Test page).
+            # The newest night check (2.9.5); ?now=1 runs one now (the app's Tests page).
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             if (q.get("now") or [""])[0] == "1":
                 # &nightly=1 (2.9.6): the app's nightly System test; its own night check after it is skipped.

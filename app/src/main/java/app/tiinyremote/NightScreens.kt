@@ -98,7 +98,7 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Use the night shift", style = MaterialTheme.typography.bodyLarge)
-            Explain("In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Test page). " +
+            Explain("In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Tests page). " +
                     "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.")
         }
         // Without the NAS agent there's no one to work at night: greyed (on still turns off).

@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.52")
+        self.assertEqual(agent.VERSION, "2.9.53")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words

@@ -3,7 +3,7 @@ package app.tiinyremote
 import android.content.Context
 
 /**
- * "Load automatically when useful" (Test → Speed test, beside the helper): with a chat model loaded that the speed
+ * "Load automatically when useful" (Tests → Speed test, beside the helper): with a chat model loaded that the speed
  * test found the helper at least 25% faster than (SpeedMath.PAGE_RULE, the same rule as for web pages), the helper
  * is loaded beside it, if it fits without unloading anything; else a note, once. Not while the Tiiny is busy, nor
  * after you unloaded the helper yourself (until other chat models are loaded).

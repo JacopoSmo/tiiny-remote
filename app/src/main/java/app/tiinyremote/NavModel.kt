@@ -108,13 +108,13 @@ import android.content.Intent
 import java.util.Locale
 
 // The sidebar's pages and the way back.
-/** Every section's number: 0 Models, 1 Create, 2 Chat, 3 Activity, 4 Settings, 5 Automate, 6 Gallery, 7 Translate, 8 Code, 9 Start, 10 Test, 11 VPN. */
+/** Every section's number: 0 Models, 1 Create, 2 Chat, 3 Activity, 4 Settings, 5 Automate, 6 Gallery, 7 Translate, 8 Code, 9 Start, 10 Tests, 11 VPN. */
 internal val ALL_TABS = 0..11
 
 /** The sidebar's middle part, alphabetical at first: Automate, Chat, Code, Create, Gallery, Translate. */
 internal val DEFAULT_TOP = listOf(5, 2, 8, 1, 6, 7)
 
-/** The sidebar's last part, fixed (5.8.137: Test and VPN joined it, below Settings): Activity, Models, Settings, Test, VPN. */
+/** The sidebar's last part, fixed (5.8.137: Test and VPN joined it, below Settings): Activity, Models, Settings, Tests, VPN. */
 internal val NAV_BOTTOM = listOf(3, 0, 4, 10, 11)
 
 /** The top part in the order saved in Settings (numbers missing there, new sections say, go at the end). */
@@ -138,7 +138,7 @@ internal fun navEntry(i: Int): Triple<String, androidx.compose.ui.graphics.vecto
     6 -> Triple("Gallery", GalleryIcon, 6)
     7 -> Triple("Translate", TranslateIcon, 7)
     8 -> Triple("Code", CodeIcon, 8)
-    10 -> Triple("Test", TestIcon, 10)
+    10 -> Triple("Tests", TestIcon, 10) // 5.8.139: "Tests", there being many; a Start tile is still one "Test"
     11 -> Triple("VPN", LINE_ICONS.getValue("🛡"), 11)
     9 -> Triple("Start", LINE_ICONS.getValue("✨"), 9)
     else -> Triple("Settings", Icons.Filled.Settings, 4)

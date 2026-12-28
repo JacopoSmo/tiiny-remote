@@ -98,6 +98,6 @@ internal fun SamplingBlock(m: ModelInfo) {
         "temperature, a round that only answers the answer one (a request carries one temperature). The penalty is used for " +
         "the one try after the app caught the model in a loop: it makes words already used less likely (0: none). \"Only for " +
         "long tasks\" on: these values count for Automate, Code's Build and jobs on the NAS, and chats keep the model card's; " +
-        "off: they count everywhere. ↺ sets a box back to the long-task value. Test → Temperature test measures what it does " +
+        "off: they count everywhere. ↺ sets a box back to the long-task value. Tests → Temperature test measures what it does " +
         "on your Tiiny.")
 }

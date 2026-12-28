@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.139" to listOf(
+            Item("🎓", "Test is called Tests", "The page with the tests is named Tests: in the menu, its guide and wherever the app points to it. The Activity chip says Tests too. A tile on Start is still one Test. NAS agent 2.9.53 says it the same way.", "test", "Tests"),
+        ),
         "5.8.138" to listOf(
             Item("📡", "Live channels after a VPN change", "The live NPU status and live models come back at once when a VPN comes or goes or you leave home. After switching from Tailscale to WireGuard they stood off for an hour."),
         ),
@@ -65,11 +68,11 @@ object WhatsNew {
             Item("🌐", "The Translate test chooses for the translation task", "With Writer on Automatic, a Quality set's translation task is written, checked and graded by the best models in the Translate test, not by that task's own marks."),
         ),
         "5.8.128" to listOf(
-            Item("✦", "Any model can write a Quality set", "The Writer menu lists every chat model on your Tiiny, by result, with its grade and Translate mark. Until now only the top two or three could be chosen.", "test", "Test"),
+            Item("✦", "Any model can write a Quality set", "The Writer menu lists every chat model on your Tiiny, by result, with its grade and Translate mark. Until now only the top two or three could be chosen.", "test", "Tests"),
             Item("📊", "Clear one table", "In the Quality statistics, Clear this table deletes one set's results and leaves the others."),
         ),
         "5.8.127" to listOf(
-            Item("🎓", "No dialect in the Translation task", "A Quality set's translation task asked for Zurich dialect and graded by spellings. Writers are now told: a standard written language only. Renew the task once.", "test", "Test"),
+            Item("🎓", "No dialect in the Translation task", "A Quality set's translation task asked for Zurich dialect and graded by spellings. Writers are now told: a standard written language only. Renew the task once.", "test", "Tests"),
             Item("📊", "Why a mark is what it is", "In the Quality statistics, tap a mark to read the grader's reason. Kept for tests from this version on."),
             Item("🏆", "The tests' mark on confirmed picks", "A recommended model your tests measured and left first now carries the 🏆 and today's figures, under By your tests."),
             Item("🗣", "Read another answer", "🗣 on another answer stops the running reading and starts that one."),
@@ -100,7 +103,7 @@ object WhatsNew {
             Item("💻", "Code projects in the Gallery", "The 💻 Code chip lists your projects with Delete, Edit (opens it in Code) and Preview for a web page.", "gallery", "Gallery"),
             Item("👍", "Recommended models in three chapters", "By your tests; from the set where your tests agree or haven't measured; from the set where no test ranks. The long note after every title is gone."),
             Item("🌐", "Translating model, best first", "Translate's model menu is ordered by your Translate test, by the direction you chose where it was tested. The mark stands after the name.", "translate", "Translate"),
-            Item("💭", "Temperature test for all models", "The limit of 12 is gone; the page says how long the chosen models take.", "test", "Test"),
+            Item("💭", "Temperature test for all models", "The limit of 12 is gone; the page says how long the chosen models take.", "test", "Tests"),
             Item("🗣", "A voice with a silent live channel", "After one wait for nothing (MOSS-TTS-Nano), the app asks for the whole file at once until it is started anew."),
         ),
         "5.8.121" to listOf(
@@ -113,19 +116,19 @@ object WhatsNew {
         ),
         "5.8.119" to listOf(
             Item("🗣", "Read an answer aloud", "Under a finished answer in Chat: 🗣 Read aloud, and ■ Stop while it speaks. Code and tables are named, not read. It uses the Read aloud model chosen in Create and your saved voice where the model takes it.", "chat", "Chat"),
-            Item("🧭", "\"Web and files\" in the wording d3-lite understands", "The trial found it: all needed searches kept, none needless. The set now has 30 messages, twelve of them new; run the Decision test once more, then the switch can be turned on if it passes.", "test", "Test"),
+            Item("🧭", "\"Web and files\" in the wording d3-lite understands", "The trial found it: all needed searches kept, none needless. The set now has 30 messages, twelve of them new; run the Decision test once more, then the switch can be turned on if it passes.", "test", "Tests"),
         ),
         "5.8.118" to listOf(
-            Item("🧭", "A trial for \"web and files\"", "d3-lite missed the files messages of that set. The Decision test now also asks the set in three wordings and says for each what the app would have searched. Nothing changes in your chats.", "test", "Test"),
+            Item("🧭", "A trial for \"web and files\"", "d3-lite missed the files messages of that set. The Decision test now also asks the set in three wordings and says for each what the app would have searched. Nothing changes in your chats.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.48", "The Decision test on the NAS asks the trial's requests and hands the answers to the app."),
         ),
         "5.8.117" to listOf(
-            Item("🔀", "Which ones the decision model missed", "The Decision test's Statistics now list the missed pairs and messages of the two new sets too, each with the likelihoods the model gave.", "test", "Test"),
+            Item("🔀", "Which ones the decision model missed", "The Decision test's Statistics now list the missed pairs and messages of the two new sets too, each with the likelihoods the model gave.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.47", "The Decision test on the NAS notes the missed ones as well."),
         ),
         "5.8.116" to listOf(
-            Item("📁", "Project search can leave out what doesn't help", "A new switch in Test → Decision test: the decision model reads each passage found for your question and leaves out one with a clear no. Off to start with.", "test", "Test"),
-            Item("🧭", "Web and files only when a message needs them", "A second new switch there: the decision model says what your message needs. \"Shorter please\" doesn't search a project's files, and with Web search on a chat starts without it until a message needs the web.", "test", "Test"),
+            Item("📁", "Project search can leave out what doesn't help", "A new switch in Tests → Decision test: the decision model reads each passage found for your question and leaves out one with a clear no. Off to start with.", "test", "Tests"),
+            Item("🧭", "Web and files only when a message needs them", "A second new switch there: the decision model says what your message needs. \"Shorter please\" doesn't search a project's files, and with Web search on a chat starts without it until a message needs the web.", "test", "Tests"),
             Item("🔀", "The Decision test asks two more sets", "A decision model is also asked 16 pairs of a question and a passage, and 18 messages that need the web, the files or neither. Each new switch can be turned on once its set is passed."),
             Item("📊", "Graders by result", "\"Graded by\" in the Translate test and \"Reference graded by\" list the models best first, each with its Quality grade and its Translate mark; the untested follow A to Z."),
             Item("👍", "Recommended models, wider", "The window and the one behind a 👍 use the broad form, so the reasons wrap far less."),
@@ -151,7 +154,7 @@ object WhatsNew {
             Item("👍", "Recommendations follow your tests", "For chat, code, translating, tools, long documents, the helper and the decision model, a tested model that clearly beats the set's pick stands first, marked 🏆. Models → 👍 says where each pick is from."),
             Item("👍", "32 functions, a new built-in set", "Code, Translate, Describe an image, Uses tools, Long documents and more are functions of their own. The chat picks name what your Tiiny measured on 25 Dec."),
             Item("👎", "Your own mark on what was made", "👍 Good or 👎 Not good under a result, counted per model (a model's 📊 shows it): your figure for images, speech, music, video and 3D."),
-            Item("🎓", "Harder checked tasks", "Five kinds every model got right are harder in the next Quality set: two-leg journeys, a leaking tank, a correction taken back, near-miss tool requests, more tempting years.", "test", "Test"),
+            Item("🎓", "Harder checked tasks", "Five kinds every model got right are harder in the next Quality set: two-leg journeys, a leaking tank, a correction taken back, near-miss tool requests, more tempting years.", "test", "Tests"),
         ),
         "5.8.112" to listOf(
             Item("✕", "One order for every row of buttons", "A to Z on pages and cards too, the button that leaves things as they are last: Activity, Gallery, Results, Connectors, the chat's cards. In a Stop question, Keep going stands last."),
@@ -162,11 +165,11 @@ object WhatsNew {
         ),
         "5.8.111" to listOf(
             Item("✕", "Dialogs fit the screen", "No dialog is taller than the screen: its text scrolls and the buttons stay on it. Buttons stand side by side, A to Z, with Cancel always last."),
-            Item("🌙", "New models: a seventh switch", "A model without a result gets the Memory, Reuse, Translate and Speed tests, all queued for tonight at once.", "test", "Test"),
-            Item("🧩", "Gaps counts missing prose marks", "Translate results from the eight languages that got a passage in 5.8.110 are run again once.", "test", "Test"),
+            Item("🌙", "New models: a seventh switch", "A model without a result gets the Memory, Reuse, Translate and Speed tests, all queued for tonight at once.", "test", "Tests"),
+            Item("🧩", "Gaps counts missing prose marks", "Translate results from the eight languages that got a passage in 5.8.110 are run again once.", "test", "Tests"),
         ),
         "5.8.110" to listOf(
-            Item(SIGN_TRANSLATE, "Literary prose in all 19 languages", "Eight more passages for the Translate test: Arabic, Czech, Hindi, Korean, Polish, Russian, Turkish and Ukrainian.", "test", "Test"),
+            Item(SIGN_TRANSLATE, "Literary prose in all 19 languages", "Eight more passages for the Translate test: Arabic, Czech, Hindi, Korean, Polish, Russian, Turkish and Ukrainian.", "test", "Tests"),
             Item("🌙", "A night test waits for the Tiiny's daily summary", "With NAS agent 2.9.43: it pauses while the Tiiny reports its own summary as running, for an hour at most.", "automations", "Automate"),
             Item("📁", "Same name? The project asks", "Adding a file whose name a project already has asks first: Replace, or Keep the old."),
             Item("🩺", "The NPU's state in words", "The status panel and the log say when the NPU is restarting or being checked."),
@@ -175,61 +178,61 @@ object WhatsNew {
             Item("🧹", "Disk clean-up", "Settings → Tiiny: the Tiiny says what is left over on its disk; you tick the kinds and it removes them after asking.", "settings", "Settings"),
         ),
         "5.8.108" to listOf(
-            Item("📊", "All gaps: sent in full", "Leaving the page no longer stops the sending after a few blocks.", "test", "Test"),
+            Item("📊", "All gaps: sent in full", "Leaving the page no longer stops the sending after a few blocks.", "test", "Tests"),
         ),
         "5.8.107" to listOf(
             Item(SIGN_ACTIVITY, "Five questions to the Tiiny, asked once", "For the planned clean-up, update notice and upload: the log gets the form of each answer, never names, addresses or keys.", "activity", "Activity"),
-            Item("📊", "Gaps: no count without a job", "Translate gaps no longer show as open while no grader for Translate is known.", "test", "Test"),
+            Item("📊", "Gaps: no count without a job", "Translate gaps no longer show as open while no grader for Translate is known.", "test", "Tests"),
         ),
         "5.8.106" to listOf(
-            Item("🎓", "A new Quality set is checked, or not kept", "Nothing loads by itself while a set is made; a checker that fails is asked again, then the next best. Unchecked tasks aren't used.", "test", "Test"),
+            Item("🎓", "A new Quality set is checked, or not kept", "Nothing loads by itself while a set is made; a checker that fails is asked again, then the next best. Unchecked tasks aren't used.", "test", "Tests"),
         ),
         "5.8.105" to listOf(
-            Item("📊", "Gaps: every kind of test", "A model updated since its result is run again in the Decision, Memory, Reuse, Temperature and Translate tests too.", "test", "Test"),
+            Item("📊", "Gaps: every kind of test", "A model updated since its result is run again in the Decision, Memory, Reuse, Temperature and Translate tests too.", "test", "Tests"),
         ),
         "5.8.104" to listOf(
             Item("🌙", "A NAS test makes way for the phone", "While you use the Tiiny, a running test pauses, and goes on 5 minutes after you're done. A model you unloaded under it is loaded again and the lost question asked once more.", "automations", "Automate"),
             Item("⇅", "Unload & load names the NAS's job", "\"Not enough NPU room\" says when a job is running on the NAS, and what unloading means for it.", "models", "Models"),
-            Item("🎓", "Quality sets: an image of their own", "A new Quality set gets a task with an image the app draws afresh, checked by the app. Models that don't see images aren't asked.", "test", "Test"),
+            Item("🎓", "Quality sets: an image of their own", "A new Quality set gets a task with an image the app draws afresh, checked by the app. Models that don't see images aren't asked.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.42", "Also clears models that were still loading when a test was stopped. Update the agent: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.103" to listOf(
-            Item("🔀", "Decision test: the missed questions", "Statistics and log name each question a model got wrong, with the depth expected and the one given.", "test", "Test"),
-            Item("🎓", "Choosing a tool, marked fairly", "Arguments in a block of their own are right too. Marks from before carry a ° until the model is tested again.", "test", "Test"),
-            Item("📊", "Statistics know the TiinyOS version", "The Service column said \"?\": the app now remembers the version, and fills it in for earlier results where it is certain.", "test", "Test"),
+            Item("🔀", "Decision test: the missed questions", "Statistics and log name each question a model got wrong, with the depth expected and the one given.", "test", "Tests"),
+            Item("🎓", "Choosing a tool, marked fairly", "Arguments in a block of their own are right too. Marks from before carry a ° until the model is tested again.", "test", "Tests"),
+            Item("📊", "Statistics know the TiinyOS version", "The Service column said \"?\": the app now remembers the version, and fills it in for earlier results where it is certain.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.41", "Sends the missed questions and the version each test ran on. Update the agent: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.102" to listOf(
-            Item("🎓", "The best two of the hardest test", "Writer, checker and graders come from the hardest test with results for two models. A result from before a model's update doesn't count.", "test", "Test"),
-            Item("🎓", "Quality sets: four more kinds", "Choosing a tool, no tool fits, staying on task, not in the text: made fresh by the app for every set.", "test", "Test"),
-            Item("📊", "Menus keep to the left", "The tests' model lists no longer cover the screen: at most as wide as the model menu in Create.", "test", "Test"),
+            Item("🎓", "The best two of the hardest test", "Writer, checker and graders come from the hardest test with results for two models. A result from before a model's update doesn't count.", "test", "Tests"),
+            Item("🎓", "Quality sets: four more kinds", "Choosing a tool, no tool fits, staying on task, not in the text: made fresh by the app for every set.", "test", "Tests"),
+            Item("📊", "Menus keep to the left", "The tests' model lists no longer cover the screen: at most as wide as the model menu in Create.", "test", "Tests"),
         ),
         "5.8.101" to listOf(
-            Item("🎓", "Quality: an image to read", "A new checked task for models that see images; the others aren't asked it. A new Quality set is checked by a second model first.", "test", "Test"),
-            Item("💭", "Temperature: a longer task", "Four steps and an explained answer, asked the same three ways; the report counts the right answers.", "test", "Test"),
-            Item("📊", "Speed: long prompts", "Statistics now show the wait after a long prompt and how fast it is read.", "test", "Test"),
+            Item("🎓", "Quality: an image to read", "A new checked task for models that see images; the others aren't asked it. A new Quality set is checked by a second model first.", "test", "Tests"),
+            Item("💭", "Temperature: a longer task", "Four steps and an explained answer, asked the same three ways; the report counts the right answers.", "test", "Tests"),
+            Item("📊", "Speed: long prompts", "Statistics now show the wait after a long prompt and how fast it is read.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.40", "A second test for now waits on the NAS behind the running one. Update the agent: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.100" to listOf(
-            Item("🧠", "Memory results count", "A model measured alone and at work now counts for the room reckoning; last night's results are taken at once. Loaded only doesn't count.", "test", "Test"),
-            Item(SIGN_TRANSLATE, "Translate test", "The grader gets a mark that counts, a translation without a mark is asked again, and the Spanish hard case names its person.", "test", "Test"),
+            Item("🧠", "Memory results count", "A model measured alone and at work now counts for the room reckoning; last night's results are taken at once. Loaded only doesn't count.", "test", "Tests"),
+            Item(SIGN_TRANSLATE, "Translate test", "The grader gets a mark that counts, a translation without a mark is asked again, and the Spanish hard case names its person.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.39", "No loading back between two jobs that follow at once. Update it: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.99" to listOf(
-            Item("🎓", "Four new Quality tasks", "A long document, choosing a tool, no tool fits, and a conversation whose facts change: all checked by the app. Models with older results are tested again.", "test", "Test"),
-            Item("🎓", "A new prompt for Quality sets", "Each task in two steps: what a good model gets right, and one demand only the best meet.", "test", "Test"),
+            Item("🎓", "Four new Quality tasks", "A long document, choosing a tool, no tool fits, and a conversation whose facts change: all checked by the app. Models with older results are tested again.", "test", "Tests"),
+            Item("🎓", "A new prompt for Quality sets", "Each task in two steps: what a good model gets right, and one demand only the best meet.", "test", "Tests"),
         ),
         "5.8.98" to listOf(
             Item(SIGN_ACTIVITY, "A longer log", "The newest 3,000 entries are kept, also after a restart; the page shows and shares the newest 1,500. A kind or a search reaches the rest.", "activity", "Activity"),
         ),
         "5.8.97" to listOf(
-            Item(SIGN_TRANSLATE, "Translate test: fairer and repeatable", "Each model alone on the phone too, a fixed seed, and a direction a model graded itself doesn't count. Its statistics start afresh once.", "test", "Test"),
-            Item(SIGN_TRANSLATE, "Literary prose", "A fifth level in 11 languages: a passage by an author long out of copyright. Its own column, outside the mark.", "test", "Test"),
+            Item(SIGN_TRANSLATE, "Translate test: fairer and repeatable", "Each model alone on the phone too, a fixed seed, and a direction a model graded itself doesn't count. Its statistics start afresh once.", "test", "Tests"),
+            Item(SIGN_TRANSLATE, "Literary prose", "A fifth level in 11 languages: a passage by an author long out of copyright. Its own column, outside the mark.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.38", "Needed for the Translate test's fixed seed. Update it: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.96" to listOf(
-            Item(SIGN_TRANSLATE, "Translate test", "Which models really translate well: short texts of four rising levels, every direction between your languages, graded 0 to 10. The best three carry \"Translates\".", "test", "Test"),
-            Item("⏱", "Measurements follow a model's updates", "When a model was updated, its timings, memory figures and estimates start afresh. Once, with this version, all of them do.", "test", "Test"),
+            Item(SIGN_TRANSLATE, "Translate test", "Which models really translate well: short texts of four rising levels, every direction between your languages, graded 0 to 10. The best three carry \"Translates\".", "test", "Tests"),
+            Item("⏱", "Measurements follow a model's updates", "When a model was updated, its timings, memory figures and estimates start afresh. Once, with this version, all of them do.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.37", "It runs the Translate test and starts an updated model's figures afresh. Update it: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.95" to listOf(
@@ -241,37 +244,37 @@ object WhatsNew {
         ),
         "5.8.93" to listOf(
             Item("🧊", "3D with TRELLIS.2 works again", "Its texture stage failed on every run: the app handed it a folder where it takes an edited model.", "create", "Create"),
-            Item("🧠", "Memory test", "The reading after a load is taken as soon as two readings agree.", "test", "Test"),
+            Item("🧠", "Memory test", "The reading after a load is taken as soon as two readings agree.", "test", "Tests"),
         ),
         "5.8.92" to listOf(
-            Item("🧠", "Memory test: the reading after a load", "Read until two readings agree; 3 s after a load the figure could still be missing.", "test", "Test"),
+            Item("🧠", "Memory test: the reading after a load", "Read until two readings agree; 3 s after a load the figure could still be missing.", "test", "Tests"),
             Item("💬", "Your question goes first", "Follow-up ideas and a long file's summary give way to your next question when they run on the chat model itself.", "chat", "Chat"),
             Item("🧊", "3D and full queues", "The app asks whether the Tiiny is free before a 3D upload, and says a full queue with how long to wait.", "create", "Create"),
         ),
         "5.8.91" to listOf(
-            Item("🧠", "The memory test measures", "The Tiiny reports no memory for an empty NPU, and the test waited for it. It now loads the model alone and reads then.", "test", "Test"),
-            Item("⏱", "No false alarm for small models", "A load counts as slow only if it is also 5 s over the model's middle.", "test", "Test"),
+            Item("🧠", "The memory test measures", "The Tiiny reports no memory for an empty NPU, and the test waited for it. It now loads the model alone and reads then.", "test", "Tests"),
+            Item("⏱", "No false alarm for small models", "A load counts as slow only if it is also 5 s over the model's middle.", "test", "Tests"),
         ),
         "5.8.90" to listOf(
-            Item("🎓", "Runs on, in every test", "Each test can run on the NAS agent or on this phone; the choice is remembered per test.", "test", "Test"),
-            Item("🧠", "Memory test", "Its first reading is asked again for up to 30 s, and it says what the Tiiny answered when no figure comes.", "test", "Test"),
+            Item("🎓", "Runs on, in every test", "Each test can run on the NAS agent or on this phone; the choice is remembered per test.", "test", "Tests"),
+            Item("🧠", "Memory test", "Its first reading is asked again for up to 30 s, and it says what the Tiiny answered when no figure comes.", "test", "Tests"),
             Item("⏱", "Times on Create's buttons", "With pictograms only the time stands beside the pictogram; it was dropped with the word.", "create", "Create"),
         ),
         "5.8.89" to listOf(
-            Item("♻", "Reuse check", "How much of a long prompt the Tiiny doesn't read again: what keeps long chats and projects quick. Two short requests a model.", "test", "Test"),
-            Item("⏱", "Timings", "Loading, reading, chat and image times are kept per model; estimates rest on them, and a clearly slow run is noted.", "test", "Test"),
+            Item("♻", "Reuse check", "How much of a long prompt the Tiiny doesn't read again: what keeps long chats and projects quick. Two short requests a model.", "test", "Tests"),
+            Item("⏱", "Timings", "Loading, reading, chat and image times are kept per model; estimates rest on them, and a clearly slow run is noted.", "test", "Tests"),
             Item("🌙", "Does tonight fit?", "The NAS queue says how long tonight's jobs take together, and warns when the night is too short.", "automations", "Automate"),
             Item("⇅", "Room among equals", "Among models of the same NPU share the one quickest to load again makes room first.", "models", "Models"),
         ),
         "5.8.88" to listOf(
-            Item("🧠", "Memory test", "What a model really takes of the NPU's memory: alone on the NPU, read empty, loaded, at work and after. What is found counts from then on.", "test", "Test"),
-            Item("⏳", "Test times are measured", "Every estimate is the sum over the models you ticked, from what their tests really took, and says how many are measured.", "test", "Test"),
-            Item("▶", "One start for every test", "The wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight under it; the Decision test's button follows Labels.", "test", "Test"),
+            Item("🧠", "Memory test", "What a model really takes of the NPU's memory: alone on the NPU, read empty, loaded, at work and after. What is found counts from then on.", "test", "Tests"),
+            Item("⏳", "Test times are measured", "Every estimate is the sum over the models you ticked, from what their tests really took, and says how many are measured.", "test", "Tests"),
+            Item("▶", "One start for every test", "The wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight under it; the Decision test's button follows Labels.", "test", "Tests"),
             Item("🔒", "The VPN isn't asked for at home", "The app looks again whether you're home before it asks WireGuard once more.", "settings", "Settings"),
         ),
         "5.8.87" to listOf(
-            Item("🎓", "The Test page tidied", "No fixed model names or old figures in \"Which model for what?\", start buttons that follow Labels, one time estimate, one dash.", "test", "Test"),
-            Item("✦", "New Quality set says what it will write", "With no results yet the button stayed lit and nothing said what a tap would do.", "test", "Test"),
+            Item("🎓", "The Tests page tidied", "No fixed model names or old figures in \"Which model for what?\", start buttons that follow Labels, one time estimate, one dash.", "test", "Tests"),
+            Item("✦", "New Quality set says what it will write", "With no results yet the button stayed lit and nothing said what a tap would do.", "test", "Tests"),
             Item("🔍", "Reading model: OCR first", "Translate → Photo lists the reading models first, then the chat models that see images under their own heading.", "translate", "Translate"),
             Item("🖼", "The NAS says which route made an image", "Its log names the streamed or the plain route. Needs NAS agent 2.9.30.", "automations", "Automate"),
         ),
@@ -309,18 +312,18 @@ object WhatsNew {
             Item("🎵", "A song for Tonight", "A YuE2 song planned while YuE2 wasn't loaded failed at night. The NAS now asks the Tiiny how the model is made. Needs NAS agent 2.9.27: Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.82" to listOf(
-            Item("📊", "The Quality set before stays in sight", "A test queued before a new Quality set came answers the old tasks. Quality statistics now keep a table for that set, with its time when both share a day.", "test", "Test"),
+            Item("📊", "The Quality set before stays in sight", "A test queued before a new Quality set came answers the old tasks. Quality statistics now keep a table for that set, with its time when both share a day.", "test", "Tests"),
             Item("🔌", "NAS agent 2.9.26", "Update it with this version: the night's report and its push count every job that finished, also those the phone has brought in already. Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.81" to listOf(
             Item("🖥", "A gap under the top row", "In Chat and Code the list no longer starts right under the model menu: the same small gap as elsewhere.", "chat", "Chat"),
             Item("🔒", "The ntfy address is kept encrypted", "Its topic is all that guards your pushes on a public server. A backup carries it to a new phone as it does the other secrets.", "automations", "Automate"),
-            Item("📊", "Repeated start with a longer text", "About 4,800 tokens (1,600 before), over the 4,000 from which some models keep a chat. Each result says its size; old ones aren't comparable.", "test", "Test"),
+            Item("📊", "Repeated start with a longer text", "About 4,800 tokens (1,600 before), over the 4,000 from which some models keep a chat. Each result says its size; old ones aren't comparable.", "test", "Tests"),
             Item("🖼", "Buttons that say what they do", "Each quick edit has its own long-press note, and the project window's Add files is a button like the others.", "create", "Create"),
         ),
         "5.8.80" to listOf(
             Item("🖥", "One word for one thing", "System test each night (also in its notification and report), 🔔 Alerts (also in Telemetry), Stop (not cancel), page (not tab), and Medium for the thinking depth in every sentence."),
-            Item("💭", "Speeds as measured", "About 10 to 15 tokens a second on a 27B model, so 128k of thinking room can take 2 to 4 hours. The repeated-start text is about 1,600 tokens, not 10,000.", "test", "Test"),
+            Item("💭", "Speeds as measured", "About 10 to 15 tokens a second on a 27B model, so 128k of thinking room can take 2 to 4 hours. The repeated-start text is about 1,600 tokens, not 10,000.", "test", "Tests"),
             Item("📈", "NPU memory: no old figure as new", "The log's memory line takes only a figure measured after the models changed; if none comes, it says so. Decisions use a figure of the last minute only.", "activity", "Activity"),
             Item("🌙", "Queue titles without a number", "A part of a new Quality set no longer shows \"for fresh17…\" in its title.", "nightqueue", "The queue"),
         ),
@@ -335,7 +338,7 @@ object WhatsNew {
             Item("🔄", "A sign of its own", "Restart 🔄, Restore 📥, Unload & load ⇅, Pull request ⇥, Write lyrics 🎼, and the seed kept 🧷 or new each time 🌀 no longer share a sign with something else.", "settings", "Settings"),
             Item("↕", "Orders", "A result's buttons A to Z, as in its full view. Tasks: Quick check, Reference, Quality set. Runs on: NAS agent, This phone.", "gallery", "Gallery"),
             Item("🕘", "Dates in your language", "The Gallery's headings, the tests' and statistics' times and the Telemetry graph follow the phone's language. The log stays English."),
-            Item("🩺", "An older NAS agent isn't a ✗", "The System test shows ⬆, as for a newer app or TiinyOS.", "systemtest", "Test"),
+            Item("🩺", "An older NAS agent isn't a ✗", "The System test shows ⬆, as for a newer app or TiinyOS.", "systemtest", "Tests"),
         ),
         "5.8.77" to listOf(
             Item("⟳", "Update asks first", "As a download does: the versions, what the new one needs and what is free by the Tiiny's own check, and that the model can't be used meanwhile. Update all asks once for the list.", "models", "Models"),
@@ -369,18 +372,18 @@ object WhatsNew {
             Item(SIGN_PLAY, "A refused load says why", "The load stream is now read as Tiiny's developer pages describe it. A load the Tiiny refuses is said at once with its reason; in 5.8.72 it stayed silent until the wait ran out. A dropped load says whether another load pushed it out.", "models", "Models"),
             Item(SIGN_ACTIVITY, "The Tiiny's own model log", "After a dropped load, the app reads the Tiiny's model log and writes the stop reason and its last lines to the log. Twice a day at most, it lists the loads of the last 7 days that failed to start or were pushed out.", "activity", "Activity"),
             Item("💬", "A cut answer is no longer taken as whole", "When the Tiiny breaks off an answer with an error in the stream, Chat, Code and the tools now treat it as cut.", "chat", "Chat"),
-            Item("🩺", "TiinyOS service", "The version the Tiiny reports (0.1.62) is the TiinyOS service version, as Tiiny calls it; TiinyOS on your computer has its own. The app's texts say so now.", "systemtest", "Test"),
+            Item("🩺", "TiinyOS service", "The version the Tiiny reports (0.1.62) is the TiinyOS service version, as Tiiny calls it; TiinyOS on your computer has its own. The app's texts say so now.", "systemtest", "Tests"),
             Item("🏠", "NAS agent 2.9.24", "Its chat and research jobs run at low priority: your own chat breaks them off and they ask again. It also treats an answer the Tiiny breaks off as cut, and gives the decision model 60 s. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.72" to listOf(
             Item(SIGN_PLAY, "Why the Tiiny dropped a load", "Models are loaded by the Tiiny's streaming route. When it drops a load, the app says the Tiiny's own reason where it gives one, and a job no longer waits minutes for a load that has failed.", "models", "Models"),
             Item(SIGN_ACTIVITY, "A longer log", "The newest 1,000 entries stay after a restart (500 before), enough for a busy day.", "activity", "Activity"),
-            Item("🩺", "The load stream look is gone", "Test → Load stream look did its job on 19 Dec and is removed."),
+            Item("🩺", "The load stream look is gone", "Tests → Load stream look did its job on 19 Dec and is removed."),
         ),
         "5.8.71" to listOf(
             Item("🗣", "Automatic finds a model that speaks the language", "When Translate's Automatic speaking model doesn't speak the language, it tries your next Read aloud model, and remembers which model doesn't speak what.", "translate", "Translate"),
             Item("📟", "Code's preview: the title on its own line", "On a narrow phone the title was squeezed beside the buttons.", "code", "Code"),
-            Item("📡", "Load stream look", "Test → Load stream look loads one model by the Tiiny's streaming route and writes what it sends to the log. For finding out; the app doesn't use the route yet.", "test", "Test"),
+            Item("📡", "Load stream look", "Tests → Load stream look loads one model by the Tiiny's streaming route and writes what it sends to the log. For finding out; the app doesn't use the route yet.", "test", "Tests"),
             Item("🏠", "NAS agent 2.9.23", "It asks the Tiiny's status every 5 minutes while nothing is loaded, no longer trusts the Tiiny's clock for NPU faults, and logs how much of a long prompt was reused. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.70" to listOf(
@@ -439,7 +442,7 @@ object WhatsNew {
         ),
         "5.8.60" to listOf(
             Item("🧩", "The NAS reads a tool call that comes as text", "With NAS agent 2.9.18 an agent's or Chat job's tool call that arrives as words is carried out; unreadable arguments are said to the model.", "automations", "Automate"),
-            Item("⋯", "A mark for answers that stopped at the length limit", "In the Quality results, on phone and NAS: graded as it was, and now marked, so half an answer can be told from a poor one.", "test", "Test"),
+            Item("⋯", "A mark for answers that stopped at the length limit", "In the Quality results, on phone and NAS: graded as it was, and now marked, so half an answer can be told from a poor one.", "test", "Tests"),
             Item("✉", "Emails on the NAS: name against address", "The NAS's agents and processes say where a sender's name and address don't fit, as the phone's do."),
             Item("🏠", "Update the NAS agent to 2.9.18", "Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
@@ -461,13 +464,13 @@ object WhatsNew {
             Item("👁", "Fewer refused requests", "Read text remembers which route a model wants, and the image preview keeps a model's step count across starts."),
         ),
         "5.8.56" to listOf(
-            Item("🎛", "Temperature test: one row", "Apply temperature settings and 🌙 Tonight stand side by side, A to Z.", "test", "Test"),
+            Item("🎛", "Temperature test: one row", "Apply temperature settings and 🌙 Tonight stand side by side, A to Z.", "test", "Tests"),
         ),
         "5.8.55" to listOf(
             Item(SIGN_MODELS, "Loading reckons with the real share", "Also by hand: a model that takes more than it registers shows \"really about …\", and nothing loads by itself into room being made.", "models", "Models"),
             Item("■", "A full NPU is said", "A dropped load on a nearly full NPU tells you to Unload all and load again; the log sets the measured memory beside the registered fill.", "models", "Models"),
             Item("⏩", "Now asks first", "Translate waits behind a running job again; ⏩ Send, Start or Translate now asks before it starts beside one (it may time out).", "translate", "Translate"),
-            Item("✦", "Quality set buttons", "✦ and 🌙 are greyed out while nothing would be written; a long press says why.", "test", "Test"),
+            Item("✦", "Quality set buttons", "✦ and 🌙 are greyed out while nothing would be written; a long press says why.", "test", "Tests"),
         ),
         "5.8.54" to listOf(
             Item("🌐", "Translate keeps its result", "Also after a look at another page. Automatic uses loaded models, ● marks them, and a translation runs beside another job when its models are loaded.", "translate", "Translate"),
@@ -500,17 +503,17 @@ object WhatsNew {
         ),
         "5.8.47" to listOf(
             Item("🖼", "Chat images in the model's own sizes", "Landscape, portrait and wide are asked for in the sizes Create offers for the model; one model returned noise for 1024 × 768.", "chat", "Chat"),
-            Item("✦", "A renewed Quality task rests", "Written anew, a task isn't rewritten again until the automatic renewal; the line under Writer names it.", "test", "Test"),
+            Item("✦", "A renewed Quality task rests", "Written anew, a task isn't rewritten again until the automatic renewal; the line under Writer names it.", "test", "Tests"),
             Item("♻", "Make more: 5 minutes after Yes too", "Kept for more, the model swaps back after 5 minutes without a next creation."),
         ),
         "5.8.46" to listOf(
             Item("♻", "Make more with it?", "After an image, an edit or a song for which models were unloaded, Chat asks before they swap back. No answer in 5 minutes counts as No.", "chat", "Chat"),
             Item("📌", "A second try with more room", "Beside the chat model, a failed image is tried once more with the other models unloaded; the card gives the Tiiny's reason."),
-            Item("✦", "What a new Quality set would write", "A line under Writer says who would rewrite which tasks now.", "test", "Test"),
+            Item("✦", "What a new Quality set would write", "A line under Writer says who would rewrite which tasks now.", "test", "Tests"),
         ),
         "5.8.45" to listOf(
             Item("📌", "Chat keeps its model loaded", "An image, an edit or a song made in a chat no longer unloads the chat model; if nothing fits, the chat says so.", "chat", "Chat"),
-            Item("🎛", "Apply temperature settings", "One button sets the tested values for every ticked model the split works for, with Undo.", "test", "Test"),
+            Item("🎛", "Apply temperature settings", "One button sets the tested values for every ticked model the split works for, with Undo.", "test", "Tests"),
             Item("✕", "The tests' model lists stay open", "Clear no longer closes them; ✕ at the top right does."),
         ),
         "5.8.44" to listOf(
@@ -521,8 +524,8 @@ object WhatsNew {
             Item("🧰", "Calendar and email in What you have", "The set-up checklist lists only what you have; Start settings shows it again.", "settings", "Settings"),
             Item("🔒", "More is sealed, more is checked", "Automations' results with App lock on; a preview address per project; a sender's name with its address."),
             Item("✕", "One ✕ per window", "Where a window had a ✕ at the top and one at the bottom, the bottom one stays."),
-            Item("📊", "What the marks mean", "Under each statistics table and in the tests' model lists, also with the grey explanations off.", "test", "Test"),
-            Item("🎓", "A fault isn't the model's", "The phone's Quality test asks again what an NPU fault cost, as the NAS does.", "test", "Test"),
+            Item("📊", "What the marks mean", "Under each statistics table and in the tests' model lists, also with the grey explanations off.", "test", "Tests"),
+            Item("🎓", "A fault isn't the model's", "The phone's Quality test asks again what an NPU fault cost, as the NAS does.", "test", "Tests"),
         ),
         "5.8.43" to listOf(
             Item("💻", "Code carries out every tool call", "Also one the Tiiny passes on as text: the edit is made, not shown as raw text.", "code", "Code"),
@@ -555,18 +558,18 @@ object WhatsNew {
         ),
         "5.8.36" to listOf(
             Item("⚠", "NPU faults in the Telemetry graph", "A ⚠ on the time scale where the NPU faulted; tap it for the values then, the fault's name and the models loaded (NAS agent 2.9.15)."),
-            Item("🔬", "A fault isn't the model's failure", "Quality test on the NAS: answers lost to an NPU fault are asked once more.", "test", "Test"),
+            Item("🔬", "A fault isn't the model's failure", "Quality test on the NAS: answers lost to an NPU fault are asked once more.", "test", "Tests"),
             Item("🌡", "Heat colours, one scale", "Orange from 70 °C, red from 80 °C, in the status bar and the panel alike."),
         ),
         "5.8.35" to listOf(
             Item("📈", "Telemetry: touch the graph", "Hold a finger on it for the values at that moment. Thinner curves, a grid with times, hidden curves stay faint."),
             Item("💬", "Notes in front of every window", "Ten windows showed a long-press note behind themselves; they also got a ✕ in the title."),
             Item("🛡", "WireGuard after a new profile", "Settings → WireGuard VPN → Forget the learnt address, when the app calls your tunnel another VPN.", "settings", "Settings"),
-            Item("🩺", "An old NPU fault isn't a ✗", "The NAS night check says an earlier fault with its time instead of failing on it (NAS agent 2.9.14).", "systemtest", "Test"),
+            Item("🩺", "An old NPU fault isn't a ✗", "The NAS night check says an earlier fault with its time instead of failing on it (NAS agent 2.9.14).", "systemtest", "Tests"),
         ),
         "5.8.34" to listOf(
             Item("🌡", "Temperatures by Tiiny's own SSH", "Set up temperatures now goes by tiiny ssh enable on your computer; your own key stays there. Already set up: nothing to do.", "automations", "Automate"),
-            Item("🩺", "An update isn't a failure", "System test: a newer app or TiinyOS shows as ⬆, not ✗.", "systemtest", "Test"),
+            Item("🩺", "An update isn't a failure", "System test: a newer app or TiinyOS shows as ⬆, not ✗.", "systemtest", "Tests"),
             Item("🎯", "Always ready gives up quietly", "A model that won't load waits for free room instead of trying every 30 minutes; its row says so."),
             Item("↶", "Undo copies", "Code → ↶ Undo a round says how much room the rounds take; Forget all rounds frees it."),
         ),
@@ -579,7 +582,7 @@ object WhatsNew {
         ),
         "5.8.31" to listOf(
             Item("🔌", "NAS agent 2.9.12", "Update it with this version: kept test results and grading twelve models need it. Connectors → Set up NAS, step 5.", "automations", "Automate"),
-            Item("🎓", "Twelve models, nothing lost", "Quality, Speed and Temperature take 12 models. A stop keeps what is finished; a night job goes on where it stopped.", "systemtest", "Test"),
+            Item("🎓", "Twelve models, nothing lost", "Quality, Speed and Temperature take 12 models. A stop keeps what is finished; a night job goes on where it stopped.", "systemtest", "Tests"),
             Item("🎓", "Fairer grades", "A missing answer has no grade (it counted as 1), and a time said again in hours and minutes is right. Compare tests run after the update."),
             Item("🏠", "Is this home?", "A Wi-Fi with your home's addresses that isn't known is asked about once; until then nothing is sent to the Tiiny's address there."),
             Item("💬", "Notes you can read", "A long press shows its note in the app's own bubble, as long as it needs. Every input has a ✕: two taps clear it."),
@@ -587,7 +590,7 @@ object WhatsNew {
             Item("↶", "Undo that can be undone", "Code: ↶ Undo a round takes two taps and keeps the project as it was before.", "code", "Code"),
         ),
         "5.8.30" to listOf(
-            Item("📊", "Speed: last three tests", "Speed statistics list the latest tests one by one, as Quality and Decision do.", "systemtest", "Test"),
+            Item("📊", "Speed: last three tests", "Speed statistics list the latest tests one by one, as Quality and Decision do.", "systemtest", "Tests"),
             Item("🔌", "A second Tiiny address", "On Wi-Fi and a cable the Tiiny has two addresses: set both in Settings → Tiiny, and the one that answers is used. NAS agent 2.9.11.", "settings", "Settings"),
             Item("📈", "Telemetry", "Activity → 📈 Telemetry: the Tiiny's heat and load over an hour, a day or a week, read by the NAS agent once a minute.", "activity", "Activity"),
             Item("🩺", "System test: Stop", "■ Stop ends the system test at once; the checks done stay."),
@@ -596,17 +599,17 @@ object WhatsNew {
         "5.8.29" to listOf(
             Item("🔌", "NAS agent 2.9.10", "Ends the \"timeout\"s: 2.9.9 left connections open after its answers. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
             Item("⚡", "Helper, said aloud", "The chat says when the helper loads or waits for the NAS; a silent NAS is asked after 3, 5 and 8 minutes, then taken as off.", "chat", "Chat"),
-            Item("📊", "Speed test", "A test that falls back from the NAS to the phone loads its pair itself. Statistics show each pair's last test; sort by Newest.", "systemtest", "Test"),
-            Item("🩺", "System test", "The day's first test writes the models installed and the Store to the log.", "systemtest", "Test"),
+            Item("📊", "Speed test", "A test that falls back from the NAS to the phone loads its pair itself. Statistics show each pair's last test; sort by Newest.", "systemtest", "Tests"),
+            Item("🩺", "System test", "The day's first test writes the models installed and the Store to the log.", "systemtest", "Tests"),
             Item("🎙", "Long FLAC and Ogg", "A file too long for the phone goes on with its first minutes, and a note says so under it and before its transcript."),
             Item("🧭", "The tour", "Its card keeps clear of the three-button bar at the bottom."),
         ),
         "5.8.28" to listOf(
             Item("⏳", "The waiting line", "Send while a test, a NAS job or another answer has the Tiiny: the message waits above the box and goes out after. ⏩ Send now sends it anyway.", "chat", "Chat"),
-            Item("🔀", "Decision test, asked anew", "Chat models rate the quoted question instead of answering it; ■ Stop and ⓘ are new. Run it again: earlier results stand apart.", "systemtest", "Test"),
-            Item("💭", "Temperature test, grown", "Up to 9 models, on the NAS or tonight, with statistics per model and TiinyOS service version.", "systemtest", "Test"),
-            Item("🎓", "Quality test", "Quick check in Tasks ▾; = marks the same answer as last time; a failed request is \"not answered\", not a 1.", "systemtest", "Test"),
-            Item("⚠", "Out of date", "Each test says at its top when a model or TiinyOS was updated since its results.", "systemtest", "Test"),
+            Item("🔀", "Decision test, asked anew", "Chat models rate the quoted question instead of answering it; ■ Stop and ⓘ are new. Run it again: earlier results stand apart.", "systemtest", "Tests"),
+            Item("💭", "Temperature test, grown", "Up to 9 models, on the NAS or tonight, with statistics per model and TiinyOS service version.", "systemtest", "Tests"),
+            Item("🎓", "Quality test", "Quick check in Tasks ▾; = marks the same answer as last time; a failed request is \"not answered\", not a 1.", "systemtest", "Tests"),
+            Item("⚠", "Out of date", "Each test says at its top when a model or TiinyOS was updated since its results.", "systemtest", "Tests"),
             Item("💭", "Thinking loops", "Only thinking that truly repeats is stopped: quoting the same code a few times is no loop.", "code", "Code"),
             Item("↺", "Sampling", "Your own values keep their slot; ↺ sets a box back to the long-task value.", "models", "Models"),
             Item("📰", "Headlines", "News without a topic: the top stories of your language and country, without lists and front pages.", "chat", "Chat"),
@@ -615,8 +618,8 @@ object WhatsNew {
         ),
         "5.8.27" to listOf(
             Item("💭", "Sampling per model", "Models → ⓘ → Sampling: a temperature for thinking and one for the answer; a profile for long tasks.", "models", "Models"),
-            Item("💭", "Temperature test", "Test: can your Tiiny split thinking and answer, and what does it cost?", "systemtest", "Test"),
-            Item("🎓", "A new Reference", "Quality test: 13 tasks, 9 checked by the app (code, a tool call, a long text…). Every model owes it once.", "systemtest", "Test"),
+            Item("💭", "Temperature test", "Test: can your Tiiny split thinking and answer, and what does it cost?", "systemtest", "Tests"),
+            Item("🎓", "A new Reference", "Quality test: 13 tasks, 9 checked by the app (code, a tool call, a long text…). Every model owes it once.", "systemtest", "Tests"),
             Item("⇓", "Code: files from the phone", "⋮ → Add files, and ⋮ → Project from a .zip (the opposite of Share as .zip).", "code", "Code"),
             Item("📰", "NAS agent 2.9.8", "News without a topic works in agent automations on the NAS too. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
@@ -643,7 +646,7 @@ object WhatsNew {
             Item("👆", "Long press explains sooner", "A sign-only button's note comes while you still hold it, after about half a second."),
         ),
         "5.8.23" to listOf(
-            Item("🔒", "Locked, said once", "After a restart the System test and the night checks say \"locked after a restart\" once, not a ✗ for everything it stops.", "systemtest", "Test"),
+            Item("🔒", "Locked, said once", "After a restart the System test and the night checks say \"locked after a restart\" once, not a ✗ for everything it stops.", "systemtest", "Tests"),
         ),
         "5.8.22" to listOf(
             Item("↻", "The answer's row", "A to Z under the newest answer: ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate. ✎ Edit your newest question and ask again."),
@@ -660,7 +663,7 @@ object WhatsNew {
             Item("📦", "Backups, safer", "The date shown when restoring comes from inside the backup; the remembered password is used, not shown.", "settings", "Settings"),
         ),
         "5.8.21" to listOf(
-            Item("🩺", "Night check", "The NAS checks its side at 03:40; a phone offline at night runs its part in the morning. One notice when something fails.", "systemtest", "Test"),
+            Item("🩺", "Night check", "The NAS checks its side at 03:40; a phone offline at night runs its part in the morning. One notice when something fails.", "systemtest", "Tests"),
             Item("📅", "Weekly backup", "By itself to the NAS at night, while charging, at home; encrypted chats and Code files open on a new phone.", "settings", "Settings"),
             Item("⏩", "Answer now, ↻ more room", "Stop the thinking and get the answer; a cut-off answer once more with twice the room. Chat and Code."),
             Item("↶", "Undo", "Every Code Build round (the last 10), changed or deleted automations, removed project files."),

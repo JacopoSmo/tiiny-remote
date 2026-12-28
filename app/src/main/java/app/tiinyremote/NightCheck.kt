@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
  */
 object NightCheck {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("night_check", Context.MODE_PRIVATE)
-    /** The nightly run's report, for an app that is open meanwhile: Test → System test shows it at once (it was only read at the next start). */
+    /** The nightly run's report, for an app that is open meanwhile: Tests → System test shows it at once (it was only read at the next start). */
     val done = kotlinx.coroutines.flow.MutableStateFlow<SystemReport?>(null)
     fun on(ctx: Context) = prefs(ctx).getBoolean("on", false)
     fun set(ctx: Context, on: Boolean) {

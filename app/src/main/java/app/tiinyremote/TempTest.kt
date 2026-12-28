@@ -421,7 +421,7 @@ fun Tests.temperatureSet(): List<String> = prefs.getString("set_temperature.mode
 
 fun Tests.setTemperatureSet(ids: List<String>) = prefs.edit().putString("set_temperature.models", ids.joinToString("\n")).apply()
 
-/** Test → Temperature test. */
+/** Tests → Temperature test. */
 @Composable
 internal fun TempSection(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current

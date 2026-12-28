@@ -93,7 +93,7 @@ class SmallUpdateTest {
     }
 }
 
-/** 5.8.87: the Test page tidied. */
+/** 5.8.87: the Tests page tidied. */
 class TestPageTidyTest {
     // One estimate for a pair, alone or in a batch. Measured once: 6 pairs in 4,378 s on the NAS (20 Dec), 12 minutes a pair.
     @Test fun oneEstimateForASpeedTest() {
@@ -983,7 +983,7 @@ class Step105Test {
         assertEquals("Gaps · Reuse check, 1 updated model", gapTitle("reuse", 1))
         assertEquals("Gaps · Translate test, 3 updated models", gapTitle("translate", 3))
         assertEquals(listOf(9, 8, 8, 4, 4), GAP_KINDS.map { gapBlock(it) })
-        assertEquals(GAP_KINDS.sorted(), GAP_KINDS)   // alphabetical, as on the Test page
+        assertEquals(GAP_KINDS.sorted(), GAP_KINDS)   // alphabetical, as on the Tests page
     }
 
     @Test fun onlyTheShapeOfAnAnswerIsLogged() {
@@ -1221,7 +1221,7 @@ class Step110Test {
         assertTrue(AskedOnce.UPLOAD_NAME in AskedOnce.ALL && AskedOnce.UPLOAD_NAME != "Upload once")   // asked again
         assertTrue("says nothing either way" in AskedOnce.readSaid(200, "Let me look at the image", 4172, "", cut = true))
         assertTrue("read the image right" in AskedOnce.readSaid(200, "4172", 4172, "", cut = true))
-        assertEquals("2.9.52", NasAgent.NEWEST)
+        assertEquals("2.9.53", NasAgent.NEWEST)
     }
 }
 

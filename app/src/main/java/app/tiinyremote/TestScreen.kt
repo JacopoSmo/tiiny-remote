@@ -56,7 +56,7 @@ import android.content.Context
 import java.util.Locale
 
 /*
- * The Test page (sidebar, between Automate and Translate): the decision test (with the decision model), the quality
+ * The Tests page (sidebar, below Settings; "Test" until 5.8.139): the decision test (with the decision model), the quality
  * test, the speed test (with the fast helper model it's about), the system test and the test automations. Tests run on the NAS agent when it's set up (so the phone can
  * sleep), else on the phone.
  */
@@ -160,7 +160,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     }
 }
 
-/** The Test page's parts a Start tile can open. */
+/** The Tests page's parts a Start tile can open. */
 internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "speed", "system", "temperature", "timings", "translate")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */

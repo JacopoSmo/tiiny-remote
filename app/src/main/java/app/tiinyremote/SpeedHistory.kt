@@ -24,7 +24,7 @@ private fun pc(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)}%"
 private fun short(name: String) = name.substringAfterLast('/')
 
 /**
- * Test → 📊 Statistics: tables you sort with the chips above them, the best value of each column marked 🏆; what the
+ * Tests → 📊 Statistics: tables you sort with the chips above them, the best value of each column marked 🏆; what the
  * columns mean below each table. Your chats first (measured without a test), then the speed tests per pair.
  */
 @Composable
@@ -71,7 +71,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     HorizontalDivider()
                 }
                 if (all.isEmpty()) {
-                    Text("No speed tests yet. Run one in Test → Speed test.")
+                    Text("No speed tests yet. Run one in Tests → Speed test.")
                     return@Column
                 }
                 val pairs = PairStats.of(all)

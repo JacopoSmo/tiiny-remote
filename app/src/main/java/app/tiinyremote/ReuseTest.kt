@@ -33,7 +33,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Test → Reuse check (5.8.89): how much of a long prompt the Tiiny doesn't read again when the next request begins
+ * Tests → Reuse check (5.8.89): how much of a long prompt the Tiiny doesn't read again when the next request begins
  * the same. A long chat, a project's files or a big document are sent again with every question; where the Tiiny
  * reuses what it read, the answer starts sooner. The measurement is the Temperature test's (its notes of about 20,000
  * characters, and the Tiiny's own count "cached of prompt tokens"), run alone: two short requests without thinking,

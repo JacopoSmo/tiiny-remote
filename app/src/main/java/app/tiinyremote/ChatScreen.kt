@@ -298,8 +298,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     onClick = { options = false; toggleEncrypt() },
                                 )
                                 DropdownMenuItem(
-                                    text = { SignText(if (helperM == null) "☐ Helper: choose one in Test" else (if (s.settings.helperOn) "☑ " else "☐ ") + sign("Helper") + " Helper") },
-                                    enabled = helperM != null, modifier = Modifier.whyOff(off((helperM == null) to "No helper model: choose one in Test.")),
+                                    text = { SignText(if (helperM == null) "☐ Helper: choose one in Tests" else (if (s.settings.helperOn) "☑ " else "☐ ") + sign("Helper") + " Helper") },
+                                    enabled = helperM != null, modifier = Modifier.whyOff(off((helperM == null) to "No helper model: choose one in Tests.")),
                                     onClick = { toggleHelper() },
                                 )
                                 DropdownMenuItem(text = { SignText((if (keepModel) "☑ " else "☐ ") + sign("Keep chat model") + " Keep chat model") }, onClick = { toggleKeepModel() })
@@ -482,7 +482,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         // The fast helper (Settings) at work beside the chat model, when it's loaded.
         val helperName = s.models.firstOrNull { it.id == s.settings.activeHelper && it.running && it.id != model?.id }?.name
-        val helperNote = helperName?.let { "Helper $it names the chat, suggests follow-ups, condenses long chats and pages when it's clearly faster, and answers easy questions when that's on (Test → Decision test)." }
+        val helperNote = helperName?.let { "Helper $it names the chat, suggests follow-ups, condenses long chats and pages when it's clearly faster, and answers easy questions when that's on (Tests → Decision test)." }
         val modeNote = when (chatMode) {
             "socratic" -> "Socratic: the model guides you with questions instead of giving the answer."
             "student" -> "Student: the model teaches step by step and checks your understanding."

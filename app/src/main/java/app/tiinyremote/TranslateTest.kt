@@ -33,7 +33,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Test → Translate test (5.8.96): which models really translate well, measured on your own Tiiny. Each ticked model
+ * Tests → Translate test (5.8.96): which models really translate well, measured on your own Tiiny. Each ticked model
  * translates the app's fixed texts (TranslateTexts: one to three sentences, four rising levels and literary prose) in every direction
  * between the languages you pick (up to five: 20 directions), with the Translate page's own prompt. Then a grader
  * marks each direction's translations against the app's key (what must be right), 0 to 10 each. The grader's own

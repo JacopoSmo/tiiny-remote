@@ -6,7 +6,7 @@ import org.json.JSONObject
 /**
  * How long the tests take, measured (5.8.88): per model, what one unit of a test took it, on the phone and on the NAS
  * alike. An estimate is the sum over the models ticked, so it differs with the models, as the tests do. Until
- * 5.8.87 the Test page reckoned with fixed sums that took every model for the same: a Quality set of 12 models was
+ * 5.8.87 the Tests page reckoned with fixed sums that took every model for the same: a Quality set of 12 models was
  * said to take 2 h 46 min and took 6 h 1 min and 6 h 29 min (NAS, 20 and 21 Dec 2026); the Reference of 8 models took
  * 40 minutes with one eight and 2 h 19 min with another (14 Dec).
  *

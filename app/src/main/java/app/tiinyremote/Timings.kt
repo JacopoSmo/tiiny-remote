@@ -171,7 +171,7 @@ object Timings {
     fun said(what: String, model: String, s: Slow, fmt: (Double) -> String): String =
         "${model.substringAfterLast('/')}, ${what.replaceFirstChar { it.lowercase() }}: ${fmt(s.times * s.median)}, " +
             String.format(java.util.Locale.ROOT, "%.1f", s.times) + " times its usual (${fmt(s.median)}, the middle of ${s.n} runs). " +
-            "A hot Tiiny or a fault can slow it: 📊 in Test → Timings shows the runs."
+            "A hot Tiiny or a fault can slow it: 📊 in Tests → Timings shows the runs."
 
     /** A load of [model] took [seconds]: kept, and said in the log when it is slow. */
     fun loaded(model: String, seconds: Double) {

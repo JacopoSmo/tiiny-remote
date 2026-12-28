@@ -355,7 +355,7 @@ internal const val ANALYSE_LOG_PROMPT =
     "Explain the attached Tiiny Remote log to me in plain words, short and newest first:\n" +
         "1. What went wrong, and the likely cause of each problem.\n" +
         "2. What is normal and can be ignored.\n" +
-        "3. What I should do next, step by step, naming the app's pages and buttons (e.g. Test → System test, " +
+        "3. What I should do next, step by step, naming the app's pages and buttons (e.g. Tests → System test, " +
         "Automate → Connectors → NAS agent, Settings).\n" +
         "Say when the log doesn't show enough to be sure, and don't guess beyond it.\n" +
         "How to read it: each entry is \"time [kind] text\", newest first; entries with error words are the issues. " +

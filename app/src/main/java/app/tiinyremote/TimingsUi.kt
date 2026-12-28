@@ -39,7 +39,7 @@ internal fun timingRows(all: Map<Pair<String, String>, List<Double>>): List<Timi
     Timings.spread(v)?.let { TimingRow(k.first, k.second, it, v.first()) }
 }.sortedWith(compareBy<TimingRow> { it.model.substringAfterLast('/').lowercase() }.thenBy { it.what })
 
-/** Test → Timings: what is kept, and the table. */
+/** Tests → Timings: what is kept, and the table. */
 @Composable
 internal fun TimingsSection(st: StudioViewModel) {
     var stats by remember { mutableStateOf(false) }

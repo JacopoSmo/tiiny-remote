@@ -98,7 +98,7 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
     }
 }
 
-/** The models chosen for the speed test of several pairs (Test → Speed test): ids, in order. */
+/** The models chosen for the speed test of several pairs (Tests → Speed test): ids, in order. */
 fun Tests.speedSet(key: String): List<String> = prefs.getString("set_speed.$key", null).orEmpty().split('\n').filter { it.isNotBlank() }
 
 fun Tests.setSpeedSet(key: String, ids: List<String>) = prefs.edit().putString("set_speed.$key", ids.joinToString("\n")).apply()

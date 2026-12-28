@@ -55,7 +55,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
             if (asSmall.isNotEmpty()) add("As a helper" to "${count(asSmall.size, "speed test")} · last ${ModelStatsMath.n1(asSmall.last().smallRate)} t/s")
             // Quality: one line per set, as in Quality statistics (Quick check, Reference, the Quality sets): the newest
             // grade, and its place among the installed models graded in that set.
-            // Installed now: from the Tiiny's own list (the Test page's list may not be read yet).
+            // Installed now: from the Tiiny's own list (the Tests page's list may not be read yet).
             val names = installedModels.flatMap { listOf(it.id, it.id.substringAfterLast('/'), it.name) }.map { it.lowercase() }.toSet()
             val installed: (String) -> Boolean = { n -> n.lowercase() in names || n.substringAfterLast('/').lowercase() in names }
             for (set in st.tests.statSets()) {
@@ -95,7 +95,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
                     Text(k, style = MaterialTheme.typography.labelLarge)
                     Text(v, style = MaterialTheme.typography.bodySmall)
                 }
-                Explain("From what this app kept: the tests (Test), your chats, NPU faults and Load ahead's record of use. Tokens per model: 📊 Tiiny stats in Activity.")
+                Explain("From what this app kept: the tests (Tests), your chats, NPU faults and Load ahead's record of use. Tokens per model: 📊 Tiiny stats in Activity.")
             }
         },
         confirmButton = {},

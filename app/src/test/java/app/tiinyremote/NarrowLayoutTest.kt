@@ -140,7 +140,7 @@ class NarrowLayoutTest {
     /** Every page, with a search typed in where there is one, and the Store: what is squeezed or cut, and the SEEN lines. */
     private fun pageFaults(): List<String> {
         val found = ArrayList<String>()
-        val pages = listOf(0 to "Models", 1 to "Create", 2 to "Chat", 3 to "Activity", 4 to "Settings", 5 to "Automate", 6 to "Gallery", 7 to "Translate", 8 to "Code", 9 to "Start", 10 to "Test")
+        val pages = listOf(0 to "Models", 1 to "Create", 2 to "Chat", 3 to "Activity", 4 to "Settings", 5 to "Automate", 6 to "Gallery", 7 to "Translate", 8 to "Code", 9 to "Start", 10 to "Tests")
         for ((tab, name) in pages) {
             open(tab)
             found += faults(name)
@@ -245,7 +245,7 @@ class NarrowLayoutTest {
     fun menusAndWindowsOnANarrowPhone() {
         val bad = ArrayList<String>()
         var opened = 0
-        val pages = listOf(0 to "Models", 1 to "Create", 2 to "Chat", 3 to "Activity", 4 to "Settings", 5 to "Automate", 6 to "Gallery", 7 to "Translate", 8 to "Code", 9 to "Start", 10 to "Test")
+        val pages = listOf(0 to "Models", 1 to "Create", 2 to "Chat", 3 to "Activity", 4 to "Settings", 5 to "Automate", 6 to "Gallery", 7 to "Translate", 8 to "Code", 9 to "Start", 10 to "Tests")
         for ((tab, name) in pages) {
             open(tab)
             val base = faults(name).map { it.substringAfter(": ") }.toSet()

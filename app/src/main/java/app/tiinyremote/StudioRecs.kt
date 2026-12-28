@@ -32,7 +32,7 @@ fun StudioViewModel.stopReview() { recStop = true }
 
 /** The NPU shares of the models on the Tiiny, as it reports them (for the review's budget). */
 /**
- * The decision model for the project search's check (5.8.116): loaded, the switch on (Test → Decision test), and its
+ * The decision model for the project search's check (5.8.116): loaded, the switch on (Tests → Decision test), and its
  * newest result passed the project-search set. Null: the passages go as found.
  */
 internal fun StudioViewModel.passageDecider(models: List<ModelInfo>): ModelInfo? {
