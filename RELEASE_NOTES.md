@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.132 (NAS agent stays 2.9.52)
+
+- Tailscale on the Tiiny (Settings → Tiiny): the card shows whether the Tiiny is signed in to a Tailscale network and whether remote access is on, and has Sign in, Switch on, Switch off and Sign out. Sign in asks the Tiiny for a link and opens it only if it leads to login.tailscale.com; you sign in on Tailscale's own page, and the app never sees that login. Switch off and Sign out are tapped twice. Nothing changes by itself.
+- What this first build does not do: it doesn't use the Tiiny's Tailscale address by itself (you still reach the Tiiny at its usual addresses), and the NAS agent isn't reached over it. Tiiny doesn't document these requests; before this build only the status request had been seen answering on a Tiiny (service 0.1.64). The log names each answer's HTTP code and field names, never the account, an address or a key.
+
 ## What's new in 5.8.131 (NAS agent stays 2.9.52)
 
 - A notice for a newer TiinyOS: the app asks the Tiiny once a day, and when Settings → Tiiny or About opens, whether a newer TiinyOS is offered. A new version is told once: a notice on the phone, a line in the log, and a line in Settings → Tiiny, with Tiiny's release notes when its version list gives a text for it. Nothing is downloaded or installed; that stays with the TiinyOS app on your PC. No update has been on offer while this was built, so the first real one will show whether the notes are read rightly; the log then names the fields of that version's entry (names only).

@@ -1,0 +1,243 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package app.tiinyremote
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/**
+ * Tailscale on the Tiiny (5.8.132), which TiinyOS brings along since service 0.1.60: signing the Tiiny in to your
+ * Tailscale network, remote access on and off, signing out. You sign in on Tailscale's own page; the app never sees
+ * that login and opens no link that doesn't start with [LOGIN_PAGE].
+ *
+ * Tiiny's developer pages (read 25 Dec 2026) don't describe these requests. They were learnt from the MIT-licensed
+ * tiiny-control-panel (github.com/0xStian/tiiny-control-panel, tailnet.py, read again 28 Dec 2026). Only the first was
+ * seen on a Tiiny before this was built (service 0.1.64, 25 Dec: HTTP 200, not signed in, off):
+ *   GET  /api/v1/sys/tailscale                       signed in? on? the addresses, a sign-in under way
+ *   POST /api/v1/sys/tailscale/login                 {"return_login_url": true}
+ *   POST /api/v1/sys/tailscale/operations/ID/cancel
+ *   POST /api/v1/sys/tailscale/enable, /disable, /logout
+ * Asked over Tailscale itself, switching off and signing out want {"confirmed": true}: they cut the way they came by.
+ *
+ * The status answer can repeat the API key (0.1.60 did) and holds the Tailscale account's name: no answer is logged
+ * raw, only its HTTP code, the Tiiny's error code and the names of its fields (AskedOnce.shape).
+ */
+object Tailscale {
+    const val BASE = "/api/v1/sys/tailscale"
+    const val LOGIN_PAGE = "https://login.tailscale.com/"
+    const val SINCE = "0.1.60"
+    /** A change that is finished; in any other state it is still going on (as the other project reads it). */
+    private val OVER = setOf("completed", "succeeded", "failed", "timeout", "cancelled", "canceled")
+    private val ID = Regex("[\\w.:-]{1,80}")
+    private val CODE = Regex("[A-Za-z0-9_.-]{1,60}")
+
+    /** A sign-in (or another change) the Tiiny is busy with. [url]: Tailscale's page for it, or empty; [oddUrl]: it gave a link that leads elsewhere. */
+    data class Op(val id: String, val state: String, val active: Boolean, val url: String, val oddUrl: Boolean, val error: String)
+
+    data class State(
+        val signedIn: Boolean, val on: Boolean, val account: String, val name: String, val addresses: List<String>,
+        val overTailscale: Boolean, val approval: Boolean, val op: Op?,
+    )
+
+    /** What a button's request came to. [Confirm]: the Tiiny wants to hear first that cutting this connection is fine. */
+    sealed class Did {
+        object Ok : Did()
+        object Confirm : Did()
+        data class No(val why: String) : Did()
+    }
+
+    private fun texts(o: JSONObject, k: String): List<String> =
+        o.optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { (a.opt(it) as? String)?.takeIf { s -> s.isNotBlank() } } }.orEmpty()
+
+    private fun text(o: JSONObject?, k: String): String = (o?.opt(k) as? String).orEmpty()
+
+    internal fun opOf(o: JSONObject?): Op? {
+        if (o == null || o.length() == 0) return null
+        val state = text(o, "state").lowercase()
+        val active = state.isNotEmpty() && state !in OVER
+        val url = if (active) text(o, "login_url") else ""
+        val good = url.startsWith(LOGIN_PAGE)
+        return Op(text(o, "operation_id").take(80), state.take(40), active, if (good) url else "", url.isNotEmpty() && !good, text(o, "error").take(200))
+    }
+
+    /** The Tiiny's status answer, read. */
+    internal fun stateOf(o: JSONObject): State {
+        val me = o.optJSONObject("self")
+        val account = o.optJSONObject("account")
+        return State(
+            signedIn = o.optBoolean("authenticated"), on = o.optBoolean("enabled"),
+            account = text(account, "login_name").ifBlank { text(account, "display_name") }.take(80),
+            name = text(me, "dns_name").substringBefore('.').ifBlank { text(me, "hostname").ifBlank { text(o, "device_name") } }.take(60),
+            addresses = (texts(o, "ipv4") + texts(o, "ipv6")).take(4),
+            overTailscale = o.optBoolean("via_tailscale"), approval = text(o, "backend_state") == "NeedsMachineAuth",
+            op = opOf(o.optJSONObject("operation")),
+        )
+    }
+
+    /** The Tiiny's error code in an answer: at the top, or inside "detail" or "error". */
+    internal fun codeIn(o: JSONObject): String = listOf(o, o.optJSONObject("detail"), o.optJSONObject("error"))
+        .firstNotNullOfOrNull { d -> (d?.opt("code") as? String)?.takeIf { CODE.matches(it) } }.orEmpty()
+
+    private fun saidIn(o: JSONObject): String = text(o.optJSONObject("detail"), "message").ifBlank { text(o.optJSONObject("error"), "message") }.ifBlank { text(o, "message") }.take(200)
+
+    /** What the status line says: no account name, no address. */
+    internal fun line(s: State): String = when {
+        !s.signedIn && s.op?.active == true -> "a sign-in is under way (${s.op.state})"
+        !s.signedIn -> "not signed in"
+        s.approval -> "signed in; your Tailscale network still has to let the Tiiny in (its admin page, Machines)"
+        !s.on -> "signed in, remote access off"
+        else -> "signed in, remote access on" + (if (s.addresses.isEmpty()) ", no address yet" else "")
+    }
+
+    /** The path and body of a button's request; null: no such request ([operation] not an id the Tiiny gave). */
+    internal fun request(action: String, confirmed: Boolean, operation: String = ""): Pair<String, JSONObject>? = when (action) {
+        "login" -> "/login" to JSONObject().put("return_login_url", true)
+        "on" -> "/enable" to JSONObject()
+        "off" -> "/disable" to JSONObject().put("confirmed", confirmed)
+        "logout" -> "/logout" to JSONObject().put("confirmed", confirmed)
+        "cancel" -> if (ID.matches(operation)) "/operations/$operation/cancel" to JSONObject().put("confirmed", confirmed) else null
+        else -> null
+    }
+
+    /** What an answer to a button's request means. */
+    internal fun didOf(action: String, code: Int, o: JSONObject): Did {
+        val why = codeIn(o)
+        return when {
+            code == 409 && why == "remote_disconnect_confirmation_required" -> Did.Confirm
+            action == "cancel" && why in setOf("operation_not_found", "operation_not_cancellable") -> Did.Ok // it has just finished by itself
+            code == 409 && why == "tailscale_busy" -> Did.No("The Tiiny is still busy with the last change to Tailscale. Try again in a moment.")
+            code == 404 && why.isEmpty() -> Did.No("This TiinyOS has no Tailscale yet: it comes with service $SINCE.")
+            code == 401 -> Did.No("The Tiiny didn't accept the API key.")
+            code in 200..299 -> Did.Ok
+            else -> Did.No(saidIn(o).ifBlank { "The Tiiny refused (HTTP $code${if (why.isEmpty()) "" else ", $why"})." })
+        }
+    }
+
+    private val NAMES = mapOf("login" to "sign in", "on" to "switch on", "off" to "switch off", "logout" to "sign out", "cancel" to "cancel the sign-in")
+
+    /** Asks the Tiiny how its Tailscale stands (off the main thread). Null: this TiinyOS has none. */
+    fun status(c: DeviceClient): State? {
+        val r = c.plain("GET", BASE, null, 10)
+        if (r.code == 404) return null
+        if (r.code == 401) throw MediaException("The Tiiny didn't accept the API key.")
+        if (!r.ok) throw MediaException("The Tiiny didn't say how its Tailscale stands (HTTP ${r.code}).")
+        return stateOf(r.json())
+    }
+
+    /** A button's request (off the main thread). The log gets the HTTP code, the Tiiny's error code and the answer's field names. */
+    fun act(c: DeviceClient, action: String, confirmed: Boolean = false, operation: String = ""): Did {
+        val (path, body) = request(action, confirmed, operation) ?: return Did.No("That sign-in is over already.")
+        val r = c.plain("POST", BASE + path, body, 40)
+        val o = r.json()
+        val did = didOf(action, r.code, o)
+        ApiLog.add("Tailscale on the Tiiny, ${NAMES[action]}: HTTP ${r.code}" + codeIn(o).let { if (it.isEmpty()) "" else " ($it)" } +
+            (if (o.length() > 0) ", the answer's fields: " + AskedOnce.shape(o).take(300) else ""), "Device")
+        return did
+    }
+}
+
+/** Settings → Tiiny: the Tiiny's own Tailscale. Every change by button only. */
+@Composable
+internal fun TailscaleCard(s: UiState) {
+    val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val online = s.device == DeviceState.ONLINE
+    val client = remember(s.settings.tiinyUrl, s.settings.apiKey) { DeviceClient(s.settings.tiinyUrl, s.settings.apiKey) }
+    var st by remember(client) { mutableStateOf<Tailscale.State?>(null) }
+    var asked by remember(client) { mutableStateOf(false) }
+    var busy by remember(client) { mutableStateOf(false) }
+    var note by remember(client) { mutableStateOf("") }
+    var sure by remember(client) { mutableStateOf("") } // the change the Tiiny asked a confirmation for: sent with its next tap
+    var said by remember(client) { mutableStateOf("") }
+
+    suspend fun look() {
+        try {
+            val now = withContext(Dispatchers.IO) { Tailscale.status(client) }
+            st = now; asked = true
+            // Said in the log when it changes: the words only, no account and no address.
+            val words = now?.let { Tailscale.line(it) } ?: "this TiinyOS has none"
+            if (words != said) { said = words; ApiLog.add("Tailscale on the Tiiny: $words", "Device") }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            note = e.message ?: "The Tiiny didn't answer."
+        }
+    }
+
+    fun press(action: String, operation: String = "") {
+        if (busy) return
+        busy = true; note = ""
+        scope.launch {
+            try {
+                when (val did = withContext(Dispatchers.IO) { Tailscale.act(client, action, confirmed = sure == action, operation = operation) }) {
+                    is Tailscale.Did.Ok -> sure = ""
+                    is Tailscale.Did.Confirm -> { sure = action; note = "This request came over Tailscale, and the change cuts that connection. Press the same button again to do it all the same." }
+                    is Tailscale.Did.No -> { sure = ""; note = did.why }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                note = e.message ?: "The Tiiny didn't answer."
+            }
+            look()
+            busy = false
+        }
+    }
+
+    LaunchedEffect(client, online) { if (online && !asked) look() }
+    // A sign-in under way: asked every 3 seconds, for 10 minutes at most (the Tiiny ends it by itself too).
+    LaunchedEffect(st?.op?.id, st?.op?.active) {
+        if (st?.op?.active != true) return@LaunchedEffect
+        repeat(200) {
+            delay(3_000)
+            look()
+            if (st?.op?.active != true) return@LaunchedEffect
+        }
+    }
+
+    Text("Tailscale on the Tiiny", style = MaterialTheme.typography.labelMedium)
+    val now = st
+    when {
+        !online -> Explain("Tailscale: shown when the Tiiny is reachable.")
+        !asked -> Explain(note.ifBlank { "Tailscale: asking the Tiiny…" })
+        now == null -> Explain("Tailscale comes with TiinyOS service ${Tailscale.SINCE}: this Tiiny doesn't have it yet.")
+        else -> {
+            Text(Tailscale.line(now).replaceFirstChar { it.uppercase() } + ".", style = MaterialTheme.typography.bodySmall)
+            if (now.signedIn && now.account.isNotBlank()) Text("Account: ${now.account}" + (if (now.name.isBlank()) "" else " · the Tiiny's name there: ${now.name}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (now.on && now.addresses.isNotEmpty()) Text("The Tiiny's Tailscale address: " + now.addresses.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (now.overTailscale) Text("The app reaches the Tiiny over Tailscale right now.", style = MaterialTheme.typography.bodySmall)
+            now.op?.takeIf { it.oddUrl }?.let { Text("The Tiiny gave a sign-in link that doesn't lead to ${Tailscale.LOGIN_PAGE}: the app doesn't open it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            now.op?.takeIf { !it.active && it.error.isNotBlank() }?.let { Text("The last change didn't work: ${it.error}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            val op = now.op?.takeIf { it.active }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
+                // A–Z by their word, the ✕ last. Which ones stand here follows from the Tiiny's state.
+                OutlinedButton(onClick = { scope.launch { note = ""; look() } }, enabled = !busy) { BtnLabel("Look again", symbol = "↻", note = "Ask the Tiiny how its Tailscale stands now") }
+                if (op != null && op.url.isNotEmpty()) OutlinedButton(onClick = { runCatching { uri.openUri(op.url) } }) { BtnLabel("Open Tailscale's sign-in page", symbol = "↗", note = "Opens ${Tailscale.LOGIN_PAGE} in your browser: sign in there, then come back") }
+                if (op == null && !now.signedIn) OutlinedButton(onClick = { press("login") }, enabled = !busy) { BtnLabel("Sign in", symbol = "🔑", note = "Ask the Tiiny for a sign-in link to Tailscale; you sign in on Tailscale's own page") }
+                if (op == null && now.signedIn) {
+                    DangerButton("Sign out", onClick = { press("logout") }, enabled = !busy, twice = true, symbol = "👋", note = "Take the Tiiny out of your Tailscale network. Tap twice")
+                    if (now.on) DangerButton("Switch off", onClick = { press("off") }, enabled = !busy, twice = true, symbol = "⏻", note = "Remote access over Tailscale off; the Tiiny stays signed in. Tap twice")
+                    else OutlinedButton(onClick = { press("on") }, enabled = !busy) { BtnLabel("Switch on", symbol = "📡", note = "Remote access over Tailscale on: the Tiiny gets an address in your Tailscale network") }
+                }
+                if (op != null) OutlinedButton(onClick = { press("cancel", op.id) }, enabled = !busy) { BtnLabel("Cancel the sign-in", symbol = "✕", note = "Give up this sign-in; nothing else changes on the Tiiny") }
+            }
+        }
+    }
+    Explain("Tailscale: another way to reach the Tiiny from away, for those without WireGuard. The Tiiny joins your Tailscale network; you sign in on Tailscale's own page, and the app never sees that login. Nothing here changes by itself. Android runs one VPN at a time, so the Tailscale app and WireGuard can't both be on. The app doesn't use the Tiiny's Tailscale address by itself yet.")
+}

@@ -88,7 +88,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
     "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
     "🙈", "📦", "📥", "📅", "🔐", "🔎", "↺", "🔄", "🧰", "🔋", "👋" -> "Settings and privacy"
-    PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
+    PowerIcon, Icons.Filled.Lock, "🌡", "🛡", "📡" -> "Status bar and the Tiiny"
     "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
     else -> "Everyday buttons"
 }
@@ -157,7 +157,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⇅" to "Unload & load (Models): one model out, another in",
         "⇥" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Waiting: the message goes once the Tiiny answers again, or once the test, job or answer that's running is done; Send after (Chat, Code); Keep waiting (the question before ⏩ starts something beside a running job)",
-        "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
+        "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate. Sign in: the Tiiny into your Tailscale network (Settings → Tiiny)",
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Out of the app or into it: Open GitHub (Bug reporter, in the browser); shared from another app (Share → Tiiny Remote)",
@@ -227,7 +227,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↳" to "To the request (Code's preview): the console's errors into the request box",
         "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
         "👁" to "Show or hide (a password, a token)",
-        "👋" to "The welcome tour again (Settings, at the bottom)",
+        "👋" to "The welcome tour again (Settings, at the bottom). Sign out: the Tiiny out of your Tailscale network (Settings → Tiiny)",
+        "📡" to "Switch on: remote access to the Tiiny over Tailscale (Settings → Tiiny)",
         "‹" to "Previous (in the full view)",
         "›" to "Next (in the full view)",
         "✓" to "OK, Done, Works (checks); Don't warn again for this pair (fault warning)",
@@ -584,6 +585,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (by the app itself where Unlocking after a restart is set up for it); after power off, its power button starts it again.")
             CleanUpCard(s)
+            TailscaleCard(s)
             powerAsk?.let { restart ->
                 val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
                 ScaledAlertDialog(
