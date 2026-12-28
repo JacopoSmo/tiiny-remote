@@ -68,7 +68,11 @@ object OsUpdate {
         if (due(System.currentTimeMillis(), p.getLong("looked", 0L))) check(c, have)
     }
 
-    /** Asks the Tiiny (off the main thread). Null: nothing on offer, or no answer. A new version is told once. */
+    /**
+     * Asks the Tiiny (off the main thread). Null: nothing on offer; without an answer, what was known. A new version is
+     * told once: one look at a time, so the daily one and an opened Settings can't both tell it.
+     */
+    @Synchronized
     fun check(c: DeviceClient, have: String? = OsSeen.now): Offer? {
         val status = runCatching { c.request("GET", STATUS, null, 8, log = false).takeIf { it.ok }?.json() }.getOrNull() ?: return offer.value
         val p = prefs()
