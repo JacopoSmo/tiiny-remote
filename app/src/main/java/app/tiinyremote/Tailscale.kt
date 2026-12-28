@@ -195,6 +195,12 @@ internal fun TailscaleCard(s: UiState) {
                 note = e.message ?: "The Tiiny didn't answer."
             }
             look()
+            // A sign-in just asked for: the Tiiny may need a moment to name it. Looked for up to 10 seconds more.
+            if (action == "login" && note.isEmpty()) repeat(5) {
+                if (st?.op?.active == true || st?.signedIn == true) return@repeat
+                delay(2_000)
+                look()
+            }
             busy = false
         }
     }
