@@ -319,17 +319,19 @@ internal fun wavSeconds(b: ByteArray): Double? {
 @Composable
 internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: () -> Unit, onPick: (String) -> Unit) {
     val results by st.results.collectAsState()
-    val files = results.sortedByDescending { it.created }.flatMap { e ->
-        e.files.filter { n -> n.endsWith(".wav", true) || (!wavOnly && (n.endsWith(".mp3", true) || n.endsWith(".flac", true) || n.endsWith(".ogg", true))) }
-            .map { e to it }
-    }
+    fun audio(n: String) = n.endsWith(".wav", true) || (!wavOnly && (n.endsWith(".mp3", true) || n.endsWith(".flac", true) || n.endsWith(".ogg", true)))
+    // Your folders here too (5.8.137), as in the image picker.
+    val withAudio = results.filter { e -> e.files.any { audio(it) } }
+    val (folder, setFolder) = rememberPickerFolder(st)
+    val files = withAudio.filter { GalleryFolders.shows(folder, it.folder) }.sortedByDescending { it.created }.flatMap { e -> e.files.filter { audio(it) }.map { e to it } }
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Your audio") } },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
-                if (files.isEmpty()) Text(if (wavOnly) "No WAV made yet." else "No audio made yet.")
+                PickerFolderChips(st, withAudio.map { it.folder }, folder, setFolder)
+                if (files.isEmpty()) Text(if (withAudio.isNotEmpty()) "No audio in this folder." else if (wavOnly) "No WAV made yet." else "No audio made yet.")
                 for ((e, name) in files) TextButton(onClick = { onPick(name) }, modifier = Modifier.fillMaxWidth().hint("Use this one")) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis)

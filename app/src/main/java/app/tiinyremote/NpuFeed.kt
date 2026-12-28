@@ -235,6 +235,16 @@ object NpuFeed {
         models.retry()
     }
 
+    /**
+     * The way to the Tiiny changed (5.8.137: it is reached over Tailscale now, or no longer): both channels are tried
+     * again at once. One that couldn't connect stays off for an hour otherwise; on 28 Dec 2026 both dropped on leaving
+     * home and never came back over Tailscale.
+     */
+    fun wayChanged() {
+        feed.retry()
+        models.retry()
+    }
+
     class FeedRefused(msg: String) : Exception(msg)
 
     internal fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key0: String, path: String, auth: Int = AUTH_HEADER) {

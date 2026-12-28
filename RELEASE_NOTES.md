@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.137 (NAS agent stays 2.9.52)
+
+- The menu: Test and VPN moved below Settings, into the last part (Activity, Models, Settings, Test, VPN). The middle part is Automate, Chat, Code, Create, Gallery, Translate; an order of your own keeps its other places.
+- Folders in the pickers (a fix): picking an image from the Gallery (the Gallery button where an image is the source, and in Chat) listed every image, whichever folder it was in. The picker now has the Gallery's folder chips (All folders, each folder with its count, No folder) and remembers the one chosen. The audio picker has them too.
+- Web search in Code: a 🌐 Web search chip at the top, off until you switch it on, then remembered. On, the model has two more tools: web_search, and open_page for pages from its own search results only (no other address is read, since a file of a copied project could be written to send it somewhere). It is told to search with names and versions, never with the project's code. The searches go the way set in Settings → Web search, and what was searched and read stands under the answer.
+- Tailscale: when the way to the Tiiny changes (over Tailscale now, or no longer), the live channels (NPU status, live models) are tried again at once. On 28 Dec both dropped on leaving home and stayed off: a channel that can't connect waits an hour otherwise.
+- The log line "No longer reaching the Tiiny at its Tailscale address" is filed under VPN (it went under Unlock).
+- Seen at work on 28 Dec with 5.8.136, away over Tailscale: a model loaded, a chat answer, and an answer read aloud over the live speech channel.
+
 ## What's new in 5.8.136 (NAS agent stays 2.9.52)
 
 - A VPN page in the menu (after Translate): WireGuard moved there from Settings → WireGuard VPN, and Tailscale from Settings → Tiiny. Nothing in what they do changed.

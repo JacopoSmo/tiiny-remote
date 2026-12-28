@@ -120,6 +120,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
         }
     }
     var showFiles by rememberSaveable { mutableStateOf(false) }
+    // Web search for the model (5.8.137): off until switched on, then kept.
+    var web by rememberSaveable { mutableStateOf(st.setting("code.web", "") == "on") }
     var menu by remember { mutableStateOf(false) }
     var projMenu by remember { mutableStateOf(false) }
     var newProject by remember { mutableStateOf(false) }
@@ -250,6 +252,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     }
                 }
                 FilterChip(selected = showFiles, onClick = { showFiles = !showFiles }, label = { Text("Files ${files.size}") }, modifier = Modifier.hint("Show the project's files; tap one to read or edit it"))
+                FilterChip(
+                    selected = web,
+                    onClick = { web = !web; st.setSetting("code.web", if (web) "on" else "") },
+                    label = { SignText(choiceLabel("🌐", "Web search")) },
+                    modifier = Modifier.hint("On: the model may search the web and read pages from its own results, for the documentation of a library or an API. Off: nothing is searched"),
+                )
                 if (current != null) SearchButton("Find words in this project's chat") { searching = true }
             }
             Box {
@@ -398,7 +406,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                 // The helper picks the depth on Auto when allowed (Speed test → Auto thinking asks the helper) and loaded.
                 val helperId = s.settings.activeHelper.takeIf { h -> s.settings.autoAsksHelper && h != m.id && s.models.any { it.id == h && it.running && it.isChat } }
                 cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider, image.firstOrNull()?.dataUri, attached, helperId,
-                    image.drop(1).take(MultiImage.max(ctx, m.id) - 1).map { it.dataUri })
+                    image.drop(1).take(MultiImage.max(ctx, m.id) - 1).map { it.dataUri }, web = web)
                 input = ""; image = emptyList(); attached = emptyList(); attachError = null
             }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }

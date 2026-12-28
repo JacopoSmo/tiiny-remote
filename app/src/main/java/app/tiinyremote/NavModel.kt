@@ -111,8 +111,11 @@ import java.util.Locale
 /** Every section's number: 0 Models, 1 Create, 2 Chat, 3 Activity, 4 Settings, 5 Automate, 6 Gallery, 7 Translate, 8 Code, 9 Start, 10 Test, 11 VPN. */
 internal val ALL_TABS = 0..11
 
-/** The sidebar's middle part, alphabetical at first: Automate, Chat, Code, Create, Gallery, Test, Translate, VPN. */
-internal val DEFAULT_TOP = listOf(5, 2, 8, 1, 6, 10, 7, 11)
+/** The sidebar's middle part, alphabetical at first: Automate, Chat, Code, Create, Gallery, Translate. */
+internal val DEFAULT_TOP = listOf(5, 2, 8, 1, 6, 7)
+
+/** The sidebar's last part, fixed (5.8.137: Test and VPN joined it, below Settings): Activity, Models, Settings, Test, VPN. */
+internal val NAV_BOTTOM = listOf(3, 0, 4, 10, 11)
 
 /** The top part in the order saved in Settings (numbers missing there, new sections say, go at the end). */
 internal fun topOrder(saved: String): List<Int> {

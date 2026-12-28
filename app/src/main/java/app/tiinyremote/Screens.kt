@@ -327,7 +327,7 @@ fun AppRoot(vm: MainViewModel) {
     val saving by st.saving.collectAsState()
     var renaming by remember { mutableStateOf<ChatInfo?>(null) }
     // Start on top, the middle part in your order (Sidebar settings); Activity, Models and Settings always below.
-    val sections = listOf(navEntry(9)) + topOrder(s.settings.navOrder).map { i -> navEntry(i) } + listOf(3, 0, 4).map { navEntry(it) }
+    val sections = listOf(navEntry(9)) + topOrder(s.settings.navOrder).map { i -> navEntry(i) } + NAV_BOTTOM.map { navEntry(it) }
     var navSettings by remember { mutableStateOf(false) }
     val look by StartLook.look.collectAsState()
     val lookCtx = androidx.compose.ui.platform.LocalContext.current

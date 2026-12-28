@@ -86,11 +86,14 @@ fun MainViewModel.updateVpnStatus() {
     val over = VpnChoice.overTailscale(ts, wg, onHome, tsAddress != null)
     val hosts = listOf(st.tiinyUrl, st.tiinyUrlAlt).filter { it.isNotBlank() }.mapNotNull { u -> runCatching { java.net.URL(TiinyApi.normalize(u)).host }.getOrNull() }.toSet()
     if (Route.set(if (over) hosts else emptySet(), if (over) tsAddress else null)) {
-        log(
+        // Filed under VPN by name (5.8.137): log() files by the word, and the second line, without it, went under Unlock.
+        ApiLog.add(
             if (Route.on) "Reaching the Tiiny at its Tailscale address now (the Tailscale app's VPN is on, away from home). The NAS agent isn't in the Tailscale network: Automate, the tests on the NAS and its alerts aren't reached this way."
             else "No longer reaching the Tiiny at its Tailscale address: back to its usual address.",
+            "VPN",
         )
         otherTried = 0L
+        NpuFeed.wayChanged()
     }
     val status = VpnStatus(
         wireguardInstalled = Vpn.installed(ctx),
