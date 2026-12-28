@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.138 (NAS agent stays 2.9.52)
+
+- Live channels after a VPN change: the live NPU status and live models are tried again at once whenever the way to the Tiiny changes (a VPN comes or goes, home becomes away or the other way round), and a try that was under way during the change no longer switches the channel off for an hour. In the log of 28 Dec (15:12:52) both stood off after a switch from Tailscale to WireGuard (my fault: 5.8.137 covered only the change to or from the Tailscale address).
+- The log no longer names an address in Tailscale's range: a failed request over Tailscale wrote the Tiiny's address there into the log (my fault).
+- Seen at work with 5.8.137: over Tailscale both live channels connected a second after the route came on.
+
 ## What's new in 5.8.137 (NAS agent stays 2.9.52)
 
 - The menu: Test and VPN moved below Settings, into the last part (Activity, Models, Settings, Test, VPN). The middle part is Automate, Chat, Code, Create, Gallery, Translate; an order of your own keeps its other places.
