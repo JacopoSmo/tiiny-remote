@@ -36,7 +36,7 @@ import androidx.compose.ui.zIndex
 object SettingsOrder {
     /** The sections' titles, for ↺ A–Z. */
     val TITLES = mapOf(
-        "set_display" to "Display", "set_tiiny" to "Tiiny", "set_unlock" to "Unlocking after a restart", "set_vpn" to "WireGuard VPN",
+        "set_display" to "Display", "set_tiiny" to "Tiiny", "set_unlock" to "Unlocking after a restart",
         "set_search" to "Web search", "set_background" to "In the background", "set_ready" to "Always ready", "set_night" to "Night shift",
         "set_privacy" to "Privacy and backup", "set_updates" to "App updates",
     )

@@ -226,7 +226,7 @@ fun AppRoot(vm: MainViewModel) {
             "test" -> goTab(10) // "Go to job" for a running test
             "models" -> goTab(0)
             "start" -> goTab(9)
-            "vpn" -> { goTab(4); Nav.focus.value = "vpn" }
+            "vpn" -> goTab(11) // the VPN page (5.8.136; Settings → WireGuard VPN before)
             "activity" -> goTab(3)
             // 🔬 Analyse beside an error: the last minutes of the log to a new chat in Log analysis.
             "analyse" -> st.analyseLog(buildReport(navCtx, s, picked = recentEntries()))
@@ -528,6 +528,7 @@ fun AppRoot(vm: MainViewModel) {
                         8 -> CodeScreen(s, vm, st, toGallery = { galleryStart = GALLERY_CODE; if (history.lastOrNull()?.first == 6) back() else goTab(6) })
                         9 -> StartScreen(st, { goTab(it) }, { openCreate(it) })
                         10 -> TestScreen(s, vm, st)
+                        11 -> VpnScreen(s, vm)
                         else -> SettingsScreen(s, vm, st)
                     } } }
                 }

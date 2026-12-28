@@ -50,7 +50,7 @@ object NightCheck {
             val u = runCatching { java.net.URL(TiinyApi.normalize(address)) }.getOrNull() ?: return null
             if (u.host.isNullOrBlank()) return null
             // Over the Wi-Fi itself where the address is reached so (5.8.85: tried the usual way only).
-            return runCatching { java.net.Socket().use { Direct.bind(it, u.host); it.connect(java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else standard), 4_000) }; true }.getOrDefault(false)
+            return runCatching { java.net.Socket().use { Direct.bind(it, u.host); it.connect(java.net.InetSocketAddress(Route.host(u.host), if (u.port > 0) u.port else standard), 4_000) }; true }.getOrDefault(false)
         }
         // The Tiiny's second address counts too (5.8.85: only the first was tried, so a phone that reaches the Tiiny by
         // the second one had its nightly test "not run").

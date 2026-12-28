@@ -103,7 +103,7 @@ class LiveFeed(
         var shook = false // the handshake answered: after it, a quiet channel is normal
         try {
             val u = URI(base)
-            val host = u.host ?: return
+            val host = Route.host(u.host ?: return) // the Tiiny's Tailscale address while it is reached that way (5.8.136)
             // Plain TCP on the address's port: an https address would send the key unencrypted.
             if (u.scheme != "http") { off("only for an http address (an https one would send the key unencrypted)"); return }
             val port = if (u.port > 0) u.port else 80

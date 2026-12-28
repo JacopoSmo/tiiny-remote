@@ -59,7 +59,7 @@ object StreamSpeech {
         val u = runCatching { URI(c.base) }.getOrNull() ?: return null
         // Plain TCP only: an https address would send the key unencrypted on port 80.
         if (u.scheme != "http") return null
-        val host = u.host ?: return null
+        val host = Route.host(u.host ?: return null) // the Tiiny's Tailscale address while it is reached that way (5.8.136)
         val port = if (u.port > 0) u.port else 80
         if (!Net.plainOk(java.net.URL("http", host, port, "/"))) return null // plain http only to a private address (5.8.28)
         if (HomeGuard.refusal(java.net.URL("http", host, port, "/")) != null) return null // the look-alike Wi-Fi: the key isn't sent (5.8.76)

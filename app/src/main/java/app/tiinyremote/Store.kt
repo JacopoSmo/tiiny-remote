@@ -34,6 +34,8 @@ data class AppSettings(
     val wgTunnel: String = "",
     val autoVpn: Boolean = false,
     val vpnOffAtHome: Boolean = true,
+    /** The VPN the one-tap button switches first (5.8.136): "wireguard" or "tailscale"; it counts only when both are set up. */
+    val vpnPrimary: String = "wireguard",
     /** The user's SearXNG (e.g. on the NAS), for the chat's web search. */
     val searxUrl: String = "",
     /** auto: SearXNG when reachable, else the phone searches; searx: only SearXNG; phone: never SearXNG. */
@@ -181,6 +183,7 @@ class Store(context: Context) {
         wgTunnel = prefs.getString("wg_tunnel", "") ?: "",
         autoVpn = prefs.getBoolean("auto_vpn", false),
         vpnOffAtHome = prefs.getBoolean("vpn_off_at_home", true),
+        vpnPrimary = prefs.getString("vpn_primary", "wireguard") ?: "wireguard",
         searxUrl = prefs.getString("searx_url", "") ?: "",
         searchMode = prefs.getString("search_mode", "auto") ?: "auto",
         tavilyKey = Crypto.decrypt(prefs.getString("tavily_key", null)) ?: "",
@@ -265,6 +268,7 @@ class Store(context: Context) {
             .putString("wg_tunnel", s.wgTunnel.trim())
             .putBoolean("auto_vpn", s.autoVpn)
             .putBoolean("vpn_off_at_home", s.vpnOffAtHome)
+            .putString("vpn_primary", s.vpnPrimary)
             .putString("searx_url", s.searxUrl.trim())
             .putString("search_mode", s.searchMode)
             .putString("tavily_key", sealed("tavily_key", s.tavilyKey.trim()))

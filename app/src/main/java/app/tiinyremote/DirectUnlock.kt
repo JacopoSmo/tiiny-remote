@@ -22,6 +22,7 @@ class DirectUnlock(
     private val passwordAllowed: Boolean = true,
 ) {
     private val url = URL(TiinyApi.normalize(tiinyUrl))
+    // Not exchanged for the Tailscale address ([Route], 5.8.136): the Tiiny's password goes only where it went before.
     private val host = url.host
     private val port = if (url.port > 0) url.port else 80
 

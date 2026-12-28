@@ -189,6 +189,22 @@ object Tailscale {
             ". The ways it names for this: " + (if (ways.isEmpty()) "none" else ways.joinToString("; ")) + "."
     }
 
+    private fun kept(ctx: android.content.Context) = ctx.getSharedPreferences("tailscale_tiiny", android.content.Context.MODE_PRIVATE)
+
+    /** The Tiiny's Tailscale address, as it last told it while signed in with remote access on; null: none. */
+    fun saved(ctx: android.content.Context): String? = kept(ctx).getString("address", null)?.takeIf { ownRange(it) }
+
+    /** The address to keep from a status answer: only one in Tailscale's own range, only while signed in and on. */
+    internal fun addressOf(s: State?): String? = s?.takeIf { it.signedIn && it.on }?.addresses?.firstOrNull { ownRange(it) }
+
+    /** Keeps (or forgets) the Tiiny's Tailscale address after a status answer. True when it changed. */
+    fun remember(ctx: android.content.Context, s: State?): Boolean {
+        val a = addressOf(s)
+        if (a == saved(ctx)) return false
+        kept(ctx).edit().apply { if (a == null) remove("address") else putString("address", a) }.apply()
+        return true
+    }
+
     private val NAMES = mapOf("login" to "sign in", "on" to "switch on", "off" to "switch off", "logout" to "sign out", "cancel" to "cancel the sign-in")
 
     /** Asks the Tiiny how its Tailscale stands (off the main thread). Null: this TiinyOS has none. */
@@ -284,11 +300,12 @@ object TailscaleApp {
     }
 }
 
-/** Settings → Tiiny: the Tiiny's own Tailscale. Every change by button only. */
+/** VPN → Tailscale (5.8.136; Settings → Tiiny before): the Tiiny's own Tailscale. Every change by button only. */
 @Composable
-internal fun TailscaleCard(s: UiState) {
+internal fun TailscaleCard(s: UiState, onAddress: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val online = s.device == DeviceState.ONLINE
     val client = remember(s.settings.tiinyUrl, s.settings.apiKey) { DeviceClient(s.settings.tiinyUrl, s.settings.apiKey) }
     var st by remember(client) { mutableStateOf<Tailscale.State?>(null) }
@@ -298,14 +315,13 @@ internal fun TailscaleCard(s: UiState) {
     var sure by remember(client) { mutableStateOf("") } // the change the Tiiny asked a confirmation for: sent with its next tap
     var said by remember(client) { mutableStateOf("") }
     var tried by remember(client) { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var phoneBusy by remember { mutableStateOf(false) }
-    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     suspend fun look() {
         try {
             val now = withContext(Dispatchers.IO) { Tailscale.status(client) }
             st = now; asked = true
+            // Kept for reaching the Tiiny over Tailscale ([Route]); forgotten when it signs out or switches off.
+            if (withContext(Dispatchers.IO) { Tailscale.remember(ctx, now) }) onAddress()
             // Said in the log when it changes: the words only, no account and no address.
             val words = now?.let { Tailscale.line(it) } ?: "this TiinyOS has none"
             if (words != said) { said = words; ApiLog.add("Tailscale on the Tiiny: $words", "Device") }
@@ -400,23 +416,5 @@ internal fun TailscaleCard(s: UiState) {
             }
         }
     }
-    // A trial (5.8.135), whatever the Tiiny says: can this app switch the Tailscale app on this phone?
-    fun phoneSwitch(up: Boolean) {
-        if (phoneBusy) return
-        phoneBusy = true; phone = ""
-        scope.launch {
-            val words = runCatching { withContext(Dispatchers.Default) { TailscaleApp.switch(ctx, up) } }.getOrElse { "it couldn't be tried (${it.javaClass.simpleName})." }
-            phone = words
-            ApiLog.add("Tailscale app on this phone, asked to switch its VPN ${if (up) "on" else "off"}: $words", "VPN")
-            phoneBusy = false
-        }
-    }
-    Text("Trial: the Tailscale app on this phone" + (if (phoneBusy) " (asking, up to ${TailscaleApp.WAIT_S * 2} s…)" else ""), style = MaterialTheme.typography.bodySmall)
-    if (phone.isNotBlank()) Text(phone.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
-        // A–Z by their word.
-        OutlinedButton(onClick = { phoneSwitch(false) }, enabled = !phoneBusy) { BtnLabel("Phone: Tailscale off", symbol = "⊘", note = "Ask the Tailscale app on this phone to switch its VPN off. A trial; WireGuard is left alone") }
-        OutlinedButton(onClick = { phoneSwitch(true) }, enabled = !phoneBusy) { BtnLabel("Phone: Tailscale on", symbol = "📲", note = "Ask the Tailscale app on this phone to switch its VPN on. A trial; not while another VPN is on") }
-    }
-    Explain("Tailscale: another way to reach the Tiiny from away, for those without WireGuard. The Tiiny joins your Tailscale network; you sign in on Tailscale's own page, and the app never sees that login. Nothing here changes by itself. Android runs one VPN at a time, so the Tailscale app and WireGuard can't both be on. The app doesn't use the Tiiny's Tailscale address by itself yet.")
+    Explain("Tailscale: another way to reach the Tiiny from away, for those without WireGuard. The Tiiny joins your Tailscale network; you sign in on Tailscale's own page, and the app never sees that login. Nothing here changes by itself. Android runs one VPN at a time, so the Tailscale app and WireGuard can't both be on. While the Tailscale app's VPN is on away from home, the app reaches the Tiiny at its Tailscale address.")
 }

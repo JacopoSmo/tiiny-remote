@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.136 (NAS agent stays 2.9.52)
+
+- A VPN page in the menu (after Translate): WireGuard moved there from Settings → WireGuard VPN, and Tailscale from Settings → Tiiny. Nothing in what they do changed.
+- Primary and secondary: a switch on the VPN page says which VPN "Turn VPN on" switches. It is grey until both are set up (WireGuard: a tunnel name and the permission; Tailscale: its app on the phone and a Tiiny signed in with remote access on); with one set up, that one is used. "Turn VPN off" switches off whichever is on. The 🛡 in the status bar shows for either.
+- The Tiiny over Tailscale: while the Tailscale app's VPN is on and the phone isn't at home, the app reaches the Tiiny at its Tailscale address. Your saved addresses are not changed, so "home" and what the NAS is told stay as they are. The NAS agent isn't in the Tailscale network: Automate, the tests on the NAS and its alerts need WireGuard or home. Unlocking after a restart isn't done over Tailscale either: the Tiiny's password goes only where it went before.
+- Not in this build: switching by itself for the primary VPN and the change to the secondary after 30 seconds. By itself the app still switches WireGuard only, as before.
+- A VPN with an address of Tailscale's own is no longer taken for WireGuard while WireGuard's address isn't learnt yet, nor noted as "another app's".
+- The legend named Settings → Tiiny for 🔍 Look of the disk clean-up, which moved to the Models page in 5.8.134 (my miss).
+
 ## What's new in 5.8.135 (NAS agent stays 2.9.52)
 
 - Tailscale, the second trial: "Phone: Tailscale on" and "Phone: Tailscale off" in the Tailscale card (Settings → Tiiny) ask the Tailscale app on this phone to switch its VPN. The app first sends it a message and waits 15 seconds; with no reaction it opens the Tailscale app's own switch page, which shows nothing, and waits 15 seconds more. The card and the log say which way worked and how fast. It is not tried while another VPN is on, WireGuard is left alone, and nothing switches by itself.
