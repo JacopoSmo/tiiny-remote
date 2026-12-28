@@ -318,7 +318,7 @@ private fun Tools.ocrOne(c: DeviceClient, model: String, image: String, p: Progr
     if (Learnt.ocrByChat(model)) {
         try {
             val began = System.currentTimeMillis()
-            // Its time is kept too (5.8.112): a model read this way had no "Reading" figures in Test → Timings.
+            // Its time is kept too (5.8.112): a model read this way had no "Reading" figures in Tests → Timings.
             return ocrByChat(c, model, image).also { Timings.note("ocr", model, (System.currentTimeMillis() - began) / 1000.0) }
         } catch (e: MediaException) {
             if (!e.message.orEmpty().contains("does not support", ignoreCase = true)) throw e

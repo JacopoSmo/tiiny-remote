@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.52
+# Tiiny Remote NAS agent 2.9.53
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -7,7 +7,7 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   calendar push only their name, as anyone who guesses a topic on ntfy.sh can read it; a topic with a login takes an
   access token, agent 2.5.13). Email is read from every account the app sends, up to 5 (agent 2.6).
 - **Tests** from the app's **Test** page (speed, quality, decision and temperature), run now or tonight; the app turns what the agent measured
-  into results exactly as it does for tests on the phone. With the app's switches (Test → Test automations) it also runs
+  into results exactly as it does for tests on the phone. With the app's switches (Tests → Test automations) it also runs
   the quick check by itself whenever the Tiiny is free, and the Reference and Quality tests in an empty night shift
   (agent 2.5). Answers to tasks with one right answer are checked by the app, not graded; during a quality test the
   helper and the d3 decision model are unloaded and loaded again afterwards (agent 2.5.1). When the grader is among the
@@ -69,10 +69,13 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.52#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.53#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.53 changes (with app 5.8.139): only words. The app's page "Test" is called "Tests" now, and the agent's notices
+that point there ("Tests → System test", "Tiiny Remote → Tests") say so.
 
 What 2.9.52 changes (with app 5.8.130): a test pauses for the Tiiny's daily summary only when the Tiiny says a run has
 started and its deadline is still ahead. A model the Tiiny lists as running no longer counts: on 28 Dec that was the

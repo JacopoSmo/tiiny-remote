@@ -377,7 +377,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                 HorizontalDivider()
                 val here = measured(id)
                 Text(
-                    "Measured on your Tiiny: " + if (here.isEmpty()) "nothing yet (the speed and quality tests on the Test page measure it)." else here.joinToString("; ") + ".",
+                    "Measured on your Tiiny: " + if (here.isEmpty()) "nothing yet (the speed and quality tests on the Tests page measure it)." else here.joinToString("; ") + ".",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 // The benchmark numbers found in the last review that looked it up (model card, its original's, benchmark sites).

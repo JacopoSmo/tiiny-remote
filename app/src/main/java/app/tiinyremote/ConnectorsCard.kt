@@ -444,7 +444,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                                 androidx.compose.material3.Checkbox(checked = e.key !in movedOff, onCheckedChange = { on -> movedOff = if (on) movedOff - e.key else movedOff + e.key })
                                 Text("${e.label}: ${e.old} → ${e.new}", style = MaterialTheme.typography.bodySmall)
                             }
-                            Text("Moved email accounts are tested at once; 🩺 System test (Test) then checks everything.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Moved email accounts are tested at once; 🩺 System test (Tests) then checks everything.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
                     // A to Z: Change these, Only the agent.

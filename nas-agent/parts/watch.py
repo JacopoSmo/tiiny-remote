@@ -436,9 +436,9 @@ def run_check(app, push=False):
     elif push and bad:
         CTX.app = app
         # Only the names go out: a server's error text can carry a login name, and a public ntfy topic can be read by
-        # anyone who guesses it. The details are in the app (Test → System test).
+        # anyone who guesses it. The details are in the app (Tests → System test).
         notify("Night check: " + ", ".join(i["name"] for i in bad),
-               "Not working: " + ", ".join(i["name"] for i in bad) + ". Tiiny Remote → Test shows why; 🔬 Analyse looks into it.")
+               "Not working: " + ", ".join(i["name"] for i in bad) + ". Tiiny Remote → Tests shows why; 🔬 Analyse looks into it.")
     return r
 
 

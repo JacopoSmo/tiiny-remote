@@ -71,7 +71,7 @@ internal fun count(n: Long, word: String) = "$n $word" + if (n != 1L) "s" else "
 internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
 
 /**
- * The speed and quality tests of the Test page: run on the phone, or on the NAS agent (which measures the same and
+ * The speed and quality tests of the Tests page: run on the phone, or on the NAS agent (which measures the same and
  * sends back the raw values; SpeedMath and QualityMath turn them into results either way). Owned by the
  * StudioViewModel, sharing its guard on the Tiiny's models ([deviceBusy]) so a test never swaps models under a job.
  */
@@ -497,7 +497,7 @@ class Tests(
     // The system test: only the last check is kept (it shows again after a restart), not three as in other tests.
     internal val _system = MutableStateFlow(SystemReport.fromJson(prefs.getString("system_last", null)))
     internal fun keepSystem(r: SystemReport) = prefs.edit().putString("system_last", r.json()).apply()
-    /** The system test's checklist (Test → System test). */
+    /** The system test's checklist (Tests → System test). */
     val system: StateFlow<SystemReport> = _system.asStateFlow()
     init {
         // The nightly System test (a background worker) finished while the app is open: its list shows here at once.
@@ -927,7 +927,7 @@ class Tests(
     /** The chat models as last seen (autoTests, every few minutes): their versions go with each result kept. */
     @Volatile internal var knownModels: List<ModelInfo> = emptyList()
 
-    /** Every model on the Tiiny as the Test page last saw it: statistics' "Installed on Tiiny" goes by these. */
+    /** Every model on the Tiiny as the Tests page last saw it: statistics' "Installed on Tiiny" goes by these. */
     @Volatile internal var installedModels: List<ModelInfo> = emptyList()
     /** What the tests last put first among the recommendations (TestsRecs): said in the log once per change. */
     @Volatile internal var recsSaid: String? = null

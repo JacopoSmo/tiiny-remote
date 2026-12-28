@@ -396,7 +396,7 @@ object NasAgent {
             // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
-            // The helper while on, and the decision model kept ready (the one chosen in Test → Decision test; none
+            // The helper while on, and the decision model kept ready (the one chosen in Tests → Decision test; none
             // chosen: a d3 model, by its name). Agent 2.9.19 makes room in the app's one order with them ("helper" says
             // which of the ids is the helper: it goes first, the decision model after it, and it is loaded back last);
             // agents before unloaded both last.
@@ -516,7 +516,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.52"
+    const val NEWEST = "2.9.53"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

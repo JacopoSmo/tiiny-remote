@@ -439,7 +439,7 @@ private fun hintFor(name: String, why: String): String = when {
     else -> ""
 }
 
-/** Test → System test: one button for every manual test, read-only; the checklist with reasons and what to do. */
+/** Tests → System test: one button for every manual test, read-only; the checklist with reasons and what to do. */
 @Composable
 internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val report by st.tests.system.collectAsState()

@@ -73,7 +73,7 @@ data class AppSettings(
     val helperOn: Boolean = true,
     /** Loads the helper by itself beside a chat model it's useful for (the speed test's 25% rule), if it fits. */
     val autoHelper: Boolean = false,
-    /** The decision model chosen in Test → Decision test (its id); blank: a d3 model, by its name. */
+    /** The decision model chosen in Tests → Decision test (its id); blank: a d3 model, by its name. */
     val decisionModel: String = "",
     /** Night shift: the NAS agent works through the night queue between [nightFrom] and [nightTo] o'clock. */
     val nightShift: Boolean = false,

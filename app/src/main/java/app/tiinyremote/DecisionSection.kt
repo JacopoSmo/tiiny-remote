@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * Test → Decision test: which model decides how deeply to think (Thinking on Auto) and which questions go to the
+ * Tests → Decision test: which model decides how deeply to think (Thinking on Auto) and which questions go to the
  * helper. Chat and classification models answer the same 18 questions; the ranking puts those that fit beside the
  * chat model (at most 9% of the NPU) first. The decision model is chosen here, as the helper is in Speed test.
  */
@@ -122,7 +122,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("🔀 Easy questions to the helper", style = MaterialTheme.typography.bodyLarge)
-            Explain("With Thinking on Auto and the decision model and the helper (${helperModel?.name ?: "none chosen: Test → Speed test"}) " +
+            Explain("With Thinking on Auto and the decision model and the helper (${helperModel?.name ?: "none chosen: Tests → Speed test"}) " +
                     "loaded, a question it rates easy (a greeting, a quick fact) is answered by the helper, which writes faster. Only in " +
                     "Chat, in chats up to about two pages, with nothing attached and no web search; the chat keeps its model. The test " +
                     "shows which questions would go there.")

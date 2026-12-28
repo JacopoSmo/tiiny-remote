@@ -34,7 +34,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * Test → Memory test (5.8.88): what a model really takes of the NPU's memory. Each ticked model in turn, alone on the
+ * Tests → Memory test (5.8.88): what a model really takes of the NPU's memory. Each ticked model in turn, alone on the
  * NPU: everything unloaded, the memory read; the model loaded, read again; its smallest request twice, the memory read
  * every two seconds meanwhile (the highest reading counts); read once more after. The Tiiny checks whether a model
  * fits by the share it registered at install, and some take more once they work, some only then: on 21 Dec 2026

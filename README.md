@@ -19,7 +19,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with ↗ Go to job, 5.8.53).
-- **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
+- **Tests:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; without a helper the chat model
   does follow-ups and a long file's summary itself at low priority, so your next question goes first; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
@@ -44,7 +44,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; any chat model on the Tiiny can be chosen to write the whole next set or break ties (5.8.128; the top 3 before); the translation task goes by the Translate test (5.8.129); the writer sees the last results per task, and the best other model checks its tasks before they are used; both come from the hardest test with results for at least two models, and a result from before a model's update doesn't count). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models (in every kind of test), another grader, speed pairs with "—" columns, the kept tests' missing
-  answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room, Translate results without a prose mark) when nothing is new. **New models** sends a model without a result to the Memory test, the Reuse check, the Translate test and the Speed test (with your helper), all into tonight's queue at once. The Reference keeps its grader, so its results compare over months. The Test page's
+  answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room, Translate results without a prose mark) when nothing is new. **New models** sends a model without a result to the Memory test, the Reuse check, the Translate test and the Speed test (with your helper), all into tonight's queue at once. The Reference keeps its grader, so its results compare over months. The Tests page's
   parts fold (Settings' too), each with a line of where it stands.
   📊 Statistics keeps every result (Installed on Tiiny: only the models on it now; Quality: the last three tests), the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
@@ -78,7 +78,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.52; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.53; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent

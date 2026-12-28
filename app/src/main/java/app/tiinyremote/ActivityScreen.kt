@@ -83,7 +83,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // 🔍 Search: within the chosen kinds, the entries holding every word.
     var searching by remember { mutableStateOf(false) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    val found = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) && Find.matchesAny(query, it.text, it.type) }
+    val found = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) && Find.matchesAny(query, it.text, it.type, ApiLog.shown(it.type)) }
     // The newest 1,500 of them are shown (5.8.98); the kinds and the search reach all 3,000 kept.
     val list = found.take(ApiLog.SHOWN)
     // Long-press picks entries: then Share and Copy send only those (an error with what came before and after it).
@@ -180,8 +180,8 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 shown = if (t in shown) shown - t else shown + t
                                 prefs.edit().putStringSet("types", shown).apply()
                             },
-                            label = { Text(if (n > 0) "$t $n" else t) },
-                            modifier = Modifier.hint("Only $t entries; tap more kinds to add them"),
+                            label = { Text(ApiLog.shown(t).let { if (n > 0) "$it $n" else it }) },
+                            modifier = Modifier.hint("Only ${ApiLog.shown(t)} entries; tap more kinds to add them"),
                             leadingIcon = { Box(Modifier.size(10.dp).background(c, CircleShape)) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.copy(alpha = 0.25f)),
                         )
@@ -306,7 +306,7 @@ internal fun LogRow(e: LogEntry, chosen: Boolean, choosing: Boolean, onChoose: (
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.time, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(Space.gap))
-                Text(e.type, style = MaterialTheme.typography.labelSmall, color = c)
+                Text(ApiLog.shown(e.type), style = MaterialTheme.typography.labelSmall, color = c)
                 if (chosen) {
                     Spacer(Modifier.width(Space.gap))
                     Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)

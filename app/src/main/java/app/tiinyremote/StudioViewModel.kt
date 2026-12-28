@@ -869,7 +869,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     internal val _toChat = MutableStateFlow<ToChat?>(null)
     val toChat: StateFlow<ToChat?> = _toChat.asStateFlow()
 
-    /** The speed and quality tests (the Test page), sharing this model's guard on the Tiiny's models. */
+    /** The speed and quality tests (the Tests page), sharing this model's guard on the Tiiny's models. */
     val tests = Tests(
         app, viewModelScope, prefs, { client() }, deviceBusy, { note(it) }, { clearChatSpeeds() },
         importJob = { j -> NightShift.import(app, this, j) },
@@ -1136,7 +1136,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // Seconds per token, where it wrote alone (5.8.89): a note when it writes clearly slower than its usual.
         if (done.alone && !rate.isNaN() && rate > 0) Timings.note("chat", model, 1.0 / rate)?.let { s ->
             ApiLog.add("${model.substringAfterLast('/')} wrote at ${SpeedMath.f(rate)} tokens a second; its usual is ${SpeedMath.f(1.0 / s.median)} " +
-                "(the middle of ${s.n} answers). A hot Tiiny or a fault can slow it: 📊 in Test → Timings shows the runs.", "Chat", isProblem = true)
+                "(the middle of ${s.n} answers). A hot Tiiny or a fault can slow it: 📊 in Tests → Timings shows the runs.", "Chat", isProblem = true)
         }
         val list = synchronized(this) {
             (listOf(r) + _chatSpeeds.value).take(300).also { _chatSpeeds.value = it }
@@ -1282,7 +1282,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // 🔬 Log analysis thinks at Very high (on Auto, d3 picked Medium for a log once: 8k of room, all of it thinking, no
         // answer). Chosen by hand (another level, or off), it stays as chosen.
         val depth = if (depth == "auto" && logProjectId()?.let { chatProject[_currentChat.value] == it } == true) "veryhigh" else depth
-        // Easy questions to the helper (Test → Fast helper): with d3 and the helper loaded, Thinking on Auto, a short
+        // Easy questions to the helper (Tests → Fast helper): with d3 and the helper loaded, Thinking on Auto, a short
         // chat with nothing attached and no web search, a question d3 rates easy is answered by the faster helper.
         val cfg = settingsStore.load()
         val decider = models.firstOrNull { it.isDecider && it.running }

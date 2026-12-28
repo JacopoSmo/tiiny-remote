@@ -3,7 +3,7 @@ package app.tiinyremote
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Gaps: results out of date or incomplete, found and tried once each (the switch on the Test page), and the tests kept
+// Gaps: results out of date or incomplete, found and tried once each (the switch on the Tests page), and the tests kept
 // with missing answers or self-graded. Part of Tests, in its own file.
 
 /**
@@ -86,7 +86,7 @@ internal class GapFacts(
     val noProse: Set<String> = emptySet(),
 )
 
-/** "Translate", as the kinds are called on the Test page. */
+/** "Translate", as the kinds are called on the Tests page. */
 internal fun gapWord(kind: String) = kind.replaceFirstChar { it.uppercase() }
 
 internal fun gapTitle(kind: String, n: Int) = "Gaps · ${gapWord(kind)} ${if (kind == "reuse") "check" else "test"}, " + count(n, "updated model")
@@ -96,7 +96,7 @@ internal class GapJob(val kind: String, val title: String, val spec: JSONObject,
 
 /**
  * The jobs for the models updated since their result ([Tests.Gaps.updated]), in blocks of [gapBlock]. Translate: each
- * model again in the languages its own results are in (else the ones chosen on the Test page), marked by the
+ * model again in the languages its own results are in (else the ones chosen on the Tests page), marked by the
  * Translate test's grader; without a grader no Translate job.
  */
 internal fun Tests.updatedJobs(models: List<ModelInfo>, g: Tests.Gaps): List<GapJob> {
@@ -525,7 +525,7 @@ internal fun newTitle(kind: String, n: Int) = "New models · " + when (kind) {
     else -> "${gapWord(kind)} test, " + count(n, "model")
 }
 
-/** The jobs for [open] ([newModels]), in Gaps' blocks. Translate: the Test page's languages, its grader; none: no Translate job. */
+/** The jobs for [open] ([newModels]), in Gaps' blocks. Translate: the Tests page's languages, its grader; none: no Translate job. */
 internal fun Tests.newJobs(models: List<ModelInfo>, open: Map<String, List<ModelInfo>>): List<GapJob> {
     val out = ArrayList<GapJob>()
     for (kind in NEW_KINDS) {

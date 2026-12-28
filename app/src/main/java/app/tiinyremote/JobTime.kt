@@ -44,14 +44,14 @@ object JobTime {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("job_time", Context.MODE_PRIVATE)
 
     /**
-     * Notes what a job sent now is, to learn from it when it's done. [est] (5.8.88): a test's time as the Test page
+     * Notes what a job sent now is, to learn from it when it's done. [est] (5.8.88): a test's time as the Tests page
      * reckons it, model by model (TestTime), so the queue says the same as the page.
      */
     fun sent(ctx: Context, id: String, key: String, units: Double, est: TestTime.Estimate? = null) {
         prefs(ctx).edit().putString("job_$id", "$key|$units" + (est?.let { "|${it.seconds}|${it.measured}|${it.of}" } ?: "")).apply()
     }
 
-    /** The Test page's own estimate kept with the job when it was sent; null: none (not a test, or sent before 5.8.88). */
+    /** The Tests page's own estimate kept with the job when it was sent; null: none (not a test, or sent before 5.8.88). */
     internal fun kept(note: String?): TestTime.Estimate? {
         val p = note?.split('|') ?: return null
         if (p.size < 5) return null

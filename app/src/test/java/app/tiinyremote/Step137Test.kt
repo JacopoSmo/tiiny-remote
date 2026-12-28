@@ -10,7 +10,7 @@ import org.junit.Test
 class Step137Test {
     @Test fun `Test and VPN stand below Settings and no longer in the middle part`() {
         assertEquals(listOf(3, 0, 4, 10, 11), NAV_BOTTOM)
-        assertEquals(listOf("Activity", "Models", "Settings", "Test", "VPN"), NAV_BOTTOM.map { navEntry(it).first })
+        assertEquals(listOf("Activity", "Models", "Settings", "Tests", "VPN"), NAV_BOTTOM.map { navEntry(it).first })
         assertFalse(10 in DEFAULT_TOP)
         assertFalse(11 in DEFAULT_TOP)
         // An order of the user's own that still names them keeps its other places.

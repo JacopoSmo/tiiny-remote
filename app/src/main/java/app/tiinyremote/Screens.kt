@@ -647,7 +647,7 @@ fun AppRoot(vm: MainViewModel) {
                     "${sw.targetName} needs ${pct(sw.plan.npuRequired)} of the NPU, but only " +
                         "${pct(sw.plan.npuAvailable)} is free" +
                         // Said, or the figures don't add up against the list (5.8.55).
-                        (if (sw.real > 0) " (reckoned with ${pct(sw.real)} more than the Tiiny registers: the Store lists a newer share, Tiiny support measured it (flux-3-image-klein: about 36%), or this Tiiny was seen to take more in Test → Memory test)" else "") +
+                        (if (sw.real > 0) " (reckoned with ${pct(sw.real)} more than the Tiiny registers: the Store lists a newer share, Tiiny support measured it (flux-3-image-klein: about 36%), or this Tiiny was seen to take more in Tests → Memory test)" else "") +
                         ". Unload $victimText to make room?" +
                         // Said (5.8.86): on 21 Dec agreeing broke off DaisyRose-27B-Turbo's load twice, unsaid.
                         (if (sw.stillLoading.isNotEmpty()) "\n\n${sw.stillLoading.joinToString(" and ")} ${if (sw.stillLoading.size > 1) "are" else "is"} still loading: " +
@@ -684,7 +684,7 @@ internal val FILTER_NOTES = mapOf(
     "moe" to "Mixture of experts: only models built from several experts",
     "sees" to "Sees images: only chat models that can look at an image",
     "thinks" to "Thinks: only models that can think before they answer",
-    "translate" to "Translates: only the best three of Test → Translate test (every chat model until it has run)",
+    "translate" to "Translates: only the best three of Tests → Translate test (every chat model until it has run)",
 )
 
 /** The same filters for the Store's models (from what the Store lists), by the same keys. */

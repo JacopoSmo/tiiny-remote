@@ -101,7 +101,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.Menu to "Sidebar: all pages",
         Icons.AutoMirrored.Filled.ArrowBack to "Back to where you were",
         Icons.AutoMirrored.Filled.ArrowForward to "Next: forward again, after going back",
-        "?" to "Help for this page; amber, before a model in Test's model lists: not tested yet",
+        "?" to "Help for this page; amber, before a model in the Tests page's model lists: not tested yet",
         Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code), keep going (a download, a test)",
         "■" to "Unload a model; Stop (it asks first); Interrupt on the Tiiny (a stopped answer it still writes, tap twice)",
         "⇓" to "Download, save to the phone; Pull from GitHub (Code); copy a repository here. Drawn as a cloud with an arrow; where nothing can be drawn (the shared log), the arrow ⇓ stands for it",
@@ -109,7 +109,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⏸" to "Pause a download; pause a result's video; a speed test stops after this step",
         Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner clear the text, beside a kept test forget it (tap twice, red the first time); in the NAS queue it asks first",
         Icons.Filled.Edit to "Edit, rename; in the chat: improve your message",
-        Icons.Filled.Check to "Save; green, before a model in Test's model lists: tested already",
+        Icons.Filled.Check to "Save; green, before a model in the Tests page's model lists: tested already",
         Icons.Filled.Share to "Share",
         "⧉" to "Copy",
         Icons.AutoMirrored.Filled.Send to "Send",
@@ -120,22 +120,22 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.Refresh to "Try again, check again, reload, reset to the original",
         Icons.Filled.Lock to "Unlock the Tiiny",
         Icons.Filled.Settings to "Open Settings; on Start: Start settings (order, learning from use, colours)",
-        "▶" to "Run an automation now; play a sound or a result's video; start: make it (Create), run a test (Test), Next (the tour); Load anyway (fault warning)",
+        "▶" to "Run an automation now; play a sound or a result's video; start: make it (Create), run a test (Tests), Next (the tour); Load anyway (fault warning)",
         "🔌" to "Test a connection (email, NAS agent)",
         Icons.Filled.Delete to "Delete",
         "📈" to "Telemetry: the Tiiny's heat and load over time, read by the NAS agent (Activity)",
-        "📊" to "Statistics: decision, speed and quality tests with chat speeds and waits (Test), load ahead (Settings), the Tiiny's own request counts (Activity), a model's own statistics (Models, beside ✎)",
-        "🎓" to "Test: the quality test (and Student mode in Chat)",
-        "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
-        "🔀" to "The decision test and the decision model (Test → Decision test); Easy questions to the helper",
-        "🩺" to "The system test: every connection and setting checked at once (Test → System test; also offered after an error)",
+        "📊" to "Statistics: decision, speed and quality tests with chat speeds and waits (Tests), load ahead (Settings), the Tiiny's own request counts (Activity), a model's own statistics (Models, beside ✎)",
+        "🎓" to "Tests: the quality test (and Student mode in Chat)",
+        "⚡" to "The fast helper model (Tests), switched on or off in the chat's options",
+        "🔀" to "The decision test and the decision model (Tests → Decision test); Easy questions to the helper",
+        "🩺" to "The system test: every connection and setting checked at once (Tests → System test; also offered after an error)",
         "◆" to "A quality grade answered only with twice the room to think",
         "✱" to "A quality grade answered without thinking (its thinking ran out of room twice)",
         "⋯" to "A quality grade for an answer that stopped at the task's length limit and was graded as it was",
         "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which. With a number in the status bar (shown while the NAS agent is set up, also 🌙 0): jobs on the NAS (tap for the queue, the agent and the night shift)",
         "🛡" to "The VPN: in the status bar it's on (tap to switch it off); set it up, allow it, turn it on or off",
         "🕘" to "Load ahead: the model you usually use around now",
-        "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair; a red button's second tap (Really …?)",
+        "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Tests: warn again for every pair; a red button's second tap (Really …?)",
         HistoryIcon to "History: earlier chats, past speed tests",
         Icons.Filled.Add to "New chat; Create a project, add an account; beside the message (Chat, Code): attach an image or a file",
         MicIcon to "Dictate a message (needs a Transcribe (ASR) model)",
@@ -236,7 +236,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "👂" to "Auto-transcribe a voice recording (Create → Voice); Transcribe",
         "🎙" to "A voice you saved (Create → Voice)",
         "📄" to "File(s): attach (Chat, Code), read or translate (Create, Translate), a new file (Code), a document on Start",
-        "⚙" to "Keep it loaded (Test → Decision test); settings of a part",
+        "⚙" to "Keep it loaded (Tests → Decision test); settings of a part",
         // The welcome tour's and What's new's topics, one sign each (5.8.22: all in one row stacked into a tall column).
         "🎨" to "Tour: your look (Settings → Display)",
         "🎯" to "Tour: Always ready (Settings → In the background)",
@@ -289,7 +289,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                     "Decision" to "Decision model (d3-lite): with Thinking on Auto, how deeply to think; easy questions to the helper",
                     "Socratic" to "Chat: Socratic mode (guides with questions)",
                     "Student" to "Chat: Student mode (teaches step by step)",
-                    "Translates" to "Translates well: the best three of Test → Translate test (every chat model until it has run); also the Translate page",
+                    "Translates" to "Translates well: the best three of Tests → Translate test (every chat model until it has run); also the Translate page",
                     "Coding" to "Good at code (made for it, or 20B parameters or more); also Models → Types → Coding",
                     "Automate" to "Automate: agents and processes",
                 )
@@ -396,7 +396,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
         val keptN = listOf(cur.keepAsr, cur.keepOcr, cur.keepEmbed, cur.keepRerank, cur.keepTts, cur.keepDecide).count { it }
-        // "Keep it loaded" in Test → Decision test opens and scrolls here.
+        // "Keep it loaded" in Tests → Decision test opens and scrolls here.
         val readyAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         val readyFocus by Nav.focus.collectAsState()
         LaunchedEffect(readyFocus) {
@@ -828,7 +828,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             // In the alphabetical order of their names; the slot's recommendation task picks its 👍 models.
             data class Slot(val label: String, val on: Boolean, val task: String, val kind: (ModelInfo) -> Boolean)
             for (slot in listOf(
-                Slot("🔀 Decision model (chosen in Test → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
+                Slot("🔀 Decision model (chosen in Tests → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
                 Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
                 Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },
                 Slot("$SIGN_OCR Read text (OCR): text from photos", cur.keepOcr, "ocr") { it.isOcr },

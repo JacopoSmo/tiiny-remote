@@ -69,7 +69,7 @@ data class ModelInfo(
             if (makesThings) "Makes things" else null,
             if (seesImages) "Sees images" else null,
             if (codes) "Coding" else null,
-            // The best three of Test → Translate test; every chat model until a model has a result there (5.8.96).
+            // The best three of Tests → Translate test; every chat model until a model has a result there (5.8.96).
             if (TranslateTop.has(id)) "Translates" else null,
         )
 
@@ -228,7 +228,7 @@ object RealShare {
     fun extra(loaded: Map<String, Double>): Double = loaded.entries.sumOf { extra(it.key, it.value) }
 }
 
-/** The decision model chosen in Test → Decision test (set from the settings); blank: a d3 model, by its name. */
+/** The decision model chosen in Tests → Decision test (set from the settings); blank: a d3 model, by its name. */
 object Decider {
     @Volatile var chosen: String = ""
 }
@@ -318,6 +318,9 @@ data class LogEntry(val ms: Long, val type: String, val text: String, val error:
 object ApiLog {
     /** The kinds of entries, in the order the Activity page shows its filter buttons (alphabetical). */
     val TYPES = listOf("Automate", "Chat", "Code", "Create", "Device", "Models", "Search", "Test", "Unlock", "VPN")
+
+    /** A kind as it is shown (5.8.139): the tests' kind reads "Tests", like their page; kept entries and filters keep "Test". */
+    fun shown(type: String): String = if (type == "Test") "Tests" else type
 
     private val _entries = kotlinx.coroutines.flow.MutableStateFlow<List<LogEntry>>(emptyList())
     val entries: kotlinx.coroutines.flow.StateFlow<List<LogEntry>> = _entries

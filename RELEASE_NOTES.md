@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.139 (NAS agent 2.9.53)
+
+- The page "Test" is called "Tests", there being many of them: in the menu, the page's title and its ? guide, the Guide, the legend, every pointer of the kind "Tests → Decision test" in the app's texts and messages, the links in What's new, and this README. The chip of the tests' entries on the Activity page reads "Tests" as well, and so does a shared log; kept entries and your chosen filters are unchanged. A tile on Start is still a "Test", each being one test. The NAS agent's "Test" button in Connectors keeps its name: it is a button, not the page.
+- NAS agent 2.9.53: its notices that point to the page say "Tests". Nothing else changed in it; update when convenient.
+- Checked for this build: the Guide holds every change of 5.8.123 to 5.8.138 (each What's new item looked up in it). Changes older than that are checked in the coming full sweep.
+
 ## What's new in 5.8.138 (NAS agent stays 2.9.52)
 
 - Live channels after a VPN change: the live NPU status and live models are tried again at once whenever the way to the Tiiny changes (a VPN comes or goes, home becomes away or the other way round), and a try that was under way during the change no longer switches the channel off for an hour. In the log of 28 Dec (15:12:52) both stood off after a switch from Tailscale to WireGuard (my fault: 5.8.137 covered only the change to or from the Tailscale address).

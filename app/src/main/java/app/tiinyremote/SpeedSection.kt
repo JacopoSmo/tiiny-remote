@@ -59,7 +59,7 @@ import java.util.Locale
 internal const val SPEED_HELPERS_MOST = 3
 internal const val SPEED_MAINS_MOST = 12
 
-/** Test → Speed test: the helper model (chosen here), what it is used for, and the speed test of one pair or several. */
+/** Tests → Speed test: the helper model (chosen here), what it is used for, and the speed test of one pair or several. */
 @Composable
 internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
@@ -138,7 +138,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Auto thinking asks the helper", style = MaterialTheme.typography.bodyLarge)
-            Explain("With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Test → Decision test), decides instead.")
+            Explain("With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Tests → Decision test), decides instead.")
         }
         Switch(checked = cur.autoAsksHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoAsksHelper = it)) })
     }
