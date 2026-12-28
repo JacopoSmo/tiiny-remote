@@ -109,6 +109,15 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("qualitytest", "🎓", "Quality test", qualityLatest ?: "Which model answers best?") { goTab(10); Nav.focus.value = "quality" },
         Task("speedtest", "📊", "Speed test", speedLatest ?: "Is a helper beside your model worth it?") { goTab(10); Nav.focus.value = "speed" },
         Task("systemtest", "🩺", "System test", "Every connection and setting checked at once") { goTab(10); Nav.focus.value = "system" },
+        // 5.8.141 (asked for 28 Dec 2026): the tests and Create's Text tools that had no tile. New tiles go to the end of
+        // an order of your own, as every tile new in a version does (StartOrder.apply).
+        Task("memorytest", "🧠", "Memory test", "What a model really takes of the NPU's memory") { goTab(10); Nav.focus.value = "memory" },
+        Task("reusetest", "♻", "Reuse check", "How much of a long prompt the Tiiny doesn't read again") { goTab(10); Nav.focus.value = "reuse" },
+        Task("temperaturetest", "💭", "Temperature test", "Do two temperatures, thinking and answering, help a model?") { goTab(10); Nav.focus.value = "temperature" },
+        Task("translatetest", SIGN_TRANSLATE, "Translate test", "Which model translates best?") { goTab(10); Nav.focus.value = "translate" },
+        Task("classify", "🏷", "Classify text", "Yes/no, pick-one and score questions about a text") { tool("classify") },
+        Task("embed", "🔗", "Compare texts", "How similar in meaning are a few texts?") { tool("embed") },
+        Task("rerank", "🥇", "Rank documents", "Order texts by how well they answer a question") { tool("rerank") },
     )
     // The order: yours, A–Z by tile or by type, and with "Learn from use" the used tiles first; worked out when you
     // come to Start (never while you look at it, so nothing jumps).

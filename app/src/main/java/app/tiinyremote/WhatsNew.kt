@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.141" to listOf(
+            Item("✨", "Seven more tiles on Start", "Memory test, Reuse check, Temperature test and Translate test, and Create's text tools: Classify text, Compare texts, Rank documents. In an order of your own they come at the end.", "start", "Start"),
+            Item("👍", "Scientific work has its models", "Sage-A1.5-Turbo first, made for science; Qwen3.8-27B second, with the best published science score in the Store and good with long documents. By public benchmarks: no test of this app ranks science yet.", "models", "Models"),
+            Item("🎬", "Video: a second pick", "MiniMax-H3-Turbo stays first, now with its place on the open models' board as the reason; Pika-H3-Flex-Turbo is the second pick."),
+        ),
         "5.8.140" to listOf(
             Item("🛡", "The primary VPN switches by itself", "The two switches (on away from home, off again at home) moved to the top of the VPN page and apply to your primary VPN, Tailscale as well as WireGuard.", "vpn", "VPN"),
             Item("⇄", "Change to the secondary", "With both set up: a primary that doesn't reach the Tiiny within 30 seconds of being switched on is switched off and the secondary on. The primary is tried again when your network changes.", "vpn", "VPN"),

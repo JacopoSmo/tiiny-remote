@@ -36,8 +36,8 @@ object Recs {
     val TASKS = listOf(
         RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
         RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
-        // 5.8.126 (asked for 27 Dec 2026): the model for scientific work. No built-in pick ([NO_BUILT_IN]): the review
-        // names one from the benchmarks that measure science; no test of this app ranks it yet.
+        // 5.8.126 (asked for 27 Dec 2026): the model for scientific work. Built-in picks since 5.8.141 (his choice A of
+        // 28 Dec 2026), by public science benchmarks; no test of this app ranks it yet.
         RecTask("science", "Scientific work", "research-level questions in the natural and life sciences and in medicine: reasoning from evidence, methods, data and statistics; being right comes before speed", bench = "GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench"),
         // 5.8.113: code, translating, describing an image, using tools and long documents are functions of their own
         // (they were "chat" or "chat, fast"); this Tiiny's tests rank each of them (RecRank).
@@ -101,8 +101,15 @@ object Recs {
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "25 Dec 2026", "Claude's analysis",
+        "28 Dec 2026", "Claude's analysis",
         listOf(
+            // 5.8.141, looked up on 28 Dec 2026. Sage-A1.5 (Shanghai AI Laboratory, on Qwen3.6-35B-A3B and Agents-A1) is the
+            // Store's one model made for science; the figures are its maker's, for the full model and partly with tools,
+            // and the Store has its Turbo build. On this Tiiny (27 Dec): 22.9 tokens a second, Reasoning 9 to 10, but
+            // Long document 2.0 in three of four sets. Qwen3.8-27B: GPQA Diamond 89.2 on its card (Qwen4-35B-A3B 86.9,
+            // gemma-4-31B 84.3), Long document 10 in every set here.
+            Rec("science", "InternScience/Sage-A1.5-Turbo", "made for science; its maker's FrontierScience-Research 48.3 (its base Qwen3.6-35B-A3B: 2.9); 48% NPU; weak on long documents here"),
+            Rec("science", "Qwen/Qwen3.8-27B", "GPQA Diamond 89.2, the best published of the Store's models (Qwen4-35B-A3B 86.9); Long document 10 here"),
             // 5.8.113: the chat picks name what this Tiiny measured on 25 Dec 2026 (the Quality set of that day with 14
             // models, the Reference set, the Speed, Translate, Decision, Memory and Reuse statistics its owner sent).
             Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "9.9 in the Quality set of 25 Dec and in the Reference; 56% of the NPU's memory"),
@@ -157,7 +164,10 @@ object Recs {
             Rec("loop", "RoyalCities/Foundation-1", "loops at a set tempo, 5% NPU"),
             Rec("mesh", "microsoft/TRELLIS.2-4B", "fast, PBR materials, 6% NPU"),
             Rec("mesh", "Tencent/Hunyuan3d-2.1", "highest detail at most settings, 9% NPU"),
-            Rec("video", "lightx2v/MiniMax-H3-Turbo", "the Store's video model"),
+            // 5.8.141: "the Store's video model" until the Store had five. Artificial Analysis' open-weights text-to-video
+            // board, 28 Dec 2026: MiniMax H3 (768p) 1159, first; Pika H3 Flex 1119. The Store has their Turbo builds.
+            Rec("video", "lightx2v/MiniMax-H3-Turbo", "MiniMax H3 leads the open models' video board (AA Elo 1159); this is its Turbo build"),
+            Rec("video", "Pika-Labs/Pika-H3-Flex-Turbo", "Pika H3 Flex: AA Elo 1119, third of the open models; its Turbo build, 28% NPU"),
             Rec("vector", "baidu/Unlimited-SVG", "the one SVG model here; 4.7 GB at work"),
             Rec("embed", "Qwen/Qwen3-Embedding-0.6B", "small and good, 1% NPU"),
             Rec("embed", "nvidia/Nemotron-3-Embed-1B-BF16", "better retrieval (RTEB 72.4), 7% NPU"),
@@ -318,8 +328,8 @@ object Recs {
      * A review keeps the number it began with, so one queued before an update doesn't count as one made after it.
      */
     const val RULES = 2
-    /** Functions the built-in set names no model for: their row says so until a review's proposal is accepted. */
-    val NO_BUILT_IN = setOf("science")
+    /** Functions the built-in set names no model for: their row says so until a review's proposal is accepted. None since 5.8.141 (Scientific work has picks). */
+    val NO_BUILT_IN = emptySet<String>()
 
     /** What [settle] says when no review is under way (the last reviewer's answer settled it already). */
     const val NO_REVIEW = "No review is under way."
