@@ -560,6 +560,15 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             Explain("Second address: a Tiiny on Wi-Fi and on a network cable has two addresses. They may be in two different networks (a Wi-Fi router of its own behind the firewall); a Wi-Fi with either address counts as home. When the first doesn't answer and the second does, with the same API key, the app (and the NAS agent) uses the second and exchanges the two here. At home with a VPN still on, an address in this Wi-Fi's own range that the VPN doesn't reach is asked over the Wi-Fi itself, past the VPN. 🔎 beside it looks for an address on this Wi-Fi that isn't the first.")
             SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
+            // A newer TiinyOS on offer (5.8.131): looked for when this section opens, and once a day by itself.
+            val osOffer by OsUpdate.offer.collectAsState()
+            LaunchedEffect(cur.tiinyUrl, cur.apiKey) {
+                if (cur.tiinyConfigured) withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OsUpdate.check(DeviceClient(cur.tiinyUrl, cur.apiKey)) } }
+            }
+            osOffer?.let { o ->
+                Text(OsUpdate.said(o), style = MaterialTheme.typography.bodySmall)
+                if (o.notes.isNotEmpty()) Text(o.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             // Restart and power off: in the Tiiny's own section, beside its address and key.
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
             val tiinyOn = s.device == DeviceState.ONLINE

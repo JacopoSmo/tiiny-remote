@@ -374,12 +374,13 @@ object TiinyInfo {
         val dev = runCatching { c.request("GET", "/upgrade/api/v2/device", null, 8, log = false).takeIf { it.ok }?.json()?.optJSONObject("data") }.getOrNull()
         val current = dev?.optJSONObject("versions")?.optString("current")?.takeIf { it.isNotBlank() && it != "null" }
         (current ?: v("tiiny_os"))?.let { OsSeen.learn(it) } // the same source as the System test's first
-        val upd = runCatching { c.request("GET", "/services/hardware-upgrade/status", null, 8, log = false).takeIf { it.ok }?.json()?.optJSONObject("data") }.getOrNull()
-        val newer = upd?.takeIf { it.optBoolean("update_available") }?.optString("available_version")?.takeIf { it.isNotBlank() && it != "null" }
+        // 5.8.131: the same look as the daily one (OsUpdate), so a version first seen here is told once too.
+        val newer = runCatching { OsUpdate.check(c, current) }.getOrNull()
         return listOfNotNull(
             v("tiiny_os")?.let { "TiinyOS" to it },
             (v("version") ?: current)?.let { "TiinyOS service" to it },
-            newer?.let { "Update" to "$it available: install it from the TiinyOS app on your PC" },
+            newer?.let { "Update" to "${it.version} available: install it from the TiinyOS app on your PC" },
+            newer?.notes?.takeIf { it.isNotEmpty() }?.let { "In this update" to it },
             listOfNotNull(v("device_model_name"), v("device_model_version")).joinToString(" ").ifBlank { null }?.let { "Model" to it },
             v("dnpu")?.let { "NPU" to it },
             v("cpu")?.let { "CPU" to it },

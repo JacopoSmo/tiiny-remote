@@ -87,7 +87,7 @@ object OsSeen {
             // On a thread of its own (5.8.107): the upload trial asks a chat model, and the status round that calls
             // this (temperatures, the NPU's state) waited for it. One round of questions at a time.
             if (asking.compareAndSet(false, true)) kotlin.concurrent.thread(name = "asked-once", isDaemon = true) {
-                try { runCatching { AskedOnce.ask(c, os, prefs()) } } finally { asking.set(false) }
+                try { runCatching { AskedOnce.ask(c, os, prefs()) }; runCatching { OsUpdate.daily(c, os) } } finally { asking.set(false) }
             }
         }
     }
