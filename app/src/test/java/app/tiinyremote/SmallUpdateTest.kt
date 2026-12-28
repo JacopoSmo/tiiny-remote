@@ -1090,8 +1090,8 @@ class Step107Test {
         assertEquals(emptySet<String>(), AskedOnce.done("0.1.65", "", kept))   // a new TiinyOS: all asked again
         // The clean-up is asked again with the id; the update check comes last (its port may not answer).
         assertTrue(AskedOnce.CLEANUP_NAME !in AskedOnce.done("0.1.64", "0.1.64", ""))
-        assertEquals(AskedOnce.UPDATE_NAME, AskedOnce.ALL.last())
-        assertEquals(7, AskedOnce.ALL.size)
+        assertEquals(AskedOnce.UPDATE_NAME, AskedOnce.ALL[6])
+        assertEquals(9, AskedOnce.ALL.size)   // seven until 5.8.143, which added the two looks for the TiinyOS update
     }
 }
 

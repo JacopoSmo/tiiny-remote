@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.143 (NAS agent stays 2.9.53)
+
+- TiinyOS update, a first look for the three buttons to come (Download, Install, Restart): once per TiinyOS version, after the Tiiny said its version, the app asks its upgrade service two things it has never asked before: whether the Tiiny is ready for an update (/upgrade/api/v2/device) and which update job runs (/upgrade/api/v2/jobs/current). Both only read; nothing is downloaded, installed or restarted.
+- Into Activity go two lines with the answers' shape: field names, yes/no values, state words, versions and the allowed actions. Texts, names, addresses and numbers under a field that names a device (a serial number) stay out, as with every question of this kind.
+- Nothing else changed.
+
 ## What's new in 5.8.142 (NAS agent stays 2.9.53)
 
 - Science test, a pilot. Tests → Quality test → Tasks: "Science (35 questions, checked by the app)". The question bank 2.0 of 28 Dec 2026: six questions each in physics, chemistry, life sciences, medicine and pharmacy, statistics and methods, and five harder "breadth" ones (O1 to O5). Every question has one right number. Each comes with the same instruction (end with a line "ANSWER: <number>", no unit) and the same sheet of constants.
