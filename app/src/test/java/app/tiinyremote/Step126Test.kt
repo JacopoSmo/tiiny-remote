@@ -16,8 +16,8 @@ class Step126Test {
         assertTrue("GPQA Diamond" in task.bench && "SciCode" in task.bench)
         assertFalse(task.kept)
         assertTrue("science" in Recs.ROUNDS[0].first)
-        assertEquals(setOf("science"), Recs.NO_BUILT_IN)
-        assertTrue(Recs.basePicks()["science"].orEmpty().isEmpty())
+        // 5.8.141: Scientific work has built-in picks (Step141Test).
+        assertTrue(Recs.NO_BUILT_IN.isEmpty())
         assertFalse("science" in RecRank.RANKED)
         assertEquals(RecChapters.UNRANKED, RecChapters.of("science", tested = false))
         // A first pick where the set has none is a change like any other: two who agree, with a figure.

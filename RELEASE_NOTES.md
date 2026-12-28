@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.141 (NAS agent stays 2.9.53)
+
+- Start: seven more tiles. The tests that had none (Memory test, Reuse check, Temperature test, Translate test) open their part of the Tests page; Create's three text tools (Classify text, Compare texts, Rank documents) open in Create. Sorted by type they stand with Test and with Create → Text; in an order of your own they come at the end, to be dragged where you want them.
+- Recommended models, Scientific work: built-in picks. First InternScience/Sage-A1.5-Turbo, the one model in the Store made for science (its maker's FrontierScience-Research: 48.3, its base model 2.9; the maker's own figures, for the full model and partly with tools). On the Tiiny tested it was weak on long documents. Second Qwen/Qwen3.8-27B: GPQA Diamond 89.2 on its card, the best published of the Store's models, and Long document 10 in the tests. No test of this app ranks science yet, so these rest on public benchmarks.
+- Recommended models, Video: MiniMax-H3-Turbo stays first; its reason is now its place on Artificial Analysis' open-weights video board (MiniMax H3: Elo 1159, first). New second pick: Pika-H3-Flex-Turbo (Pika H3 Flex: 1119).
+- The built-in set is dated 28 Dec 2026. As with every new built-in set, it replaces a reviewed set once; picks your own tests put first stay first.
+
 ## What's new in 5.8.140 (NAS agent stays 2.9.53)
 
 - VPN page, switching by itself: the two switches ("on automatically when I'm away", "off again at home") moved from WireGuard's part to the top of the page and apply to your primary VPN, whichever it is. They take effect at once, without Save. Your choices are kept. Until now only WireGuard was switched by itself.
