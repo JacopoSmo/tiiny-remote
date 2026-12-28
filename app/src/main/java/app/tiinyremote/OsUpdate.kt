@@ -36,10 +36,16 @@ object OsUpdate {
         ?.takeIf { it.optBoolean("update_available") }?.optString("available_version")
         ?.takeIf { it.isNotBlank() && it != "null" && it != have }
 
-    /** The version list's entry for [version]: the one with a value equal to it. */
+    /**
+     * The version list's entry for [version]: the one with a value equal to it, in the entry or in its "info" part.
+     * 5.8.135: "info" is looked into as well. The tiiny-control-panel's firmware.py (read 28 Dec 2026) takes the
+     * version from info.version and the notes from info.description, so 5.8.131 would have found no entry and shown no
+     * notes. Still not seen on a Tiiny: no update has been on offer.
+     */
     internal fun entryOf(versions: JSONObject?, version: String): JSONObject? {
         val a = versions?.optJSONObject("data")?.optJSONArray("versions") ?: return null
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { e -> e.keys().asSequence().any { k -> e.opt(k) == version } }
+        fun has(o: JSONObject?) = o != null && o.keys().asSequence().any { k -> o.opt(k) == version }
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { e -> has(e) || has(e.optJSONObject("info")) }
     }
 
     private fun textIn(o: JSONObject): String = o.keys().asSequence().filter { NOTE_KEY.containsMatchIn(it) }
