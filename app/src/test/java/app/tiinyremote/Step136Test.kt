@@ -68,12 +68,9 @@ class Step136Test {
         assertEquals("Not set up", VpnPage.tailscaleLine(VpnStatus()))
     }
 
-    @Test fun `the VPN page is in the menu after Translate and has its guide`() {
-        assertEquals(11, DEFAULT_TOP.last())
+    @Test fun `the VPN page is in the menu and has its guide`() {
         assertEquals("VPN", navEntry(11).first)
         assertEquals("VPN", pageGuide(11).first)
         assertTrue(pageGuide(11).second.isNotEmpty())
-        // An order saved before the page existed gets it after Translate.
-        assertEquals(listOf(2, 7, 11, 5, 8, 1, 6, 10), topOrder("2,7,5,8,1,6,10"))
     }
 }

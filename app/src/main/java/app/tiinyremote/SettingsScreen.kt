@@ -205,7 +205,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
         "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning). Tailscale off: asks the Tailscale app on this phone to switch its VPN off (VPN → Tailscale)",
         "∞" to "Always: allow a site for every chat (the 🌐 question; ✓ This chat allows it for that chat only)",
-        "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
+        "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed); Web search for the model in Code (its chip at the top)",
         "🎛" to "Temperature test: Apply temperature settings; in its model list, a model the split works for",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures)",
         "🔔" to "Alerts: heat above its mark, the NPU above or below its own for a set time (Settings → In the background); in 📈 Telemetry, the time each lasted",
@@ -262,7 +262,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⤓" to "Down a long page: one message, entry or result; twice quickly, to the end (bottom right, beside ⤒)",
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⇓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
-        "📁" to "Code's projects; a chat's project (its name above the message); a folder in the Gallery",
+        "📁" to "Code's projects; a chat's project (its name above the message); a folder in the Gallery, and in the pickers that take an image or audio from it",
         "💻" to "Your Code projects, in the Gallery",
         "📅" to "Back up weekly by itself (Settings → Privacy and backup)",
     )

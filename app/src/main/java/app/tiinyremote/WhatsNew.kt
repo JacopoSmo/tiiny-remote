@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.137" to listOf(
+            Item("🌐", "Web search in Code", "A Web search chip in Code: switched on, the model may search the web and read pages from its own results, for the documentation of a library or an API it doesn't know. Off at first.", "code"),
+            Item("📁", "Folders in the pickers", "Picking an image or audio from the Gallery now shows your folders as chips, as the Gallery does, and remembers the one you chose."),
+            Item("☰", "Test and VPN below Settings", "Both moved to the menu's last part: Activity, Models, Settings, Test, VPN."),
+        ),
         "5.8.136" to listOf(
             Item("🛡", "A VPN page", "WireGuard and Tailscale now have a page of their own in the menu. A switch says which is the primary VPN, the one Turn VPN on switches; it is grey until both are set up. Both can be switched by hand there.", "vpn"),
             Item("📲", "The Tiiny over Tailscale", "While the Tailscale app's VPN is on away from home, the app reaches the Tiiny at its Tailscale address. The NAS isn't reached that way, so Automate and the tests on the NAS need WireGuard or home."),

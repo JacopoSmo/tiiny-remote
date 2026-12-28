@@ -256,7 +256,10 @@ internal fun GalleryImagePicker(
     st: StudioViewModel, onClose: () -> Unit, most: Int = 1, onPickMany: ((List<String>) -> Unit)? = null, onPick: (String) -> Unit,
 ) {
     val results by st.results.collectAsState()
-    val pics = results.filter { it.kind == "image" }.sortedByDescending { it.created }.flatMap { e -> e.files.map { e to it } }
+    // Your folders here too (5.8.137): the picker listed every image, whichever folder was meant.
+    val images = results.filter { it.kind == "image" }
+    val (folder, setFolder) = rememberPickerFolder(st)
+    val pics = images.filter { GalleryFolders.shows(folder, it.folder) }.sortedByDescending { it.created }.flatMap { e -> e.files.map { e to it } }
     var chosen by remember { mutableStateOf<List<String>>(emptyList()) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         // Never taller than the screen (5.8.111, as the app's dialogs): the grid takes what is left and scrolls.
@@ -271,7 +274,8 @@ internal fun GalleryImagePicker(
                     TextButton(onClick = onClose) { BtnLabel("Close", symbol = "✕", note = "Close this menu") }
                 }
                 if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text("Tap one to add it; long-press to choose up to $most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (pics.isEmpty()) Text("No images made yet: Create → Make an image, or ask in Chat with Can make things on.", style = MaterialTheme.typography.bodyMedium)
+                PickerFolderChips(st, images.map { it.folder }, folder, setFolder)
+                if (pics.isEmpty()) Text(if (images.isEmpty()) "No images made yet: Create → Make an image, or ask in Chat with Can make things on." else "No images in this folder.", style = MaterialTheme.typography.bodyMedium)
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
@@ -302,6 +306,30 @@ internal fun GalleryImagePicker(
                 }
             }
         }
+    }
+}
+
+/**
+ * The folder a picker shows (5.8.137): null every folder, [GalleryFolders.NONE] what is in none. Kept between
+ * openings, for the image and the audio picker alike; a folder that is gone since counts as every folder.
+ */
+@Composable
+internal fun rememberPickerFolder(st: StudioViewModel): Pair<String?, (String?) -> Unit> {
+    val folders by st.folders.collectAsState()
+    var kept by remember { mutableStateOf(st.setting("picker.folder", "")) }
+    val folder = GalleryFolders.picked(kept, folders)
+    return folder to { f: String? -> kept = f.orEmpty(); st.setSetting("picker.folder", f.orEmpty()) }
+}
+
+/** A picker's folder chips, as in the Gallery: All folders, each folder with what it holds of [inFolders] (the folder of each thing offered), No folder. Nothing while there is no folder. */
+@Composable
+internal fun PickerFolderChips(st: StudioViewModel, inFolders: List<String>, folder: String?, onFolder: (String?) -> Unit) {
+    val folders by st.folders.collectAsState()
+    if (folders.isEmpty()) return
+    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
+        androidx.compose.material3.FilterChip(selected = folder == null, onClick = { onFolder(null) }, label = { SignText(choiceLabel("📁", "All folders")) }, modifier = Modifier.hint("Everything, whichever folder it is in"))
+        for (f in folders) androidx.compose.material3.FilterChip(selected = folder == f, onClick = { onFolder(f) }, label = { Text("$f ${inFolders.count { it == f }}") }, modifier = Modifier.hint("Only what is in this folder"))
+        androidx.compose.material3.FilterChip(selected = folder == GalleryFolders.NONE, onClick = { onFolder(GalleryFolders.NONE) }, label = { Text("No folder ${inFolders.count { it.isBlank() }}") }, modifier = Modifier.hint("Only what is in no folder"))
     }
 }
 

@@ -345,7 +345,7 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 SettingDropdown(
                     "Start with",
-                    listOf("last" to "Where you left off") + (listOf(9) + order + listOf(3, 0, 4)).map { it.toString() to navEntry(it).first },
+                    listOf("last" to "Where you left off") + (listOf(9) + order + NAV_BOTTOM).map { it.toString() to navEntry(it).first },
                     cur.startScreen,
                 ) { vm.setDisplay(cur.copy(startScreen = it)) }
                 Text("Order", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))

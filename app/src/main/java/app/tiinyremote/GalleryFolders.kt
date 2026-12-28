@@ -37,6 +37,13 @@ object GalleryFolders {
         }
     }
 
+    /** The folder a picker shows from what was [kept] ("" every folder): one that is gone since counts as every folder. */
+    fun picked(kept: String, folders: List<String>): String? = when {
+        kept == NONE -> NONE
+        kept.isNotBlank() && kept in folders -> kept
+        else -> null
+    }
+
     /** Does an entry in [folder] show under the chosen [filter]? (null: every folder; [NONE]: only entries in no folder.) */
     fun shows(filter: String?, folder: String): Boolean = when (filter) {
         null -> true
