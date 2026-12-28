@@ -212,6 +212,78 @@ object Tailscale {
     }
 }
 
+/**
+ * The Tailscale app on this phone (5.8.135, a trial): can Tiiny Remote switch its VPN on and off? Read on 28 Dec 2026 in
+ * the app's own source (github.com/tailscale/tailscale-android, main of 27 Dec): two ways, both open to any app and
+ * without a permission. A message to its receiver (IPNReceiver; there since 2023), and a page of its own that shows
+ * nothing and switches (AutomationActivity; newer, made because the message doesn't reliably wake a sleeping
+ * Tailscale app). Which of them the installed version has isn't known beforehand, so the message is tried first, for
+ * 15 seconds, then the page. Only by button; WireGuard and any other VPN are left alone.
+ */
+object TailscaleApp {
+    const val PACKAGE = "com.tailscale.ipn"
+    private const val ON = "com.tailscale.ipn.CONNECT_VPN"
+    private const val OFF = "com.tailscale.ipn.DISCONNECT_VPN"
+    const val WAIT_S = 15
+
+    fun installed(ctx: android.content.Context): Boolean = runCatching { ctx.packageManager.getPackageInfo(PACKAGE, 0); true }.getOrDefault(false)
+
+    /** An address of Tailscale's own: its IPv4 range or its IPv6 one. */
+    internal fun own(a: String) = Tailscale.ownRange(a) || a.lowercase().startsWith("fd7a:115c:a1e0:")
+
+    /** The Tailscale app's VPN is on: a VPN on the phone has an address of Tailscale's. */
+    fun on(ctx: android.content.Context): Boolean = runCatching { Vpn.addresses(ctx).any { own(it) } }.getOrDefault(false)
+
+    /** Why the trial isn't made, or null. [vpns]: the addresses of the VPNs on the phone now. */
+    internal fun notTried(up: Boolean, installed: Boolean, vpns: Set<String>): String? = when {
+        !installed -> "not tried: the Tailscale app isn't installed on this phone."
+        up && vpns.any { own(it) } -> "nothing to do: the Tailscale app's VPN is on already."
+        !up && vpns.none { own(it) } -> "nothing to do: the Tailscale app's VPN is off already."
+        up && vpns.isNotEmpty() -> "not tried: another VPN is on on this phone (WireGuard, say). Switch that one off first; this trial leaves it alone."
+        else -> null
+    }
+
+    /** What the trial came to. [way]: 1 the message, 2 the page, 0 neither; [page]: the page could be opened. */
+    internal fun said(up: Boolean, way: Int, seconds: Int, page: Boolean): String {
+        val what = if (up) "on" else "off"
+        return when (way) {
+            1 -> "the Tailscale app switched its VPN $what after a message to it (the first way), within $seconds s."
+            2 -> "no reaction to the message in $WAIT_S s; the Tailscale app switched its VPN $what through its own switch page (the second way), within $seconds s more."
+            else -> if (page) "the Tailscale app didn't switch its VPN $what: neither the message nor its own switch page did it within $WAIT_S s each. If the Tailscale app opened, it wants something from you first."
+            else "the Tailscale app didn't switch its VPN $what: no reaction to the message in $WAIT_S s, and this version of it has no switch page of its own."
+        }
+    }
+
+    private suspend fun waitFor(ctx: android.content.Context, up: Boolean): Int? {
+        for (i in 1..WAIT_S * 2) {
+            delay(500)
+            if (on(ctx) == up) return (i + 1) / 2
+        }
+        return null
+    }
+
+    /** The trial: asks the Tailscale app, waits, and tells what happened in words for the card and the log. */
+    suspend fun switch(ctx: android.content.Context, up: Boolean): String {
+        notTried(up, installed(ctx), runCatching { Vpn.addresses(ctx) }.getOrDefault(emptySet()))?.let { return it }
+        val action = if (up) ON else OFF
+        runCatching {
+            ctx.sendBroadcast(
+                android.content.Intent(action).setClassName(PACKAGE, "$PACKAGE.IPNReceiver")
+                    .addFlags(android.content.Intent.FLAG_RECEIVER_FOREGROUND or android.content.Intent.FLAG_INCLUDE_STOPPED_PACKAGES),
+            )
+        }
+        waitFor(ctx, up)?.let { return said(up, 1, it, true) }
+        val page = runCatching {
+            ctx.startActivity(
+                android.content.Intent(action).setClassName(PACKAGE, "$PACKAGE.AutomationActivity")
+                    .addCategory(android.content.Intent.CATEGORY_DEFAULT).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.isSuccess
+        if (!page) return said(up, 0, 0, false)
+        return waitFor(ctx, up)?.let { said(up, 2, it, true) } ?: said(up, 0, 0, true)
+    }
+}
+
 /** Settings → Tiiny: the Tiiny's own Tailscale. Every change by button only. */
 @Composable
 internal fun TailscaleCard(s: UiState) {
@@ -226,6 +298,8 @@ internal fun TailscaleCard(s: UiState) {
     var sure by remember(client) { mutableStateOf("") } // the change the Tiiny asked a confirmation for: sent with its next tap
     var said by remember(client) { mutableStateOf("") }
     var tried by remember(client) { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var phoneBusy by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     suspend fun look() {
@@ -325,6 +399,24 @@ internal fun TailscaleCard(s: UiState) {
                 if (op != null) OutlinedButton(onClick = { press("cancel", op.id) }, enabled = !busy) { BtnLabel("Cancel", symbol = "✕", note = if (op.signIn) "Give up this sign-in; nothing else changes on the Tiiny" else "Stop the change the Tiiny is still making") }
             }
         }
+    }
+    // A trial (5.8.135), whatever the Tiiny says: can this app switch the Tailscale app on this phone?
+    fun phoneSwitch(up: Boolean) {
+        if (phoneBusy) return
+        phoneBusy = true; phone = ""
+        scope.launch {
+            val words = runCatching { withContext(Dispatchers.Default) { TailscaleApp.switch(ctx, up) } }.getOrElse { "it couldn't be tried (${it.javaClass.simpleName})." }
+            phone = words
+            ApiLog.add("Tailscale app on this phone, asked to switch its VPN ${if (up) "on" else "off"}: $words", "VPN")
+            phoneBusy = false
+        }
+    }
+    Text("Trial: the Tailscale app on this phone" + (if (phoneBusy) " (asking, up to ${TailscaleApp.WAIT_S * 2} s…)" else ""), style = MaterialTheme.typography.bodySmall)
+    if (phone.isNotBlank()) Text(phone.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
+        // A–Z by their word.
+        OutlinedButton(onClick = { phoneSwitch(false) }, enabled = !phoneBusy) { BtnLabel("Phone: Tailscale off", symbol = "⊘", note = "Ask the Tailscale app on this phone to switch its VPN off. A trial; WireGuard is left alone") }
+        OutlinedButton(onClick = { phoneSwitch(true) }, enabled = !phoneBusy) { BtnLabel("Phone: Tailscale on", symbol = "📲", note = "Ask the Tailscale app on this phone to switch its VPN on. A trial; not while another VPN is on") }
     }
     Explain("Tailscale: another way to reach the Tiiny from away, for those without WireGuard. The Tiiny joins your Tailscale network; you sign in on Tailscale's own page, and the app never sees that login. Nothing here changes by itself. Android runs one VPN at a time, so the Tailscale app and WireGuard can't both be on. The app doesn't use the Tiiny's Tailscale address by itself yet.")
 }
