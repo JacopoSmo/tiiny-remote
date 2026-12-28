@@ -106,7 +106,7 @@ object WsProbe {
     internal fun probe(base: String, key: String, path: String, auth: Int = NpuFeed.AUTH_HEADER, waitMs: Int = 8_000, withValues: Boolean = false): Pair<Boolean, String> {
         return try {
             val u = URI(base)
-            val host = u.host ?: return false to "no address"
+            val host = Route.host(u.host ?: return false to "no address") // over Tailscale: its address there (5.8.136)
             if (u.scheme != "http") return false to "not tried: only for an http address (the key would go unencrypted)"
             val port = if (u.port > 0) u.port else 80
             if (!Net.plainOk(java.net.URL("http", host, port, "/"))) return false to "not tried: plain http only goes to private addresses"

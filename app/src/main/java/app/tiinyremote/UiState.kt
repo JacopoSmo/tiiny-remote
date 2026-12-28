@@ -121,4 +121,16 @@ data class VpnStatus(
     /** True on the home network, false elsewhere, null when the app can't tell. */
     val onHome: Boolean? = null,
     val switching: Boolean = false,
-)
+    /** The Tailscale app's VPN is on on this phone (5.8.136). */
+    val tailscale: Boolean = false,
+    /** Tailscale is set up: its app is on the phone and the Tiiny has told its Tailscale address. */
+    val tailscaleReady: Boolean = false,
+    /** The Tiiny is reached at its Tailscale address right now ([Route]). */
+    val overTailscale: Boolean = false,
+) {
+    /** A VPN the app switches is on: WireGuard's or the Tailscale app's. */
+    val anyOn: Boolean get() = active || tailscale
+}
+
+/** A VPN is set up that the app can switch: a WireGuard tunnel is named, or Tailscale is ready (5.8.136). */
+internal val UiState.vpnSetUp: Boolean get() = settings.vpnConfigured || vpn.tailscaleReady

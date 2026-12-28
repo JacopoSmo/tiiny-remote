@@ -374,7 +374,7 @@ private fun SetupChecklist() {
         Triple("Tiiny: address and API key", s.tiinyConfigured, "settings"),
         Triple("Unlocking after a restart", s.directConfigured || s.nasConfigured, "settings"),
         Triple("NAS agent", conn.nasReady, "automations").takeIf { Have.nas(ctx) },
-        Triple("WireGuard VPN", s.vpnConfigured, "vpn").takeIf { Have.vpn(ctx) },
+        Triple("VPN (WireGuard or Tailscale)", s.vpnConfigured || Tailscale.saved(ctx) != null, "vpn").takeIf { Have.vpn(ctx) || Tailscale.saved(ctx) != null },
         Triple(calWhat, calAllowed && calLink, "automations").takeIf { Have.calendar(ctx) },
         Triple("Email for automations", conn.mailboxes.isNotEmpty(), "automations").takeIf { Have.email(ctx) },
     )

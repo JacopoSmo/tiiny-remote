@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** The "?" pages' texts (5.8.68): named models in bold, and no sentence that runs on. */
 class GuideTextTest {
-    private val steps = WELCOME_TOUR + (0..10).flatMap { pageGuide(it).second }
+    private val steps = WELCOME_TOUR + (0..11).flatMap { pageGuide(it).second }
 
     @Test fun everyModelOnTheListStandsInAPage() {
         for (name in GUIDE_MODELS) assertTrue("$name is on the list but in no page", steps.any { boldRanges(it.text, GUIDE_MODELS).any { r -> it.text.substring(r.first, r.last + 1) == name } })

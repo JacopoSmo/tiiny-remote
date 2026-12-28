@@ -47,6 +47,8 @@ private fun MainViewModel.noteOtherVpn() {
     if (wgAddrs.isEmpty() || _state.value.vpn.switching) return
     val now = Vpn.addresses(app)
     if (now.isEmpty() || now.any { it in wgAddrs } || otherAddrs.containsAll(now)) return
+    // The Tailscale app's VPN is known by its own address range (5.8.136): it has its own place on the VPN page.
+    if (now.any { TailscaleApp.own(it) }) return
     // The newest sixteen, by an order kept beside the set (5.8.84): a set has none, so which stayed was chance.
     var order = vpnPrefs.getString("other_addresses_order", "").orEmpty().split(',').filter { it.isNotBlank() }
     for (a in now) order = keepNewest(order, otherAddrs + now, a, 16)
@@ -74,29 +76,95 @@ fun MainViewModel.updateVpnStatus() {
     val ctx = app
     val st = settings
     noteOtherVpn()
-    val wg = Vpn.wireGuardOn(ctx, wgAddrs, otherAddrs)
+    // A VPN with an address of Tailscale's own is the Tailscale app's, never WireGuard's (5.8.136): while WireGuard's
+    // address isn't learnt, any VPN counted as WireGuard.
+    val ts = TailscaleApp.on(ctx)
+    val wg = !ts && Vpn.wireGuardOn(ctx, wgAddrs, otherAddrs)
+    val onHome = if (st.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(ctx, st.tiinyUrl, st.tiinyUrlAlt)
+    val tsAddress = Tailscale.saved(ctx)
+    // The Tiiny over Tailscale ([Route]): the Tailscale app's VPN is on, this isn't home, and the Tiiny told its address there.
+    val over = VpnChoice.overTailscale(ts, wg, onHome, tsAddress != null)
+    val hosts = listOf(st.tiinyUrl, st.tiinyUrlAlt).filter { it.isNotBlank() }.mapNotNull { u -> runCatching { java.net.URL(TiinyApi.normalize(u)).host }.getOrNull() }.toSet()
+    if (Route.set(if (over) hosts else emptySet(), if (over) tsAddress else null)) {
+        log(
+            if (Route.on) "Reaching the Tiiny at its Tailscale address now (the Tailscale app's VPN is on, away from home). The NAS agent isn't in the Tailscale network: Automate, the tests on the NAS and its alerts aren't reached this way."
+            else "No longer reaching the Tiiny at its Tailscale address: back to its usual address.",
+        )
+        otherTried = 0L
+    }
     val status = VpnStatus(
         wireguardInstalled = Vpn.installed(ctx),
         permitted = Vpn.permitted(ctx),
         active = wg,
-        other = !wg && Vpn.active(ctx),
+        other = !wg && !ts && Vpn.active(ctx),
         known = wgAddrs.isNotEmpty(),
-        onHome = if (st.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(ctx, st.tiinyUrl, st.tiinyUrlAlt),
+        onHome = onHome,
         switching = _state.value.vpn.switching,
+        tailscale = ts,
+        tailscaleReady = tsAddress != null && TailscaleApp.installed(ctx),
+        overTailscale = Route.on,
     )
     // The way to the Tiiny changed (a VPN came or went, home or away): its other address and the way past the VPN
     // are tried at once again, not after the 2 minutes between tries (15 Dec: four minutes after the VPN went off).
     val was = _state.value.vpn
-    if (was.active != status.active || was.other != status.other || was.onHome != status.onHome) otherTried = 0L
+    if (was.active != status.active || was.other != status.other || was.onHome != status.onHome || was.tailscale != status.tailscale) otherTried = 0L
     _state.update { it.copy(vpn = status) }
 }
 
-/** The one-tap button: switches the tunnel and pauses automatic switching for 10 minutes. */
+/**
+ * Which VPN the one-tap button switches, and when the Tiiny is reached over Tailscale (5.8.136). Pure, so it can be tested.
+ */
+object VpnChoice {
+    const val WIREGUARD = "wireguard"
+    const val TAILSCALE = "tailscale"
+
+    /** The VPN to switch on: the primary when both are set up, else the one that is; WireGuard when neither is (it says what is missing). */
+    fun first(primary: String, wireGuardReady: Boolean, tailscaleReady: Boolean): String = when {
+        wireGuardReady && tailscaleReady -> if (primary == TAILSCALE) TAILSCALE else WIREGUARD
+        tailscaleReady -> TAILSCALE
+        else -> WIREGUARD
+    }
+
+    /** The Tiiny is reached at its Tailscale address: the Tailscale app's VPN is on, WireGuard's isn't, this isn't home, and the address is known. */
+    fun overTailscale(tailscaleOn: Boolean, wireGuardOn: Boolean, onHome: Boolean?, addressKnown: Boolean): Boolean =
+        tailscaleOn && !wireGuardOn && onHome != true && addressKnown
+}
+
+/** WireGuard can be switched by the app: a tunnel is named, its app is there, and the app may control it. */
+internal fun MainViewModel.wireGuardReady(): Boolean = _state.value.vpn.let { settings.vpnConfigured && it.wireguardInstalled && it.permitted }
+
+/**
+ * The one-tap button: switches off the VPN that is on (WireGuard's or the Tailscale app's), else switches the primary
+ * one on, and pauses automatic switching for 10 minutes.
+ */
 fun MainViewModel.toggleVpn() {
     val v = _state.value.vpn
     if (v.switching) return // a second tap mid-switch would start a second, crossing switch
     vpnPausedUntil = System.currentTimeMillis() + 10 * 60_000
-    switchVpn(!v.active, reason = null)
+    when {
+        v.tailscale -> switchTailscale(false)
+        v.active -> switchVpn(false, reason = null)
+        VpnChoice.first(settings.vpnPrimary, wireGuardReady(), v.tailscaleReady) == VpnChoice.TAILSCALE -> switchTailscale(true)
+        else -> switchVpn(true, reason = null)
+    }
+}
+
+/** The Tailscale app's VPN on or off, by hand (5.8.136; the two ways of asking were proved on 28 Dec 2026). */
+fun MainViewModel.switchTailscale(up: Boolean) {
+    if (_state.value.vpn.switching) return
+    lastVpnSwitch = System.currentTimeMillis()
+    vpnPausedUntil = System.currentTimeMillis() + 10 * 60_000
+    viewModelScope.launch {
+        _state.update { it.copy(vpn = it.vpn.copy(switching = true)) }
+        val what = if (up) "on" else "off"
+        log("Switching the Tailscale app's VPN $what…")
+        val words = runCatching { withContext(Dispatchers.Default) { TailscaleApp.switch(app, up) } }.getOrElse { "it couldn't be asked (${it.javaClass.simpleName})." }
+        _state.update { it.copy(vpn = it.vpn.copy(switching = false)) }
+        updateVpnStatus()
+        log("  Tailscale app: $words")
+        toast(if (TailscaleApp.on(app) == up) "Tailscale $what" else "Tailscale didn't switch: see the Activity page")
+        refresh()
+    }
 }
 
 /**
@@ -126,7 +194,8 @@ internal fun MainViewModel.autoVpn(reachable: Boolean, changed: Boolean = false)
         v.onHome == true && v.active && v.known && st.vpnOffAtHome -> switchVpn(false, "you're on your home network")
         // Not while another VPN is on and the Tiiny answers through it (13 Dec: nine tries in a day against a
         // working tunnel the app didn't know, each opening WireGuard and failing).
-        v.onHome == false && !v.active && !(v.other && reachable) -> switchVpn(true, "you're away from your home network")
+        // 5.8.136: nor while the Tailscale app's VPN is on and the Tiiny answers through it.
+        v.onHome == false && !v.active && !((v.other || v.tailscale) && reachable) -> switchVpn(true, "you're away from your home network")
         v.onHome == null && !v.active && !reachable -> switchVpn(true, "the Tiiny can't be reached directly")
     }
 }
@@ -175,7 +244,7 @@ suspend fun MainViewModel.netLoop() {
             if (!Background.visible) continue
             when (now) {
                 true -> autoVpn(reachable = true, changed = true)
-                false -> autoVpn(reachable = v.other && !v.active && reaches(), changed = true)
+                false -> autoVpn(reachable = (v.other || v.tailscale) && !v.active && reaches(), changed = true)
                 null -> Unit
             }
             if (!_state.value.vpn.switching) refreshNow()
@@ -189,7 +258,8 @@ suspend fun MainViewModel.netLoop() {
 private suspend fun MainViewModel.reaches(): Boolean = withContext(Dispatchers.IO) {
     runCatching {
         val u = java.net.URL(TiinyApi.normalize(settings.tiinyUrl))
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else u.defaultPort), 2500) }
+        // Over Tailscale the Tiiny's address there counts (5.8.136). [tunnelProved] stays as it is: only WireGuard leads to the home address.
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(Route.host(u.host), if (u.port > 0) u.port else u.defaultPort), 2500) }
         true
     }.getOrDefault(false)
 }
@@ -197,7 +267,7 @@ private suspend fun MainViewModel.reaches(): Boolean = withContext(Dispatchers.I
 internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
     val st = settings
     if (!st.vpnConfigured) {
-        toast("Enter your WireGuard tunnel's name in Settings first.")
+        toast("Enter your WireGuard tunnel's name on the VPN page first.")
         return
     }
     if (!Vpn.installed(app)) {
@@ -205,7 +275,7 @@ internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
         return
     }
     if (!Vpn.permitted(app)) {
-        toast("Allow Tiiny Remote to control WireGuard first (Settings → WireGuard VPN).")
+        toast("Allow Tiiny Remote to control WireGuard first (VPN page).")
         return
     }
     if (_state.value.vpn.switching) return

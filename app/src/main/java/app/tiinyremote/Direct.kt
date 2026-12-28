@@ -63,8 +63,11 @@ object Direct {
         return true
     }
 
-    /** A connection to [u]: over the Wi-Fi itself when its address is marked so and that Wi-Fi is there, else as usual. */
-    fun open(u: URL): URLConnection = (if (uses(u.host)) network(u.host) else null)?.openConnection(u) ?: u.openConnection()
+    /**
+     * A connection to [u]: over the Wi-Fi itself when its address is marked so and that Wi-Fi is there, else as usual.
+     * While the Tiiny is reached over Tailscale ([Route], 5.8.136) its address is exchanged for its Tailscale one first.
+     */
+    fun open(u: URL): URLConnection = Route.url(u).let { r -> (if (uses(r.host)) network(r.host) else null)?.openConnection(r) ?: r.openConnection() }
 
     /** The same for a plain socket, before it connects. */
     fun bind(s: Socket, host: String) {

@@ -95,8 +95,10 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); Always ready loads its largest model first. A load the Tiiny drops on a nearly full NPU opens a window with ↻ Make room (the helper, else the largest model, makes way and is loaded back after it), and the log sets the measured NPU memory beside the registered fill.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
-- **Tailscale on the Tiiny** (Settings → Tiiny, 5.8.132, TiinyOS service 0.1.60 or later): sign the Tiiny in to your Tailscale
-  network on Tailscale's own page, switch remote access on and off, sign out. The app doesn't use the Tailscale address by itself yet.
+- **VPN page** (5.8.136): WireGuard and Tailscale side by side, with a switch for which is the primary VPN (the one the VPN
+  button switches). Tailscale (TiinyOS service 0.1.60 or later): sign the Tiiny in to your Tailscale network on Tailscale's own
+  page, switch remote access on and off, sign out, and switch the Tailscale app on the phone. While its VPN is on away from home,
+  the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. By itself only WireGuard is switched.
 - **TiinyOS update notice** (5.8.131): the app asks the Tiiny once a day, and when Settings → Tiiny or About opens, whether a
   newer TiinyOS is offered, and tells a new version once, with Tiiny's notes if it gives any. It installs nothing.
 - **Disk clean-up** (Models, beside the free space; Settings → Tiiny before 5.8.134; TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
@@ -119,7 +121,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   install), plus an optional daily check with a notification.
 - **VPN:** automatic WireGuard switching (on away from home, off at home, within seconds of the Wi-Fi coming or going), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard. WireGuard's address is learnt only when the
-  Tiiny answers through the tunnel away from home. After a new WireGuard profile: Settings → WireGuard VPN → Forget
+  Tiiny answers through the tunnel away from home. After a new WireGuard profile: VPN → WireGuard → Forget
   the learnt address.
 - **Activity:** one colour-coded log with filters (⚠ Issues) and a heading per day (5.8.85; a shared log carries a line per day), 🔬 Analyse (your Tiiny explains the log in a new chat of the
   project Log analysis; ✍ Note adds what you know; also beside errors) and the newest 3,000 entries kept encrypted (1,500 shown and shared at once)

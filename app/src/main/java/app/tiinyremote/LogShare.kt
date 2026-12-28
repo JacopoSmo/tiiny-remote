@@ -148,7 +148,7 @@ object StateLine {
             agent?.let { v -> "NAS agent $v" + if (NasAgent.older(v, NasAgent.NEWEST)) " (older than ${NasAgent.NEWEST})" else " (newest)" },
         ).joinToString(" · ")
         val where = when (s.vpn.onHome) { true -> "At home"; false -> "Away"; null -> "Network unknown" } +
-            if (s.vpn.active) ", WireGuard on" else if (s.vpn.onHome == false) ", WireGuard off" else ""
+            if (s.vpn.active) ", WireGuard on" else if (s.vpn.tailscale) ", Tailscale on" + (if (s.vpn.overTailscale) " (the Tiiny reached over it)" else "") else if (s.vpn.onHome == false) ", VPN off" else ""
         val tiiny = "Tiiny " + when (s.device) {
             DeviceState.ONLINE -> "online, unlocked"
             DeviceState.LOCKED -> "locked"

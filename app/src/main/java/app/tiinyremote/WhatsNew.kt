@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.136" to listOf(
+            Item("🛡", "A VPN page", "WireGuard and Tailscale now have a page of their own in the menu. A switch says which is the primary VPN, the one Turn VPN on switches; it is grey until both are set up. Both can be switched by hand there.", "vpn"),
+            Item("📲", "The Tiiny over Tailscale", "While the Tailscale app's VPN is on away from home, the app reaches the Tiiny at its Tailscale address. The NAS isn't reached that way, so Automate and the tests on the NAS need WireGuard or home."),
+        ),
         "5.8.135" to listOf(
             Item("📲", "Trial: switching the Tailscale app", "Two buttons in the Tailscale card ask the Tailscale app on this phone to switch its VPN on or off, and say which way of asking worked. Nothing switches by itself."),
         ),

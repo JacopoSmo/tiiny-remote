@@ -149,7 +149,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔓" to "Open an encrypted chat (after unlocking)",
         "🧷" to "Create: the seed is kept, so the same settings give the same result. Deleting a chat: Keep all, so what it made stays in the Gallery",
         "🌀" to "Create: a new seed each time",
-        "🔍" to "Search (Chat options), Find a project (Code), Look for what can go from the Tiiny's disk (Settings → Tiiny)",
+        "🔍" to "Search (Chat options), Find a project (Code), Look for what can go from the Tiiny's disk (Models, Disk clean-up)",
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "🗣" to "Said aloud: Read aloud under an answer in Chat, Read answers aloud in the chat's options, Translate's Speaking model (the line under a translation that wasn't said), Create → Voice",
@@ -157,7 +157,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⇅" to "Unload & load (Models): one model out, another in",
         "⇥" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Waiting: the message goes once the Tiiny answers again, or once the test, job or answer that's running is done; Send after (Chat, Code); Keep waiting (the question before ⏩ starts something beside a running job)",
-        "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate. Sign in: the Tiiny into your Tailscale network (Settings → Tiiny)",
+        "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate. Sign in: the Tiiny into your Tailscale network (VPN → Tailscale)",
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Out of the app or into it: Open GitHub (Bug reporter, in the browser); shared from another app (Share → Tiiny Remote)",
@@ -203,7 +203,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📦" to "Back up now (Settings → Privacy and backup)",
         "🔐" to "Settings → Privacy and backup: a new backup password, for the weekly backup",
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
-        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning). Phone: Tailscale off: a trial, asks the Tailscale app on this phone to switch its VPN off (Settings → Tiiny)",
+        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning). Tailscale off: asks the Tailscale app on this phone to switch its VPN off (VPN → Tailscale)",
         "∞" to "Always: allow a site for every chat (the 🌐 question; ✓ This chat allows it for that chat only)",
         "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
         "🎛" to "Temperature test: Apply temperature settings; in its model list, a model the split works for",
@@ -227,8 +227,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↳" to "To the request (Code's preview): the console's errors into the request box",
         "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
         "👁" to "Show or hide (a password, a token)",
-        "👋" to "The welcome tour again (Settings, at the bottom). Sign out: the Tiiny out of your Tailscale network (Settings → Tiiny)",
-        "📡" to "Switch on: remote access to the Tiiny over Tailscale (Settings → Tiiny)",
+        "👋" to "The welcome tour again (Settings, at the bottom). Sign out: the Tiiny out of your Tailscale network (VPN → Tailscale)",
+        "📡" to "Switch on: remote access to the Tiiny over Tailscale (VPN → Tailscale)",
         "‹" to "Previous (in the full view)",
         "›" to "Next (in the full view)",
         "✓" to "OK, Done, Works (checks); Don't warn again for this pair (fault warning)",
@@ -242,7 +242,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎯" to "Tour: Always ready (Settings → In the background)",
         "🐙" to "GitHub (Code): copy a repository, ⇓ Pull, ⤴ Push",
         "📍" to "Tour: where to find it",
-        "📶" to "Tour: Stay connected and In the background (Settings). Try over Tailscale: ask the Tiiny once at its Tailscale address (Settings → Tiiny)",
+        "📶" to "Tour: Stay connected and In the background (Settings). Try over Tailscale: ask the Tiiny once at its Tailscale address (VPN → Tailscale)",
         "🖥" to "Tour: Display (Settings)",
         "🗂" to "Tour: choose what (Create), filter and search (Gallery), what to translate",
         "🙂" to "Tour: characters (Create → Image)",
@@ -251,7 +251,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "✋" to "Tour: your order (Start: long-press and drag)",
         "❓" to "Help on every page (the ? beside the title)",
         "📬" to "Tour: results (Automate)",
-        "📲" to "Tour: quick ways in (app icon, widgets, sharing). Phone: Tailscale on: a trial, asks the Tailscale app on this phone to switch its VPN on (Settings → Tiiny)",
+        "📲" to "Tour: quick ways in (app icon, widgets, sharing). Tailscale on: asks the Tailscale app on this phone to switch its VPN on (VPN → Tailscale)",
         "↔" to "Tour: open and browse (Gallery)",
         "▤" to "Tour: the status bar",
         "↑" to "Move up; sort direction; the previous search match",
@@ -352,9 +352,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
     var auto by rememberDraft(formKey, "settings.auto") { cur.autoUnlock }
     var cmd by rememberDraft(formKey, "settings.cmd") { cur.unlockCommand }
     var tpw by rememberDraft(formKey, "settings.tpw") { cur.tiinyPassword }
-    var tunnel by rememberDraft(formKey, "settings.tunnel") { cur.wgTunnel }
-    var autoVpn by rememberDraft(formKey, "settings.autoVpn") { cur.autoVpn }
-    var offHome by rememberDraft(formKey, "settings.offHome") { cur.vpnOffAtHome }
     var searx by rememberDraft(formKey, "settings.searx") { cur.searxUrl }
     var searxTest by remember { mutableStateOf<String?>(null) }
     var searchMode by rememberDraft(formKey, "settings.searchMode") { cur.searchMode }
@@ -375,9 +372,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         unlockCommand = cmd.ifBlank { DEFAULT_UNLOCK_COMMAND },
         autoUnlock = auto,
         tiinyPassword = tpw,
-        wgTunnel = tunnel.trim(),
-        autoVpn = autoVpn,
-        vpnOffAtHome = offHome,
         searxUrl = searx.trim(),
         searchMode = searchMode,
         tavilyKey = tavily.trim(),
@@ -409,17 +403,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             if (readyFocus == "ready") {
                 kotlinx.coroutines.delay(350)
                 readyAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
-                Nav.focus.value = null
-            }
-        }
-        // The VPN tile, when the VPN isn't set up yet, opens here.
-        val vpnAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-        var vpnOpen by remember { mutableStateOf(false) }
-        LaunchedEffect(readyFocus) {
-            if (readyFocus == "vpn") {
-                vpnOpen = true
-                kotlinx.coroutines.delay(350)
-                vpnAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
                 Nav.focus.value = null
             }
         }
@@ -584,7 +567,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "🔄", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
             Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (by the app itself where Unlocking after a restart is set up for it); after power off, its power button starts it again.")
-            TailscaleCard(s)
             powerAsk?.let { restart ->
                 val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
                 ScaledAlertDialog(
@@ -670,64 +652,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             ) { BtnLabel("Save and test", symbol = "🔌", note = "Save, then log in to the NAS and look for the Tiiny CLI") }
             DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true, note = "Only after setting the NAS up anew: the next login trusts its new key; tap twice")
 
-            }
-        }
-        val secVpn: @Composable () -> Unit = {
-            Fold("set_vpn", "WireGuard VPN", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (cur.autoVpn) " · switches by itself" else ""), open = false,
-                modifier = Modifier.bringIntoViewRequester(vpnAt), openNow = vpnOpen) {
-            val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                vm.permissionResult(granted)
-            }
-            OutlinedTextField(
-                value = tunnel,
-                onValueChange = { tunnel = it },
-                label = { Text("Tunnel name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Explain("In the WireGuard app, turn on Settings → \"Allow remote control apps\" so this app can switch the " +
-                    "tunnel. Then allow it here once.")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                when {
-                    !s.vpn.wireguardInstalled -> Text("WireGuard app not found on this phone.", style = MaterialTheme.typography.bodyMedium)
-                    s.vpn.permitted -> Text("Control of WireGuard: allowed", style = MaterialTheme.typography.bodyMedium)
-                    else -> OutlinedButton(onClick = { permLauncher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow controlling WireGuard", symbol = "🛡", note = "Android asks once: lets this app switch WireGuard tunnels") }
-                }
-                Spacer(Modifier.weight(1f))
-                if (s.vpn.wireguardInstalled) TextButton(onClick = { vm.openWireGuard() }) { BtnLabel("Open WireGuard", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp, note = "Opens the WireGuard app, for its settings") }
-            }
-            // A new WireGuard profile has a new address: the one learnt before would make it "another VPN".
-            if (s.vpn.known || s.vpn.other) {
-                Explain((if (s.vpn.other) "A VPN is on that the app doesn't take for WireGuard. " else "") +
-                    "The app knows WireGuard by its tunnel's address, learnt when it switched the tunnel on away from home and the Tiiny answered through it. " +
-                    "After a new WireGuard profile, forget it; the app learns the new one the next time that happens.")
-                DangerButton("Forget the learnt address", onClick = { vm.forgetWireGuard("you asked") }, twice = true, symbol = "⌫",
-                    note = "Forget which VPN address is WireGuard's; learnt again when the app next switches the VPN on away from home. Tap twice")
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(Space.section))
-                Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("…and off again when I'm back on my home network", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(Space.section))
-                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Switch on \"Switch the VPN on automatically\" first.")))
-            }
-            Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x) and being the network " +
-                    "the app remembers as home; no location access is needed. Another Wi-Fi with the same addresses (a hotel, a café) " +
-                    "is asked about once (\"Is this home?\"): until you answer, nothing is sent to the Tiiny's address there and the VPN " +
-                    "is left as it is. Automatic switching runs while this app is open, within seconds of the Wi-Fi coming or going, and pauses for 10 minutes after " +
-                    "you switch the VPN yourself.")
-            // A "No" to "Is this home?" can be taken back here: the question then comes again on that Wi-Fi.
-            val homeCtx = androidx.compose.ui.platform.LocalContext.current
-            var deniedHere by remember { mutableStateOf(runCatching { Vpn.homeSeen(homeCtx, cur.tiinyUrl, cur.tiinyUrlAlt) == Vpn.HomeSeen.DENIED }.getOrDefault(false)) }
-            if (deniedHere) TextButton(onClick = { Vpn.forgetNotHome(homeCtx); deniedHere = false; vm.refreshNow() }) {
-                BtnLabel("Ask again: is this home?", symbol = SIGN_REFRESH, note = "You said this Wi-Fi isn't home; this takes that back, and the question comes again")
-            }
-
-            // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
-            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
             }
         }
         val secSearch: @Composable () -> Unit = {
@@ -1049,14 +973,13 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         var haveTick by remember { mutableStateOf(0) }
         if (haveAsk) HaveDialog(canLeave = true) { haveAsk = false; haveTick++ }
         val hasNas = remember(haveTick) { Have.nas(ctx) || AutoStore(ctx).connectors().nasReady } || cur.nightShift
-        val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
         Row(verticalAlignment = Alignment.CenterVertically) {
             SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a calendar, email, a NAS, WireGuard") }
         }
         SettingsSections(
             listOfNotNull(
-                "set_display" to secDisplay, "set_tiiny" to secTiiny, "set_unlock" to secUnlock, ("set_vpn" to secVpn).takeIf { hasVpn },
+                "set_display" to secDisplay, "set_tiiny" to secTiiny, "set_unlock" to secUnlock,
                 "set_search" to secSearch, "set_background" to secBackground, "set_ready" to secReady, ("set_night" to secNight).takeIf { hasNas },
                 "set_privacy" to secPrivacy, "set_updates" to secUpdates,
             ),

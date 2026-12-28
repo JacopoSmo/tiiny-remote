@@ -147,7 +147,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 // 🛡 and 🌙 as in the standard bar (5.8.28: the quiet one lacked both, though the legend names them).
-                if (s.vpn.active) Text("🛡", style = MaterialTheme.typography.labelMedium, modifier = Modifier.hint("The VPN is on: tap to switch it off").clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() })
+                if (s.vpn.anyOn) Text("🛡", style = MaterialTheme.typography.labelMedium, modifier = Modifier.hint("The VPN is on: tap to switch it off").clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() })
                 val quietQueue by studio.nasQueue.collectAsState()
                 var quietNas by remember { mutableStateOf(false) }
                 // Shown whenever the NAS agent is set up, "🌙 0" with an empty queue (5.8.31): the way to the queue was
@@ -230,7 +230,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                         color = hue,
                     )
                     // 🛡 while the VPN is on: tap to switch it off (at home it switches by itself, so nothing shows there).
-                    if (s.vpn.active) Text(
+                    if (s.vpn.anyOn) Text(
                         " 🛡",
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.hint("The VPN is on: tap to switch it off").clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() },
@@ -258,10 +258,10 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             if (!online) {
                 // Offline away from home with the VPN off: the fix right here (switched at once when allowed already).
                 val v = s.vpn
-                if (s.device == DeviceState.UNREACHABLE && s.settings.vpnConfigured && !v.active && v.onHome != true) Text(
+                if (s.device == DeviceState.UNREACHABLE && s.vpnSetUp && !v.anyOn && v.onHome != true) Text(
                     if (v.switching) "Switching the VPN on…" else "🛡 VPN off: tap to turn it on",
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f).clickable { if (v.wireguardInstalled && v.permitted) vm.toggleVpn() else { open = true; vm.statsPanel(true) } },
+                    modifier = Modifier.weight(1f).clickable { if (v.tailscaleReady || (v.wireguardInstalled && v.permitted)) vm.toggleVpn() else { open = true; vm.statsPanel(true) } },
                 )
                 // Offline says why, as far as the phone can tell (5.8.21); a tap opens the details and the System test.
                 else Text(
@@ -377,7 +377,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 (if (on) "Tiiny online" else if (s.device == DeviceState.LOCKED) "Tiiny locked" else "Tiiny offline") +
-                    if (s.settings.vpnConfigured) " · VPN " + (if (s.vpn.active) "on" else if (s.vpn.other) "off (another VPN is on)" else "off") else "",
+                    if (s.vpnSetUp) " · VPN " + (if (s.vpn.active) "on" else if (s.vpn.tailscale) "on (Tailscale)" else if (s.vpn.other) "off (another VPN is on)" else "off") else "",
                 style = MaterialTheme.typography.titleSmall,
                 color = if (on) Color(0xFF2E7D32) else Color(0xFFC62828),
                 modifier = Modifier.weight(1f),
@@ -388,9 +388,9 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
             }
         }
         // Under it: where the phone is and whether the VPN switches by itself, with its button.
-        if (s.settings.vpnConfigured) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (s.vpnSetUp) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(vpnWhere(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            VpnButton(s, vm, onSettings = { onClose(); Nav.request.value = "settings" })
+            VpnButton(s, vm, onSettings = { onClose(); Nav.request.value = "vpn" })
         }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 6.dp),

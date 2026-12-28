@@ -373,14 +373,14 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 else SysCheck("App updates", "ok", "$now is the newest")
             }
             val vpn = vm?.state?.value?.vpn ?: VpnStatus(
-                wireguardInstalled = Vpn.installed(app), permitted = Vpn.permitted(app), active = Vpn.active(app),
+                wireguardInstalled = Vpn.installed(app), permitted = Vpn.permitted(app), active = Vpn.active(app) && !TailscaleApp.on(app), tailscale = TailscaleApp.on(app),
                 onHome = if (s.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(app, s.tiinyUrl, s.tiinyUrlAlt),
             )
             add(
                 when {
-                    !vpn.wireguardInstalled -> SysCheck("VPN (WireGuard)", "skip", "WireGuard isn't on this phone")
-                    !vpn.permitted -> SysCheck("VPN (WireGuard)", "fail", "the app may not switch WireGuard", "Settings → WireGuard VPN → Allow controlling WireGuard")
-                    else -> SysCheck("VPN (WireGuard)", "ok", (if (vpn.active) "on" else if (vpn.other) "off; another VPN is on (or WireGuard with a new profile: Settings → WireGuard VPN → Forget the learnt address)" else "off") + (vpn.onHome?.let { if (it) ", at home" else ", away from home" } ?: ""))
+                    !vpn.wireguardInstalled -> SysCheck("VPN (WireGuard)", "skip", "WireGuard isn't on this phone" + if (vpn.tailscale) "; the Tailscale app's VPN is on" else "")
+                    !vpn.permitted -> SysCheck("VPN (WireGuard)", "fail", "the app may not switch WireGuard", "VPN → WireGuard → Allow controlling WireGuard")
+                    else -> SysCheck("VPN (WireGuard)", "ok", (if (vpn.active) "on" else if (vpn.tailscale) "off; the Tailscale app's VPN is on" else if (vpn.other) "off; another VPN is on (or WireGuard with a new profile: VPN → WireGuard → Forget the learnt address)" else "off") + (vpn.onHome?.let { if (it) ", at home" else ", away from home" } ?: ""))
                 },
             )
         }

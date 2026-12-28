@@ -138,11 +138,11 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
             }
             if (s.deviceMessage.isNotBlank()) Text(s.deviceMessage, style = MaterialTheme.typography.bodyMedium)
             // Offline with the VPN off and not at home: the fix offered right here.
-            if (s.device == DeviceState.UNREACHABLE && s.settings.vpnConfigured && !s.vpn.active && s.vpn.onHome != true) {
+            if (s.device == DeviceState.UNREACHABLE && s.vpnSetUp && !s.vpn.anyOn && s.vpn.onHome != true) {
                 Text("The VPN is off (${vpnWhere(s).replaceFirstChar { it.lowercase() }}): switch it on to reach the Tiiny.", style = MaterialTheme.typography.bodyMedium)
-                VpnButton(s, vm, onSettings)
+                VpnButton(s, vm) { Nav.request.value = "vpn" }
                 if (s.vpn.other) Text(
-                    "Another app's VPN is on; Android runs one at a time, so switching WireGuard on stops the other one.",
+                    "Another app's VPN is on; Android runs one at a time, so switching yours on stops the other one.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -182,11 +182,14 @@ internal fun VpnButton(s: UiState, vm: MainViewModel, onSettings: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.permissionResult(granted)
     }
+    // 5.8.136: the VPN that is on goes off, whichever it is; else the primary one comes on (VPN page). What WireGuard
+    // still needs (its app, the permission) is asked for only when WireGuard is the one to switch.
+    val wireGuard = !v.tailscale && (v.active || VpnChoice.first(s.settings.vpnPrimary, s.settings.vpnConfigured && v.wireguardInstalled && v.permitted, v.tailscaleReady) == VpnChoice.WIREGUARD)
     when {
-        !v.wireguardInstalled -> TextButton(onClick = onSettings) { BtnLabel("Set up VPN", symbol = "🛡", note = "Opens Settings → WireGuard VPN", link = true) }
-        !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow VPN", symbol = "🛡", note = "Android asks once: lets this app switch WireGuard tunnels") }
         v.switching -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        v.active -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN off", symbol = "🛡", note = "Switch the WireGuard tunnel off; automatic switching pauses for 10 minutes") }
-        else -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN on", symbol = "🛡", note = "Switch the WireGuard tunnel on, to reach the Tiiny from away") }
+        wireGuard && !v.wireguardInstalled -> TextButton(onClick = onSettings) { BtnLabel("Set up VPN", symbol = "🛡", note = "Opens the VPN page", link = true) }
+        wireGuard && !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow VPN", symbol = "🛡", note = "Android asks once: lets this app switch WireGuard tunnels") }
+        v.anyOn -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN off", symbol = "🛡", note = "Switch the VPN that is on off (WireGuard's tunnel or the Tailscale app's); automatic switching pauses for 10 minutes") }
+        else -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN on", symbol = "🛡", note = "Switch your primary VPN on (VPN page), to reach the Tiiny from away") }
     }
 }
