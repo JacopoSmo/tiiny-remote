@@ -215,7 +215,7 @@ object Tailscale {
 /**
  * The Tailscale app on this phone (5.8.135, a trial): can Tiiny Remote switch its VPN on and off? Read on 28 Dec 2026 in
  * the app's own source (github.com/tailscale/tailscale-android, main of 27 Dec): two ways, both open to any app and
- * without a permission. A message to its receiver (IPNReceiver; there since 2023), and a page of its own that shows
+ * without a permission. A message to its receiver (IPNReceiver, the older way), and a page of its own that shows
  * nothing and switches (AutomationActivity; newer, made because the message doesn't reliably wake a sleeping
  * Tailscale app). Which of them the installed version has isn't known beforehand, so the message is tried first, for
  * 15 seconds, then the page. Only by button; WireGuard and any other VPN are left alone.
