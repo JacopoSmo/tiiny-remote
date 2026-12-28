@@ -10,6 +10,16 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.142 (NAS agent stays 2.9.53)
+
+- Science test, a pilot. Tests → Quality test → Tasks: "Science (35 questions, checked by the app)". The question bank 2.0 of 28 Dec 2026: six questions each in physics, chemistry, life sciences, medicine and pharmacy, statistics and methods, and five harder "breadth" ones (O1 to O5). Every question has one right number. Each comes with the same instruction (end with a line "ANSWER: <number>", no unit) and the same sheet of constants.
+- The app checks the number: within the question's tolerance it is right (10), else wrong (1). Tolerances as in the bank, and 2% for C4, O2, P6, M3 and O4, where the reckoning is done in the model's head. M2, S3 and O5 must be met exactly.
+- Read on the ANSWER line: signs, decimals, 1.23e7, 1.23×10^7, 1.23 × 10⁷, thousands with commas or spaces, a decimal comma. More than one number on it, or no such line, is "not readable"; that and a missing answer are not counted and show as — in the table. A missing answer can be asked again with "Only what failed, again"; an answer that came without a readable line is kept as it is.
+- A wrong number that matches a known mistake is named in the reason (tap the mark), for 13 of the questions. The Activity page has one line per model: right and wrong of those that count, not readable, not answered, known mistakes.
+- It runs as the Quick check does: on the phone or the NAS, now or 🌙 Tonight, each model alone on the Tiiny, no grader, no calculator. One run per model. With thinking models a question can take minutes.
+- Its results have a table of their own in 📊 Quality statistics and stay out of everything the Quality levels drive (the hardest set, Gaps, the tests by themselves, "too easy", the Start tile, the writer and grader menus).
+- Not in this build, on purpose: a part and a Start tile of its own, and the link into Recommended models. They follow once the pilot shows that the questions tell the models apart.
+
 ## What's new in 5.8.141 (NAS agent stays 2.9.53)
 
 - Start: seven more tiles. The tests that had none (Memory test, Reuse check, Temperature test, Translate test) open their part of the Tests page; Create's three text tools (Classify text, Compare texts, Rank documents) open in Create. Sorted by type they stand with Test and with Create → Text; in an order of your own they come at the end, to be dragged where you want them.

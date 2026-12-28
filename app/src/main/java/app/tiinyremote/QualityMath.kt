@@ -624,6 +624,15 @@ object QualityMath {
     const val QUICK = "quick2"
     val QUICK_SET = QualitySet(QUICK, "Quick check (checked by the app)", 0L, "built in", TASKS.filter { it.check.isNotBlank() })
 
+    /**
+     * The Science questions (5.8.142, [ScienceBank]): a built-in set of its own, every answer checked by the app. Its
+     * id carries the bank's version. It is no level of the Quality test: the hardest-set rules, the Gaps, the tests
+     * by themselves and "too easy" leave it alone.
+     */
+    const val SCIENCE = "science-" + ScienceBank.VERSION
+    val SCIENCE_SET = QualitySet(SCIENCE, "Science (${ScienceBank.ITEMS.size} questions, checked by the app)", 0L, "built in", ScienceBank.tasks())
+    fun isScience(setId: String) = setId.startsWith("science-")
+
     /** The tasks the built-in sets got in 5.8.99. */
     val ADDED = setOf("ledger", "tools", "notool", "memory")
 
@@ -858,7 +867,7 @@ object Measured {
         // The Quality set in use: the one tested last. Grades from earlier sets were for easier tasks and don't compare
         // (5.8.28: a model tested only on an old set stood there with "harder Quality set 10.0").
         val fixed = setOf(QualityMath.REFERENCE, QualityMath.REFERENCE_1, QualityMath.QUICK, QualityMath.QUICK_1)
-        val currentSet = quality.filter { it.set !in fixed }.maxByOrNull { it.at }?.set
+        val currentSet = quality.filter { it.set !in fixed && !QualityMath.isScience(it.set) }.maxByOrNull { it.at }?.set
         val models = (rates.keys + jobs.keys + grade.keys).sorted()
         if (models.isEmpty()) return ""
         val lines = models.take(40).map { m ->
@@ -867,6 +876,7 @@ object Measured {
                 code[m]?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s (speculative decoding: use this speed for coding tasks)" },
                 jobs[m]?.let { "helper job ${SpeedMath.f(it.average())} s" },
                 grade[m]?.joinToString(", ") { r ->
+                    if (QualityMath.isScience(r.set)) return@joinToString "Science questions (numerical, checked by the app; 10 = all right, 1 = all wrong) ${SpeedMath.f(r.average)}/10"
                     (when (r.set) {
                         QualityMath.REFERENCE -> "Reference"
                         QualityMath.REFERENCE_1 -> "Reference until 5.8.26"

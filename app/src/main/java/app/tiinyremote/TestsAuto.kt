@@ -384,6 +384,11 @@ fun Tests.keepQuality(
     noteOs("quality")
     noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
     val summary = QualityMath.summary(raw, tasks)
+    // The Science questions (5.8.142): per model, what counts and what doesn't, and the known mistakes made.
+    if (QualityMath.isScience(raw.set)) for (m in raw.answers.map { it.model }.distinct()) {
+        val given = ScienceBank.ITEMS.mapNotNull { i -> raw.answers.firstOrNull { it.model == m && it.task == i.taskId }?.let { i.id to it.text } }.toMap()
+        ApiLog.add("Science test (bank ${ScienceBank.VERSION}), $m: " + ScienceCheck.summary(given), "Test")
+    }
     val regradedOwn = before != null && before.verdicts2.isEmpty() && raw.verdicts2.isNotEmpty()
     fun line(m: String) = summary.lineSequence().firstOrNull { it.startsWith("$m:") } ?: m
     val head = when {

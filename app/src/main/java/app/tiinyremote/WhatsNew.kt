@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.142" to listOf(
+            Item("🎓", "Science test (pilot)", "In the Quality test, Tasks: Science asks 35 questions with one right number each, in five fields and five harder ones beside. The app checks every answer; no grader. Slow with thinking models: use 🌙 Tonight.", "test", "Tests"),
+        ),
         "5.8.141" to listOf(
             Item("✨", "Seven more tiles on Start", "Memory test, Reuse check, Temperature test and Translate test, and Create's text tools: Classify text, Compare texts, Rank documents. In an order of your own they come at the end.", "start", "Start"),
             Item("👍", "Scientific work has its models", "Sage-A1.5-Turbo first, made for science; Qwen3.8-27B second, with the best published science score in the Store and good with long documents. By public benchmarks: no test of this app ranks science yet.", "models", "Models"),

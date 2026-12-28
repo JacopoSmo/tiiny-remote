@@ -9,9 +9,23 @@ import org.json.JSONObject
  * written as the grader would ({"A": {"score": 10, "why": "…"}}), so everything after reads it the same way.
  */
 object QualityCheck {
+    const val SCI = "sci="
+
+    /** [kind] is one the app checks (a Science question gives no grade for some answers, so [score] can't tell). */
+    fun known(kind: String): Boolean = if (kind.startsWith(SCI)) ScienceBank.item(kind.removePrefix(SCI)) != null else score(kind, "x") != null
 
     /** Score 1–10 and why, for one answer to a task checked by [kind]; null for an unknown kind. */
     fun score(kind: String, answer: String): Pair<Int, String>? {
+        // A Science question (5.8.142): right 10, wrong 1; no answer or no readable ANSWER line: no grade at all (null),
+        // so neither counts as a wrong answer.
+        if (kind.startsWith(SCI)) {
+            val r = ScienceCheck.judge(ScienceBank.item(kind.removePrefix(SCI)) ?: return null, answer)
+            return when (r.outcome) {
+                ScienceCheck.Outcome.RIGHT -> 10 to r.why
+                ScienceCheck.Outcome.WRONG -> 1 to r.why
+                else -> null
+            }
+        }
         val text = answer.withoutThinking().trim()
         if (text.isBlank()) return 1 to "no answer"
         return when {
@@ -258,7 +272,7 @@ object QualityCheck {
 
     /** [raw] with every checked task graded by code (also when a NAS agent before 2.4 had its grader do it). */
     fun apply(raw: QualityRaw, tasks: List<QualityTask>): QualityRaw {
-        val checked = tasks.filter { it.check.isNotBlank() && score(it.check, "x") != null }
+        val checked = tasks.filter { it.check.isNotBlank() && known(it.check) }
         if (checked.isEmpty()) return raw
         val models = raw.answers.map { it.model }.distinct()
         val order = raw.order.toMutableMap()
