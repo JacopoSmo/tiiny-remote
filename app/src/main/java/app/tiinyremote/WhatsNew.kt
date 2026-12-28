@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.143" to listOf(
+            Item("🔌", "TiinyOS update: a first look", "Once per TiinyOS version the app asks the Tiiny whether it is ready for an update and which update job runs, and writes the answers' field names into Activity. Only read: nothing is downloaded or installed. The three buttons come on what it answers."),
+        ),
         "5.8.142" to listOf(
             Item("🎓", "Science test (pilot)", "In the Quality test, Tasks: Science asks 35 questions with one right number each, in five fields and five harder ones beside. The app checks every answer; no grader. Slow with thinking models: use 🌙 Tonight.", "test", "Tests"),
         ),

@@ -14,6 +14,9 @@ import org.json.JSONObject
  * 25 Dec 2026 with data.versions, each entry with an "info" part whose field names weren't kept. So the entry is
  * found by a value equal to the version, its notes by a text field with a telling name, and the entry's shape (names
  * only, AskedOnce.shape) is logged once per offered version. The documented port 5555 gave no answer on 28 Dec 2026.
+ *
+ * Planned (his choice A of 28 Dec 2026): download, install and restart by three buttons here. 5.8.143 only looks at
+ * what those need, once per TiinyOS version ([AskedOnce.UPDATE_STEPS]); nothing is downloaded or installed yet.
  */
 object OsUpdate {
     /** [version] is on offer while the Tiiny has [have]; [notes]: Tiiny's text for it, or empty. */

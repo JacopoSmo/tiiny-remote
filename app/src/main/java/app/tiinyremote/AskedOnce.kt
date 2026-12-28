@@ -39,6 +39,16 @@ object AskedOnce {
         "Daily summary, its hours and last outcome" to "/kb/memory/schedule",
         "Daily summary, its model" to "/kb/memory/model",
     )
+    /**
+     * For the TiinyOS update by three buttons (5.8.143, his choice A of 28 Dec 2026): whether the Tiiny is ready for an
+     * update and which job runs, as the tiiny-control-panel's firmware.py asks them (/api/v2/device, /api/v2/jobs/current
+     * of the upgrade service). Never asked on a Tiiny by this app before. Only read. A list of their own, not [ASKED]:
+     * that one counts as answered for a Tiiny asked in 5.8.105 ([done]).
+     */
+    internal val UPDATE_STEPS = listOf(
+        "TiinyOS update, is the Tiiny ready" to "/upgrade/api/v2/device",
+        "TiinyOS update, the running job" to "/upgrade/api/v2/jobs/current",
+    )
     internal const val CLEANUP_NAME = "Disk clean-up, with the Tiiny's id"
     // "at home" since 5.8.108: from away (WireGuard) the first try got no connection on port 5555, which says nothing
     // about the Tiiny: the tunnel may not carry that port. Asked only on the home network, and asked again there.
@@ -52,7 +62,12 @@ object AskedOnce {
     internal val SHOWN = setOf(
         "current", "latest", "version", "target_version", "state", "status", "backend_state", "code", "type", "kind", "category", "channel",
         "last_outcome", "pending_outcome", "pending_outcome_reason",
+        // 5.8.143, the update's own words: a step, a direction, a version.
+        "phase", "direction", "current_version", "published_target", "os",
     )
+
+    /** Lists whose every entry is a short word that says an action or a version: shown whole ("download", "install", "reboot"). */
+    internal val LISTS = setOf("allowed_actions", "target_versions")
 
     private val SAFE = Regex("[A-Za-z0-9_.-]{1,24}")
 
@@ -77,16 +92,19 @@ object AskedOnce {
             else if (v.isEmpty()) "empty text" else "text"
         v is JSONObject -> if (depth <= 0) "{…}" else v.keys().asSequence().toList().sorted().take(40)
             .joinToString(", ", "{", "}") { k -> (if (FIELD.matches(k)) k else "…") + ": " + shape(v.opt(k), k, depth - 1) }
-        v is JSONArray -> if (v.length() == 0) "[]" else "[" + shape(v.opt(0), key, depth - 1) + " ×${v.length()}]"
+        v is JSONArray -> if (v.length() == 0) "[]"
+            else if (key.lowercase() in LISTS && v.length() <= 12 && (0 until v.length()).all { (v.opt(it) as? String)?.let { s -> SAFE.matches(s) } == true })
+                (0 until v.length()).joinToString(", ", "[", "]") { "\"${v.opt(it)}\"" }
+            else "[" + shape(v.opt(0), key, depth - 1) + " ×${v.length()}]"
         else -> "other"
     }
 
-    /** One log line for an answer: its HTTP code and, when it is JSON, its shape (cut at 900 characters). */
-    internal fun line(what: String, path: String, code: Int, text: String, method: String = "GET", lead: String = READ): String {
+    /** One log line for an answer: its HTTP code and, when it is JSON, its shape (cut at [most] characters). */
+    internal fun line(what: String, path: String, code: Int, text: String, method: String = "GET", lead: String = READ, most: Int = 900): String {
         val t = text.trim()
         val said = runCatching { if (t.startsWith("[")) shape(JSONArray(t)) else if (t.startsWith("{")) shape(JSONObject(t)) else null }.getOrNull()
         return "$lead: $what, $method $path -> HTTP $code" +
-            (if (said != null) ": " + said.take(900) else if (t.isEmpty()) "" else " (${t.length} characters, not JSON)")
+            (if (said != null) ": " + said.take(most) else if (t.isEmpty()) "" else " (${t.length} characters, not JSON)")
     }
 
     /** The Tiiny's id as a header can carry it; null: none said, or not in that form. */
@@ -188,9 +206,11 @@ object AskedOnce {
             "$CHECK: $UPDATE_NAME, POST :5555/api/upgrade/check -> no answer on port 5555 (${e.message.orEmpty().replace(Regex("[0-9a-fA-F:.]*\\d+[.:]\\d+[0-9a-fA-F:.]*"), "…").take(120)})"
         }
         UPLOAD_NAME -> upload(c)
-        else -> (ASKED.firstOrNull { it.first == name }?.let { it.second to emptyMap<String, String>() }
+        else -> ((ASKED + UPDATE_STEPS).firstOrNull { it.first == name }?.let { it.second to emptyMap<String, String>() }
             ?: SUMMARY.firstOrNull { it.first == name }?.let { it.second to KB })?.let { (path, headers) ->
-            c.plain("GET", path, headers = headers).takeIf { it.code > 0 }?.let { line(name, path, it.code, it.text) }
+            // The update's two answers whole (5.8.143): their fields come A to Z, and the ones the buttons need most
+            // (pending_activation, reboot_pending, versions) stand late.
+            c.plain("GET", path, headers = headers).takeIf { it.code > 0 }?.let { line(name, path, it.code, it.text, most = if (UPDATE_STEPS.any { s -> s.first == name }) 2400 else 900) }
         }
     }
 
@@ -203,7 +223,7 @@ object AskedOnce {
         else -> "the Tiiny gave no answer on port 5555"
     } + "); it is asked again at the next version check"
 
-    internal val ALL = ASKED.map { it.first } + CLEANUP_NAME + SUMMARY.map { it.first } + UPLOAD_NAME + UPDATE_NAME
+    internal val ALL = ASKED.map { it.first } + CLEANUP_NAME + SUMMARY.map { it.first } + UPLOAD_NAME + UPDATE_NAME + UPDATE_STEPS.map { it.first }
 
     /** Off the main thread, after the Tiiny said its version [os]: each question once per version. */
     fun ask(c: DeviceClient, os: String, prefs: android.content.SharedPreferences?) {
