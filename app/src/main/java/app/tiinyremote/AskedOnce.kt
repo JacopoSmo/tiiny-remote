@@ -208,7 +208,10 @@ object AskedOnce {
     /** Off the main thread, after the Tiiny said its version [os]: each question once per version. */
     fun ask(c: DeviceClient, os: String, prefs: android.content.SharedPreferences?) {
         prefs ?: return
-        val atHome = HomeGuard.app?.let { runCatching { Vpn.onHomeNetwork(it, c.base) }.getOrNull() } == true
+        // Both of the Tiiny's addresses, as everywhere else (5.8.130). With the one in use alone, a phone on the Wi-Fi of
+        // the Tiiny's second address that reached it at the first was "not at home" (28 Dec 2026: the log's head said
+        // "At home", this check "the app doesn't take this network for your home network").
+        val atHome = HomeGuard.app?.let { app -> runCatching { Store(app).load().let { Vpn.onHomeNetwork(app, it.tiinyUrl, it.tiinyUrlAlt) } }.getOrNull() } == true
         val done = done(os, prefs.getString("asked_once", "").orEmpty(), prefs.getString("asked_done", "").orEmpty()).toMutableSet()
         for (name in ALL) {
             if (name in done) continue

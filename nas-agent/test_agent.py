@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.51")
+        self.assertEqual(agent.VERSION, "2.9.52")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -645,7 +645,10 @@ class SummaryFirst(unittest.TestCase):
         runs = agent.summary_runs
         self.assertFalse(runs({}, {}))
         self.assertFalse(runs({"summary_worker": {"run_started_at": None, "in_nightly_window": True}}, {"running_models": []}))
-        self.assertTrue(runs({"summary_worker": {}}, {"running_models": ["g/gemma"]}))
+        # 2.9.52: a model listed as running is no run (28 Dec 2026: it was the test's own model).
+        self.assertFalse(runs({"summary_worker": {}}, {"running_models": ["g/gemma"]}))
+        self.assertFalse(runs({"summary_worker": {"run_started_at": None, "in_nightly_window": True}}, {"running_models": [{"model_id": "Sage-A1.5-Turbo"}]}))
+        self.assertTrue(runs({"summary_worker": {"run_started_at": "2026-12-28T02:30:01+01:00", "seconds_until_run_deadline": 600}}, {"running_models": ["g/gemma"]}))
         self.assertTrue(runs({"summary_worker": {"run_started_at": "2026-12-25T23:00:04+01:00", "seconds_until_run_deadline": 900.5}}, {}))
         self.assertTrue(runs({"summary_worker": {"run_started_at": "2026-12-25T23:00:04+01:00", "seconds_until_run_deadline": None}}, {}))
         self.assertFalse(runs({"summary_worker": {"run_started_at": "2026-12-25T23:00:04+01:00", "seconds_until_run_deadline": -3}}, {}))
