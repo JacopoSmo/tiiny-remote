@@ -889,7 +889,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         if (halt.get() || done.calls.isEmpty()) break
                         // The step limit: a call that still comes isn't carried out, and that is said.
-                        if (round == rounds) {
+                        if (round == rounds && rounds > 0) {
                             ApiLog.add("Code: " + StepLimit.logged(rounds, done.calls.map { it.name }), "Code", isProblem = true)
                             withContext(Dispatchers.Main) { show((if (_msgs.value.last().text.isBlank()) "" else "\n\n") + "*(" + StepLimit.said(rounds) + ")*") }
                             break

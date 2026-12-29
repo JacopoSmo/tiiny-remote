@@ -340,7 +340,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                 var sent = 0
                 try {
                     for (p in parts) withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", titleOf(p), NightShift.freshSpec(p.writer, promptOf(p), checkerOf(p), beforeOf(p))) }
-                        .also { if (p.tasks.isNotEmpty()) NightShift.rememberFreshFor(app, it.id, baseId); last = it.id; sent++ }
+                        .also { NightShift.rememberFreshFor(app, it.id, baseId); last = it.id; sent++ } // 5.8.146: for a whole set too (its tasks before were checked)
                 } catch (e: Exception) {
                     if (sent == 0) throw e
                     throw MediaException("${e.message} (${sent} of ${parts.size} parts are queued; the rest stay as they are)")
@@ -394,7 +394,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                         if (check != null || freshStop) break
                     }
                     if (freshStop) break
-                    said += keepFresh(text, p.writer.testKey, p.tasks.map { it.id }.ifEmpty { null }, if (p.tasks.isEmpty()) null else baseId, check, checker?.name.orEmpty())
+                    said += keepFresh(text, p.writer.testKey, p.tasks.map { it.id }.ifEmpty { null }, baseId, check, checker?.name.orEmpty())
                 }
             } finally {
                 // What was loaded before comes back, as after a test (best effort).
@@ -698,7 +698,9 @@ private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, bas
     val baseBy = knownModels.firstOrNull { it.name == baseSet.by || it.testKey == baseSet.by }?.testKey.orEmpty()
     val before = baseSet.tasks.filter { it.check.isBlank() }.associateBy { it.id }.mapValues { (_, o) -> if (o.by.isBlank()) o.copy(by = baseBy) else o }
     // 5.8.146: the task before was checked too. With a fault of its own it doesn't stay: the set goes without that kind.
-    val (stays, gone) = QualityMath.afterFault(bad.keys, before.keys, QualityMath.parseCheck(check.orEmpty()))
+    // Only while the set is still the one whose tasks the checker was given ([base]; unknown: a job of before 5.8.146,
+    // which sent none): a verdict on another set's task of the same kind says nothing of this one.
+    val (stays, gone) = QualityMath.afterFault(bad.keys, before.keys, if (base == null || base == baseSet.id) QualityMath.parseCheck(check.orEmpty()) else emptyMap())
     gone.filterValues { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { g ->
         ApiLog.add("Quality set: $checker found a fault in the task before as well (" + g.entries.joinToString("; ") { (id, why) -> "$id: $why" } + "): the set goes without " + (if (g.size == 1) "that kind" else "those kinds"), "Test", isProblem = true)
     }
