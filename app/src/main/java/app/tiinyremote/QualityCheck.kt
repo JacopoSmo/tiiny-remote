@@ -15,11 +15,12 @@ object QualityCheck {
     fun known(kind: String): Boolean = if (kind.startsWith(SCI)) ScienceBank.item(kind.removePrefix(SCI)) != null else score(kind, "x") != null
 
     /** Score 1–10 and why, for one answer to a task checked by [kind]; null for an unknown kind. */
-    fun score(kind: String, answer: String): Pair<Int, String>? {
+    fun score(kind: String, answer: String, cut: Boolean = false): Pair<Int, String>? {
         // A Science question (5.8.142): right 10, wrong 1; no answer or no readable ANSWER line: no grade at all (null),
-        // so neither counts as a wrong answer.
+        // so neither counts as a wrong answer. 5.8.150: [cut], an answer that reached the length limit without a
+        // result, is not solved and counts as wrong.
         if (kind.startsWith(SCI)) {
-            val r = ScienceCheck.judge(ScienceBank.item(kind.removePrefix(SCI)) ?: return null, answer)
+            val r = ScienceCheck.judge(ScienceBank.item(kind.removePrefix(SCI)) ?: return null, answer, cut)
             return when (r.outcome) {
                 ScienceCheck.Outcome.RIGHT -> 10 to r.why
                 ScienceCheck.Outcome.WRONG -> 1 to r.why
@@ -262,9 +263,10 @@ object QualityCheck {
         val labels = QualityMath.labels(shown.size)
         val o = JSONObject()
         for ((i, m) in shown.withIndex()) {
-            val a = answers.firstOrNull { it.task == task.id && it.model == m }?.text.orEmpty()
+            val given = answers.firstOrNull { it.task == task.id && it.model == m }
+            val a = given?.text.orEmpty()
             if (a == QualityMath.NOT_ASKED) continue // not asked (it doesn't see images): no grade, not a wrong answer
-            val (score, why) = score(task.check, a) ?: continue
+            val (score, why) = score(task.check, a, given?.cut == true) ?: continue
             o.put(labels[i], JSONObject().put("score", score).put("why", why))
         }
         return o.toString()

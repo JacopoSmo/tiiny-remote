@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.150
+
+- Science test: an answer that reaches the length limit without a result is "not solved" and counts as wrong. Until now it was not counted, like a formatting slip. In the pilot two models thought a question through twice the room and then wrote 12,000 characters more without a count. A formatting slip in an answer that ended by itself stays uncounted.
+- Science test: an answer that is one number and nothing else counts without "ANSWER:" in front.
+- A run kept under the tests still to finish takes the new rule the next time something of it is asked again: its results are then worked out anew for all its models.
+- The NAS agent is unchanged (2.9.56).
+
 ## What's new in 5.8.149
 
 - Science test: an answer the app couldn't read (no line "ANSWER: <number>", or nothing after the thinking) now counts as missing. Under the tests still to finish, mark the models and tap Ask only these again: just those questions are asked, and the rest of the run stays. A wrong answer isn't asked again: asking until the number is right would be no test.
