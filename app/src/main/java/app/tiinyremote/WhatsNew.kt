@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.147" to listOf(
+            Item("🪜", "The NAS keeps its tools to the last step too", "NAS agent 2.9.56: the recommendation review and automations with tools no longer send their last request without tools. A call past the limit isn't carried out and can't pass for the answer."),
+        ),
         "5.8.146" to listOf(
             Item("🪜", "No more raw tool calls at the step limit", "Code and Chat keep their tools to the last step. At the limit the model is told to sum up; a call that still comes isn't carried out, and the answer says so. Found by Tiiny support."),
             Item("📄", "What Code did with the files", "An earlier turn's file steps now reach the model as an app note in your next message, no longer as a sentence in its own answer. It used to repeat that sentence without doing anything."),

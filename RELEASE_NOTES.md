@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.147 (NAS agent 2.9.56)
+
+- NAS agent 2.9.56: the recommendation review and automations with tools keep their tools in every request, as Code and Chat do since 5.8.146 (issue #12). A lookup past the limit isn't carried out and the model is told. An automation whose model still asks for a tool at its step limit no longer gives that call as its answer: what it wrote beside it is the answer, and with nothing beside it the run fails and says why.
+- The app itself is unchanged apart from the agent version it asks for. Update the NAS agent to 2.9.56.
+
 ## What's new in 5.8.146 (NAS agent 2.9.55)
 
 - Code and Chat: no more raw tool-call text at the step limit (issue #12, found by Tiiny support). The last request of an answer went out without the tools; a model that still wanted one wrote the call as text. Now every request offers the same tools. At the limit (30 steps in Build, 8 in Ask and Learn; 4 in Chat, 8 with web search) the model is told to sum up, a call that still comes isn't carried out, and the answer says so: send "go on" to continue.

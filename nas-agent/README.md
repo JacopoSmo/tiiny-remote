@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.55
+# Tiiny Remote NAS agent 2.9.56
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,16 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.55#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.56#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.55 changes (with app 5.8.146): the second model that checks a new Quality set's tasks also gets the tasks in use
+What 2.9.56 changes (with app 5.8.147): the recommendation review and automations with tools keep their tools in every
+request. Until now the last request went out without them; a model that still wanted one wrote the call as plain text,
+which passed for the answer (the app's issue #12, found by Tiiny support). A call past the limit isn't carried out.
+
+What 2.9.55 changed (with app 5.8.146): the second model that checks a new Quality set's tasks also gets the tasks in use
 before (the app sends them as the check's "tail"), since one of those stays when a new task has a fault.
 
 What 2.9.54 changed (with app 5.8.144): a new Quality set's writer is no longer checked by the second model when its

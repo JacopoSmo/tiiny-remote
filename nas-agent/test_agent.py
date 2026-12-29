@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.55")
+        self.assertEqual(agent.VERSION, "2.9.56")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -2049,21 +2049,37 @@ class ReviewLookups(unittest.TestCase):
         self.assertIn("artificialanalysis.ai", tool_msgs[0]["content"])
 
     def test_lookups_are_capped(self):
+        # 2.9.56: the tools stay in every request; a lookup asked for past the limit isn't carried out, and the model
+        # is told. Here it asks three times (the limit is 2), then answers.
         call = {"calls": {0: {"id": "", "name": "web_search", "args": '{"query": "x"}'}}}
-        n = []
+        n, searched = [], []
 
         def fake(jid, model, body, say, timeout=1800, info=None):
-            n.append(body)
-            if "tools" in body:
+            n.append(json.loads(json.dumps(body)))
+            if len(n) <= 3:
                 info.update({"calls": {0: dict(call["calls"][0])}})
                 return "", 1.0
             return '{"recs": []}', 1.0
         with mock.patch.object(agent, "chat_streamed_retry", side_effect=fake), \
-                mock.patch.object(agent, "search", return_value=([], "")), mock.patch.object(agent, "check_stop"):
+                mock.patch.object(agent, "search", side_effect=lambda *a, **k: searched.append(a) or ([], "")), mock.patch.object(agent, "check_stop"):
             t = agent.review_round("j", {"model": "m", "lookups": 2}, "q", [], 0, lambda m: None)
         self.assertEqual('{"recs": []}', t)
-        self.assertEqual(3, len(n))
-        self.assertNotIn("tools", n[2])
+        self.assertEqual(4, len(n))
+        self.assertTrue(all("tools" in b for b in n))            # the prompt begins the same way every time
+        self.assertEqual(2, len(searched))                       # the third call wasn't carried out
+        last = n[3]["messages"]
+        self.assertEqual("No more lookups in this round: answer now with the JSON only.", last[-1]["content"])
+        self.assertEqual(1, sum(1 for m in last if m["content"] == "That was the last lookup. Now answer with the JSON only."))
+
+    def test_a_round_without_lookups_offers_no_tools(self):
+        n = []
+
+        def fake(jid, model, body, say, timeout=1800, info=None):
+            n.append(body)
+            return '{"recs": []}', 1.0
+        with mock.patch.object(agent, "chat_streamed_retry", side_effect=fake), mock.patch.object(agent, "check_stop"):
+            self.assertEqual('{"recs": []}', agent.review_round("j", {"model": "m", "lookups": 0}, "q", [], 0, lambda m: None))
+        self.assertNotIn("tools", n[0])
 
 
 class OnSite(unittest.TestCase):
@@ -3717,6 +3733,32 @@ class Agent2918(unittest.TestCase):
         self.assertIsNone(agent.text_tool_calls("Write <tool_call> like this.", {"web_search"}))
         self.assertIsNone(agent.text_tool_calls('<tool_call>{"name": "news", "arguments": {broken</tool_call>', {"news"}))
         self.assertIsNone(agent.text_tool_calls("No call here.", {"news"}))
+
+    def test_at_the_step_limit_the_tools_stay_and_a_call_is_not_carried_out(self):
+        # 2.9.56: the last request keeps its tools; a call that still comes (here as text) isn't the answer.
+        asked, searched = [], []
+
+        def chat(model, messages, tools=None, max_tokens=3000):
+            asked.append(tools)
+            return {"content": self.ISSUE_12 if len(asked) < 3 else "Summing up. " + self.ISSUE_12}
+        a = {"name": "News", "instruction": "news", "tools": ["web"], "max_steps": 2}
+        steps = []
+        with mock.patch.object(agent, "chat", chat), mock.patch.object(agent, "log", lambda *_: None), \
+                mock.patch.object(agent, "search", side_effect=lambda *x, **k: searched.append(x) or ([("T", "https://x.example/a", "s")], "searx")):
+            out = agent.agent(a, "Q/M", steps, time.time())
+        self.assertEqual(3, len(asked))
+        self.assertTrue(all(asked))                      # tools in all three requests, the last one too
+        self.assertEqual(2, len(searched))               # the third call wasn't carried out
+        self.assertNotIn("<tool_call>", out)
+        self.assertTrue(out.startswith("Summing up."))
+        self.assertEqual("last step: web_search asked for and not carried out", steps[-1])
+
+        def only_calls(model, messages, tools=None, max_tokens=3000):
+            return {"content": "", "tool_calls": [{"id": "c", "type": "function", "function": {"name": "web_search", "arguments": '{"query": "x"}'}}]}
+        with mock.patch.object(agent, "chat", only_calls), mock.patch.object(agent, "log", lambda *_: None), \
+                mock.patch.object(agent, "search", return_value=([], "searx")):
+            with self.assertRaisesRegex(RuntimeError, "still asked for a tool at its last step"):
+                agent.agent(a, "Q/M", [], time.time())
 
     def test_an_agent_carries_out_a_call_that_came_as_text(self):
         replies = [{"content": self.ISSUE_12}, {"content": "Here is the news."}]
