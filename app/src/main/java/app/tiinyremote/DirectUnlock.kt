@@ -12,6 +12,8 @@ class UnlockException(message: String) : Exception(message)
  * Unlocks the Tiiny over the network, the way "tiiny login" does (as found in the Tiiny Control Panel project):
  * its password goes to the Tiiny's account service (Host: auth.api.tiiny.local on port 80), which answers with a
  * login key; the key then unlocks the device's data after a restart. The password goes only to the Tiiny.
+ * Not proved when 5.8.151 was written: that this service answers at the Tiiny's Tailscale address, and that the
+ * Tiiny's Tailscale is up while its data is locked. The log says how far a try got.
  */
 class DirectUnlock(
     tiinyUrl: String, private val store: Store, private val password: String,
@@ -22,8 +24,14 @@ class DirectUnlock(
     private val passwordAllowed: Boolean = true,
 ) {
     private val url = URL(TiinyApi.normalize(tiinyUrl))
-    // Not exchanged for the Tailscale address ([Route], 5.8.136): the Tiiny's password goes only where it went before.
-    private val host = url.host
+    // 5.8.151 (his word of 29 Dec 2026): at the Tiiny's Tailscale address while it is reached that way ([Route]; from
+    // 5.8.136 the unlock kept the home address, so it could not work away from home over Tailscale). Route only ever
+    // holds an address in Tailscale's own range, told by the Tiiny itself. By itself only the saved login key goes
+    // there, never the password ([passwordAllowed], MainViewModel.unlockSteps).
+    private val host = Route.host(url.host)
+
+    /** Over Tailscale: said in the log, so a first try shows which way it went. */
+    val overTailscale: Boolean get() = host != url.host
     private val port = if (url.port > 0) url.port else 80
 
     private companion object {

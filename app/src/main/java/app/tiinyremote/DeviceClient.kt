@@ -663,6 +663,10 @@ class DeviceClient(url: String, private val key: String) {
         val fromText = gate.found
         if (fromText != null) ApiLog.add("The Tiiny passed ${if (fromText.calls.size == 1) "a tool call" else "${fromText.calls.size} tool calls"} on as text " +
             "(${fromText.calls.joinToString(", ") { it.name }}) instead of as a call: read from the text and carried out.")
+        // 5.8.151: a call that stays on screen as text is said too (29 Dec 2026: "a tool call ended inside the answer
+        // text. I couldn't see any warnings in Activity"). Its text isn't logged: it may hold a file's content.
+        else if (gate.unread) ApiLog.add("A tool call came as text and couldn't be read as one (not complete, or not a tool of this request): it is shown as it came, and nothing was carried out.", isProblem = true)
+        else if (offered.isEmpty() && TextToolCalls.MARK in content) ApiLog.add("A tool call came as text in an answer to a request that offered no tools: it is shown as it came, and nothing was carried out.", isProblem = true)
         return Completion(
             if (fromText == null) content.toString()
             else content.substring(0, content.indexOf(TextToolCalls.MARK)).trimEnd() + (if (fromText.after.isEmpty()) "" else "\n\n" + fromText.after),

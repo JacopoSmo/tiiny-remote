@@ -80,6 +80,10 @@ object TextToolCalls {
         var found: Found? = null
             private set
 
+        /** A call's text was held and could not be read as one (5.8.151): it is shown as it came, and that is said. */
+        var unread = false
+            private set
+
         /** What of this piece may be shown now. */
         fun pass(piece: String): String {
             if (!on || piece.isEmpty()) return piece
@@ -103,6 +107,7 @@ object TextToolCalls {
             tail.setLength(0)
             if (held.isEmpty() || structured) { held.setLength(0); return kept }
             found = read(held.toString(), offered)
+            unread = found == null
             held.setLength(0)
             return found?.after?.let { if (it.isEmpty()) "" else "\n\n$it" } ?: kept
         }

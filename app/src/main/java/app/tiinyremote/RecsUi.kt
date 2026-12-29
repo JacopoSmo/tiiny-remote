@@ -167,7 +167,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 // Where a pick is from, as three chapters (5.8.122; since 5.8.113 it stood after every function's title,
                 // which made each title two or three lines long).
                 var chapterSaid = ""
-                for (t in RecChapters.sorted(Recs.TASKS.map { it.key }, set.recs.filter { it.tested }.map { it.task }.toSet()).mapNotNull { k -> Recs.TASKS.firstOrNull { it.key == k } }) {
+                for (t in RecChapters.sorted(Recs.TASKS.map { it.key }, set.recs.filter { it.tested }.map { it.task }.toSet()) { k -> Recs.TASKS.firstOrNull { it.key == k }?.label ?: k }.mapNotNull { k -> Recs.TASKS.firstOrNull { it.key == k } }) {
                     val recs = set.recs.filter { it.task == t.key }
                     // A function the built-in set names no model for (Scientific work, 5.8.126) keeps its row and says so.
                     if (recs.isEmpty() && t.key !in Recs.NO_BUILT_IN) continue

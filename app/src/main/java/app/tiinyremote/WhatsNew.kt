@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.151" to listOf(
+            Item("🔓", "Unlock over Tailscale", "Unlocking goes to the Tiiny's Tailscale address while the app reaches it that way. By itself only the saved login key is sent, never the password. Not tried on a locked Tiiny yet."),
+            Item("👍", "Recommended models: A to Z", "Inside each chapter the functions now stand A to Z. Translate's second pick is DaisyRose. A fast pick no longer changes because one test puts it a hair behind."),
+            Item("📡", "Quieter live channels", "One line for both channels, connected said once, and a loss that is over in ten seconds isn't said at all."),
+            Item("🧠", "Memory test: loaded only", "A model measured without its work no longer reads \"0% at most\": the line says it wasn't measured at work."),
+            Item("⚠", "A tool call left as text is said", "When a tool call stays on screen as text, Activity now has a line for it."),
+        ),
         "5.8.150" to listOf(
             Item("🔬", "Science test: out of room is not solved", "An answer that reaches the length limit without a result now counts as wrong, not as unanswered. A formatting slip in an answer that ended by itself stays uncounted."),
             Item("🔬", "Science test: a lone number counts", "An answer that is one number and nothing else counts without ANSWER: in front."),
