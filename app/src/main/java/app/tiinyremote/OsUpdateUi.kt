@@ -35,15 +35,20 @@ internal fun OsUpdateCard(s: UiState) {
     var looked by remember(client) { mutableStateOf(false) }
     var busy by remember(client) { mutableStateOf(false) }
     var note by remember(client) { mutableStateOf("") }
+    var restarting by remember(client) { mutableStateOf(false) } // the restart was asked for here: asked on until the Tiiny answers again
     var ask by remember(client) { mutableStateOf("") } // "install" or "restart": the word asked before it
     var saidJob by remember(client) { mutableStateOf("") }
+    var away by remember(client) { mutableStateOf(false) } // no answer while an update runs: expected during an install and the restart
 
     suspend fun look() {
         try {
             val (d, j) = withContext(Dispatchers.IO) { OsUpdateSteps.look(client) }
+            // No answer while a job ran or a restart was awaited: what was known stays, so the asking goes on below.
+            if (d == null && j == null && (job?.active == true || dev?.pending == true || restarting)) { away = true; return }
+            away = false; if (d != null) restarting = false
             dev = d; job = j; looked = true
             // A job's step in the log when it changes (not its percent): what the update did, and when.
-            val words = j?.let { "${it.type} of ${it.target.ifEmpty { "?" }}: ${it.state}" + (if (it.phase.isEmpty()) "" else ", ${it.phase}") + (if (it.error.isEmpty()) "" else " (${it.error})") }.orEmpty()
+            val words = j?.let { OsUpdateSteps.logged(it) }.orEmpty()
             if (words.isNotEmpty() && words != saidJob) { saidJob = words; ApiLog.add("TiinyOS update, the Tiiny's job: $words", "Device") }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -61,10 +66,11 @@ internal fun OsUpdateCard(s: UiState) {
                 val did = withContext(Dispatchers.IO) {
                     when (what) {
                         "download", "install" -> OsUpdateSteps.start(client, what, version)
-                        "cancel" -> { job?.id?.takeIf { it.isNotEmpty() }?.let { OsUpdateSteps.cancel(client, it) }; "Cancel asked for" }
+                        "cancel" -> { OsUpdateSteps.cancel(client, job?.id?.takeIf { it.isNotEmpty() } ?: throw MediaException("it named no job to cancel")); "Cancel asked for" }
                         else -> { OsUpdateSteps.restart(client); "The Tiiny restarts to finish the update. It is out of reach for a few minutes and locked after it" }
                     }
                 }
+                if (what == "restart") restarting = true
                 note = "$did."
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -79,14 +85,20 @@ internal fun OsUpdateCard(s: UiState) {
     LaunchedEffect(client, online, offer?.version) { if (online) look() }
     // While a job runs or a restart is awaited: asked every 3 seconds. The Tiiny may be away for a long while during an
     // install (up to 45 minutes, says the code this follows); the asking goes on as long as this section is open.
-    val watching = job?.active == true || dev?.pending == true
+    val watching = job?.active == true || dev?.pending == true || restarting
     LaunchedEffect(client, watching) {
         if (!watching) return@LaunchedEffect
         while (true) { delay(3_000); look() }
     }
 
     val v = OsUpdateSteps.view(offer?.version, dev, job, OsUpdateSteps.downloaded(), NasNow.running)
-    val o = offer
+    // An offer the Tiiny has installed meanwhile is no offer: it is asked anew, which takes it away.
+    val have = dev?.current.orEmpty()
+    val o = offer?.takeIf { have.isEmpty() || OsUpdateSteps.older(have, it.version) }
+    LaunchedEffect(client, have, offer?.version) {
+        val known = offer?.version ?: return@LaunchedEffect
+        if (have.isNotEmpty() && !OsUpdateSteps.older(have, known)) withContext(Dispatchers.IO) { runCatching { OsUpdate.check(client, have) } }
+    }
     if (o == null && v.line.isEmpty()) return
     if (o != null) {
         Text(OsUpdate.offered(o), style = MaterialTheme.typography.bodySmall)
@@ -94,28 +106,29 @@ internal fun OsUpdateCard(s: UiState) {
     }
     if (!looked) return
     if (v.line.isNotEmpty()) Text(v.line, style = MaterialTheme.typography.bodySmall)
+    if (away) Text("The Tiiny doesn't answer right now. During an install and the restart that is expected; the app keeps asking while this section is open.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
         // A–Z by their word (Download, Install, Restart to finish); ✕ Cancel last.
         v.download?.let { why ->
-            OutlinedButton(onClick = { press("download") }, enabled = online && !busy && why == OsUpdateSteps.OK,
+            OutlinedButton(onClick = { press("download") }, enabled = online && !busy && !away && why == OsUpdateSteps.OK,
                 modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (why != OsUpdateSteps.OK) to why))) {
                 BtnLabel("Download", symbol = "⇓", note = "The Tiiny downloads and checks this TiinyOS. Nothing is installed by that, and it can be cancelled")
             }
         }
         v.install?.let { why ->
-            OutlinedButton(onClick = { ask = "install" }, enabled = online && !busy && why == OsUpdateSteps.OK,
+            OutlinedButton(onClick = { ask = "install" }, enabled = online && !busy && !away && why == OsUpdateSteps.OK,
                 modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (why != OsUpdateSteps.OK) to why))) {
                 BtnLabel("Install", symbol = "⬆", note = "Install the downloaded TiinyOS. Asks first")
             }
         }
         v.restart?.let { why ->
-            OutlinedButton(onClick = { ask = "restart" }, enabled = online && !busy && why == OsUpdateSteps.OK,
+            OutlinedButton(onClick = { ask = "restart" }, enabled = online && !busy && !away && why == OsUpdateSteps.OK,
                 modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (why != OsUpdateSteps.OK) to why))) {
                 BtnLabel("Restart to finish", symbol = "🔄", note = "Restart the Tiiny so the installed update takes effect. Asks first")
             }
         }
-        if (v.cancel) OutlinedButton(onClick = { press("cancel") }, enabled = online && !busy, modifier = Modifier.whyOff(off(!online to WhyOff.TIINY))) {
+        if (v.cancel) OutlinedButton(onClick = { press("cancel") }, enabled = online && !busy && !away, modifier = Modifier.whyOff(off(!online to WhyOff.TIINY))) {
             BtnLabel("Cancel", symbol = "✕", note = "Stop the download. Once the Tiiny installs, it has to finish")
         }
     }

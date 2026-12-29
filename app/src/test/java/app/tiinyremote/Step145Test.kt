@@ -74,6 +74,8 @@ class Step145Test {
         val none = dev(ready.replace("\"download\", \"install\", ", ""))
         assertEquals("The Tiiny doesn't allow an update right now.", OsUpdateSteps.view("0.1.65", none, null, null, null).download)
         assertEquals("The Tiiny's update service gave no answer.", OsUpdateSteps.view("0.1.65", null, null, null, null).line)
+        // An older TiinyOS has no such service: with nothing on offer, nothing is said.
+        assertEquals("", OsUpdateSteps.view(null, null, null, null, null).line)
     }
 
     @Test fun `a failed or cancelled job is said and Download is offered again`() {
@@ -81,6 +83,10 @@ class Step145Test {
         val v = OsUpdateSteps.view("0.1.65", dev(), failed, null, null)
         assertTrue(v.line.startsWith("The update failed: no space. "))
         assertEquals(OsUpdateSteps.OK, v.download)
+        // The log gets states only: the Tiiny's own sentence stays on the page.
+        assertEquals("download of 0.1.65: FAILED (with an error text, shown on the page only)", OsUpdateSteps.logged(failed))
+        assertEquals("download of 0.1.65: RUNNING, downloading", OsUpdateSteps.logged(job("RUNNING", "downloading")))
+        assertEquals("job of ?: ?", OsUpdateSteps.logged(OsUpdateSteps.Job("x", "a b", "see 10.0.0.1", "", null, "v 1", "")))
         assertEquals("The update was cancelled", OsUpdateSteps.said(job("CANCELED")))
         assertEquals("Downloaded and checked", OsUpdateSteps.said(job("SUCCEEDED")))
     }
@@ -89,6 +95,11 @@ class Step145Test {
         assertTrue(OsUpdateSteps.older("0.1.9", "0.1.61")); assertFalse(OsUpdateSteps.older("0.1.61", "0.1.61")); assertFalse(OsUpdateSteps.older("1.0", "0.1.61"))
         val old = dev(ready.replace("0.1.64", "0.1.58"))
         assertTrue(OsUpdateSteps.view("0.1.65", old, null, null, null).download!!.startsWith("TiinyOS 0.1.58 can't install 0.1.65 by itself"))
+    }
+
+    @Test fun `an offer the Tiiny has installed meanwhile shows no buttons`() {
+        val v = OsUpdateSteps.view("0.1.64", dev(), null, "0.1.64", null)
+        assertEquals("TiinyOS 0.1.64 is installed: the update is done.", v.line); assertNull(v.download); assertNull(v.install)
     }
 
     @Test fun `the offer is said with and without where to install it`() {

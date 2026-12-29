@@ -125,6 +125,13 @@ object OsUpdateSteps {
         return what + (if (j.active && !j.awaitsRestart && j.percent != null) " · ${j.percent.toInt()}%" else "")
     }
 
+    private val WORD = Regex("[A-Za-z_]{1,40}")
+    private val VERSION = Regex("[\\w.-]{1,24}")
+
+    /** A job for the log: its kind, version, state and step as plain words; the Tiiny's own sentences (an error's text) stay out. */
+    fun logged(j: Job): String = (j.type.takeIf { WORD.matches(it) } ?: "job") + " of " + (j.target.takeIf { VERSION.matches(it) } ?: "?") + ": " +
+        (j.state.takeIf { WORD.matches(it) } ?: "?") + (j.phase.takeIf { WORD.matches(it) }?.let { ", $it" }.orEmpty()) + (if (j.error.isEmpty()) "" else " (with an error text, shown on the page only)")
+
     /** What the page shows: one line and which of the buttons can be tapped, each with the reason when it can't. */
     data class View(val line: String, val download: String?, val install: String?, val restart: String?, val cancel: Boolean, val busy: Boolean)
 
@@ -136,7 +143,7 @@ object OsUpdateSteps {
      * A button's value: [OK] it can be tapped; a sentence: greyed with that reason; null: not shown.
      */
     fun view(offer: String?, dev: Device?, job: Job?, downloaded: String?, nasJob: String?): View {
-        if (dev == null) return View("The Tiiny's update service gave no answer.", null, null, null, cancel = false, busy = false)
+        if (dev == null) return View(if (offer == null) "" else "The Tiiny's update service gave no answer.", null, null, null, cancel = false, busy = false)
         if (job != null && job.active && !job.awaitsRestart)
             return View(said(job) + (if (job.target.isEmpty()) "" else " (TiinyOS ${job.target})") + ".", null, null, null, cancel = job.canCancel, busy = true)
         if (dev.needsRestart || job?.awaitsRestart == true) return View(
@@ -144,7 +151,9 @@ object OsUpdateSteps {
             if ("reboot" in dev.allowed) OK else "The Tiiny doesn't allow a restart right now.", cancel = false, busy = false)
         if (dev.pending && dev.restartAsked) return View("The restart to finish the update is asked for: the Tiiny is restarting.", null, null, null, cancel = false, busy = true)
         if (offer == null) return View("", null, null, null, cancel = false, busy = false)
-        val last = job?.takeIf { !it.active && it.target == offer }?.let { said(it) + ". " }.orEmpty()
+        // After the restart the offer may still be the one known from before: the Tiiny has that version now.
+        if (dev.current.isNotEmpty() && !older(dev.current, offer)) return View("TiinyOS ${dev.current} is installed: the update is done.", null, null, null, cancel = false, busy = false)
+        val last = job?.takeIf { !it.active && !it.done && it.target == offer }?.let { said(it) + ". " }.orEmpty()
         val why = when {
             dev.blocked.isNotEmpty() -> dev.blocked
             dev.current.isNotEmpty() && older(dev.current, SELF_UPDATE) && !older(offer, SELF_UPDATE) ->
