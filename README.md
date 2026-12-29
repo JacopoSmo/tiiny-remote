@@ -72,7 +72,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   an answer, ✎ to shorten or reword your message, and ⤒ ⤓ to step through a long chat or jump to its top or end.
   🔍 Search (Chat options) and History; 🔁 Another model and 🗣 Read aloud under an answer (code and tables named, not read; a slow voice model is waited for); 🗣 Read answers aloud (Chat options, 5.8.124) reads an answer while it is written; an error offers its next step as a button.
   Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway, after asking once more, since beside a running job it may time out), in Chat, Code and Translate.
-- **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
+- **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn (an answer takes up
+  to 30 steps with tools in Build, 8 in Ask and Learn; at the limit a call that still comes isn't carried out, and the answer
+  says so, 5.8.146); images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
   menu, with Reset); Auto never thinks less than Medium there; files to
@@ -81,7 +83,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.54; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.55; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -106,7 +108,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. By itself the primary is switched
   (5.8.140): on away from home, off at home; with both set up, a primary that doesn't reach the Tiiny within 30 seconds is
   switched off and the secondary on. "WireGuard on / off" and "Tailscale on / off" switch just that one.
-- **TiinyOS update** (notice 5.8.131, buttons 5.8.145): the app asks the Tiiny once a day, and when Settings → Tiiny or About
+- **TiinyOS update** (notice 5.8.131, buttons 5.8.145, always shown under a heading of their own since 5.8.146): the app asks the Tiiny once a day, and when Settings → Tiiny or About
   opens, whether a newer TiinyOS is offered, and tells a new version once, with Tiiny's notes if it gives any. By itself it
   installs nothing. Settings → Tiiny then has three buttons, each by your tap: Download (can be cancelled), Install and Restart
   to finish; Install and Restart ask first. They use the Tiiny's own update service, as the tiiny-control-panel by 0xstian does

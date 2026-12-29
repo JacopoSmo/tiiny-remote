@@ -231,10 +231,12 @@ object NightShift {
     }
 
     /** A fresh set of quality tasks, written in the night shift by [judge] (its answer comes back as a chat job's). */
-    fun freshSpec(judge: ModelInfo, prompt: String, checker: ModelInfo? = null): JSONObject = JSONObject().put("model", judge.id)
+    fun freshSpec(judge: ModelInfo, prompt: String, checker: ModelInfo? = null, before: List<QualityTask> = emptyList()): JSONObject = JSONObject().put("model", judge.id)
         .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", FRESH_TOKENS).put("thinking", "off")
         // Agent 2.9.40: a second model checks the tasks in the same job (its reply comes back beside the writer's).
-        .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("needs", "list").put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", FRESH_TOKENS).put("seed", QUALITY_SEED)) }
+        // Agent 2.9.55: "tail" goes after the writer's reply: the tasks in use before, checked too (an older agent leaves
+        // it out, and they stay unchecked as before).
+        .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("needs", "list").put("tail", QualityMath.checkTail(before)).put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", FRESH_TOKENS).put("seed", QUALITY_SEED)) }
 
     /** The recommendation review's rounds for [model], one question after the other (agent 2.5.11). */
     fun recsSpec(model: ModelInfo, rs: List<Recs.Round>): JSONObject = JSONObject().put("model", model.id)

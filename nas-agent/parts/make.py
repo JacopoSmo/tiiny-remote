@@ -571,7 +571,8 @@ def run_chat(j, say):
             say(f"{name} checks it")
             body2 = {"model": chk["model"], "max_tokens": int(chk.get("max_tokens", 8000)), "priority": LOW_PRIORITY,
                      "messages": [{"role": "system", "content": str(chk.get("system") or "")},
-                                  {"role": "user", "content": str(chk.get("head") or "") + text}]}
+                                  # 2.9.55: "tail" after the answer (app 5.8.146: the tasks in use before, checked too).
+                                  {"role": "user", "content": str(chk.get("head") or "") + text + str(chk.get("tail") or "")}]}
             if isinstance(chk.get("seed"), int) and not isinstance(chk.get("seed"), bool):
                 body2["seed"] = chk["seed"]
             qwen_sampling(body2, chk["model"], True)

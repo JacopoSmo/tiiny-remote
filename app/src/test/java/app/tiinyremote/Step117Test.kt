@@ -32,7 +32,7 @@ class Step117Test {
         assertEquals("", old.missed())
         // The trial of 5.8.118 is over: its result is no longer kept or sent for.
         assertEquals(false, DecisionTest.spec(emptyList()).has("probe"))
-        assertEquals("2.9.54", NasAgent.NEWEST)
+        assertEquals("2.9.55", NasAgent.NEWEST)
         val spec = DecisionTest.spec(emptyList())
         assertEquals(RouteCheck.SET[0].label, spec.getJSONArray("routes").getJSONArray(0).getString(2))
         assertEquals(PassageCheck.SET[0].label, spec.getJSONArray("passages").getJSONArray(0).getString(2))

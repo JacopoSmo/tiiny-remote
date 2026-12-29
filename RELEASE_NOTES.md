@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.146 (NAS agent 2.9.55)
+
+- Code and Chat: no more raw tool-call text at the step limit (issue #12, found by Tiiny support). The last request of an answer went out without the tools; a model that still wanted one wrote the call as text. Now every request offers the same tools. At the limit (30 steps in Build, 8 in Ask and Learn; 4 in Chat, 8 with web search) the model is told to sum up, a call that still comes isn't carried out, and the answer says so: send "go on" to continue.
+- Chat after a web search: the request keeps its full list of tools; the others are refused when called, as before. By Tiiny support's word a changed list makes the Tiiny read the whole chat again.
+- Code: what an earlier turn did with the files reaches the model as an app note at the start of your next message, no longer as "(Done with the files: …)" at the end of its own answer, which it took to repeating without touching a file.
+- A new Quality set: the second model also checks the tasks in use before (on the NAS with agent 2.9.55). In a whole new set, a kind whose new task and task before both have a fault is left out, and the page and log say so. Where single tasks are written anew, a faulty task before stays in the set and is said. The check takes longer, since it works through more tasks.
+- Settings → Tiiny: "TiinyOS update" is a heading of its own and its three buttons always stand there; a greyed one says why when tapped.
+- Update the NAS agent to 2.9.55.
+
 ## What's new in 5.8.145
 
 - A TiinyOS update by three buttons (Settings → Tiiny, when a newer TiinyOS is offered): ⇓ Download, ⬆ Install and 🔄 Restart to finish. Each happens by your tap only; Install and Restart ask first, and a download can be cancelled. The page says each step as the Tiiny reports it.

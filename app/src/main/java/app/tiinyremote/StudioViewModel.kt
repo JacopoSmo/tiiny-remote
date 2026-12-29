@@ -1590,17 +1590,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     var most = 0
                     var cutOff = false
                     var spoiled = false
-                    // Once the web has been read in this answer, only the web tools stay: a page or result can't get the
-                    // model to make something, speak, or change what's loaded (its text is marked as data too).
+                    // Once the web has been read in this answer, only the web tools (and reading on in your own file) are
+                    // carried out: a page or result can't get the model to make something, speak, or change what's loaded
+                    // (its text is marked as data too). 5.8.146: the other tools stay in the request and are refused when
+                    // called (doCall below); taking them out made the prompt begin differently, and by Tiiny support's
+                    // word of 29 Dec 2026 the Tiiny then reads the whole chat again.
                     var webRead = false
                     /** The last round only read on in the long file, not yet to its end. */
                     var readingOn = false
-                    val webOnly = JSONArray().also { a ->
-                        if (web) webSpecs().let { w -> for (i in 0 until w.length()) a.put(w.get(i)) }
-                        if (longFile != null) a.put(attachmentSpec()) // reading on in your own file stays possible
-                    }
                     try {
                         for (round in 0..maxRounds) {
+                            // 5.8.146 (issue #12): the tools stay in the last request too; the model is told it is the last step.
+                            if (round == maxRounds && tools.length() > 0) convo.put(JSONObject().put("role", "user").put("content", StepLimit.LAST_CHAT))
                             penalty = 0.0 // only the way out of a loop, never carried to the next step
                             var thinkOff = false // ⏩ Answer now: the answer from the thinking so far, without more
                             // Reading on in a long file (5.8.22): those rounds go without thinking (a 75-page thesis
@@ -1611,8 +1612,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
                                 Tools.thinking(b, mode, level != "off" && !thinkOff && !quickRead, if (thinkOff) "low" else effort)
                                 Tools.sampling(b, model, level != "off" && mode != "none" && !thinkOff && !quickRead, penalty)
-                                val offered = if (webRead) webOnly else tools
-                                if (offered.length() > 0 && round < maxRounds) b.put("tools", offered)
+                                if (tools.length() > 0) b.put("tools", tools)
                             }
                             setStatus(id, "")
                             var watch = Tools.LoopWatch()
@@ -1731,6 +1731,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 if (cut != null) upd(id) { list ->
                                     val last = list.lastOrNull() ?: return@upd list
                                     list.dropLast(1) + last.copy(text = last.text.trimEnd() + "\n\n*($cut)*")
+                                }
+                                break
+                            }
+                            // The step limit: a call that still comes isn't carried out, and that is said.
+                            if (round == maxRounds) {
+                                ApiLog.add("Chat: " + StepLimit.logged(maxRounds, done.calls.map { it.name }), "Chat", isProblem = true)
+                                upd(id) { list ->
+                                    val last = list.lastOrNull() ?: return@upd list
+                                    list.dropLast(1) + last.copy(text = (last.text.trimEnd() + "\n\n*(" + StepLimit.said(maxRounds) + ")*").trim())
                                 }
                                 break
                             }
