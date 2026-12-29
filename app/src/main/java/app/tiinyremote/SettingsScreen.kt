@@ -246,7 +246,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🖥" to "Tour: Display (Settings)",
         "🗂" to "Tour: choose what (Create), filter and search (Gallery), what to translate",
         "🙂" to "Tour: characters (Create → Image)",
-        "🪜" to "Tour: the quality test's three levels",
+        "🪜" to "Tour: the quality test's three levels; the step limit of an answer with tools (Code)",
         "✂" to "Tour: quick edits (Create → Image → Edit)",
         "✋" to "Tour: your order (Start: long-press and drag)",
         "❓" to "Help on every page (the ? beside the title)",

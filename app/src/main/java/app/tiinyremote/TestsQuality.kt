@@ -339,8 +339,8 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                 var last: String? = null
                 var sent = 0
                 try {
-                    for (p in parts) withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", titleOf(p), NightShift.freshSpec(p.writer, promptOf(p), checkerOf(p))) }
-                        .also { if (p.tasks.isNotEmpty()) NightShift.rememberFreshFor(app, it.id, baseId); last = it.id; sent++ }
+                    for (p in parts) withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", titleOf(p), NightShift.freshSpec(p.writer, promptOf(p), checkerOf(p), beforeOf(p))) }
+                        .also { NightShift.rememberFreshFor(app, it.id, baseId); last = it.id; sent++ } // 5.8.146: for a whole set too (its tasks before were checked)
                 } catch (e: Exception) {
                     if (sent == 0) throw e
                     throw MediaException("${e.message} (${sent} of ${parts.size} parts are queued; the rest stay as they are)")
@@ -388,13 +388,13 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                     if (readable) for (ch in checkersOf(p)) {
                         checker = ch
                         for (attempt in 1..2) {
-                            check = withContext(Dispatchers.IO) { checkTasks(c, ch, text, again = attempt == 1) }
+                            check = withContext(Dispatchers.IO) { checkTasks(c, ch, text, again = attempt == 1, before = beforeOf(p)) }
                             if (check != null || freshStop) break
                         }
                         if (check != null || freshStop) break
                     }
                     if (freshStop) break
-                    said += keepFresh(text, p.writer.testKey, p.tasks.map { it.id }.ifEmpty { null }, if (p.tasks.isEmpty()) null else baseId, check, checker?.name.orEmpty())
+                    said += keepFresh(text, p.writer.testKey, p.tasks.map { it.id }.ifEmpty { null }, baseId, check, checker?.name.orEmpty())
                 }
             } finally {
                 // What was loaded before comes back, as after a test (best effort).
@@ -593,13 +593,13 @@ internal fun Tests.taskResults(): Map<String, Pair<Double, Int>> {
  * [checker] checks the tasks [reply] holds (5.8.101): it works each one and says whether it is answerable and its
  * rubric right. Its reply; null when it couldn't be asked or its answer holds no verdicts (the log says so).
  */
-internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String, again: Boolean = false): String? = System.currentTimeMillis().let { began -> try {
+internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String, again: Boolean = false, before: List<QualityTask> = emptyList()): String? = System.currentTimeMillis().let { began -> try {
     Tools.makeRoom(c, checker.id, Progress({ m, _ -> _fresh.value = "Checking: $m" }, { freshStop }))
-    _fresh.value = "Checking: ${checker.name} works the new tasks through (a few minutes)…"
-    val body = JSONObject().put("model", checker.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS).put("seed", QUALITY_SEED)
+    _fresh.value = "Checking: ${checker.name} works the new tasks through" + (if (before.isEmpty()) "" else ", and the ones before") + " (a few minutes)…"
+    val body = JSONObject().put("model", checker.id).put("stream", true).put("max_tokens", NightShift.checkRoom(before)).put("seed", QUALITY_SEED)
         .put("messages", JSONArray()
             .put(JSONObject().put("role", "system").put("content", QualityMath.CHECK_SYSTEM))
-            .put(JSONObject().put("role", "user").put("content", QualityMath.checkPrompt(reply))))
+            .put(JSONObject().put("role", "user").put("content", QualityMath.checkPrompt(reply, before))))
     Tools.sampling(body, checker.id, thinking = true)
     val done = Work.labelled("Checking a new Quality set") { c.streamChat(body, { _, _ -> }, { freshStop }) }
     // An answer that holds no verdicts is no check either (5.8.106: such tasks were "used unchecked").
@@ -620,6 +620,10 @@ private fun Tests.userStopped(began: Long, model: String): Boolean {
     if (!freshStop && UserStop.since(began, model)) freshStop = true
     return freshStop
 }
+
+/** The tasks in use before that [p]'s new ones would give way to: the checker looks at them too (5.8.146). */
+internal fun Tests.beforeOf(p: Tests.FreshPart): List<QualityTask> =
+    p.tasks.ifEmpty { (freshBase() ?: freshFallback()).tasks.filter { it.check.isBlank() } }
 
 /** A new Quality set is being written or checked on the phone ([text]: the page's line). */
 internal fun freshMaking(text: String?): Boolean = text?.startsWith("Writing") == true || text?.startsWith("Checking") == true
@@ -673,12 +677,17 @@ private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, bas
             ?: return QualityMath.freshUnusable(by, reply, whole = false)
         val bad = checkedOut(all, by, check, checker)
         val tasks = all.filter { it.id !in bad }
-        if (tasks.isEmpty()) return "$checker found a fault in each of $by's new tasks (${bad.keys.joinToString(", ")}): they stay as they are. The log has the reasons."
+        // 5.8.146: the checker looked at the tasks before as well. One with a fault of its own stays here all the same
+        // (this set's results hold its grades); it is said, and a whole new set leaves it out.
+        val alsoBad = QualityMath.afterFault(bad.keys, bad.keys, QualityMath.parseCheck(check.orEmpty())).second
+        if (alsoBad.isNotEmpty()) ApiLog.add("Quality set: $checker found a fault in the task before as well (" + alsoBad.entries.joinToString("; ") { (id, why) -> "$id: $why" } + "): it stays in this set; a whole new set leaves it out", "Test", isProblem = true)
+        val also = if (alsoBad.isEmpty()) "" else " The task before has a fault too (${alsoBad.keys.joinToString(", ")}): it stays in this set; a whole new Quality set leaves it out."
+        if (tasks.isEmpty()) return "$checker found a fault in each of $by's new tasks (${bad.keys.joinToString(", ")}): they stay as they are. The log has the reasons.$also"
         val (set, n) = addFreshPart(tasks.map { it.copy(by = key) }, by, ids.filter { it !in bad })
         ApiLog.add("Quality test: $by wrote $n of ${ids.size} task(s) of the Quality set anew (${set.title})", "Test")
         if (n == 0) return "$by's reply matched none of its tasks: they stay as they are."
         return "$by (the best at ${if (n != 1) "these $n tasks" else "this task"}) wrote ${if (n != 1) "them" else "it"} anew and grades ${if (n != 1) "them" else "it"} from now on" +
-            (if (n < ids.size) "; ${ids.size - n} stay as they were" + (if (bad.isEmpty()) "." else " ($checker found a fault in ${bad.keys.joinToString(", ")}).") else ".")
+            (if (n < ids.size) "; ${ids.size - n} stay as they were" + (if (bad.isEmpty()) "." else " ($checker found a fault in ${bad.keys.joinToString(", ")}).") else ".") + also
     }
     val written = QualityMath.parseFresh(reply)
         ?: return QualityMath.freshUnusable(by, reply, whole = true)
@@ -688,13 +697,20 @@ private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, bas
     val baseSet = freshBase() ?: freshFallback()
     val baseBy = knownModels.firstOrNull { it.name == baseSet.by || it.testKey == baseSet.by }?.testKey.orEmpty()
     val before = baseSet.tasks.filter { it.check.isBlank() }.associateBy { it.id }.mapValues { (_, o) -> if (o.by.isBlank()) o.copy(by = baseBy) else o }
-    val tasks = written.mapNotNull { t -> if (t.id in bad) before[t.id] else t.copy(by = key) }
+    // 5.8.146: the task before was checked too. With a fault of its own it doesn't stay: the set goes without that kind.
+    // Only while the set is still the one whose tasks the checker was given ([base]; unknown: a job of before 5.8.146,
+    // which sent none): a verdict on another set's task of the same kind says nothing of this one.
+    val (stays, gone) = QualityMath.afterFault(bad.keys, before.keys, if (base == null || base == baseSet.id) QualityMath.parseCheck(check.orEmpty()) else emptyMap())
+    gone.filterValues { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { g ->
+        ApiLog.add("Quality set: $checker found a fault in the task before as well (" + g.entries.joinToString("; ") { (id, why) -> "$id: $why" } + "): the set goes without " + (if (g.size == 1) "that kind" else "those kinds"), "Test", isProblem = true)
+    }
+    val tasks = written.mapNotNull { t -> if (t.id in bad) before[t.id]?.takeIf { t.id in stays } else t.copy(by = key) }
     if (tasks.none { it.id !in bad }) return "$checker found a fault in each of $by's new tasks: no new set. The log has the reasons."
     val set = addFreshSet(tasks, by)
     val mine = tasks.count { it.id !in bad }
     ApiLog.add("Quality test: a new Quality set by $by (${set.title}): ${tasks.size} graded tasks" + (if (mine < tasks.size) " ($mine new, ${tasks.size - mine} kept from the set before)" else "") + " + ${set.tasks.size - tasks.size} checked by the app", "Test")
     return "A new Quality set: $mine ${if (mine == 1) "task" else "tasks"} by $by and ${set.tasks.size - tasks.size} harder ones the app checks. Chosen for the next quality tests; the Reference stays for comparing over time." +
-        (if (bad.isEmpty()) "" else " $checker found a fault in ${bad.keys.joinToString(", ")}: " + (if (bad.keys.any { it in before }) "the task before stays there." else "left out."))
+        QualityMath.faultSaid(checker, stays, gone)
 }
 
 /**

@@ -753,7 +753,47 @@ object QualityMath {
         "A task that is merely hard is fine. Reply with a JSON array only, one object per task, like " +
         "[{\"id\": \"reasoning\", \"ok\": true, \"why\": \"one short reason\"}].\n\nThe tasks:\n"
 
-    fun checkPrompt(reply: String): String = CHECK_HEAD + reply.withoutThinking().trim()
+    fun checkPrompt(reply: String, before: List<QualityTask> = emptyList()): String = CHECK_HEAD + reply.withoutThinking().trim() + checkTail(before)
+
+    /** In front of the id of a task in use before, in the check's second list and in its verdicts. */
+    const val BEFORE = "old_"
+
+    /**
+     * The tasks in use before, for the checker, after the writer's reply (5.8.146; his choice A of 29 Dec 2026). A new
+     * task with a fault gives way to the one before of its kind, and nobody had looked at that one again: on 28 Dec
+     * 2026 two tasks were kept that way, one with 15 valid answers. Empty for none.
+     */
+    fun checkTail(before: List<QualityTask>): String = if (before.isEmpty()) "" else "\n\nThe tasks in use before, as a second JSON list. " +
+        "One of them takes the place of a new task of its kind when you find a fault in the new one. So check each of these in the " +
+        "same way, and answer for them in the same array, with their ids exactly as written here (they begin with \"$BEFORE\").\n" +
+        JSONArray(before.map { JSONObject().put("id", BEFORE + it.id).put("title", it.title).put("prompt", it.prompt).put("rubric", it.rubric) }).toString()
+
+    /**
+     * Of the new tasks with a fault ([bad]: id to reason) what becomes of each kind: the task before stays ([before]
+     * has it and the checker found it fine or said nothing of it), or the kind is left out (no task before, or one
+     * with a fault of its own). Returns (stays, left out with the reason of the task before or "" for none before).
+     */
+    fun afterFault(bad: Set<String>, before: Set<String>, verdicts: Map<String, Pair<Boolean, String>>): Pair<List<String>, Map<String, String>> {
+        val gone = LinkedHashMap<String, String>()
+        val stays = ArrayList<String>()
+        for (id in bad) {
+            val v = verdicts[BEFORE + id]
+            if (id !in before) gone[id] = "" else if (v != null && !v.first) gone[id] = v.second.ifBlank { "no reason given" } else stays += id
+        }
+        return stays to gone
+    }
+
+    /** What is said of the new tasks with a fault, after the sentence about the set. */
+    fun faultSaid(checker: String, stays: List<String>, gone: Map<String, String>): String {
+        if (stays.isEmpty() && gone.isEmpty()) return ""
+        val both = gone.filterValues { it.isNotEmpty() }.keys
+        val none = gone.filterValues { it.isEmpty() }.keys
+        return " $checker found a fault in ${(stays + gone.keys).joinToString(", ")}: " + listOfNotNull(
+            stays.takeIf { it.isNotEmpty() }?.let { "the task before stays for ${it.joinToString(", ")}" },
+            both.takeIf { it.isNotEmpty() }?.let { "the set goes without ${it.joinToString(", ")}, since the task before has a fault too" },
+            none.takeIf { it.isNotEmpty() }?.let { "${it.joinToString(", ")} left out" },
+        ).joinToString("; ") + "."
+    }
 
     /**
      * The second model's verdicts: task id → (ok, the short reason). The JSON array anywhere in its reply; an entry
@@ -768,7 +808,7 @@ object QualityMath {
         val out = LinkedHashMap<String, Pair<Boolean, String>>()
         for (i in 0 until a.length()) {
             val o = a.optJSONObject(i) ?: continue
-            val id = o.optString("id").lowercase().replace(Regex("[^a-z0-9_]"), "").take(20)
+            val id = o.optString("id").lowercase().replace(Regex("[^a-z0-9_]"), "").take(20 + BEFORE.length) // a task's id has 20 at most
             val ok = o.opt("ok") as? Boolean ?: continue
             if (id.isNotBlank()) out[id] = ok to o.optString("why").trim().take(200)
         }

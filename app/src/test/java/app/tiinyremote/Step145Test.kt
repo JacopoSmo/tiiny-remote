@@ -25,9 +25,10 @@ class Step145Test {
         assertNull(OsUpdateSteps.deviceOf(JSONObject("{}")))
     }
 
-    @Test fun `nothing on offer shows nothing`() {
+    @Test fun `nothing on offer greys the three buttons with the reason`() {
         val v = OsUpdateSteps.view(null, dev(), null, null, null)
-        assertEquals("", v.line); assertNull(v.download); assertNull(v.install); assertNull(v.restart); assertFalse(v.cancel)
+        assertEquals("TiinyOS 0.1.64 is installed; nothing newer is offered.", v.line)
+        assertEquals(OsUpdateSteps.NONE, v.download); assertEquals(OsUpdateSteps.NONE, v.install); assertEquals(OsUpdateSteps.NO_RESTART, v.restart); assertFalse(v.cancel)
     }
 
     @Test fun `an offer starts with Download and Install waits for it`() {
@@ -48,21 +49,23 @@ class Step145Test {
     @Test fun `a running job shows its step and can be cancelled only while downloading`() {
         val down = OsUpdateSteps.view("0.1.65", dev(), job("RUNNING", "downloading", percent = 42), null, null)
         assertEquals("Downloading the update · 42% (TiinyOS 0.1.65).", down.line)
-        assertTrue(down.cancel); assertTrue(down.busy); assertNull(down.download); assertNull(down.install)
+        assertTrue(down.cancel); assertTrue(down.busy)
+        assertEquals("An update step is running.", down.download); assertEquals("An update step is running.", down.install); assertEquals(OsUpdateSteps.NO_RESTART, down.restart)
         val inst = OsUpdateSteps.view("0.1.65", dev(), job("RUNNING", "installing", type = "install"), "0.1.65", null)
         assertEquals("Installing (TiinyOS 0.1.65).", inst.line); assertFalse(inst.cancel)
     }
 
     @Test fun `an installed update waits for the restart button`() {
         val v = OsUpdateSteps.view("0.1.65", dev(), job("AWAITING_REBOOT", "awaiting_reboot", type = "install"), "0.1.65", null)
-        assertEquals(OsUpdateSteps.OK, v.restart); assertNull(v.download); assertNull(v.install)
+        assertEquals(OsUpdateSteps.OK, v.restart)
+        assertEquals("The installed update waits for its restart.", v.download); assertEquals("The installed update waits for its restart.", v.install)
         val pending = dev(ready.replace("\"reboot_pending\": false", "\"pending_activation\": {\"job\": \"j1\", \"reboot_requests\": []}"))
         assertFalse(dev(ready.replace("\"reboot_pending\": false", "\"pending_activation\": {}")).pending)
         assertTrue(pending.needsRestart)
         assertEquals(OsUpdateSteps.OK, OsUpdateSteps.view(null, pending, null, null, null).restart)
         val asked = dev(ready.replace("\"reboot_pending\": false", "\"pending_activation\": {\"reboot_requests\": [{\"at\": 1}]}"))
         assertFalse(asked.needsRestart)
-        assertNull(OsUpdateSteps.view(null, asked, null, null, null).restart)
+        assertEquals("The Tiiny is restarting.", OsUpdateSteps.view(null, asked, null, null, null).restart)
     }
 
     @Test fun `a Tiiny that is blocked or not ready greys both with the reason`() {
@@ -74,8 +77,7 @@ class Step145Test {
         val none = dev(ready.replace("\"download\", \"install\", ", ""))
         assertEquals("The Tiiny doesn't allow an update right now.", OsUpdateSteps.view("0.1.65", none, null, null, null).download)
         assertEquals("The Tiiny's update service gave no answer.", OsUpdateSteps.view("0.1.65", null, null, null, null).line)
-        // An older TiinyOS has no such service: with nothing on offer, nothing is said.
-        assertEquals("", OsUpdateSteps.view(null, null, null, null, null).line)
+        assertEquals("The Tiiny's update service gave no answer.", OsUpdateSteps.view(null, null, null, null, null).download)
     }
 
     @Test fun `a failed or cancelled job is said and Download is offered again`() {
@@ -94,12 +96,13 @@ class Step145Test {
     @Test fun `versions are compared by their numbers`() {
         assertTrue(OsUpdateSteps.older("0.1.9", "0.1.61")); assertFalse(OsUpdateSteps.older("0.1.61", "0.1.61")); assertFalse(OsUpdateSteps.older("1.0", "0.1.61"))
         val old = dev(ready.replace("0.1.64", "0.1.58"))
-        assertTrue(OsUpdateSteps.view("0.1.65", old, null, null, null).download!!.startsWith("TiinyOS 0.1.58 can't install 0.1.65 by itself"))
+        assertTrue(OsUpdateSteps.view("0.1.65", old, null, null, null).download.startsWith("TiinyOS 0.1.58 can't install 0.1.65 by itself"))
     }
 
     @Test fun `an offer the Tiiny has installed meanwhile shows no buttons`() {
         val v = OsUpdateSteps.view("0.1.64", dev(), null, "0.1.64", null)
-        assertEquals("TiinyOS 0.1.64 is installed: the update is done.", v.line); assertNull(v.download); assertNull(v.install)
+        assertEquals("TiinyOS 0.1.64 is installed: the update is done.", v.line)
+        assertEquals(OsUpdateSteps.NONE, v.download); assertEquals(OsUpdateSteps.NONE, v.install)
     }
 
     @Test fun `the offer is said with and without where to install it`() {

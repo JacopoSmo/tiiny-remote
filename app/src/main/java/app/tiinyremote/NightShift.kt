@@ -231,10 +231,12 @@ object NightShift {
     }
 
     /** A fresh set of quality tasks, written in the night shift by [judge] (its answer comes back as a chat job's). */
-    fun freshSpec(judge: ModelInfo, prompt: String, checker: ModelInfo? = null): JSONObject = JSONObject().put("model", judge.id)
+    fun freshSpec(judge: ModelInfo, prompt: String, checker: ModelInfo? = null, before: List<QualityTask> = emptyList()): JSONObject = JSONObject().put("model", judge.id)
         .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", FRESH_TOKENS).put("thinking", "off")
         // Agent 2.9.40: a second model checks the tasks in the same job (its reply comes back beside the writer's).
-        .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("needs", "list").put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", FRESH_TOKENS).put("seed", QUALITY_SEED)) }
+        // Agent 2.9.55: "tail" goes after the writer's reply: the tasks in use before, checked too (an older agent leaves
+        // it out, and they stay unchecked as before).
+        .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("needs", "list").put("tail", QualityMath.checkTail(before)).put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", checkRoom(before)).put("seed", QUALITY_SEED)) }
 
     /** The recommendation review's rounds for [model], one question after the other (agent 2.5.11). */
     fun recsSpec(model: ModelInfo, rs: List<Recs.Round>): JSONObject = JSONObject().put("model", model.id)
@@ -286,6 +288,12 @@ object NightShift {
 
     /** Room for a fresh set's JSON. Thinking is off for it: Qwen3.8 thought for 50,000 characters and never got to the tasks. */
     const val FRESH_TOKENS = 12000
+
+    /**
+     * Room for the check (it thinks, and answers with a short list). Twice as much where the tasks before are checked
+     * too (5.8.146): twice the tasks to work through, and an answer cut off is no check at all.
+     */
+    fun checkRoom(before: List<QualityTask>) = if (before.isEmpty()) FRESH_TOKENS else FRESH_TOKENS * 2
 
     /**
      * Brings a finished job into the app: speed raws and quality answers through the same numbers as a phone test,

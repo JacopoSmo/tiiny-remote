@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.54")
+        self.assertEqual(agent.VERSION, "2.9.55")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -4424,6 +4424,24 @@ class Agent2929(unittest.TestCase):
             self.assertEqual(loaded, ["Q/Writer", "Q/Checker"])
             self.assertEqual(res["check_by"], "Checker")
             self.assertNotIn("check_skipped", res)
+
+    def test_the_check_gets_the_tail_after_the_answer(self):
+        setup_app()
+        asked = []
+        spec = {"model": "Q/Writer", "system": "S", "prompt": "write", "thinking": "off",
+                "check": {"model": "Q/Checker", "name": "Checker", "system": "CS", "head": "H\n", "needs": "list", "tail": "\n\nBEFORE: [old]"}}
+
+        def stream(jid, model, body, say, info=None):
+            asked.append((model, body["messages"][-1]["content"]))
+            return ('[{"id": "code", "prompt": "p", "rubric": "r"}]' if model == "Q/Writer" else '[{"id": "code", "ok": true}]', 3.0)
+        with mock.patch.object(agent, "make_room", lambda jid, m, say: None), mock.patch.object(agent, "chat_streamed_retry", stream):
+            agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertEqual(asked[1], ("Q/Checker", 'H\n[{"id": "code", "prompt": "p", "rubric": "r"}]\n\nBEFORE: [old]'))
+            # Without a tail (an app before 5.8.146) the check is asked as before.
+            asked.clear()
+            del spec["check"]["tail"]
+            agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertEqual(asked[1][1], 'H\n[{"id": "code", "prompt": "p", "rubric": "r"}]')
 
     def test_an_image_task_goes_with_its_image_and_only_to_models_that_see(self):
         setup_app()

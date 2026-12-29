@@ -57,6 +57,50 @@ internal val TOOL_PARSE = Regex("(?i)failed to parse tool call|tool call argumen
  * [reasoning]: the model's thinking, shown folded (not kept with the project's chat).
  */
 
+/**
+ * The step limit of an answer that uses tools, in Code and in Chat (5.8.146, issue #12, found by Tiiny support on
+ * 29 Dec 2026). The last request used to go out without the tools, to make the model answer. A model that still wanted
+ * one then wrote the call as plain text, which the app showed raw (its reading of calls passed on as text only knows
+ * the tools a request offers), and the Tiiny read the whole conversation again, since the prompt began differently.
+ * Now every request offers the same tools; the model is told when its last step has come, and a call that still comes
+ * isn't carried out.
+ */
+internal object StepLimit {
+    const val LAST_CODE = "(App note: this is the last step of this answer. Tool calls are no longer carried out now. " +
+        "Say in a few lines what is done and what is still open.)"
+    const val LAST_CHAT = "(App note: this is the last step of this answer. Tool calls are no longer carried out now. " +
+        "Answer from what you have.)"
+
+    /** Under the answer, when the model still asked for a tool at the limit. */
+    fun said(steps: Int) = "Stopped after $steps steps with tools: the work isn't finished. Send \"go on\" to continue."
+
+    fun logged(steps: Int, calls: List<String>) = "the step limit ($steps) was reached and the model still asked for " +
+        calls.distinct().sorted().joinToString(", ") + ": not carried out, said under the answer"
+
+    /** What an earlier turn did with the files, for the model: an app note, marked as not the user's words. */
+    fun note(steps: List<String>) = if (steps.isEmpty()) "" else "(App note, not written by the user: in the turn before, these file steps were carried out: ${steps.joinToString("; ")})\n\n"
+
+    /**
+     * The earlier messages as they are sent (role, content), and the note for the message that comes next. Until
+     * 5.8.145 an answer got "(Done with the files: …)" appended; the model then took that sentence for its own and
+     * wrote it again without touching a file (Tiiny support: 18 of 22 runs).
+     */
+    fun history(before: List<CodeMsg>): Pair<List<Pair<String, String>>, String> {
+        val out = ArrayList<Pair<String, String>>()
+        var pending = emptyList<String>()
+        for (m in before) {
+            if (m.role == "assistant") {
+                if (m.text.isNotBlank()) out += m.role to m.text
+                pending = pending + m.steps
+            } else if (m.text.isNotBlank() || pending.isNotEmpty()) {
+                out += m.role to (note(pending) + m.text).trim()
+                pending = emptyList()
+            }
+        }
+        return out to note(pending)
+    }
+}
+
 data class CodeMsg(val role: String, val text: String, val steps: List<String> = emptyList(), val reasoning: String = "")
 
 data class CodeFile(val path: String, val size: Long)
@@ -670,11 +714,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     val tm = Tools.thinkingMode(c, model)
                     val convo = JSONArray().put(JSONObject().put("role", "system").put("content", systemFor(p, mode, usesTools, web)))
                     // The earlier conversation (text only, the last 16 messages), then the new message.
-                    for (m in before.takeLast(16)) if (m.text.isNotBlank()) {
-                        convo.put(JSONObject().put("role", m.role).put("content", m.text + if (m.steps.isNotEmpty()) "\n\n(Done with the files: ${m.steps.joinToString("; ")})" else ""))
-                    }
+                    // 5.8.146: what an earlier turn did with the files is an app note at the start of the message after
+                    // it, no longer a sentence at the end of the model's own answer (StepLimit.history).
+                    val (earlier, stepsNote) = StepLimit.history(before.takeLast(16))
+                    for ((role, content) in earlier) convo.put(JSONObject().put("role", role).put("content", content))
                     // The files' text marked as data (between <untrusted> delimiters, as in Chat), and the image, if any.
-                    val withFiles = (text.trim() + files.joinToString("") { "\n\n" + Safety.wrap(it.name, it.text) }).trim()
+                    val withFiles = (stepsNote + text.trim() + files.joinToString("") { "\n\n" + Safety.wrap(it.name, it.text) }).trim()
                     convo.put(JSONObject().put("role", "user").put("content",
                         if (image == null) withFiles
                         else JSONArray().also { a -> MultiImage.parts(listOf(image) + moreImages).forEach { a.put(it) } }
@@ -725,12 +770,15 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     record = { if (!spoiled && !halt.get()) ThinkRoom.note(getApplication(), place, model, level, most, cutOff, false, false) }
                     for (round in 0..rounds) {
                         if (halt.get()) break
+                        // 5.8.146 (issue #12): the tools stay in the last request too. Without them the Tiiny passed a
+                        // call on as raw text and read the whole conversation again. The model is told it is the last step.
+                        if (round == rounds && rounds > 0) convo.put(JSONObject().put("role", "user").put("content", StepLimit.LAST_CODE))
                         // Each step starts without the penalty: Qwen advises none for code; it's only the way out of a loop.
                         penalty = 0.0
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", room).also { b ->
                             Tools.thinking(b, tm, thinkNow, effort)
                             Tools.sampling(b, model, thinkNow, penalty, long = mode == "build")
-                            if (round < rounds) b.put("tools", tools)
+                            if (usesTools) b.put("tools", tools)
                         }
                         var watch = Tools.LoopWatch()
                         val onDelta = { content: String, reasoning: String ->
@@ -840,6 +888,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             withContext(Dispatchers.Main) { show("\n\n*($CUT_NOTE.)*") }
                         }
                         if (halt.get() || done.calls.isEmpty()) break
+                        // The step limit: a call that still comes isn't carried out, and that is said.
+                        if (round == rounds && rounds > 0) {
+                            ApiLog.add("Code: " + StepLimit.logged(rounds, done.calls.map { it.name }), "Code", isProblem = true)
+                            withContext(Dispatchers.Main) { show((if (_msgs.value.last().text.isBlank()) "" else "\n\n") + "*(" + StepLimit.said(rounds) + ")*") }
+                            break
+                        }
                         val calls = JSONArray()
                         done.calls.forEachIndexed { i, call ->
                             if (call.id.isBlank()) call.id = "call_$i"

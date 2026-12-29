@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.146" to listOf(
+            Item("🪜", "No more raw tool calls at the step limit", "Code and Chat keep their tools to the last step. At the limit the model is told to sum up; a call that still comes isn't carried out, and the answer says so. Found by Tiiny support."),
+            Item("📄", "What Code did with the files", "An earlier turn's file steps now reach the model as an app note in your next message, no longer as a sentence in its own answer. It used to repeat that sentence without doing anything."),
+            Item("✦", "The tasks before are checked too", "When a new Quality set is checked, the second model also reads the tasks in use before (NAS agent 2.9.55). A whole new set goes without a kind whose new and old task both have a fault."),
+            Item("⬆", "TiinyOS update: a heading of its own", "Settings → Tiiny always shows TiinyOS update with its three buttons. Greyed, each says why when tapped."),
+        ),
         "5.8.145" to listOf(
             Item("⬆", "TiinyOS update by three buttons", "When a newer TiinyOS is offered, Settings → Tiiny has Download, Install and Restart to finish. Each is your tap; Install and Restart ask first. Nothing happens by itself. Not tried on a Tiiny yet: no update was on offer."),
         ),

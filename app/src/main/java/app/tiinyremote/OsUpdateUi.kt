@@ -21,8 +21,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Settings → Tiiny: a newer TiinyOS on offer, and its three steps by button (5.8.145, [OsUpdateSteps]). Shown when a
- * version is offered, a job of the Tiiny's update service runs, or an installed update waits for its restart.
+ * Settings → Tiiny, under the heading "TiinyOS update": a newer TiinyOS on offer, and its three steps by button
+ * (5.8.145, [OsUpdateSteps]). Since 5.8.146 the heading and the buttons always stand there, greyed with the reason
+ * while there is nothing for them to do.
  */
 @Composable
 internal fun OsUpdateCard(s: UiState) {
@@ -91,7 +92,8 @@ internal fun OsUpdateCard(s: UiState) {
         while (true) { delay(3_000); look() }
     }
 
-    val v = OsUpdateSteps.view(offer?.version, dev, job, OsUpdateSteps.downloaded(), NasNow.running)
+    val v = if (!looked) "The Tiiny hasn't answered yet.".let { OsUpdateSteps.View("", it, it, it, cancel = false, busy = false) }
+        else OsUpdateSteps.view(offer?.version, dev, job, OsUpdateSteps.downloaded(), NasNow.running)
     // An offer the Tiiny has installed meanwhile is no offer: it is asked anew, which takes it away.
     val have = dev?.current.orEmpty()
     val o = offer?.takeIf { have.isEmpty() || OsUpdateSteps.older(have, it.version) }
@@ -99,36 +101,33 @@ internal fun OsUpdateCard(s: UiState) {
         val known = offer?.version ?: return@LaunchedEffect
         if (have.isNotEmpty() && !OsUpdateSteps.older(have, known)) withContext(Dispatchers.IO) { runCatching { OsUpdate.check(client, have) } }
     }
-    if (o == null && v.line.isEmpty()) return
+    Text("TiinyOS update", style = MaterialTheme.typography.labelMedium)
     if (o != null) {
         Text(OsUpdate.offered(o), style = MaterialTheme.typography.bodySmall)
         if (o.notes.isNotEmpty()) Text(o.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (!looked) return
-    if (v.line.isNotEmpty()) Text(v.line, style = MaterialTheme.typography.bodySmall)
+    // Before the Tiiny has answered, nothing is said of it yet: the buttons stand greyed with the reason.
+    if (looked && v.line.isNotEmpty()) Text(v.line, style = MaterialTheme.typography.bodySmall)
     if (away) Text("The Tiiny doesn't answer right now. During an install and the restart that is expected; the app keeps asking while this section is open.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val can = online && !busy && !away
+    // Why a button is greyed, said when it is tapped: the first reason that holds.
+    fun why(own: String) = off(!online to WhyOff.TIINY, away to "The Tiiny doesn't answer right now.", busy to "Wait for the Tiiny's answer.", (own != OsUpdateSteps.OK) to own)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
-        // A–Z by their word (Download, Install, Restart to finish); ✕ Cancel last.
-        v.download?.let { why ->
-            OutlinedButton(onClick = { press("download") }, enabled = online && !busy && !away && why == OsUpdateSteps.OK,
-                modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (why != OsUpdateSteps.OK) to why))) {
-                BtnLabel("Download", symbol = "⇓", note = "The Tiiny downloads and checks this TiinyOS. Nothing is installed by that, and it can be cancelled")
-            }
+        // A–Z by their word (Download, Install, Restart to finish); ✕ Cancel last. Always there (5.8.146): greyed with the reason.
+        OutlinedButton(onClick = { press("download") }, enabled = can && v.download == OsUpdateSteps.OK,
+            modifier = Modifier.whyOff(why(v.download))) {
+            BtnLabel("Download", symbol = "⇓", note = "The Tiiny downloads and checks the offered TiinyOS. Nothing is installed by that, and it can be cancelled")
         }
-        v.install?.let { why ->
-            OutlinedButton(onClick = { ask = "install" }, enabled = online && !busy && !away && why == OsUpdateSteps.OK,
-                modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (why != OsUpdateSteps.OK) to why))) {
-                BtnLabel("Install", symbol = "⬆", note = "Install the downloaded TiinyOS. Asks first")
-            }
+        OutlinedButton(onClick = { ask = "install" }, enabled = can && v.install == OsUpdateSteps.OK,
+            modifier = Modifier.whyOff(why(v.install))) {
+            BtnLabel("Install", symbol = "⬆", note = "Install the downloaded TiinyOS. Asks first")
         }
-        v.restart?.let { why ->
-            OutlinedButton(onClick = { ask = "restart" }, enabled = online && !busy && !away && why == OsUpdateSteps.OK,
-                modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (why != OsUpdateSteps.OK) to why))) {
-                BtnLabel("Restart to finish", symbol = "🔄", note = "Restart the Tiiny so the installed update takes effect. Asks first")
-            }
+        OutlinedButton(onClick = { ask = "restart" }, enabled = can && v.restart == OsUpdateSteps.OK,
+            modifier = Modifier.whyOff(why(v.restart))) {
+            BtnLabel("Restart to finish", symbol = "🔄", note = "Restart the Tiiny so an installed update takes effect. Asks first")
         }
-        if (v.cancel) OutlinedButton(onClick = { press("cancel") }, enabled = online && !busy && !away, modifier = Modifier.whyOff(off(!online to WhyOff.TIINY))) {
+        if (v.cancel) OutlinedButton(onClick = { press("cancel") }, enabled = can, modifier = Modifier.whyOff(why(OsUpdateSteps.OK))) {
             BtnLabel("Cancel", symbol = "✕", note = "Stop the download. Once the Tiiny installs, it has to finish")
         }
     }

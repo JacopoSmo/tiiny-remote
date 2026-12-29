@@ -132,27 +132,35 @@ object OsUpdateSteps {
     fun logged(j: Job): String = (j.type.takeIf { WORD.matches(it) } ?: "job") + " of " + (j.target.takeIf { VERSION.matches(it) } ?: "?") + ": " +
         (j.state.takeIf { WORD.matches(it) } ?: "?") + (j.phase.takeIf { WORD.matches(it) }?.let { ", $it" }.orEmpty()) + (if (j.error.isEmpty()) "" else " (with an error text, shown on the page only)")
 
-    /** What the page shows: one line and which of the buttons can be tapped, each with the reason when it can't. */
-    data class View(val line: String, val download: String?, val install: String?, val restart: String?, val cancel: Boolean, val busy: Boolean)
+    /** What the page shows: one line, and for each button whether it can be tapped ([OK]) or why not. */
+    data class View(val line: String, val download: String, val install: String, val restart: String, val cancel: Boolean, val busy: Boolean)
 
     const val OK = ""   // a button's "reason": none, it can be tapped
+    const val NONE = "No newer TiinyOS is offered."
+    const val NO_RESTART = "No installed update is waiting for a restart."
 
     /**
      * [offer]: the version on offer, or null. [downloaded]: the version this app saw downloaded and checked.
      * [nasJob]: a job the NAS runs on the Tiiny now (an install would break it), or null.
-     * A button's value: [OK] it can be tapped; a sentence: greyed with that reason; null: not shown.
+     * The three buttons always stand there (5.8.146, his wish of 29 Dec 2026); a button's value is [OK] or the sentence
+     * that says why it is greyed.
      */
     fun view(offer: String?, dev: Device?, job: Job?, downloaded: String?, nasJob: String?): View {
-        if (dev == null) return View(if (offer == null) "" else "The Tiiny's update service gave no answer.", null, null, null, cancel = false, busy = false)
-        if (job != null && job.active && !job.awaitsRestart)
-            return View(said(job) + (if (job.target.isEmpty()) "" else " (TiinyOS ${job.target})") + ".", null, null, null, cancel = job.canCancel, busy = true)
-        if (dev.needsRestart || job?.awaitsRestart == true) return View(
-            "The update is installed. The Tiiny finishes it when it restarts; it doesn't restart by itself.", null, null,
-            if ("reboot" in dev.allowed) OK else "The Tiiny doesn't allow a restart right now.", cancel = false, busy = false)
-        if (dev.pending && dev.restartAsked) return View("The restart to finish the update is asked for: the Tiiny is restarting.", null, null, null, cancel = false, busy = true)
-        if (offer == null) return View("", null, null, null, cancel = false, busy = false)
+        if (dev == null) return "The Tiiny's update service gave no answer.".let { View(it, it, it, it, cancel = false, busy = false) }
+        if (job != null && job.active && !job.awaitsRestart) return "An update step is running.".let {
+            View(said(job) + (if (job.target.isEmpty()) "" else " (TiinyOS ${job.target})") + ".", it, it, NO_RESTART, cancel = job.canCancel, busy = true)
+        }
+        if (dev.needsRestart || job?.awaitsRestart == true) return "The installed update waits for its restart.".let {
+            View("The update is installed. The Tiiny finishes it when it restarts; it doesn't restart by itself.", it, it,
+                if ("reboot" in dev.allowed) OK else "The Tiiny doesn't allow a restart right now.", cancel = false, busy = false)
+        }
+        if (dev.pending && dev.restartAsked) return "The Tiiny is restarting.".let {
+            View("The restart to finish the update is asked for: the Tiiny is restarting.", it, it, it, cancel = false, busy = true)
+        }
+        if (offer == null) return View(if (dev.current.isEmpty()) "Nothing newer is offered." else "TiinyOS ${dev.current} is installed; nothing newer is offered.",
+            NONE, NONE, NO_RESTART, cancel = false, busy = false)
         // After the restart the offer may still be the one known from before: the Tiiny has that version now.
-        if (dev.current.isNotEmpty() && !older(dev.current, offer)) return View("TiinyOS ${dev.current} is installed: the update is done.", null, null, null, cancel = false, busy = false)
+        if (dev.current.isNotEmpty() && !older(dev.current, offer)) return View("TiinyOS ${dev.current} is installed: the update is done.", NONE, NONE, NO_RESTART, cancel = false, busy = false)
         val last = job?.takeIf { !it.active && !it.done && it.target == offer }?.let { said(it) + ". " }.orEmpty()
         val why = when {
             dev.blocked.isNotEmpty() -> dev.blocked
@@ -167,7 +175,7 @@ object OsUpdateSteps {
             last + if (why != OK) why else if (have) "TiinyOS $offer is downloaded and checked: it can be installed." else "TiinyOS $offer can be downloaded. Nothing is installed by that.",
             download = if (why != OK) why else if (have) "Downloaded already." else OK,
             install = if (why != OK) why else if (!have) "Download it first." else if (nasJob != null) "The NAS is running a job on the Tiiny ($nasJob): let it finish first." else OK,
-            restart = null, cancel = false, busy = false,
+            restart = NO_RESTART, cancel = false, busy = false,
         )
     }
 
