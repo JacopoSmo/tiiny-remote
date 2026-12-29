@@ -61,14 +61,14 @@ class Step122Test {
         assertEquals(RecChapters.TESTS, RecChapters.of(ranked, tested = true))
         assertEquals(RecChapters.AGREE, RecChapters.of(ranked, tested = false))
         assertEquals(RecChapters.UNRANKED, RecChapters.of(unranked, tested = false))
-        // By chapter; within a chapter the order given stays.
+        // By chapter; within a chapter A to Z by the title (5.8.151; without titles, by the keys).
         val keys = Recs.TASKS.map { it.key }
         val sorted = RecChapters.sorted(keys, tested = setOf(ranked))
         assertEquals(ranked, sorted.first())
         assertEquals(keys.toSet(), sorted.toSet())
         val chapters = sorted.map { RecChapters.of(it, it == ranked) }
         assertEquals(chapters.sortedBy { RecChapters.ALL.indexOf(it) }, chapters)
-        assertEquals(keys.filter { it !in RecRank.RANKED }, sorted.filter { RecChapters.of(it, false) == RecChapters.UNRANKED })
+        assertEquals(keys.filter { it !in RecRank.RANKED }.sorted(), sorted.filter { RecChapters.of(it, false) == RecChapters.UNRANKED })
     }
 
     @Test fun `the Translating model menu goes by the direction, then all directions, then A to Z`() {
