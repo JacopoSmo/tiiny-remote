@@ -363,7 +363,11 @@ class Tests(
     val incomplete: StateFlow<List<LastQuality>> = _incomplete.asStateFlow()
 
     // 5.8.148: a Science run kept as still to finish says once what its wrong and unreadable answers were.
-    init { for (lq in _incomplete.value) runCatching { scienceDetails(lq.raw, lq.at) } }
+    // 5.8.149: then its unreadable answers count as not given, so they alone can be asked again ([QualityMath.forAgain]).
+    init {
+        for (lq in _incomplete.value) runCatching { scienceDetails(lq.raw, lq.at) }
+        runCatching { if (_incomplete.value.any { QualityMath.forAgain(it.raw) != it.raw }) setIncomplete(_incomplete.value) }
+    }
 
     private fun loadIncomplete(): List<LastQuality> = try {
         prefs.getString("quality_incomplete", null)?.let { JSONArray(it) }?.let { a ->
@@ -380,7 +384,8 @@ class Tests(
     /** Drops an incomplete test from the list (you don't want it asked again). */
     fun forgetIncomplete(at: Long) = setIncomplete(_incomplete.value.filter { it.at != at })
 
-    internal fun setIncomplete(l: List<LastQuality>) {
+    internal fun setIncomplete(l0: List<LastQuality>) {
+        val l = l0.map { it.copy(raw = QualityMath.forAgain(it.raw)) }
         val keep = l.filter { lq ->
             val tasks = taskSet(lq.raw.set).tasks
             val (a, g) = QualityMath.missing(lq.raw, tasks)
@@ -406,6 +411,7 @@ class Tests(
 
     /** The second grader for asking [last] again: the one it had, if still there, else the best after the grader. */
     fun judge2Of(last: LastQuality, chatModels: List<ModelInfo>, judge: ModelInfo): ModelInfo? {
+        if (last.raw.judgeName == CHECKED_BY) return null // checked by the app: nothing to grade a second time
         val (tested, _) = modelsOf(last, chatModels)
         if (tested.none { it.id == judge.id }) return null
         return chatModels.firstOrNull { it.testKey == last.raw.judge2Name && it.id != judge.id } ?: secondGrader(chatModels, judge, tested)
@@ -415,7 +421,11 @@ class Tests(
     fun modelsOf(last: LastQuality, chatModels: List<ModelInfo>): Pair<List<ModelInfo>, ModelInfo?> {
         val ids = try { JSONObject(prefs.getString("quality_ids", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
         fun find(name: String) = chatModels.firstOrNull { it.id == ids.optString(name) } ?: chatModels.firstOrNull { it.testKey == name }
-        return last.raw.answers.map { it.model }.distinct().mapNotNull { find(it) } to find(last.raw.judgeName)
+        val tested = last.raw.answers.map { it.model }.distinct().mapNotNull { find(it) }
+        // A set the app checks has no grader, and the request still needs a model named (it grades nothing): one of
+        // the tested stands in, as at the test's start (5.8.149). Until then such a test could never be asked again:
+        // "No grader: pick one first", and Gaps passed it by.
+        return tested to (find(last.raw.judgeName) ?: if (last.raw.judgeName == CHECKED_BY) tested.firstOrNull() ?: chatModels.firstOrNull() else null)
     }
 
     // ---------- speed test: one model at a time, or two at once ----------

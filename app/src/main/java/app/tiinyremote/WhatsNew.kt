@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.149" to listOf(
+            Item("🔬", "Science test: only the unreadable answers again", "An answer without a readable ANSWER line now counts as missing. Under the tests still to finish, Ask only these again asks just those questions; the rest of the run stays. A wrong answer isn't asked again."),
+            Item("✓", "Tests checked by the app can be asked again", "A Quick check or Science test with missing answers said \"No grader: pick one first\" and could never be completed. Now it can; Gaps completes a Quick check by itself too."),
+        ),
         "5.8.148" to listOf(
             Item("🔬", "Science test: what a model wrote", "For every wrong or unreadable answer the log now holds the number expected, what the app read and the model's ANSWER line. A run kept as still to finish says it once at the next start."),
         ),

@@ -220,6 +220,8 @@ internal fun Tests.incompleteGap(models: List<ModelInfo>): Triple<Tests.LastQual
     val chats = models.filter { it.isChat }
     for (lq in _incomplete.value.sortedBy { it.at }) {
         if (tried.has("inc:${lq.at}")) continue
+        // A Science run is asked again by hand only (5.8.149): one of its questions can take an hour a model.
+        if (QualityMath.isScience(lq.raw.set)) continue
         val tasks = taskSet(lq.raw.set).tasks
         val (answers, _) = QualityMath.missing(lq.raw, tasks)
         val (asked, grader) = modelsOf(lq, chats)
@@ -305,7 +307,7 @@ private fun Tests.incompleteCount(models: List<ModelInfo>): Int {
     val tried = json("gaps_tried")
     val chats = models.filter { it.isChat }
     return _incomplete.value.count { lq ->
-        if (tried.has("inc:${lq.at}")) return@count false
+        if (tried.has("inc:${lq.at}") || QualityMath.isScience(lq.raw.set)) return@count false // Science: by hand only
         val tasks = taskSet(lq.raw.set).tasks
         val (asked, grader) = modelsOf(lq, chats)
         grader ?: return@count false

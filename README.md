@@ -22,7 +22,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Science test (pilot, 5.8.142):** in the Quality test, Tasks: Science asks 35 numerical questions (physics, chemistry, life
   sciences, medicine and pharmacy, statistics, and five harder ones) with one right number each, checked by the app against a
   tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line is not counted. Its results have their own table.
-  The log says per model what it wrote where its answer was wrong or unreadable (5.8.148).
+  The log says per model what it wrote where its answer was wrong or unreadable (5.8.148). An unreadable answer counts as
+  missing and can be asked again by itself, with the rest of the run kept (5.8.149); a wrong one can't.
 - **Tests:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; without a helper the chat model
   does follow-ups and a long file's summary itself at low priority, so your next question goes first; ⚡ in the chat's

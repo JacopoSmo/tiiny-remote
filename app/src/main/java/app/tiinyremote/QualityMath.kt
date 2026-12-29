@@ -880,6 +880,25 @@ object QualityMath {
     }
 
     /**
+     * A kept Science run as it is asked again (5.8.149): an answer the app couldn't read (no line "ANSWER: <number>",
+     * or nothing after the thinking) counts as not given, so "Ask only these again" asks just those questions and the
+     * rest of the run stays. A wrong answer stays as it is: asking until the number is right would be no test.
+     * Its text goes (the log has said what it was, [ScienceCheck.details]). Other sets come back unchanged.
+     */
+    fun forAgain(raw: QualityRaw): QualityRaw {
+        if (!isScience(raw.set)) return raw
+        val items = ScienceBank.ITEMS.associateBy { it.taskId }
+        return raw.copy(answers = raw.answers.map { a ->
+            val i = items[a.task]
+            if (i == null || a.text.isBlank() || a.text == NOT_ASKED) a
+            else when (ScienceCheck.judge(i, a.text).outcome) {
+                ScienceCheck.Outcome.FORMAT, ScienceCheck.Outcome.NONE -> a.copy(text = "")
+                else -> a
+            }
+        })
+    }
+
+    /**
      * What a test is missing: (model, task) answers that didn't come (an error, a lost Tiiny), and the tasks without a
      * grade. Both empty: nothing to ask again.
      */
