@@ -111,21 +111,23 @@ internal fun OsUpdateCard(s: UiState) {
     if (away) Text("The Tiiny doesn't answer right now. During an install and the restart that is expected; the app keeps asking while this section is open.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val can = online && !busy && !away
+    // Why a button is greyed, said when it is tapped: the first reason that holds.
+    fun why(own: String) = off(!online to WhyOff.TIINY, away to "The Tiiny doesn't answer right now.", busy to "Wait for the Tiiny's answer.", (own != OsUpdateSteps.OK) to own)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
         // A–Z by their word (Download, Install, Restart to finish); ✕ Cancel last. Always there (5.8.146): greyed with the reason.
         OutlinedButton(onClick = { press("download") }, enabled = can && v.download == OsUpdateSteps.OK,
-            modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (v.download != OsUpdateSteps.OK) to v.download))) {
+            modifier = Modifier.whyOff(why(v.download))) {
             BtnLabel("Download", symbol = "⇓", note = "The Tiiny downloads and checks the offered TiinyOS. Nothing is installed by that, and it can be cancelled")
         }
         OutlinedButton(onClick = { ask = "install" }, enabled = can && v.install == OsUpdateSteps.OK,
-            modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (v.install != OsUpdateSteps.OK) to v.install))) {
+            modifier = Modifier.whyOff(why(v.install))) {
             BtnLabel("Install", symbol = "⬆", note = "Install the downloaded TiinyOS. Asks first")
         }
         OutlinedButton(onClick = { ask = "restart" }, enabled = can && v.restart == OsUpdateSteps.OK,
-            modifier = Modifier.whyOff(off(!online to WhyOff.TIINY, (v.restart != OsUpdateSteps.OK) to v.restart))) {
+            modifier = Modifier.whyOff(why(v.restart))) {
             BtnLabel("Restart to finish", symbol = "🔄", note = "Restart the Tiiny so an installed update takes effect. Asks first")
         }
-        if (v.cancel) OutlinedButton(onClick = { press("cancel") }, enabled = can, modifier = Modifier.whyOff(off(!online to WhyOff.TIINY))) {
+        if (v.cancel) OutlinedButton(onClick = { press("cancel") }, enabled = can, modifier = Modifier.whyOff(why(OsUpdateSteps.OK))) {
             BtnLabel("Cancel", symbol = "✕", note = "Stop the download. Once the Tiiny installs, it has to finish")
         }
     }
