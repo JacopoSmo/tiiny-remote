@@ -7,7 +7,7 @@ import org.json.JSONObject
 /**
  * A newer TiinyOS on offer (5.8.131): looked for once a day and when Settings → Tiiny or About opens, told once per
  * version (a notice and a log line), with Tiiny's release notes when the version list holds a text for it. Nothing is
- * downloaded or installed: that stays with the TiinyOS app on the PC.
+ * downloaded or installed here; since 5.8.145 that is done by three buttons in Settings → Tiiny ([OsUpdateSteps]).
  *
  * Both requests are on the Tiiny's usual port and only read. /services/hardware-upgrade/status (update_available,
  * available_version) is what About and the System test went by since 5.8.21; /upgrade/api/v2/versions answered on
@@ -15,8 +15,7 @@ import org.json.JSONObject
  * found by a value equal to the version, its notes by a text field with a telling name, and the entry's shape (names
  * only, AskedOnce.shape) is logged once per offered version. The documented port 5555 gave no answer on 28 Dec 2026.
  *
- * Planned (his choice A of 28 Dec 2026): download, install and restart by three buttons here. 5.8.143 only looks at
- * what those need, once per TiinyOS version ([AskedOnce.UPDATE_STEPS]); nothing is downloaded or installed yet.
+ * 5.8.143 looked at what the three buttons need, once per TiinyOS version ([AskedOnce.UPDATE_STEPS]).
  */
 object OsUpdate {
     /** [version] is on offer while the Tiiny has [have]; [notes]: Tiiny's text for it, or empty. */
@@ -25,7 +24,7 @@ object OsUpdate {
     const val STATUS = "/services/hardware-upgrade/status"
     const val VERSIONS = "/upgrade/api/v2/versions"
     const val NOTES_MOST = 600
-    const val WHERE = "Install it from the TiinyOS app on your PC."
+    const val WHERE = "Download and install it in Settings → Tiiny, or from the TiinyOS app on your PC."
     private const val DAY_MS = 24 * 3_600_000L
     private val NOTE_KEY = Regex("note|desc|change|content|summary|detail|text|what", RegexOption.IGNORE_CASE)
 
@@ -67,7 +66,10 @@ object OsUpdate {
     }
 
     /** What is said of an offer: in the log, in Settings and in the notice. */
-    fun said(o: Offer): String = "TiinyOS ${o.version} is offered" + (if (o.have.isNotBlank()) " (your Tiiny has ${o.have})" else "") + ". $WHERE"
+    fun said(o: Offer): String = offered(o) + " $WHERE"
+
+    /** The offer alone, for Settings → Tiiny, where the buttons stand below it. */
+    fun offered(o: Offer): String = "TiinyOS ${o.version} is offered" + (if (o.have.isNotBlank()) " (your Tiiny has ${o.have})" else "") + "."
 
     internal fun due(now: Long, last: Long): Boolean = now - last >= DAY_MS
 

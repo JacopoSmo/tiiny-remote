@@ -174,7 +174,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
         "✗" to "Fails (System test and other checks)",
         "—" to "Skipped (System test and other checks)",
-        "⬆" to "Works, and an update is out (System test: the app, TiinyOS)",
+        "⬆" to "Works, and an update is out (System test: the app, TiinyOS); Install a TiinyOS update (Settings → Tiiny)",
         "●" to "Loaded (models)",
         "○" to "Not loaded (models)",
         "★" to "A favourite model (tap to switch); ★ first sorts them first; Keep this size (Extend the image)",
@@ -192,7 +192,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🙈" to "Hide in recent apps (Settings → Privacy and backup)",
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
         "↺" to "Back to the standard: Settings' sections A–Z again (after you dragged them; long-press a title to drag it); a Sampling value back to the long-task one (Models → ⓘ)",
-        "🔄" to "Restart the Tiiny (Settings → Tiiny)",
+        "🔄" to "Restart the Tiiny, also to finish a TiinyOS update (Settings → Tiiny)",
         "📥" to "Bring in: Import images from the phone (Gallery), Restore a backup (Settings → Privacy and backup)",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
@@ -545,14 +545,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Explain("Second address: a Tiiny on Wi-Fi and on a network cable has two addresses. They may be in two different networks (a Wi-Fi router of its own behind the firewall); a Wi-Fi with either address counts as home. When the first doesn't answer and the second does, with the same API key, the app (and the NAS agent) uses the second and exchanges the two here. At home with a VPN still on, an address in this Wi-Fi's own range that the VPN doesn't reach is asked over the Wi-Fi itself, past the VPN. 🔎 beside it looks for an address on this Wi-Fi that isn't the first.")
             SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
             // A newer TiinyOS on offer (5.8.131): looked for when this section opens, and once a day by itself.
-            val osOffer by OsUpdate.offer.collectAsState()
             LaunchedEffect(cur.tiinyUrl, cur.apiKey) {
                 if (cur.tiinyConfigured) withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OsUpdate.check(DeviceClient(cur.tiinyUrl, cur.apiKey)) } }
             }
-            osOffer?.let { o ->
-                Text(OsUpdate.said(o), style = MaterialTheme.typography.bodySmall)
-                if (o.notes.isNotEmpty()) Text(o.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            // 5.8.145: with its three steps by button (Download, Install, Restart to finish).
+            OsUpdateCard(s)
             // Restart and power off: in the Tiiny's own section, beside its address and key.
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
             val tiinyOn = s.device == DeviceState.ONLINE

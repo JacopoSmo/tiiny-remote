@@ -106,8 +106,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. By itself the primary is switched
   (5.8.140): on away from home, off at home; with both set up, a primary that doesn't reach the Tiiny within 30 seconds is
   switched off and the secondary on. "WireGuard on / off" and "Tailscale on / off" switch just that one.
-- **TiinyOS update notice** (5.8.131): the app asks the Tiiny once a day, and when Settings → Tiiny or About opens, whether a
-  newer TiinyOS is offered, and tells a new version once, with Tiiny's notes if it gives any. It installs nothing.
+- **TiinyOS update** (notice 5.8.131, buttons 5.8.145): the app asks the Tiiny once a day, and when Settings → Tiiny or About
+  opens, whether a newer TiinyOS is offered, and tells a new version once, with Tiiny's notes if it gives any. By itself it
+  installs nothing. Settings → Tiiny then has three buttons, each by your tap: Download (can be cancelled), Install and Restart
+  to finish; Install and Restart ask first. They use the Tiiny's own update service, as the tiiny-control-panel by 0xstian does
+  (MIT); the three steps could not be tried before release, since no update was on offer.
 - **Disk clean-up** (Models, beside the free space; Settings → Tiiny before 5.8.134; TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
   disk (broken downloads, files from installing models, unused agent and update files); you tick the kinds and it
   removes them after asking. Not while a download or a job runs. The requests were learnt from

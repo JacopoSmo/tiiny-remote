@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.145
+
+- A TiinyOS update by three buttons (Settings → Tiiny, when a newer TiinyOS is offered): ⇓ Download, ⬆ Install and 🔄 Restart to finish. Each happens by your tap only; Install and Restart ask first, and a download can be cancelled. The page says each step as the Tiiny reports it.
+- Install stays greyed until this app has seen the download end well, and while the NAS runs a job on the Tiiny.
+- Not tried on a Tiiny: no update was on offer, so the three requests follow the tiiny-control-panel's code (0xstian, MIT) unproved. The log holds each answer's shape (names and states, no content), so a first real update shows what to mend.
+- The NAS agent is unchanged (2.9.54).
+
 ## What's new in 5.8.144 (NAS agent 2.9.54)
 
 - A new Quality set, written on the phone: a stop by you ends the making. "Stop writing the set" stays on the page while the second model checks (it went away as the check began). ⏳ Interrupt, or unloading the writer or the checker yourself, ends it as well. On 28 Dec the app took both for a failed check, asked the same model once more and then loaded the next best one.
