@@ -619,7 +619,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text("What the quality test asks") } },
+        title = { ClosableTitle(onClose) { Text(if (QualityMath.isScience(set.id)) "What the Science test asks" else "What the quality test asks") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
@@ -634,22 +634,28 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                HorizontalDivider()
-                Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
-                Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.freshPrompt(set.tasks))
-                Text("Before its tasks are used, the best other model checks them", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.CHECK_HEAD.trim() + "\n[the writer's reply]")
-                Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer, checked by the app's code, so no grader is loaded. " +
-                        "They are arithmetic, reasoning, reading code, a tool call, a long text, staying on task, saying what isn't there, data extraction, " +
-                        "following instructions, a long document, choosing a tool, no tool fits, conversation memory and reading an image. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
-                        "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
-                        "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
-                        "writes 4 harder graded tasks. The app adds 13 harder ones with one right answer it makes itself, so their answers are right by construction (the best among the strong). " +
-                        "Since 5.8.102 they include choosing a tool, no tool fits, staying on task and not in the text; since 5.8.104 an image it draws. A new Quality set replaces the one before: when " +
-                        "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
-                        "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
+                // 5.8.153: the Science test has no grader, no writer and no levels: its own words instead.
+                if (QualityMath.isScience(set.id)) Explain("Every question goes to the model as shown, alone, with the model's own thinking. The app reads the last line \"ANSWER: <number>\" (a lone number counts too) and " +
+                    "compares it with the right number: inside the question's tolerance it is right. The tolerance is 0.3% to 2% of the value for most questions; a few need an exact whole number. " +
+                    "A wrong number that matches a known mistake is named in the log. The 15 questions added in 5.8.153 (P7 to P9, C7 to C9, B7 to B9, M7 to M9, S7 to S9) were written by Claude and no expert has checked them.")
+                else {
+                    HorizontalDivider()
+                    Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
+                    PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
+                    Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
+                    PromptBox(QualityMath.freshPrompt(set.tasks))
+                    Text("Before its tasks are used, the best other model checks them", style = MaterialTheme.typography.titleSmall)
+                    PromptBox(QualityMath.CHECK_HEAD.trim() + "\n[the writer's reply]")
+                    Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer, checked by the app's code, so no grader is loaded. " +
+                            "They are arithmetic, reasoning, reading code, a tool call, a long text, staying on task, saying what isn't there, data extraction, " +
+                            "following instructions, a long document, choosing a tool, no tool fits, conversation memory and reading an image. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
+                            "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
+                            "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
+                            "writes 4 harder graded tasks. The app adds 13 harder ones with one right answer it makes itself, so their answers are right by construction (the best among the strong). " +
+                            "Since 5.8.102 they include choosing a tool, no tool fits, staying on task and not in the text; since 5.8.104 an image it draws. A new Quality set replaces the one before: when " +
+                            "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
+                            "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
+                }
             }
         },
         confirmButton = {},

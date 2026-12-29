@@ -317,7 +317,15 @@ fun Tests.keepQuality(
         verdicts = raw0.verdicts.filterKeys { it !in stale }, verdicts2 = raw0.verdicts2.filterKeys { it !in stale },
     )
     // A gap test: only renewed tasks answered. Judged on those alone, then merged into each model's latest result.
-    val gaps = open.keys + redo
+    // 5.8.153: Science answers to some of the questions only, for models that each have a result with other questions:
+    // merged like a gap test, also where the note of it kept with the job was lost (else the new result would hold
+    // those questions alone and stand as the model's newest).
+    val scienceRedo = if (redo.isNotEmpty() || replaces > 0L || !QualityMath.isScience(raw1.set)) emptySet() else raw1.answers.map { it.task }.toSet().takeIf { asked ->
+        asked.isNotEmpty() && asked.size < QualityMath.SCIENCE_SET.tasks.size && raw1.answers.map { it.model }.distinct().all { m ->
+            _qualityHistory.value.any { it.set == raw1.set && it.model == m && it.perTask.any { (k, v) -> k !in asked && !v.isNaN() } }
+        }
+    }.orEmpty()
+    val gaps = open.keys + redo + scienceRedo
     val gapTest = gaps.isNotEmpty() && raw1.answers.isNotEmpty() && raw1.answers.all { it.task in gaps }
     val tasks = taskSet(raw1.set).tasks.ifEmpty { QualityMath.TASKS }.let { t -> if (gapTest) t.filter { it.id in gaps } else t }
     val raw = QualityCheck.apply(raw1, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
