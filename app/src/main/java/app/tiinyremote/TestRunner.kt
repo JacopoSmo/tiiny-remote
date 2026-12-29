@@ -363,11 +363,7 @@ class Tests(
     val incomplete: StateFlow<List<LastQuality>> = _incomplete.asStateFlow()
 
     // 5.8.148: a Science run kept as still to finish says once what its wrong and unreadable answers were.
-    // 5.8.149: then its unreadable answers count as not given, so they alone can be asked again ([QualityMath.forAgain]).
-    init {
-        for (lq in _incomplete.value) runCatching { scienceDetails(lq.raw, lq.at) }
-        runCatching { if (_incomplete.value.any { QualityMath.forAgain(it.raw) != it.raw }) setIncomplete(_incomplete.value) }
-    }
+    init { for (lq in _incomplete.value) runCatching { scienceDetails(lq.raw, lq.at) } }
 
     private fun loadIncomplete(): List<LastQuality> = try {
         prefs.getString("quality_incomplete", null)?.let { JSONArray(it) }?.let { a ->
@@ -506,6 +502,14 @@ class Tests(
     internal val _sets = MutableStateFlow(loadSets().take(1))
     /** The current Quality set (a list of one, or none yet): the best model's graded tasks plus the app's harder checks. */
     val freshSets: StateFlow<List<QualitySet>> = _sets.asStateFlow()
+
+    // 5.8.149: a kept Science run's unreadable answers count as not given from now on, so they alone can be asked again
+    // ([QualityMath.forAgain]); after the log has said what they were (the init above). Down here, not up there:
+    // setIncomplete looks the run's tasks up, which needs the sets and the results (declared above this line).
+    init {
+        runCatching { if (_incomplete.value.any { QualityMath.forAgain(it.raw) != it.raw }) setIncomplete(_incomplete.value) }
+            .onFailure { ApiLog.add("Tests: a kept Science run couldn't be prepared for asking again (${it.javaClass.simpleName})", "Test", isProblem = true) }
+    }
 
     // The system test: only the last check is kept (it shows again after a restart), not three as in other tests.
     internal val _system = MutableStateFlow(SystemReport.fromJson(prefs.getString("system_last", null)))
