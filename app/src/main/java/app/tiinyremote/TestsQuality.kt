@@ -596,7 +596,7 @@ internal fun Tests.taskResults(): Map<String, Pair<Double, Int>> {
 internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String, again: Boolean = false, before: List<QualityTask> = emptyList()): String? = System.currentTimeMillis().let { began -> try {
     Tools.makeRoom(c, checker.id, Progress({ m, _ -> _fresh.value = "Checking: $m" }, { freshStop }))
     _fresh.value = "Checking: ${checker.name} works the new tasks through" + (if (before.isEmpty()) "" else ", and the ones before") + " (a few minutes)…"
-    val body = JSONObject().put("model", checker.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS).put("seed", QUALITY_SEED)
+    val body = JSONObject().put("model", checker.id).put("stream", true).put("max_tokens", NightShift.checkRoom(before)).put("seed", QUALITY_SEED)
         .put("messages", JSONArray()
             .put(JSONObject().put("role", "system").put("content", QualityMath.CHECK_SYSTEM))
             .put(JSONObject().put("role", "user").put("content", QualityMath.checkPrompt(reply, before))))
