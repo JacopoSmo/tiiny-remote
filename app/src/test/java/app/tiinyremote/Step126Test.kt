@@ -18,8 +18,9 @@ class Step126Test {
         assertTrue("science" in Recs.ROUNDS[0].first)
         // 5.8.141: Scientific work has built-in picks (Step141Test).
         assertTrue(Recs.NO_BUILT_IN.isEmpty())
-        assertFalse("science" in RecRank.RANKED)
-        assertEquals(RecChapters.UNRANKED, RecChapters.of("science", tested = false))
+        // 5.8.153: the Science test ranks it (Step153Test).
+        assertTrue("science" in RecRank.RANKED)
+        assertEquals(RecChapters.AGREE, RecChapters.of("science", tested = false))
         // A first pick where the set has none is a change like any other: two who agree, with a figure.
         val votes = mapOf(
             "A" to mapOf("science" to listOf(Rec("science", "x/Sci", "GPQA Diamond 71.2"))),

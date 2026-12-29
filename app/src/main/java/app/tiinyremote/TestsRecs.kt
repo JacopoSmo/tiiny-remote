@@ -33,6 +33,8 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
     val translate = TranslateTest.table(TranslateTest.counting(_translateHistory.value) { ModelFresh.updated(it) }).filter { !it.mark.isNaN() && it.id !in oldT }.associate { it.id to it.mark }
     val seen = json("result_versions")
     val decide = _decisionHistory.value.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } }
+    // The Science test (5.8.153): each model's newest result that still counts and holds a question added in 5.8.153.
+    val science = scienceLatest(models).mapValues { ScienceMath.row(it.value) }.filterValues { it.current }
     val out = models.filter { it.isChat || it.isClassifier }.map { m ->
         val d = decide[m.id]?.takeIf { !oldVersion(seen, "decision:${m.testKey}", m) && it.asked > 0 }
         RecRank.Tested(
@@ -44,6 +46,7 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
             decideFits = d != null && DecisionTest.fits(d.npu.takeIf { n -> !n.isNaN() }),
             helperJob = RecRank.middle(asSmall.filter { it.small == m.testKey }.map { it.smallJob }), npu = m.npuUsage ?: Double.NaN,
             others = elsewhere.mapNotNull { (other, by) -> by[m.testKey]?.let { other to it } }.toMap(),
+            scienceRight = science[m.testKey]?.right ?: -1, scienceSec = science[m.testKey]?.secs ?: Double.NaN,
         )
     }
     return out to where

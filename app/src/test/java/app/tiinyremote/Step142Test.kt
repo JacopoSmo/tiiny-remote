@@ -11,16 +11,18 @@ class Step142Test {
     private fun item(id: String) = ScienceBank.item(id)!!
     private fun judge(id: String, answer: String) = ScienceCheck.judge(item(id), answer)
 
-    @Test fun `the bank has its 35 questions, six a field and five beside`() {
-        assertEquals(35, ScienceBank.ITEMS.size)
-        assertEquals(35, ScienceBank.ITEMS.map { it.id }.distinct().size)
-        assertEquals(mapOf("Physics" to 6, "Chemistry" to 6, "Life sciences" to 6, "Medicine and pharmacy" to 6, "Statistics and methods" to 6, "Breadth" to 5),
+    @Test fun `the bank has its 50 questions, nine a field and five beside`() {
+        assertEquals(50, ScienceBank.ITEMS.size)
+        assertEquals(50, ScienceBank.ITEMS.map { it.id }.distinct().size)
+        assertEquals(15, ScienceBank.ADDED.size)
+        assertTrue(ScienceBank.ITEMS.map { it.id }.containsAll(ScienceBank.ADDED))
+        assertEquals(mapOf("Physics" to 9, "Chemistry" to 9, "Life sciences" to 9, "Medicine and pharmacy" to 9, "Statistics and methods" to 9, "Breadth" to 5),
             ScienceBank.ITEMS.groupingBy { it.field }.eachCount())
         // Every question has one way of being right, and only one.
         for (i in ScienceBank.ITEMS) assertEquals(i.id, 1, listOf(i.rel > 0, i.abs > 0, i.exact).count { it })
-        assertEquals(setOf("M2", "S3", "O5"), ScienceBank.ITEMS.filter { it.exact }.map { it.id }.toSet())
+        assertEquals(setOf("M2", "S3", "O5", "S7"), ScienceBank.ITEMS.filter { it.exact }.map { it.id }.toSet())
         // His choice A: 2% where the reckoning in the head dominates.
-        assertEquals(setOf("C4", "O2", "P6", "M3", "O4"), ScienceBank.ITEMS.filter { it.rel == 0.02 }.map { it.id }.toSet())
+        assertEquals(setOf("C4", "O2", "P6", "M3", "O4", "P9", "C7"), ScienceBank.ITEMS.filter { it.rel == 0.02 }.map { it.id }.toSet())
         assertEquals(0.003, item("C1").rel, 0.0)
         assertEquals(0.05, item("O3").abs, 0.0)
     }
@@ -31,7 +33,11 @@ class Step142Test {
             "B1" to 48.9665, "B2" to 50.0, "B3" to 0.175026, "B4" to 111.667, "B5" to 94.1176, "B6" to 4.53173,
             "M1" to 59.5041, "M2" to 16.0, "M3" to 5.77115, "M4" to 7.08304, "M5" to 1.65796, "M6" to 86.8633,
             "S1" to 3.7152, "S2" to 51.5224, "S3" to 63.0, "S4" to 2.40832, "S5" to 13.3333, "S6" to 0.79,
-            "O1" to 0.202041, "O2" to 30.8010, "O3" to -7.0, "O4" to 288.064, "O5" to 4.0)
+            "O1" to 0.202041, "O2" to 30.8010, "O3" to -7.0, "O4" to 288.064, "O5" to 4.0,
+            // 5.8.153, as in the draft he accepted on 29 Dec 2026.
+            "P7" to 6.43197, "P8" to -2.0, "P9" to 10.4865, "C7" to 15.6841, "C8" to 6.72288, "C9" to 90.6636,
+            "B7" to 71.875, "B8" to -67.3262, "B9" to 69.0504, "M7" to 20.0, "M8" to 1.75, "M9" to 0.428889,
+            "S7" to 7.0, "S8" to 1.49666, "S9" to 2.46554)
         assertEquals(want.keys, ScienceBank.ITEMS.map { it.id }.toSet())
         for ((id, v) in want) assertEquals(id, v, item(id).ref, Math.abs(v) * 3e-5)
         // No trap lies within a question's own tolerance of the right number.
@@ -40,7 +46,7 @@ class Step142Test {
 
     @Test fun `every question is asked with the instruction and the constants`() {
         val tasks = QualityMath.SCIENCE_SET.tasks
-        assertEquals(35, tasks.size)
+        assertEquals(50, tasks.size)
         assertTrue(QualityMath.allChecked(tasks))
         for (t in tasks) {
             assertTrue(t.prompt.startsWith(ScienceBank.INSTRUCTION))

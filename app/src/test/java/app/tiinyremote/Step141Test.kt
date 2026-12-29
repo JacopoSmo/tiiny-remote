@@ -7,7 +7,7 @@ import org.junit.Test
 /** 5.8.141: seven more Start tiles; built-in picks for Scientific work; Video's second pick. */
 class Step141Test {
     @Test fun `the new test tiles are of the Test type and open a part the Tests page has`() {
-        for (key in listOf("memorytest", "reusetest", "temperaturetest", "translatetest")) assertEquals(key, "Test" to null, StartLook.typeOf(key))
+        for (key in listOf("memorytest", "reusetest", "sciencetest", "temperaturetest", "translatetest")) assertEquals(key, "Test" to null, StartLook.typeOf(key))
         assertTrue(TEST_PARTS.containsAll(listOf("memory", "reuse", "temperature", "translate")))
     }
 
@@ -23,7 +23,7 @@ class Step141Test {
         assertEquals(listOf("Qwen/Qwen3.8-27B", "RadixArk/DaisyRose-27B-Turbo"), picks["science"])   // 5.8.152
         assertEquals(listOf("lightx2v/MiniMax-H3-Turbo", "Pika-Labs/Pika-H3-Flex-Turbo"), picks["video"])
         assertTrue(Recs.NO_BUILT_IN.isEmpty())
-        // Still not ranked by this app's tests.
-        assertTrue("science" !in RecRank.RANKED)
+        // Ranked by the Science test since 5.8.153.
+        assertTrue("science" in RecRank.RANKED)
     }
 }

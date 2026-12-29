@@ -60,7 +60,7 @@ object StartLook {
         "code" -> "Code" to null
         "translate" -> "Translate" to null
         "automate" -> "Automate" to null
-        "decisiontest", "memorytest", "qualitytest", "reusetest", "speedtest", "systemtest", "temperaturetest", "translatetest" -> "Test" to null
+        "decisiontest", "memorytest", "qualitytest", "reusetest", "sciencetest", "speedtest", "systemtest", "temperaturetest", "translatetest" -> "Test" to null
         "gallery" -> "Create" to null
         else -> "Create" to categoryOf(key).label
     }

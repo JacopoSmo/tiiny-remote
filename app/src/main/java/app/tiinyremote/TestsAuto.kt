@@ -180,6 +180,15 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} ${queuedSaid()} (graded ${gradedBy(set, grader)})", "Test")
                 return@launch
             }
+            // 5.8.153: the Science test by itself. First the models with open questions (those alone), else one model
+            // without a result: all its questions take hours.
+            if (autoOn("science")) scienceAuto(models)?.let { (title, spec, redo) ->
+                val job = NightShift.submit(app, "quality", "night", title, spec)
+                if (redo.isNotEmpty()) prefs.edit().putString("quality_redo_${job.id}", redo.joinToString(",")).apply()
+                prefs.edit().putString("auto_night_day", today).apply()
+                ApiLog.add("Science test: $title ${queuedSaid()} (checked by the app)", "Test")
+                return@launch
+            }
             if (queueOwn()) return@launch
             // Gaps: nothing new to test tonight, so the results out of date or incomplete (one kind a night).
             if (autoOn("gaps")) {
@@ -354,7 +363,7 @@ fun Tests.keepQuality(
                 whys = (last.whys - gaps) + r.whys,
                 toolRule = last.toolRule || r.perTask.any { (k, v) -> k in QualityMath.TOOL_TASKS && !v.isNaN() },
                 same = (last.same - gaps) + r.same, differ = (last.differ - gaps) + r.differ,
-                note = listOf(last.note, note, if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                note = listOf(last.note, note, if (QualityMath.isScience(raw.set)) "open questions answered" else if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
             )
         }
     }
@@ -521,7 +530,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
  * The quality test on the phone: each of [models] alone on the Tiiny answers every task, then [judge] alone
  * grades each task's answers blind. The models loaded before are loaded back at the end.
  */
-fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null, judge2: ModelInfo? = null) {
+fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null, judge2: ModelInfo? = null, only: QualitySet? = null, redo: Set<String> = emptySet()) {
     if (_quality.value?.startsWith("Testing") == true || (models.isEmpty() && (again == null || judge2 == null))) return
     // When it began: answers to a task renewed meanwhile were to its old version (keepQuality leaves them out).
     val startedAt = System.currentTimeMillis()
@@ -548,7 +557,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                 // Asked again: the answers that came are kept, only the missing ones are asked (and graded).
                 val given = again?.raw?.answers?.filter { it.text.isNotBlank() }.orEmpty()
                 val answers = ArrayList<QualityAnswer>(given)
-                val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
+                val set = again?.let { taskSet(it.raw.set) } ?: only ?: chosenTaskSet() // [only], [redo]: see qualityOnNas
                 val tasks = set.tasks
                 val asked = HashSet<String>()
                 try {
@@ -768,7 +777,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     }
                 }
             }
-            val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L, started = startedAt)
+            val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L, started = startedAt, redo = if (again == null) redo else emptySet())
             _quality.value = out
             ApiLog.add("Quality test: " + out.replace("\n", " | "), "Test")
             Notifier.done(app, "Quality test finished", out)
@@ -778,7 +787,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             // The finished answers and grades are kept as an incomplete test: "Ask only these again" completes it.
             val kept = part.get()?.takeIf { r -> r.answers.any { it.text.isNotBlank() } }
             val out = try {
-                kept?.let { keepQuality(it, "phone", started = startedAt) }
+                kept?.let { keepQuality(it, "phone", started = startedAt, redo = if (again == null) redo else emptySet()) }
             } catch (e2: Exception) {
                 ApiLog.add("Quality test: what it had couldn't be kept (${e2.message})", "Test", isProblem = true)
                 null

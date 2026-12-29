@@ -28,7 +28,8 @@ internal fun Tests.loadSets(): List<QualitySet> = try {
 }
 
 /** The sets to choose for a test, by rising complexity (5.8.78, a named exception to A–Z): Quick check, the Reference, the current Quality set. */
-fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value + QualityMath.SCIENCE_SET // Science last: no level of the three
+// (The Science questions were a fourth choice here from 5.8.142 to 5.8.152; since 5.8.153 they are a test of their own.)
+fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value
 
 /** The sets in the statistics, as the three levels: Quick check, Reference, Quality, and the Quality set before the current one (5.8.82). */
 fun Tests.statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value + listOfNotNull(setBefore()) +

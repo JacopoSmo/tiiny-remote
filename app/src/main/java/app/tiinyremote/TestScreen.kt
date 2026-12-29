@@ -101,8 +101,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Fold("quality", "Quality test", listOfNotNull(
-            qualityLog.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
-            incomplete.size.takeIf { it > 0 }?.let { "$it to finish" },
+            qualityLog.filter { !QualityMath.isScience(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
+            incomplete.count { !QualityMath.isScience(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
         ).joinToString(" · "), openNow = focus == "quality") {
             QualitySection(s, st)
         }
@@ -115,6 +115,15 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             else -> "Nothing checked yet"
         }, open = false, openNow = focus == "reuse") {
             ReuseSection(s, st)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        // 5.8.153: the Science test as a part of its own (A to Z: after Reuse check).
+        val scienceRows = remember(qualityLog) { ScienceMath.rows(qualityLog) }
+        Fold("science", "Science test", when {
+            scienceRows.isEmpty() -> "Nothing tested yet"
+            else -> scienceRows.first().let { "Most right: ${it.model}, ${it.right} of ${ScienceBank.ITEMS.size}" } + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}"
+        }, open = false, openNow = focus == "science") {
+            ScienceSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Fold("speed", "Speed test", speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
@@ -137,7 +146,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TempSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val autoOn = listOf("decision" to "Decision", "gaps" to "Gaps", "newmodels" to "New models", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "temperature" to "Temperature")
+        val autoOn = listOf("decision" to "Decision", "gaps" to "Gaps", "newmodels" to "New models", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "science" to "Science", "temperature" to "Temperature")
             .filter { t.autoOn(it.first) }.map { it.second }
         Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
             AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }
@@ -161,7 +170,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
 }
 
 /** The Tests page's parts a Start tile can open. */
-internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "speed", "system", "temperature", "timings", "translate")
+internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "science", "speed", "system", "temperature", "timings", "translate")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable

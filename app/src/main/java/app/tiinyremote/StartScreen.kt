@@ -81,6 +81,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val qualityLatest = grades.filter { !QualityMath.isScience(it.set) }.maxByOrNull { it.at }?.let { last ->
         grades.filter { it.at == last.at && !it.average.isNaN() }.maxByOrNull { it.average }?.let { "Best last time: ${it.model}, ${SpeedMath.f(it.average)}/10" }
     }
+    val scienceLatest = ScienceMath.rows(grades).firstOrNull()?.let { "Most right: ${it.model}, ${it.right} of ${ScienceBank.ITEMS.size}" }
     val decisions by st.tests.decisionHistory.collectAsState()
     val decisionLatest = decisions.maxByOrNull { it.at }?.let { last ->
         decisions.filter { it.at == last.at }.sortedWith(DecisionTest.RANK).firstOrNull()?.let { "Best last time: ${it.name}, ${it.right}/${it.asked}" }
@@ -114,6 +115,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         // an order of your own, as every tile new in a version does (StartOrder.apply).
         Task("memorytest", "🧠", "Memory test", "What a model really takes of the NPU's memory") { goTab(10); Nav.focus.value = "memory" },
         Task("reusetest", "♻", "Reuse check", "How much of a long prompt the Tiiny doesn't read again") { goTab(10); Nav.focus.value = "reuse" },
+        Task("sciencetest", "🔬", "Science test", scienceLatest ?: "Which model reckons science questions right?") { goTab(10); Nav.focus.value = "science" },
         Task("temperaturetest", "💭", "Temperature test", "Do two temperatures, thinking and answering, help a model?") { goTab(10); Nav.focus.value = "temperature" },
         Task("translatetest", SIGN_TRANSLATE, "Translate test", "Which model translates best?") { goTab(10); Nav.focus.value = "translate" },
         Task("classify", "🏷", "Classify text", "Yes/no, pick-one and score questions about a text") { tool("classify") },
