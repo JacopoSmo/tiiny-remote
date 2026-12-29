@@ -218,7 +218,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     Text(
         when {
             science && chosen.isEmpty() -> "Choose the models to ask. Each answers ${set.tasks.size} science questions (physics, chemistry, life sciences, medicine and pharmacy, statistics) with one right number each; the app checks them. No grader, and no calculator: the model reckons by itself."
-            science -> (if (nas) "On the NAS: " else "") + "Each model answers ${set.tasks.size} science questions with one right number each; the app checks them (no grader). A wrong number counts against a model; no answer, or one without a readable \"ANSWER:\" line, counts as not answered. " +
+            science -> (if (nas) "On the NAS: " else "") + "Each model answers ${set.tasks.size} science questions with one right number each; the app checks them (no grader). A wrong number counts against a model, and so does an answer that reaches the length limit without a result; no answer, or one without a readable \"ANSWER:\" line, counts as not answered. " +
                 took + "; a thinking model can take minutes a question, so this is one for 🌙 Tonight. Your models are loaded back at the end."
             quick && chosen.isEmpty() -> "Choose the models to check. Each answers the ${set.tasks.size} tasks with one right answer; the app checks them. No grader."
             quick -> (if (nas) "On the NAS: " else "") + "Each model answers the ${set.tasks.size} tasks with one right answer; the app checks them (no grader). " +
@@ -312,7 +312,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
                 missing.ifBlank { null }?.let {
                     "is missing $it; a missing answer has no grade (it isn't counted) until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
                 },
-                if (QualityMath.isScience(lq.raw.set)) "An answer without a readable ANSWER line counts as missing; a wrong one isn't asked again. A question a model thought through to its limit can take an hour to ask again." else null,
+                if (QualityMath.isScience(lq.raw.set)) "An answer without a readable ANSWER line counts as missing; a wrong one isn't asked again, nor one that reached the length limit without a result (not solved)." else null,
                 if (selfGraded) "${lq.raw.judgeName} graded its own answers" + (second?.let { "; ${it.name} can grade them, from the answers kept." } ?: ".") else null,
             ).joinToString(" "),
             modifier = Modifier.weight(1f),

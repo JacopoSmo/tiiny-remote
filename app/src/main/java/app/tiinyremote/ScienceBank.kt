@@ -166,10 +166,33 @@ object ScienceCheck {
         return if (rest.none { it.isDigit() }) lines.drop(at + 1).firstOrNull { it.isNotBlank() } ?: rest else rest
     }
 
-    fun judge(item: ScienceBank.Item, answer: String): Result {
+    /** In place of an answer's text that is gone, where the answer had reached the length limit without a result. */
+    const val OUT_OF_ROOM = "(no answer within the room)"
+    const val NOT_SOLVED = "not solved: the answer reached the length limit without a result"
+
+    /**
+     * An answer that is one number and nothing else (5.8.150): it counts without "ANSWER:" in front. On 28 Dec 2026 a
+     * model's whole answer was "63", the right number. One line, short, no words: "63 subjects" is no such answer.
+     */
+    internal fun bare(text: String): String? = text.trim().takeIf { t ->
+        '\n' !in t && t.length <= 40 && t.none { c -> c.isLetter() && c !in "eExX" } && numbers(t).size == 1
+    }
+
+    /**
+     * [cut]: the answer stopped at the length limit (after the thinking had used up its room, where the model thinks).
+     * Without a readable result that is "not solved" and counts as wrong (5.8.150, his choice A of 29 Dec 2026): two
+     * models thought a question through 16k and 32k tokens and wrote 12,000 characters more without a count. A
+     * formatting slip in an answer that ended by itself stays uncounted.
+     */
+    fun judge(item: ScienceBank.Item, answer: String, cut: Boolean = false): Result {
+        val r = judgeText(item, answer)
+        return if (cut && (r.outcome == Outcome.FORMAT || r.outcome == Outcome.NONE)) Result(Outcome.WRONG, null, "$NOT_SOLVED (counted as wrong; checked by the app)") else r
+    }
+
+    private fun judgeText(item: ScienceBank.Item, answer: String): Result {
         val text = answer.withoutThinking().trim()
         if (text.isBlank()) return Result(Outcome.NONE, null, "no answer")
-        val line = answerLine(text) ?: return Result(Outcome.FORMAT, null, "no line \"ANSWER: <number>\"")
+        val line = answerLine(text) ?: bare(text) ?: return Result(Outcome.FORMAT, null, "no line \"ANSWER: <number>\"")
         val all = numbers(line)
         if (all.size != 1) return Result(Outcome.FORMAT, null, if (all.isEmpty()) "no number on the ANSWER line" else "${all.size} numbers on the ANSWER line")
         fun right(v: Double) = if (item.exact) v == item.ref else Math.abs(v - item.ref) <= maxOf(item.abs, item.rel * Math.abs(item.ref))
@@ -190,18 +213,19 @@ object ScienceCheck {
      * The pilot of 28 Dec 2026 left only counts in the log: nothing said how Sage went wrong in four questions, nor
      * why two models' O5 had no readable line. [flags]: per item id, how the answer came about ("twice the room" …).
      */
-    fun details(answers: Map<String, String>, flags: Map<String, String> = emptyMap()): List<String> = ScienceBank.ITEMS.mapNotNull { i ->
+    fun details(answers: Map<String, String>, flags: Map<String, String> = emptyMap(), cut: Set<String> = emptySet()): List<String> = ScienceBank.ITEMS.mapNotNull { i ->
         val a = answers[i.id] ?: return@mapNotNull null
-        val r = judge(i, a)
+        val r = judge(i, a, i.id in cut)
         if (r.outcome == Outcome.RIGHT) return@mapNotNull null
         val text = a.withoutThinking().trim()
         val line = answerLine(text)
         "${i.id} (${i.title}), expected ${shown(i.ref)}: " + when (r.outcome) {
-            Outcome.WRONG -> "wrong, read as ${r.given?.let { shown(it) }}" + (if (". That is " in r.why) " (" + r.why.substringAfter(". That is ").substringBefore(" (checked") + ")" else "")
+            Outcome.WRONG -> (if (r.given == null) "$NOT_SOLVED, counted as wrong" else "wrong, read as ${shown(r.given)}") + (if (". That is " in r.why) " (" + r.why.substringAfter(". That is ").substringBefore(" (checked") + ")" else "")
             Outcome.NONE -> "no answer"
             else -> r.why
         } + (when {
             text.isEmpty() -> ""
+            text == OUT_OF_ROOM -> ""
             line != null -> "; its ANSWER line: «" + one(line, 120) + "»"
             else -> "; ${fmtTokens(text.length)} characters, ending: «" + one(text.takeLast(600), 600).takeLast(160) + "»"
         }) + (flags[i.id]?.takeIf { it.isNotEmpty() }?.let { " [$it]" } ?: "")
@@ -211,13 +235,14 @@ object ScienceCheck {
      * One model's answers to the set in words, for the log: right and wrong of those that count, format failures and
      * missing answers apart, and the known mistakes it made. [answers]: item id to answer text ("" for none).
      */
-    fun summary(answers: Map<String, String>): String {
-        val res = ScienceBank.ITEMS.mapNotNull { i -> answers[i.id]?.let { i to judge(i, it) } }
+    fun summary(answers: Map<String, String>, cut: Set<String> = emptySet()): String {
+        val res = ScienceBank.ITEMS.mapNotNull { i -> answers[i.id]?.let { i to judge(i, it, i.id in cut) } }
         fun n(o: Outcome) = res.count { it.second.outcome == o }
         val traps = res.filter { it.second.outcome == Outcome.WRONG && ". That is " in it.second.why }.map { it.first.id }
         val wrong = res.filter { it.second.outcome == Outcome.WRONG }.map { it.first.id }
         return "${n(Outcome.RIGHT)} right and ${n(Outcome.WRONG)} wrong of ${n(Outcome.RIGHT) + n(Outcome.WRONG)} that count" +
             (if (wrong.isNotEmpty()) " (wrong: ${wrong.joinToString(", ")})" else "") +
+            (res.filter { it.second.outcome == Outcome.WRONG && it.second.given == null }.map { it.first.id }.takeIf { it.isNotEmpty() }?.let { "; of those not solved within the room: ${it.joinToString(", ")}" } ?: "") +
             (if (n(Outcome.FORMAT) > 0) "; ${n(Outcome.FORMAT)} without a readable ANSWER line (${res.filter { it.second.outcome == Outcome.FORMAT }.joinToString(", ") { it.first.id }})" else "") +
             (if (n(Outcome.NONE) > 0) "; ${n(Outcome.NONE)} without an answer (${res.filter { it.second.outcome == Outcome.NONE }.joinToString(", ") { it.first.id }})" else "") +
             (if (traps.isNotEmpty()) "; a known mistake in ${traps.joinToString(", ")}" else "")

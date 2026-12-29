@@ -11,7 +11,7 @@ class Step149Test {
 
     private val raw = QualityRaw(CHECKED_BY, listOf(
         QualityAnswer(id("M2"), "A", right("M2"), 60.0),
-        QualityAnswer(id("O5"), "A", "…and so the isomers are", 600.0, noThink = true, cut = true),   // no ANSWER line
+        QualityAnswer(id("O5"), "A", "…and so the isomers are", 600.0, noThink = true),               // no ANSWER line, ended by itself
         QualityAnswer(id("S3"), "A", "<think>only thinking</think>", 60.0),                        // nothing after the thinking
         QualityAnswer(id("M2"), "B", "ANSWER: 17", 60.0),                                           // wrong: stays
         QualityAnswer(id("S3"), "B", "ANSWER: between 60 and 63", 60.0),                            // two numbers

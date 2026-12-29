@@ -386,8 +386,8 @@ fun Tests.keepQuality(
     val summary = QualityMath.summary(raw, tasks)
     // The Science questions (5.8.142): per model, what counts and what doesn't, and the known mistakes made.
     if (QualityMath.isScience(raw.set)) for (m in raw.answers.map { it.model }.distinct()) {
-        val given = ScienceBank.ITEMS.mapNotNull { i -> raw.answers.firstOrNull { it.model == m && it.task == i.taskId }?.let { i.id to it.text } }.toMap()
-        ApiLog.add("Science test (bank ${ScienceBank.VERSION}), $m: " + ScienceCheck.summary(given), "Test")
+        val mine = ScienceBank.ITEMS.mapNotNull { i -> raw.answers.firstOrNull { it.model == m && it.task == i.taskId }?.let { i.id to it } }.toMap()
+        ApiLog.add("Science test (bank ${ScienceBank.VERSION}), $m: " + ScienceCheck.summary(mine.mapValues { it.value.text }, mine.filterValues { it.cut }.keys), "Test")
     }
     scienceDetails(raw, at)
     val regradedOwn = before != null && before.verdicts2.isEmpty() && raw.verdicts2.isNotEmpty()
@@ -811,7 +811,7 @@ internal fun Tests.scienceDetails(raw: QualityRaw, at: Long) {
     for (m in raw.answers.map { it.model }.distinct()) {
         val mine = ScienceBank.ITEMS.mapNotNull { i -> raw.answers.firstOrNull { it.model == m && it.task == i.taskId }?.let { i.id to it } }.toMap()
         val flags = mine.mapValues { (_, a) -> listOfNotNull("twice the room".takeIf { a.doubleRoom }, "without thinking".takeIf { a.noThink }, "stopped at the length limit".takeIf { a.cut }).joinToString(", ") }
-        val list = ScienceCheck.details(mine.mapValues { it.value.text }, flags)
+        val list = ScienceCheck.details(mine.mapValues { it.value.text }, flags, mine.filterValues { it.cut }.keys)
         if (list.isNotEmpty()) ApiLog.add("Science test (bank ${ScienceBank.VERSION}), $m, what it wrote where the answer was wrong or unreadable: " + list.joinToString(" | "), "Test")
     }
 }
