@@ -255,19 +255,29 @@ class Tests(
     }
 
 
-    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null, judge2: ModelInfo? = null) {
+    /**
+     * [only] (5.8.153): the tasks to ask instead of the set chosen under Tasks (the Science test's, which is no choice
+     * there any more). [redo]: its tasks are answered for results that exist already; the answers are merged into each
+     * model's newest result of the set, whose other grades stay.
+     */
+    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null, judge2: ModelInfo? = null, only: QualitySet? = null, redo: Set<String> = emptySet(), sent: () -> Unit = {}) {
         // No model to ask: only the grader's own answers graded by the second grader (from the answers kept).
         if (models.isEmpty() && (again == null || judge2 == null)) return
         rememberIds(models + judge + listOfNotNull(judge2))
-        val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
+        val set = again?.let { taskSet(it.raw.set) } ?: only ?: chosenTaskSet()
         val title = setShort(set.id) + " · " + when {
             models.isEmpty() -> "${judge.name}'s own answers graded by ${judge2!!.name}"
             again != null -> count(models.size, "model") + " asked again"
+            redo.isNotEmpty() -> count(models.size, "model") + ", " + count(set.tasks.size, "open question")
             else -> count(models.size, "model")
         }
         onNas(_quality, "quality", title, qSpec(models, judge, set, again?.raw, judge2 = judge2), night,
-            onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
-            qualityTest(models, judge, again, judge2)
+            onSent = { id ->
+                if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply()
+                if (again == null && redo.isNotEmpty()) prefs.edit().putString("quality_redo_$id", redo.joinToString(",")).apply()
+                sent()
+            }) {
+            qualityTest(models, judge, again, judge2, only, redo)
         }
     }
 

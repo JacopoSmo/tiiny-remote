@@ -19,11 +19,13 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with ↗ Go to job, 5.8.53).
-- **Science test (pilot, 5.8.142):** in the Quality test, Tasks: Science asks 35 numerical questions (physics, chemistry, life
-  sciences, medicine and pharmacy, statistics, and five harder ones) with one right number each, checked by the app against a
-  tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line is not counted (a lone number counts as the
-  answer); an answer that reaches the length limit without a result is not solved and counts as wrong (5.8.150). Its results
-  have their own table.
+- **Science test (5.8.142, a part of its own since 5.8.153):** Tests → Science test, with a tile on Start, asks 50 numerical
+  questions (physics, chemistry, life sciences, medicine and pharmacy, statistics; 15 harder ones added in 5.8.153) with one
+  right number each, checked by the app against a tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line
+  is not counted and stays open (a lone number counts as the answer); an answer that reaches the length limit without a result
+  is not solved and counts as wrong (5.8.150). A model with a result is asked only its open questions, and its other answers
+  stay. Statistics of its own, a switch in Test automations, and Recommended models ranks Scientific work by it: 3 right
+  answers or more is a clear gap, below that the clearly quicker model goes first.
   The log says per model what it wrote where its answer was wrong or unreadable (5.8.148). An unreadable answer counts as
   missing and can be asked again by itself, with the rest of the run kept (5.8.149); a wrong one can't.
 - **Tests:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names

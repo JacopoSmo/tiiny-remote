@@ -2,7 +2,7 @@ package app.tiinyremote
 
 /**
  * The Science questions (5.8.142): his question bank 2.0 of 28 Dec 2026, 35 numerical items with one right number
- * each. Thirty in five fields and five "breadth" items (O1 to O5). Every reference value was recomputed by script
+ * each, thirty in five fields and five "breadth" items (O1 to O5); and fifteen harder ones since 5.8.153 ([ADDED]). Every reference value was recomputed by script
  * before it went in here and is kept unrounded. Asked through the Quality test's own machinery as a set of tasks the
  * app checks ([QualityMath.SCIENCE_SET]): no grader, on the phone or on the NAS, by day or 🌙 at night.
  *
@@ -109,7 +109,43 @@ object ScienceBank {
             question = "The solar constant is 1361 W/m², the planetary (Bond) albedo 0.300, and σ = 5.670374×10⁻⁸ W m⁻² K⁻⁴. Model the atmosphere as a single isothermal layer that is fully transparent to sunlight and has a long-wave absorptivity = emissivity of 0.780; the surface is a black body in the long-wave. Assume global radiative equilibrium with no other energy fluxes. What is the surface temperature, in kelvin?"),
         Item("O5", "Breadth", "Stereoisomer count", 4.0, exact = true,
             question = "How many stereoisomers (counting each enantiomer separately and each meso form once) exist for 2,3,4-trihydroxypentanedioic acid, HOOC–CH(OH)–CH(OH)–CH(OH)–COOH?"),
+        // 5.8.153: fifteen harder questions, three a field (written by Claude, accepted by the owner on 29 Dec 2026; no
+        // expert has checked them). The pilot's two best each had 34 of 35 right. Several steps that depend on each
+        // other and one tempting wrong turn each; every value from the script kept with the draft, unrounded.
+        Item("P7", "Physics", "Sedimentation in a centrifuge", 6.4319659866430055, rel = 0.01, traps = listOf(4.863416814832214 to "the speed taken as constant, at its value at the bottom", 8.754150266697984 to "the speed taken as constant, at its value at the meniscus", 1.6079914966607514 to "the radius put where the diameter belongs"),
+            question = "Spherical particles of diameter 0.50 µm and density 1100 kg/m³ are spun in water (density 1000 kg/m³, viscosity 1.00 × 10⁻³ Pa·s) at 10,000 revolutions per minute. Stokes' law holds; gravity and diffusion are neglected. A particle starts at the meniscus, 5.0 cm from the axis. After how many minutes does it reach the bottom of the tube, 9.0 cm from the axis?"),
+        Item("P8", "Physics", "Two lenses, a virtual object", -2.0, rel = 0.01, traps = listOf(-0.4 to "the first image taken as a real object for the second lens", 2.0 to "the sign lost"),
+            question = "Two thin lenses stand on one axis, 8.0 cm apart: first a converging lens of focal length 12.0 cm, then a diverging lens of focal length 18.0 cm (f = −18.0 cm). An object stands 30.0 cm in front of the first lens. What is the transverse magnification of the final image, with its sign (negative for an inverted image)?"),
+        Item("P9", "Physics", "Dose rate: decay, distance, two shields", 10.48652915708021, rel = 0.02, traps = listOf(17.74669698063502 to "the decay forgotten", 26.216322892700525 to "the distance taken as 1/r"),
+            question = "A ⁶⁰Co point source (half-life 5.27 years) gives 2.40 mSv/h at 1.00 m today, unshielded. What is the dose rate in 4.00 years at 2.50 m, behind 3.0 cm of lead (half-value layer 1.2 cm) and 12.0 cm of concrete (half-value layer 6.2 cm)? Narrow beam, no build-up, air neglected. Give it in µSv/h."),
+        Item("C7", "Chemistry", "Solubility with a side equilibrium", 15.684099710483679, rel = 0.02, traps = listOf(8.562407998122628 to "the HF formation ignored (the solubility in pure water)"),
+            question = "The solubility product of CaF₂ is 3.9 × 10⁻¹¹ and the pKa of HF is 3.17. What is the solubility of CaF₂ in a buffer held at pH 3.00, expressed as milligrams of calcium per litre (Ca = 40.08 g/mol)? Ignore activity effects and every species other than Ca²⁺, F⁻ and HF."),
+        Item("C8", "Chemistry", "Titration of a triprotic acid", 6.722878745280338, rel = 0.005, traps = listOf(1.6728787452803373 to "the first pKa used", 7.677121254719663 to "the ratio upside down"),
+            question = "50.0 mL of 0.100 M H₃PO₄ (pKa 2.15, 7.20 and 12.35) are titrated with 0.100 M NaOH. What is the pH after 62.5 mL of NaOH have been added? Use the Henderson–Hasselbalch equation and ignore activities."),
+        Item("C9", "Chemistry", "Extraction of a weak acid", 90.66358024691358, rel = 0.005, traps = listOf(99.85207100591717 to "the ionised share ignored", 81.9672131147541 to "one extraction with 50 mL instead of two with 25 mL"),
+            question = "A weak acid (pKa 4.20) has a partition coefficient of 50 between an organic solvent and water for its neutral form; its anion does not enter the organic phase. 50.0 mL of an aqueous solution buffered at pH 5.20 are extracted twice, each time with 25.0 mL of fresh solvent. What percentage of the acid has been extracted in total?"),
+        Item("B7", "Life sciences", "Recessive disease among cousins' children", 71.87500000000001, rel = 0.01, traps = listOf(10.0 to "the inbreeding ignored (q² only)"),
+            question = "A recessive disease allele has a frequency of 0.010 in a large population in Hardy–Weinberg equilibrium. How many affected children are expected per 100,000 births among the children of first cousins (inbreeding coefficient 1/16)?"),
+        Item("B8", "Life sciences", "Membrane potential, three ions", -67.32621759860133, rel = 0.01, traps = listOf(-23.446327812358152 to "chloride entered like the cations (outside on top)", -89.05869403814573 to "potassium alone (Nernst)"),
+            question = "A cell membrane at 37.0 °C has relative permeabilities K⁺ : Na⁺ : Cl⁻ = 1 : 0.04 : 0.45. Concentrations in mmol/L, outside and inside: K⁺ 5.0 and 140; Na⁺ 145 and 12; Cl⁻ 110 and 10. What is the membrane potential by the Goldman–Hodgkin–Katz equation, in millivolts (inside relative to outside)? R = 8.314 J/(mol·K), F = 96,485 C/mol."),
+        Item("B9", "Life sciences", "Poisson, among the infected", 69.05037045441243, rel = 0.005, traps = listOf(34.760971265398666 to "the share of all cells with exactly one particle"),
+            question = "Cells are infected at a multiplicity of infection of 0.70; the number of virus particles per cell follows a Poisson distribution. Of the cells that are infected, what percentage carries exactly one particle?"),
+        Item("M7", "Medicine and pharmacy", "Protein binding and the free share", 20.0, rel = 0.01, traps = listOf(10.555555555555555 to "the bound shares compared instead of the free ones"),
+            question = "A drug is 95.0% bound to plasma proteins in a healthy person; only the free drug acts. In a patient with low albumin it is 90.0% bound, and the laboratory reports a total concentration of 10.0 mg/L. What total concentration in a healthy person gives the same free concentration, in mg/L?"),
+        Item("M8", "Medicine and pharmacy", "Delta ratio with albumin", 1.75, rel = 0.01, traps = listOf(1.3333333333333333 to "the albumin correction left out"),
+            question = "A patient has sodium 140, chloride 100 and bicarbonate 12 mmol/L, and an albumin of 2.0 g/dL. The anion gap is sodium minus chloride minus bicarbonate; add 2.5 mmol/L to it for every g/dL of albumin below 4.0. Take a normal anion gap as 12 and a normal bicarbonate as 24 mmol/L. What is the delta ratio: the rise of the corrected anion gap above normal, divided by the fall of bicarbonate below normal?"),
+        Item("M9", "Medicine and pharmacy", "Thyroid activity, two half-lives", 0.4288891973222868, rel = 0.01, traps = listOf(0.4677069861365493 to "physical decay only"),
+            question = "A patient takes up 30% of an administered 3.70 MBq of ¹³¹I into the thyroid (taken as immediate). The physical half-life is 8.02 days, the biological half-life in the thyroid 80.0 days. What activity is in the thyroid 10.0 days later, in MBq?"),
+        Item("S7", "Statistics and methods", "Clusters with a design effect", 7.0, exact = true, traps = listOf(4.0 to "no design effect", 6.0 to "rounded down"),
+            question = "A trial needs 63 participants per arm when individuals are randomised. Instead, clusters of 20 participants each are randomised, and the intracluster correlation is 0.05. How many clusters are needed per arm?"),
+        Item("S8", "Statistics and methods", "Standard deviation of a grand mean", 1.4966629547095767, rel = 0.01, traps = listOf(0.9521904571390466 to "all six results taken as independent"),
+            question = "A reference material is measured by 2 laboratories with 3 replicates each. The repeatability standard deviation is 1.2% and the between-laboratory standard deviation is 2.0% (both relative, independent of each other). What is the standard deviation of the grand mean of all six results, in per cent?"),
+        Item("S9", "Statistics and methods", "Exact bound with no events", 2.4655401055656334, rel = 0.005, traps = listOf(2.5 to "the rule of three"),
+            question = "In a study none of 120 patients has the adverse event. What is the exact one-sided upper 95% confidence bound for the event probability, in per cent? Do not use the rule of three."),
     )
+
+    /** The questions added in 5.8.153: a model with a result from before is asked these alone, and its other answers stay. */
+    val ADDED = setOf("P7", "P8", "P9", "C7", "C8", "C9", "B7", "B8", "B9", "M7", "M8", "M9", "S7", "S8", "S9")
 
     fun item(id: String): Item? = ITEMS.firstOrNull { it.id == id }
 

@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.153" to listOf(
+            Item("🔬", "Science test: a part of its own", "Tests → Science test, with a tile on Start, statistics of its own and a switch in Test automations. It is no longer under the Quality test's Tasks.", "test", "Science test"),
+            Item("🔬", "15 harder science questions", "Three in each field, 50 in all. A model with a result answers only its open questions; its other answers stay."),
+            Item("👍", "Scientific work follows the Science test", "3 right answers or more is a clear gap. Below that two models are tied and the clearly quicker one goes first."),
+        ),
         "5.8.152" to listOf(
             Item("✦", "Quality set: the writer's unusable reply is kept", "When a writer's reply holds no tasks, Activity now shows how it began and ended. The writer is also told more plainly that the current tasks are examples, not work to do.", "test", "Quality test"),
             Item("✦", "A lost kind comes back", "A kind of task that a Quality set lost is named under Writer and asked for again in the next whole new set."),

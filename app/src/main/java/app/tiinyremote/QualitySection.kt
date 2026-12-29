@@ -278,7 +278,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
     val incomplete by t.incomplete.collectAsState()
     val nasQueue by st.nasQueue.collectAsState()
-    if (!testing || nas) for (lq in incomplete) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
+    // (A Science run to finish stands in the Science test's part since 5.8.153.)
+    if (!testing || nas) for (lq in incomplete.filter { !QualityMath.isScience(it.raw.set) }) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
 }
@@ -373,7 +374,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean, onRefresh: () -> Unit = {}) {
-    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps", "decision", "temperature", "newmodels").associateWith { t.autoOn(it) }) }
+    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps", "decision", "science", "temperature", "newmodels").associateWith { t.autoOn(it) }) }
     val decisionLog by t.decisionHistory.collectAsState()
     val tempLog by t.tempHistory.collectAsState()
     val decisionOpen = remember(s.models, decisionLog) { t.decisionOwed(s.models).size }
@@ -389,6 +390,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     // New models (5.8.111): what has no result in the Memory, Reuse, Speed or Translate test.
     val newOpen = remember(s.models, others, speedLog, on) { t.newModels(s.models) }
     val newSaid = remember(s.models, newOpen) { newModelsSaid(newOpen, t.helperModel(s.models) != null, t.translateGrader(s.models) != null) }
+    val scienceOpen = remember(s.models, history) { t.scienceLatest(chats).let { l -> chats.count { m -> ScienceMath.open(l[m.testKey]).isNotEmpty() } } }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
         Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's ${QualityMath.QUICK_SET.tasks.size} tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
@@ -399,8 +401,10 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         Quad("newmodels", "New models", "A model without a result gets the Memory test, the Reuse check, the Translate test (the Tests page's languages) and the Speed test (paired with your helper). All open jobs go into tonight's queue at once. Each model is tried once per version. $newSaid", true),
         // 5.8.28: the decision and the temperature test by themselves too.
         Quad("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night. $decisionOpen to test.", true),
+        // 5.8.153: the Science test.
+        Quad("science", "Science", "The Science test for the chat models. First those with a result and open questions (the new ones, or answers the app couldn't read): up to 3 a night, asked those alone. Then one model without a result a night: all ${ScienceBank.ITEMS.size} questions take hours. In a night shift with nothing else queued. $scienceOpen to ask.", true),
         Quad("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night. $tempOpen to test.", true),
-    ).sortedBy { it.second }) { // A–Z: Decision, Gaps, New models, Quality, Quick check, Reference, Temperature
+    ).sortedBy { it.second }) { // A–Z: Decision, Gaps, New models, Quality, Quick check, Reference, Science, Temperature
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -615,7 +619,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text("What the quality test asks") } },
+        title = { ClosableTitle(onClose) { Text(if (QualityMath.isScience(set.id)) "What the Science test asks" else "What the quality test asks") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
@@ -630,22 +634,28 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                HorizontalDivider()
-                Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
-                Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.freshPrompt(set.tasks))
-                Text("Before its tasks are used, the best other model checks them", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.CHECK_HEAD.trim() + "\n[the writer's reply]")
-                Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer, checked by the app's code, so no grader is loaded. " +
-                        "They are arithmetic, reasoning, reading code, a tool call, a long text, staying on task, saying what isn't there, data extraction, " +
-                        "following instructions, a long document, choosing a tool, no tool fits, conversation memory and reading an image. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
-                        "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
-                        "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
-                        "writes 4 harder graded tasks. The app adds 13 harder ones with one right answer it makes itself, so their answers are right by construction (the best among the strong). " +
-                        "Since 5.8.102 they include choosing a tool, no tool fits, staying on task and not in the text; since 5.8.104 an image it draws. A new Quality set replaces the one before: when " +
-                        "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
-                        "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
+                // 5.8.153: the Science test has no grader, no writer and no levels: its own words instead.
+                if (QualityMath.isScience(set.id)) Explain("Every question goes to the model as shown, alone, with the model's own thinking. The app reads the last line \"ANSWER: <number>\" (a lone number counts too) and " +
+                    "compares it with the right number: inside the question's tolerance it is right. The tolerance is 0.3% to 2% of the value for most questions; a few need an exact whole number. " +
+                    "A wrong number that matches a known mistake is named in the log. The 15 questions added in 5.8.153 (P7 to P9, C7 to C9, B7 to B9, M7 to M9, S7 to S9) were written by Claude and no expert has checked them.")
+                else {
+                    HorizontalDivider()
+                    Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
+                    PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
+                    Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
+                    PromptBox(QualityMath.freshPrompt(set.tasks))
+                    Text("Before its tasks are used, the best other model checks them", style = MaterialTheme.typography.titleSmall)
+                    PromptBox(QualityMath.CHECK_HEAD.trim() + "\n[the writer's reply]")
+                    Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer, checked by the app's code, so no grader is loaded. " +
+                            "They are arithmetic, reasoning, reading code, a tool call, a long text, staying on task, saying what isn't there, data extraction, " +
+                            "following instructions, a long document, choosing a tool, no tool fits, conversation memory and reading an image. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
+                            "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
+                            "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
+                            "writes 4 harder graded tasks. The app adds 13 harder ones with one right answer it makes itself, so their answers are right by construction (the best among the strong). " +
+                            "Since 5.8.102 they include choosing a tool, no tool fits, staying on task and not in the text; since 5.8.104 an image it draws. A new Quality set replaces the one before: when " +
+                            "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
+                            "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
+                }
             }
         },
         confirmButton = {},

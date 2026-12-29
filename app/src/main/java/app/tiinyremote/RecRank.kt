@@ -57,7 +57,7 @@ object RecRank {
     const val HELPER_NPU = 30.0
 
     /** The functions the tests can rank; every other one keeps its built-in or reviewed pick ("not ranked by tests"). */
-    val RANKED = listOf("chat", "chatfast", "code", "translate", "describe", "tools", "longdoc", "decide", "helper")
+    val RANKED = listOf("chat", "chatfast", "code", "translate", "describe", "tools", "longdoc", "decide", "helper", "science")
 
     /** What was measured for one installed model, with results that still count. NaN or absent: not measured. */
     class Tested(
@@ -74,6 +74,11 @@ object RecRank {
         val helperJob: Double = Double.NaN, val npu: Double = Double.NaN,
         /** Its newest marks in the other tests with results (set id → overall and per task), for [closeElsewhere]. */
         val others: Map<String, Pair<Double, Map<String, Double>>> = emptyMap(),
+        /**
+         * The Science test (5.8.153): how many answers were right, and the seconds an answer. -1: no result that holds
+         * one of the questions added in 5.8.153 (a result of the first 35 alone doesn't compare with one of all).
+         */
+        val scienceRight: Int = -1, val scienceSec: Double = Double.NaN,
     )
 
     /** The task marks a function is judged by (Reference ids; a generated set's "q_…" ids are folded onto them). */
@@ -170,6 +175,17 @@ object RecRank {
                 out["decide"] = Rec("decide", best.id, "by your tests: ${Math.round(best.decideRight * 100)}% right in the Decision test (the set's pick ${current.name}: ${Math.round(current.decideRight * 100)}%)", tested = true)
         }
 
+        // Scientific work (5.8.153): the most right in the Science test. A clear gap is [ScienceMath.GAP] right answers;
+        // inside it the models are tied, and the clearly quicker one goes first (the speed band, as for the helper).
+        base["science"]?.firstOrNull()?.let { byId[it] }?.takeIf { it.scienceRight >= 0 }?.let { current ->
+            scienceBest(models, current)?.let { best ->
+                val total = ScienceBank.ITEMS.size
+                out["science"] = Rec("science", best.id, if (best.scienceRight - current.scienceRight >= ScienceMath.GAP)
+                    "by your tests: ${best.scienceRight} of $total right in the Science test (the set's pick ${current.name}: ${current.scienceRight})"
+                else "by your tests: tied at the top of the Science test (${best.scienceRight} of $total right; the set's pick ${current.name}: ${current.scienceRight}) and quicker, ${f(best.scienceSec)} s an answer against ${f(current.scienceSec)}", tested = true)
+            }
+        }
+
         // The helper: quickest at its job among those that pass the floor and fit beside a main model.
         base["helper"]?.firstOrNull()?.let { byId[it] }?.takeIf { !it.helperJob.isNaN() }?.let { current ->
             val best = models.filter { !it.helperJob.isNaN() && it.overall >= HELPER_FLOOR && it.npu <= HELPER_NPU }.minWithOrNull(compareBy<Tested> { it.helperJob }.thenBy { it.name })
@@ -177,6 +193,21 @@ object RecRank {
                 out["helper"] = Rec("helper", best.id, "by your tests: helper job ${f(best.helperJob)} s at ${f(best.overall)} in $where (the set's pick ${current.name}: ${f(current.helperJob)} s)", tested = true)
         }
         return out
+    }
+
+    /**
+     * The model the Science test puts before [current] (the set's first pick, with a result); null: none. The models
+     * within [ScienceMath.GAP] - 1 right answers of the most right are tied: among them the quickest wins, and it
+     * replaces a tied [current] only when clearly quicker ([SPEED_BAND]). A [current] below the tied group gives way.
+     */
+    internal fun scienceBest(all: List<Tested>, current: Tested): Tested? {
+        val tested = all.filter { it.scienceRight >= 0 }
+        val most = tested.maxOfOrNull { it.scienceRight } ?: return null
+        val top = tested.filter { most - it.scienceRight < ScienceMath.GAP }
+        val quick = top.minWithOrNull(compareBy<Tested> { if (it.scienceSec.isNaN()) Double.MAX_VALUE else it.scienceSec }.thenByDescending { it.scienceRight }.thenBy { it.name }) ?: return null
+        if (quick.id == current.id) return null
+        if (current !in top) return quick
+        return quick.takeIf { !it.scienceSec.isNaN() && !current.scienceSec.isNaN() && it.scienceSec < current.scienceSec * (1 - SPEED_BAND) }
     }
 
     /** Where a function's mark is from: the Translate test for translating, else the hardest Quality test ([where]). */
@@ -203,6 +234,9 @@ object RecRank {
         }
         pick("decide")?.takeIf { !it.decideRight.isNaN() }?.let { c ->
             out["decide"] = Rec("decide", c.id, "by your tests: ${Math.round(c.decideRight * 100)}% right in the Decision test; none that fits does clearly better", tested = true)
+        }
+        pick("science")?.takeIf { it.scienceRight >= 0 }?.let { c ->
+            out["science"] = Rec("science", c.id, "by your tests: ${c.scienceRight} of ${ScienceBank.ITEMS.size} right in the Science test; none you tested is clearly better", tested = true)
         }
         pick("helper")?.takeIf { !it.helperJob.isNaN() }?.let { c ->
             out["helper"] = Rec("helper", c.id, "by your tests: helper job ${f(c.helperJob)} s" + (if (c.overall.isNaN()) "" else " at ${f(c.overall)} in $where") + "; none is clearly quicker", tested = true)
