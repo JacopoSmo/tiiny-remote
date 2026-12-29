@@ -234,7 +234,7 @@ object NightShift {
     fun freshSpec(judge: ModelInfo, prompt: String, checker: ModelInfo? = null): JSONObject = JSONObject().put("model", judge.id)
         .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", FRESH_TOKENS).put("thinking", "off")
         // Agent 2.9.40: a second model checks the tasks in the same job (its reply comes back beside the writer's).
-        .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", FRESH_TOKENS).put("seed", QUALITY_SEED)) }
+        .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("needs", "list").put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", FRESH_TOKENS).put("seed", QUALITY_SEED)) }
 
     /** The recommendation review's rounds for [model], one question after the other (agent 2.5.11). */
     fun recsSpec(model: ModelInfo, rs: List<Recs.Round>): JSONObject = JSONObject().put("model", model.id)

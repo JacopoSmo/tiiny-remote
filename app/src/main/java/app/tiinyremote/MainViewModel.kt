@@ -996,6 +996,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(model.id, true)
             try {
                 AppStops.mark(model.id)
+                UserStop.mark()
                 withContext(Dispatchers.IO) { api().stop(model.id) }
                 // Said in the log too: a NAS test using it then fails, and the log should say why (4 Dec).
                 ApiLog.add("${model.name} unloaded by you", "Models")
@@ -1053,6 +1054,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 AppStops.mark("*")
+                UserStop.mark()
                 withContext(Dispatchers.IO) { api().interruptAll() }
                 ApiLog.add("Every chat answer the Tiiny was writing interrupted (asked from the app); images, video, OCR and 3D go on", "Models")
                 toast("Interrupted")

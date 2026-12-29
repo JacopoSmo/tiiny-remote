@@ -145,7 +145,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         history.filter { it.set == setId }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
     }
     val fresh by t.fresh.collectAsState()
-    val writing = fresh?.startsWith("Writing") == true
+    val writing = freshMaking(fresh) // 5.8.144: while the second model checks, too
     if (!science && QualityMath.tooEasy(latestInSet)) Text(
         "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps.",
         style = MaterialTheme.typography.bodySmall,
@@ -200,7 +200,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (it.isQueued()) { NasJobState(st, "fresh"); QueueLink() } }
     // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
-    if (fresh?.startsWith("Writing") == true) StopAsking(
+    // 5.8.144: while the second model checks, too. Until then the button went away as the check began.
+    if (freshMaking(fresh)) StopAsking(
         "writing the new Quality set",
         "Tasks already written whole are kept; the one being written isn't. Models loaded before are loaded back.",
         onStop = { t.stopFresh() },

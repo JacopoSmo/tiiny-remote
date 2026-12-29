@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.144 (NAS agent 2.9.54)
+
+- A new Quality set, written on the phone: a stop by you ends the making. "Stop writing the set" stays on the page while the second model checks (it went away as the check began). ⏳ Interrupt, or unloading the writer or the checker yourself, ends it as well. On 28 Dec the app took both for a failed check, asked the same model once more and then loaded the next best one.
+- A writer's reply that no tasks can be read from is no longer checked. On the NAS this needs agent 2.9.54; on 28 Dec the checker worked twelve minutes on such a reply, and nothing could be kept. With an older agent the check still runs.
+- Why a reply was unusable is said now, on the page and in Activity: the reply was empty, it holds no list, its list breaks off before its end (cut off or stopped), its list isn't valid JSON, or it holds too few usable tasks (with the numbers). Before: "had no usable set of tasks (it should be a JSON list)".
+- Not in this build: checking the tasks kept from the set before. It needs a decision first (see the message of 29 Dec).
+
 ## What's new in 5.8.143 (NAS agent stays 2.9.53)
 
 - TiinyOS update, a first look for the three buttons to come (Download, Install, Restart): once per TiinyOS version, after the Tiiny said its version, the app asks its upgrade service two things it has never asked before: whether the Tiiny is ready for an update (/upgrade/api/v2/device) and which update job runs (/upgrade/api/v2/jobs/current). Both only read; nothing is downloaded, installed or restarted.

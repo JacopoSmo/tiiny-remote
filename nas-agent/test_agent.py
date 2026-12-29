@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.53")
+        self.assertEqual(agent.VERSION, "2.9.54")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -4394,6 +4394,36 @@ class Agent2929(unittest.TestCase):
             res3, _ = agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
             self.assertEqual(res3["text"], "[tasks]")
             self.assertNotIn("check", res3)
+
+    def test_an_answer_without_a_list_is_not_checked_where_the_check_needs_one(self):
+        setup_app()
+        self.assertTrue(agent.holds_list('Here: [{"id": "code", "prompt": "p"}] done'))
+        self.assertTrue(agent.holds_list('<think>[1]</think>[{"id": "a"}]'))
+        self.assertFalse(agent.holds_list("I can't write tasks today."))
+        self.assertFalse(agent.holds_list('[{"id": "code", "prompt": "cut off'))   # cut off: no list to read
+        self.assertFalse(agent.holds_list("[1, 2, 3]"))                             # a list, but of no tasks
+        self.assertFalse(agent.holds_list(""))
+        loaded = []
+        spec = {"model": "Q/Writer", "system": "S", "prompt": "write", "thinking": "off",
+                "check": {"model": "Q/Checker", "name": "Checker", "system": "CS", "head": "H\n", "needs": "list"}}
+
+        def stream(text):
+            return lambda jid, model, body, say, info=None: (text if model == "Q/Writer" else '[{"id": "code", "ok": true}]', 3.0)
+        with mock.patch.object(agent, "make_room", lambda jid, m, say: loaded.append(m)), \
+                mock.patch.object(agent, "chat_streamed_retry", stream("Sorry, no tasks.")):
+            res, _ = agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertEqual(loaded, ["Q/Writer"])            # the checker isn't even loaded
+            self.assertEqual(res["text"], "Sorry, no tasks.")
+            self.assertEqual(res["check_skipped"], "no list")
+            self.assertNotIn("check", res)
+            self.assertNotIn("check_by", res)
+        loaded.clear()
+        with mock.patch.object(agent, "make_room", lambda jid, m, say: loaded.append(m)), \
+                mock.patch.object(agent, "chat_streamed_retry", stream('[{"id": "code", "prompt": "p", "rubric": "r"}]')):
+            res, _ = agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertEqual(loaded, ["Q/Writer", "Q/Checker"])
+            self.assertEqual(res["check_by"], "Checker")
+            self.assertNotIn("check_skipped", res)
 
     def test_an_image_task_goes_with_its_image_and_only_to_models_that_see(self):
         setup_app()

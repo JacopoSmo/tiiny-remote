@@ -356,7 +356,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
         }
         return
     }
-    if (_fresh.value?.startsWith("Writing") == true) return
+    if (freshMaking(_fresh.value)) return
     if (!deviceBusy.compareAndSet(false, true)) {
         note("The Tiiny is busy with a job: make the set when it's done.")
         return
@@ -365,6 +365,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     _fresh.value = "Writing: ${parts.first().writer.name} is loading…"
     Background.set(app, "fresh", "Writing a new Quality set") // kept running with the screen off (5.8.28)
     RoomHold.making = true // nothing loads by itself between the writer and the checker (5.8.106)
+    val began = System.currentTimeMillis()
     scope.launch {
         val said = ArrayList<String>()
         fun kept() = if (said.isEmpty()) "nothing changed" else "${said.size} of ${parts.size} parts were done and are kept"
@@ -379,7 +380,9 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                     // The checker twice, then the next best twice (5.8.106): a start that broke off once often works again.
                     var checker: ModelInfo? = null
                     var check: String? = null
-                    for (ch in checkersOf(p)) {
+                    // 5.8.144: not for a reply no tasks can be read from (keepFresh says why it is unusable).
+                    val readable = QualityMath.parseFresh(text, if (p.tasks.isEmpty()) QualityMath.GRADED.size - 2 else 1) != null
+                    if (readable) for (ch in checkersOf(p)) {
                         checker = ch
                         for (attempt in 1..2) {
                             check = withContext(Dispatchers.IO) { checkTasks(c, ch, text, again = attempt == 1) }
@@ -408,7 +411,8 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                 _fresh.value = (said + "Stopped: ${kept()}.").joinToString("\n")
             } else _fresh.value = said.joinToString("\n")
         } catch (e: Exception) {
-            if (freshStop) {
+            // 5.8.144: the writer's answer ended by your Interrupt or by unloading it is a stop too.
+            if (freshStop || UserStop.since(began)) {
                 ApiLog.add("New Quality set stopped by you: ${kept()}", "Test")
                 _fresh.value = (said + "Stopped: ${kept()}.").joinToString("\n")
                 return@launch
@@ -586,7 +590,7 @@ internal fun Tests.taskResults(): Map<String, Pair<Double, Int>> {
  * [checker] checks the tasks [reply] holds (5.8.101): it works each one and says whether it is answerable and its
  * rubric right. Its reply; null when it couldn't be asked or its answer holds no verdicts (the log says so).
  */
-internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String, again: Boolean = false): String? = try {
+internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String, again: Boolean = false): String? = System.currentTimeMillis().let { began -> try {
     Tools.makeRoom(c, checker.id, Progress({ m, _ -> _fresh.value = "Checking: $m" }, { freshStop }))
     _fresh.value = "Checking: ${checker.name} works the new tasks through (a few minutes)…"
     val body = JSONObject().put("model", checker.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS).put("seed", QUALITY_SEED)
@@ -597,11 +601,24 @@ internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String
     val done = Work.labelled("Checking a new Quality set") { c.streamChat(body, { _, _ -> }, { freshStop }) }
     // An answer that holds no verdicts is no check either (5.8.106: such tasks were "used unchecked").
     done.content.takeIf { done.ended && QualityMath.parseCheck(it).isNotEmpty() }
-        ?: null.also { if (!freshStop) ApiLog.add("New Quality set: ${checker.name} gave no usable answer to the check" + QualityMath.checkNext(again), "Test", isProblem = true) }
+        ?: null.also { if (!userStopped(began)) ApiLog.add("New Quality set: ${checker.name} gave no usable answer to the check" + QualityMath.checkNext(again), "Test", isProblem = true) }
 } catch (e: Exception) {
-    if (!freshStop) ApiLog.add("New Quality set: ${checker.name} couldn't check the tasks (${e.message})" + QualityMath.checkNext(again), "Test", isProblem = true)
+    if (!userStopped(began)) ApiLog.add("New Quality set: ${checker.name} couldn't check the tasks (${e.message})" + QualityMath.checkNext(again), "Test", isProblem = true)
     null
+} }
+
+/**
+ * The check ended because you stopped it (5.8.144): by "Stop writing the set", or since [began] by Interrupt or by
+ * unloading a model yourself. Then the making of the set ends: until now only the first counted, and the other two
+ * were taken for a failed check, asked once more and then put to the next model (28 Dec 2026, twice).
+ */
+private fun Tests.userStopped(began: Long): Boolean {
+    if (!freshStop && UserStop.since(began)) freshStop = true
+    return freshStop
 }
+
+/** A new Quality set is being written or checked on the phone ([text]: the page's line). */
+internal fun freshMaking(text: String?): Boolean = text?.startsWith("Writing") == true || text?.startsWith("Checking") == true
 
 /**
  * The tasks of [tasks] the second model found a real fault in ([check], its reply; null or unreadable: none), with
@@ -632,7 +649,10 @@ fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: 
     // 5.8.106: tasks no second model worked through aren't used (until then they were, "unchecked": on 24 Dec 2026 a
     // set went into a 12-model test that way). And the log says what became of every reply, also when nothing was kept
     // (22:35 that day the page said why, the log nothing).
-    val said = if (check == null || QualityMath.parseCheck(check).isEmpty()) QualityMath.unchecked(by, checker) else keepChecked(reply, by, ids, base, check, checker)
+    // 5.8.144: a reply no tasks can be read from is said as that, with the reason, whether or not it was checked
+    // (it isn't checked any more: nothing in it to check).
+    val said = if (QualityMath.parseFresh(reply, if (ids != null) 1 else QualityMath.GRADED.size - 2) == null) QualityMath.freshUnusable(by, reply, whole = ids == null)
+        else if (check == null || QualityMath.parseCheck(check).isEmpty()) QualityMath.unchecked(by, checker) else keepChecked(reply, by, ids, base, check, checker)
     if (!QualityMath.freshKept(said)) ApiLog.add("Quality set: nothing new kept. $said", "Test", isProblem = true)
     return said
 }
@@ -646,7 +666,7 @@ private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, bas
             return "$by's renewed tasks came for an earlier Quality set: not used."
         }
         val all = QualityMath.parseFresh(reply, min = 1)
-            ?: return "$by's reply had no usable tasks (it should be a JSON list). The tasks stay as they are."
+            ?: return QualityMath.freshUnusable(by, reply, whole = false)
         val bad = checkedOut(all, by, check, checker)
         val tasks = all.filter { it.id !in bad }
         if (tasks.isEmpty()) return "$checker found a fault in each of $by's new tasks (${bad.keys.joinToString(", ")}): they stay as they are. The log has the reasons."
@@ -657,7 +677,7 @@ private fun Tests.keepChecked(reply: String, by: String, ids: List<String>?, bas
             (if (n < ids.size) "; ${ids.size - n} stay as they were" + (if (bad.isEmpty()) "." else " ($checker found a fault in ${bad.keys.joinToString(", ")}).") else ".")
     }
     val written = QualityMath.parseFresh(reply)
-        ?: return "$by's reply had no usable set of tasks (it should be a JSON list). Try again, or with another model."
+        ?: return QualityMath.freshUnusable(by, reply, whole = true)
     // A task the second model found a fault in gives way to the one of the same kind in the set before (same id).
     val bad = checkedOut(written, by, check, checker)
     // It keeps its own writer: a task without one named was its set's author's, not the new writer's.
