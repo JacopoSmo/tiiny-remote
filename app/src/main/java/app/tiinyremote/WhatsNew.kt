@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.152" to listOf(
+            Item("✦", "Quality set: the writer's unusable reply is kept", "When a writer's reply holds no tasks, Activity now shows how it began and ended. The writer is also told more plainly that the current tasks are examples, not work to do.", "test", "Quality test"),
+            Item("✦", "A lost kind comes back", "A kind of task that a Quality set lost is named under Writer and asked for again in the next whole new set."),
+            Item("👍", "Scientific work: new picks", "Qwen3.8-27B first, DaisyRose-27B-Turbo second, both with 34 of 35 right in the Science test. Sage-A1.5-Turbo (31) is no pick any more."),
+        ),
         "5.8.151" to listOf(
             Item("🔓", "Unlock over Tailscale", "Unlocking goes to the Tiiny's Tailscale address while the app reaches it that way. By itself only the saved login key is sent, never the password. Not tried on a locked Tiiny yet."),
             Item("👍", "Recommended models: A to Z", "Inside each chapter the functions now stand A to Z. Translate's second pick is DaisyRose. A fast pick no longer changes because one test puts it a hair behind."),
