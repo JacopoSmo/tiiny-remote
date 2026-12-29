@@ -79,7 +79,11 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
     var proved = false
     if (automatic) {
         val held = when {
-            !unlockPlace().first -> "not on the home network and not through WireGuard"
+            // 5.8.151: over Tailscale the saved login key may go by itself (the address is the Tiiny's own in the
+            // Tailscale network, which no other network can answer for); the password doesn't (passwordAllowed below).
+            // The NAS agent isn't in that network, so home can't be proved there and isn't asked for.
+            Route.on && !unlockPlace().first -> null
+            !unlockPlace().first -> "not on the home network, not through WireGuard and not over Tailscale"
             else -> when (homeProved()) {
                 false -> "the NAS agent wasn't reached over its pinned encrypted link, so this may not be your home network (or the NAS is off)"
                 true -> { proved = true; null }
@@ -104,7 +108,12 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
         val r = withContext(Dispatchers.IO) {
             // Automatic: the password itself goes only where home is proved, or through WireGuard (5.8.22); the saved key
             // goes as before. By hand it's your call.
-            runCatching { DirectUnlock(st.tiinyUrl, store, st.tiinyPassword, passwordAllowed = !automatic || proved || unlockTunnel()).unlock { line -> log("  $line") } }
+            runCatching {
+                DirectUnlock(st.tiinyUrl, store, st.tiinyPassword, passwordAllowed = !automatic || proved || unlockTunnel()).let { u ->
+                    if (u.overTailscale) log("  Over Tailscale, at the Tiiny's Tailscale address" + (if (automatic) " (by itself: the saved login key only, not the password)" else "") + ".")
+                    u.unlock { line -> log("  $line") }
+                }
+            }
         }
         r.onSuccess { ok = true }
         r.onFailure { e ->

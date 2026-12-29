@@ -36,8 +36,13 @@ object RecChapters {
         else -> UNRANKED
     }
 
-    /** The functions in the order shown: by chapter, each chapter in the order given. [tested]: functions with a pick by your tests. */
-    fun sorted(tasks: List<String>, tested: Set<String>): List<String> = tasks.sortedBy { ALL.indexOf(of(it, it in tested)) }
+    /**
+     * The functions in the order shown: by chapter, and inside a chapter A to Z by their title ([label]; 5.8.151, until
+     * then in the set's inner order: chat, code, translating, images, sound…, which read as no order at all).
+     * [tested]: functions with a pick by your tests.
+     */
+    fun sorted(tasks: List<String>, tested: Set<String>, label: (String) -> String = { it }): List<String> =
+        tasks.sortedWith(compareBy<String> { ALL.indexOf(of(it, it in tested)) }.thenBy { label(it).lowercase() })
 }
 
 object RecRank {
@@ -67,6 +72,8 @@ object RecRank {
         val decideRight: Double = Double.NaN, val decideSec: Double = Double.NaN, val decideFits: Boolean = false,
         /** Seconds for the helper's job as the small model of a pair, and its registered share of the NPU. */
         val helperJob: Double = Double.NaN, val npu: Double = Double.NaN,
+        /** Its newest marks in the other tests with results (set id → overall and per task), for [closeElsewhere]. */
+        val others: Map<String, Pair<Double, Map<String, Double>>> = emptyMap(),
     )
 
     /** The task marks a function is judged by (Reference ids; a generated set's "q_…" ids are folded onto them). */
@@ -85,6 +92,27 @@ object RecRank {
         "chat", "chatfast", "helper" -> t.overall
         "translate" -> t.translate
         else -> MARKS[task]?.let { mean(t, it) } ?: Double.NaN
+    }
+
+    /** The same mark in another test ([set], one of [Tested.others]); NaN: not measured there. */
+    private fun markIn(task: String, t: Tested, set: String): Double = t.others[set]?.let { (overall, tasks) ->
+        when (task) {
+            "chat", "chatfast", "helper" -> overall
+            else -> MARKS[task]?.mapNotNull { tasks[it] }?.takeIf { it.isNotEmpty() }?.average() ?: Double.NaN
+        }
+    } ?: Double.NaN
+
+    /**
+     * Is [current] close to the best mark for [task] in one of the other tests? (5.8.151.) The set's pick for a fast
+     * function loses its place for quality only when it is more than [CLOSE] behind in the hardest test AND in every
+     * other test that measured it. On 28 and 29 Dec 2026 "Chat, fast" changed five ways in a day: its pick stood at
+     * 9.3 against a best of 9.8 in the Reference, on the line, and another build of the same model at 9.4; in the
+     * newest set it was the other way round. One test on the line is not enough to change a pick.
+     */
+    internal fun closeElsewhere(task: String, current: Tested, all: List<Tested>): Boolean = current.others.keys.any { set ->
+        val cur = markIn(task, current, set).takeIf { !it.isNaN() } ?: return@any false
+        val top = all.map { markIn(task, it, set) }.filter { !it.isNaN() }.maxOrNull() ?: return@any false
+        top - cur <= CLOSE + HAIR
     }
 
     private fun f(v: Double) = n1(v)
@@ -122,8 +150,10 @@ object RecRank {
             val marked = models.filter { !mark(task, it).isNaN() && !rate(it).isNaN() }
             val top = marked.maxOfOrNull { mark(task, it) } ?: return null
             val best = marked.filter { top - mark(task, it) <= CLOSE + HAIR }.maxWithOrNull(compareBy<Tested> { rate(it) }.thenByDescending { it.name }) ?: return null
-            // The set's pick stays when it is close in quality and within the speed band of the fastest.
-            if (best.id == current.id || (top - mark(task, current) <= CLOSE + HAIR && rate(best) <= curRate * (1 + SPEED_BAND) + HAIR)) return null
+            // The set's pick stays when it is close in quality (here, or in another test: closeElsewhere) and within the
+            // speed band of the fastest.
+            val close = top - mark(task, current) <= CLOSE + HAIR || closeElsewhere(task, current, models)
+            if (best.id == current.id || (close && rate(best) <= curRate * (1 + SPEED_BAND) + HAIR)) return null
             return Rec(task, best.id, "by your tests: ${f(rate(best))} $unit at ${f(mark(task, best))} in $where (the set's pick ${current.name}: ${f(curRate)} at ${f(mark(task, current))})", tested = true)
         }
 

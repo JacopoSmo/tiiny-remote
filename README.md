@@ -109,7 +109,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **VPN page** (5.8.136): WireGuard and Tailscale side by side, with a switch for which is the primary VPN (the one the VPN
   button switches). Tailscale (TiinyOS service 0.1.60 or later): sign the Tiiny in to your Tailscale network on Tailscale's own
   page, switch remote access on and off, sign out, and switch the Tailscale app on the phone. While its VPN is on away from home,
-  the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. By itself the primary is switched
+  the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. Unlocking goes there too
+  (5.8.151; by itself only the saved login key, never the password). By itself the primary is switched
   (5.8.140): on away from home, off at home; with both set up, a primary that doesn't reach the Tiiny within 30 seconds is
   switched off and the secondary on. "WireGuard on / off" and "Tailscale on / off" switch just that one.
 - **TiinyOS update** (notice 5.8.131, buttons 5.8.145, always shown under a heading of their own since 5.8.146): the app asks the Tiiny once a day, and when Settings → Tiiny or About

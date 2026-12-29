@@ -10,6 +10,16 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.151
+
+- Unlock over Tailscale: unlocking goes to the Tiiny's Tailscale address while the app reaches it that way. By hand as at home; by itself only the saved login key is sent there, never the password. Not tried on a locked Tiiny: whether its account service answers at that address, and whether its Tailscale is up while it is locked, the first try will show (the log says how far it got).
+- Recommended models: inside each chapter the functions stand A to Z by their title. Translate's second pick is DaisyRose-27B-Turbo (prose 8.6) in place of Ornith (prose 7.0); the built-in set is dated 29 Dec 2026 and replaces a reviewed one.
+- Recommended models, the fast functions: the set's pick loses its place for quality only when it is more than 0.5 behind the best in the hardest test and in every other test that measured it. One test on the line changed "Chat, fast" five ways in a day.
+- Live channels: one line for both, "connected" said once (not at every start of the app), and a loss that is over within 10 seconds (a change of VPN or network) isn't said at all.
+- Memory test: a model measured loaded only (a video, a song, a 3D model) no longer reads "0% of the NPU's memory at most"; the line says what it took after loading and that it wasn't measured at work.
+- A tool call that stays on screen as text (not complete, or no tool of that request) is now said in Activity. Until now nothing was.
+- The NAS agent is unchanged (2.9.56).
+
 ## What's new in 5.8.150
 
 - Science test: an answer that reaches the length limit without a result is "not solved" and counts as wrong. Until now it was not counted, like a formatting slip. In the pilot two models thought a question through twice the room and then wrote 12,000 characters more without a count. A formatting slip in an answer that ended by itself stays uncounted.

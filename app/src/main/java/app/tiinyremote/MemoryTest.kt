@@ -309,8 +309,14 @@ data class MemRecord(
     /** [mb] over the empty NPU, as "12.7 GB"; "—" when not read. */
     fun gb(mb: Double): String = if (mb.isNaN()) "—" else String.format(Locale.ROOT, "%.1f GB", ((mb - baseMb) / 1024).coerceAtLeast(0.0))
 
-    fun line(): String = "$name: " + (if (realPct.isNaN()) "not read" else "${Math.round(realPct)}% of the NPU's memory at most (${gb(peakMb)})") +
-        ", ${gb(loadedMb)} after loading" + (if (worked) ", ${gb(listOf(workMb, work2Mb).filter { !it.isNaN() }.maxOrNull() ?: Double.NaN)} at work" else "") +
+    /**
+     * 5.8.151: a model measured loaded only gets no "at most" (29 Dec 2026: a video model read "0% of the NPU's memory
+     * at most (0.0 GB)", which says the opposite of what is known: it takes its memory only while it makes a video).
+     */
+    fun line(): String = "$name: " + (if (!worked && !loadedMb.isNaN()) "${gb(loadedMb)} of the NPU's memory after loading, not measured at work" +
+        (if (loadedMb - baseMb < IDLE_MB) ": such a model takes its memory only while it works" else "")
+    else (if (realPct.isNaN()) "not read" else "${Math.round(realPct)}% of the NPU's memory at most (${gb(peakMb)})") +
+        ", ${gb(loadedMb)} after loading" + (if (worked) ", ${gb(listOf(workMb, work2Mb).filter { !it.isNaN() }.maxOrNull() ?: Double.NaN)} at work" else "")) +
         (if (registered.isNaN()) "" else "; it registers ${Math.round(registered)}%") + (if (note.isBlank()) "" else " ($note)")
 
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("os", os).put("by", by).put("note", note)
@@ -319,6 +325,9 @@ data class MemRecord(
         .putNum("registered", registered)
 
     companion object {
+        /** Under this much after loading (MB over the empty NPU), the model has taken next to nothing yet. */
+        const val IDLE_MB = 300.0
+
         fun from(o: JSONObject) = MemRecord(
             o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("os"), o.optString("by", "phone").ifBlank { "phone" },
             o.optDouble("total"), o.optDouble("base"), o.optDouble("loaded"), o.optDouble("work"), o.optDouble("work2"), o.optDouble("after"),

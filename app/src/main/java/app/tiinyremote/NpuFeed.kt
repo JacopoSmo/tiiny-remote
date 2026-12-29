@@ -29,6 +29,8 @@ class LiveFeed(
     private val silenceMs: Int,
     private val connectedNote: String,
 ) {
+    /** The label without "Live ", for the one line that names both channels. */
+    private val what = label.removePrefix("Live ")
     private val FRESH_MS = 15_000L
     private val OFF_MS = 3_600_000L
 
@@ -38,7 +40,6 @@ class LiveFeed(
     @Volatile private var offUntil = 0L
     @Volatile private var thread: Thread? = null
     @Volatile private var socket: Socket? = null
-    @Volatile private var said = ""
     @Volatile private var startedAt = 0L
     @Volatile private var good = false
     /** Counts the changes of the way to the Tiiny ([retry]): a try begun before one doesn't switch the channel off. */
@@ -96,10 +97,6 @@ class LiveFeed(
     /** This thread is still the feed's (not one left over after stop() or a change of Tiiny). */
     private fun current() = thread === Thread.currentThread()
 
-    private fun note(text: String) {
-        if (text != said) { said = text; ApiLog.add(text, "Device") }
-    }
-
     private fun run(base: String, key: String) {
         val began = way
         var last: String? = null
@@ -137,7 +134,7 @@ class LiveFeed(
                         continue
                     }
                     if (!current()) break
-                    if (!accepted) { accepted = true; good = true; note("$label: connected $connectedNote") }
+                    if (!accepted) { accepted = true; good = true; LiveNotes.shared.connected(what, connectedNote) }
                     synchronized(this) {
                         if (!current()) return
                         latest = o
@@ -177,7 +174,80 @@ class LiveFeed(
     private fun off(why: String, began: Int) {
         if (began != way) { startedAt = 0L; return }
         offUntil = System.currentTimeMillis() + OFF_MS
-        note("$label: off, $why; the app asks as before.")
+        LiveNotes.shared.off(what, why)
+    }
+}
+
+/**
+ * What the live channels say in the log (5.8.151). Until then each channel wrote its own line at every connection and
+ * every loss: 78 "connected" and 24 "off" lines in 3,000 entries (29 Dec 2026), a pair at every start of the app and
+ * two pairs at every change of VPN. Now:
+ * - "connected" is said at the first connection, and after an "off" that was said; what was said last is kept, so a
+ *   new start of the app doesn't say it again;
+ * - an "off" waits [HOLD_MS]: when the channel is back by then (a change of VPN or network), nothing is said at all;
+ * - both channels in one line where they say the same within [JOIN_MS].
+ * [emit] writes a line; [later] runs something after so many milliseconds; [kept] reads and [keep] stores a channel's
+ * last word ("connected", "off").
+ */
+internal class LiveNotes(
+    private val emit: (String) -> Unit, private val later: (Long, () -> Unit) -> Unit,
+    private val kept: (String) -> String = { "" }, private val keep: (String, String) -> Unit = { _, _ -> },
+    private val now: () -> Long = { System.currentTimeMillis() },
+) {
+    companion object {
+        const val HOLD_MS = 10_000L
+        const val JOIN_MS = 3_000L
+        private val timer by lazy { java.util.Timer("live-notes", true) }
+        private fun prefs() = HomeGuard.app?.getSharedPreferences("live_notes", android.content.Context.MODE_PRIVATE)
+
+        val shared = LiveNotes(
+            emit = { ApiLog.add(it, "Device") },
+            later = { ms, f -> timer.schedule(object : java.util.TimerTask() { override fun run() { runCatching { f() } } }, ms) },
+            kept = { prefs()?.getString(it, "").orEmpty() },
+            keep = { k, v -> prefs()?.edit()?.putString(k, v)?.apply() },
+        )
+
+        fun names(who: List<String>) = if (who.size == 1) "Live ${who[0]}" else "Live channels (${who.sorted().joinToString(", ")})"
+    }
+
+    private val last = HashMap<String, String>()           // channel → "connected" or "off", as said in the log
+    private val pendingOff = HashMap<String, Pair<String, Long>>() // channel → why and when its hold ends
+    private val pendingOn = LinkedHashMap<String, String>() // channel → its note, waiting for the other channel
+
+    private fun lastOf(who: String) = last[who] ?: kept(who).also { last[who] = it }
+    private fun set(who: String, v: String) { last[who] = v; keep(who, v) }
+
+    @Synchronized fun connected(who: String, note: String) {
+        // Back within the hold: the loss is never said, and neither is this.
+        if (pendingOff.remove(who) != null && lastOf(who) == "connected") return
+        if (lastOf(who) == "connected" || who in pendingOn) return
+        pendingOn[who] = note
+        later(JOIN_MS) { flushOn() }
+    }
+
+    @Synchronized fun off(who: String, why: String) {
+        pendingOn.remove(who)
+        pendingOff[who]?.let { pendingOff[who] = why to it.second; return }
+        pendingOff[who] = why to now() + HOLD_MS
+        later(HOLD_MS) { flushOff() }
+    }
+
+    @Synchronized private fun flushOn() {
+        if (pendingOn.isEmpty()) return
+        val who = pendingOn.keys.toList()
+        emit(names(who) + ": connected " + (if (who.size == 1) pendingOn.getValue(who[0]) else "(the app no longer asks every few seconds while it's open; a load or unload shows at once)."))
+        who.forEach { set(it, "connected") }
+        pendingOn.clear()
+    }
+
+    @Synchronized private fun flushOff() {
+        // Those whose hold has ended (an earlier loss's timer may fire while a later one still waits). One line for
+        // the channels that give the same reason.
+        val due = pendingOff.filterValues { it.second <= now() }
+        for ((why, who) in due.entries.groupBy({ it.value.first }, { it.key })) {
+            emit(names(who) + ": off, $why; the app asks as before.")
+            who.forEach { set(it, "off"); pendingOff.remove(it) }
+        }
     }
 }
 

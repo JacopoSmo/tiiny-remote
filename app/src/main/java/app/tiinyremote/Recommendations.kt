@@ -101,7 +101,7 @@ object Recs {
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "28 Dec 2026", "Claude's analysis",
+        "29 Dec 2026", "Claude's analysis",
         listOf(
             // 5.8.141, looked up on 28 Dec 2026. Sage-A1.5 (Shanghai AI Laboratory, on Qwen3.6-35B-A3B and Agents-A1) is the
             // Store's one model made for science; the figures are its maker's, for the full model and partly with tools,
@@ -119,7 +119,9 @@ object Recs {
             Rec("code", "Qwen/Qwen4-35B-A3B", "50.7 tokens a second at code, Code 10 and Reading code 10 (25 Dec); 62%"),
             Rec("code", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "35 tokens a second at code; 49%, so more fits beside it"),
             Rec("translate", "NousResearch/Arete-27B-Turbo", "9.2 over 20 directions, prose 8.9 (Translate test, 25 Dec)"),
-            Rec("translate", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "9.1 over 20 directions and twice as fast; prose 7.0"),
+            // 5.8.151 (his word of 29 Dec 2026): DaisyRose second, not Ornith (9.1 over 20 directions and twice as fast, but
+            // prose 7.0: running text is what one translates most).
+            Rec("translate", "RadixArk/DaisyRose-27B-Turbo", "8.9 over 20 directions, prose 8.6 (27 Dec); the model for most else, so often loaded already"),
             Rec("describe", "RadixArk/DaisyRose-27B-Turbo", "Reading an image 10 in all three sets; the best chat model here"),
             Rec("describe", "Qwen/Qwen4-35B-A3B", "Reading an image 10 in all three sets, and fast"),
             Rec("tools", "RadixArk/DaisyRose-27B-Turbo", "every tool task 10, in the Reference and in the set of 25 Dec"),

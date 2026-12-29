@@ -18,6 +18,14 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
     // Each model's newest result in that set, task by task.
     val perTask = if (set == null) emptyMap() else _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }.mapValues { (_, l) -> RecRank.fold(l.maxBy { it.at }.perTask) }
     val byName = models.associateBy { it.testKey }
+    // The other tests with results, for the fast functions' quality line (5.8.151, RecRank.closeElsewhere): each
+    // model's newest result there, with the same rule for a result from an older version of the model.
+    val seenQ = json("result_versions")
+    val elsewhere = (_sets.value.map { it.id } + listOfNotNull(setBefore()?.id) + QualityMath.REFERENCE).distinct().filter { it != set }.associateWith { other ->
+        _qualityHistory.value.filter { it.set == other && !it.average.isNaN() }.groupBy { it.model }
+            .filter { (name, _) -> byName[name]?.let { m -> !oldVersion(seenQ, "$other:$name", m) } == true }
+            .mapValues { (_, l) -> l.maxBy { it.at }.let { it.average to RecRank.fold(it.perTask) } }
+    }
     // Speed tests since the model's last update: as the main model, and as the helper of a pair.
     val speed = _speedHistory.value.filter { r -> byName[r.big]?.let { r.at >= ModelFresh.updated(it.id) } == true }
     val asSmall = _speedHistory.value.filter { r -> byName[r.small]?.let { r.at >= ModelFresh.updated(it.id) } == true }
@@ -35,6 +43,7 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
             decideRight = d?.let { it.right.toDouble() / it.asked } ?: Double.NaN, decideSec = d?.medianSec ?: Double.NaN,
             decideFits = d != null && DecisionTest.fits(d.npu.takeIf { n -> !n.isNaN() }),
             helperJob = RecRank.middle(asSmall.filter { it.small == m.testKey }.map { it.smallJob }), npu = m.npuUsage ?: Double.NaN,
+            others = elsewhere.mapNotNull { (other, by) -> by[m.testKey]?.let { other to it } }.toMap(),
         )
     }
     return out to where
