@@ -716,14 +716,18 @@ def agent(a, model, steps, started):
         {"role": "user", "content": "Goal: " + a.get("instruction", "")},
     ]
     max_steps = max(1, min(int(a.get("max_steps", 6)), 12))
-    for step in range(max_steps):
-        auto_check()
-        if time.time() - started > DEADLINE_S - 120:
-            break
+
+    def offered():
         tools = [AGENT_TOOLS[t] for t in a.get("tools", []) if t in AGENT_TOOLS
                  and not (private_read and AGENT_TOOLS[t]["function"]["name"] in OUTWARD)]
         if mails:
             tools.append(EMAIL_TEXT)
+        return tools
+    for step in range(max_steps):
+        auto_check()
+        if time.time() - started > DEADLINE_S - 120:
+            break
+        tools = offered()
         msg = chat(model, messages, tools or None)
         calls = msg.get("tool_calls") or []
         if not calls and tools:
@@ -800,9 +804,24 @@ def agent(a, model, steps, started):
             steps.append(f"{name}({json.dumps(args)[:80]}) → {len(result)} characters")
             messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "name": name, "content": result[:PART_CHARS + 200]})
     messages.append({"role": "user", "content": "Stop using tools. Give your final answer now with what you have."})
-    out = clean(chat(model, messages).get("content"))
+    # 2.9.56 (the app's issue #12): the tools stay in this last request. Without them a model that still wanted one
+    # wrote the call as plain text, which went out as the automation's answer. A call that still comes isn't carried out.
+    tools = offered()
+    msg = chat(model, messages, tools or None)
+    out = clean(msg.get("content"))
+    late = [(c.get("function") or {}).get("name", "") for c in msg.get("tool_calls") or []]
+    if not late and tools:
+        read = text_tool_calls(out, {t["function"]["name"] for t in tools})
+        if read:
+            late = [c["name"] for c in read[0]]
+            out = "\n\n".join(x for x in (read[1], read[2]) if x)
+    if late:
+        # The last step: the limit of max_steps, or the run's time nearly up.
+        log(f"{a.get('name', '')}: at its last step the model still asked for {', '.join(sorted(set(late)))}: not carried out")
+        steps.append(f"last step: {', '.join(sorted(set(late)))} asked for and not carried out")
     if not out:
-        raise RuntimeError("The model's answer was empty.")
+        raise RuntimeError("The model still asked for a tool at its last step and gave no answer." if late
+                           else "The model's answer was empty.")
     return out
 
 

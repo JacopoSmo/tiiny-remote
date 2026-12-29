@@ -301,14 +301,17 @@ def review_round(jid, s, prompt, names, n, said):
     with its JSON. An answer without a JSON object is asked for again without thinking. Returns the text or ""."""
     most = max(0, min(int(s.get("lookups") or 0), 20))
     msgs = [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": prompt}]
-    used, think = 0, True
+    used, think, told = 0, True, False
+    # 2.9.56 (the app's issue #12, found by Tiiny support on 29 Dec 2026): the tools stay in every request of a round.
+    # Taken out once the lookups were used up, a model that still wanted one wrote the call as plain text (which passed
+    # for the answer below, having braces), and the Tiiny read the conversation again, the prompt beginning differently.
+    offered = most > 0
     found = set()  # addresses this round's searches returned: the only pages read_page opens (with the benchmark sites)
     for step in range(most + 3):
-        tools_on = used < most and think
         said(("thinking it over" if think else "writing the list") + (f" ({used} lookups)" if used else ""))
         room = int(s.get("think_tokens") or s.get("max_tokens", 8000)) if think else int(s.get("max_tokens", 8000))
         body = {"model": s["model"], "max_tokens": min(room, 32000), "messages": msgs, "priority": LOW_PRIORITY}
-        if tools_on:
+        if offered:
             body["tools"] = LOOKUP_TOOLS
         if not think:
             thinking_off(body, s["model"])
@@ -328,14 +331,14 @@ def review_round(jid, s, prompt, names, n, said):
             think = False
             continue
         calls = [c for _, c in sorted((info.get("calls") or {}).items()) if c.get("name")]
-        if not calls and tools_on:
+        if not calls and offered:
             # A lookup that came as text is read as the call it is (2.9.18, see text_tool_calls).
             read = text_tool_calls(clean(got), {t["function"]["name"] for t in LOOKUP_TOOLS})
             if read:
                 calls = [{"id": "", "name": c["name"], "args": c["args"]} for c in read[0]]
                 got = "\n\n".join(x for x in (read[1], read[2]) if x)
                 log(f"Chat job, round {n + 1}: a lookup came as text ({', '.join(c['name'] for c in calls)}); read as the call it is")
-        if calls and tools_on:
+        if calls and offered:
             for k, c in enumerate(calls):
                 c["id"] = c["id"] or f"call_{used + k}"
             msgs.append({"role": "assistant", "content": got or "", "tool_calls": [
@@ -350,15 +353,21 @@ def review_round(jid, s, prompt, names, n, said):
                 except ValueError:
                     args, bad = {}, True
                 check_stop(jid)
+                # Past the limit, or once asked to answer without thinking: the call isn't carried out, and the model is told.
+                can = used < most and think
                 try:
-                    res = BAD_ARGUMENTS if bad else lookup(c["name"], args, names, found) if used < most else "No more lookups in this round: answer now."
+                    res = BAD_ARGUMENTS if bad else lookup(c["name"], args, names, found) if can else "No more lookups in this round: answer now with the JSON only."
                 except Exception as e:
                     res = f"That didn't work: {e}"
-                used += 1
-                what = args.get("query") or args.get("url") or args.get("id") or ""
-                log(f"Chat job, round {n + 1}: lookup {used}: {c['name']} {str(what)[:90]}")
+                if can:
+                    used += 1
+                    what = args.get("query") or args.get("url") or args.get("id") or ""
+                    log(f"Chat job, round {n + 1}: lookup {used}: {c['name']} {str(what)[:90]}")
+                else:
+                    log(f"Chat job, round {n + 1}: {c['name']} asked for past the limit of {most} lookups: not carried out")
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": res})
-            if used >= most:
+            if used >= most and not told:
+                told = True
                 msgs.append({"role": "user", "content": "That was the last lookup. Now answer with the JSON only."})
             continue
         got = clean(got)

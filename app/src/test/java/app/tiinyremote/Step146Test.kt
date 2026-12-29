@@ -81,6 +81,6 @@ class Step146Test {
         // Twice the tasks to work through: twice the room, so the check isn't cut off.
         assertEquals(24000, spec.getJSONObject("check").getInt("max_tokens"))
         assertEquals(12000, NightShift.freshSpec(m, "write", m).getJSONObject("check").getInt("max_tokens"))
-        assertEquals("2.9.55", NasAgent.NEWEST)
+        assertEquals("2.9.56", NasAgent.NEWEST)
     }
 }
