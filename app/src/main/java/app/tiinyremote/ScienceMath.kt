@@ -60,6 +60,9 @@ object ScienceMath {
         }
     }
 
+    /** The first row in a line, for the part's heading and the Start tile: a result of fewer questions says so. */
+    fun best(rows: List<Row>): String? = rows.firstOrNull()?.let { "Most right: ${it.model}, ${it.right} of ${ScienceBank.ITEMS.size - it.open.size} counted" }
+
     /** The statistics as text, to share. */
     fun text(rows: List<Row>): String = buildString {
         val total = ScienceBank.ITEMS.size

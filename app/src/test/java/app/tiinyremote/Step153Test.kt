@@ -46,6 +46,8 @@ class Step153Test {
         assertEquals(listOf("P1", "C4"), rows[1].wrong)
         assertEquals(listOf("S9"), rows[0].open)
         assertEquals(listOf(true, true, false), rows.map { it.current })
+        assertEquals("Most right: A, 48 of 49 counted", ScienceMath.best(rows))
+        assertNull(ScienceMath.best(emptyList()))
         val text = ScienceMath.text(rows)
         assertTrue("A: 48 right of 49 counted · wrong: O5 · open: S9 · 50.0 s per answer" in text)
         assertTrue("Old: 35 right of 35 counted · open: 15 questions" in text)

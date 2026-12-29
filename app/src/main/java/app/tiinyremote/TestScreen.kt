@@ -121,7 +121,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val scienceRows = remember(qualityLog) { ScienceMath.rows(qualityLog) }
         Fold("science", "Science test", when {
             scienceRows.isEmpty() -> "Nothing tested yet"
-            else -> scienceRows.first().let { "Most right: ${it.model}, ${it.right} of ${ScienceBank.ITEMS.size}" } + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}"
+            else -> ScienceMath.best(scienceRows).orEmpty() + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}"
         }, open = false, openNow = focus == "science") {
             ScienceSection(s, st)
         }

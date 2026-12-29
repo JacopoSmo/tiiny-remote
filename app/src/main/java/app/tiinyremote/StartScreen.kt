@@ -81,7 +81,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val qualityLatest = grades.filter { !QualityMath.isScience(it.set) }.maxByOrNull { it.at }?.let { last ->
         grades.filter { it.at == last.at && !it.average.isNaN() }.maxByOrNull { it.average }?.let { "Best last time: ${it.model}, ${SpeedMath.f(it.average)}/10" }
     }
-    val scienceLatest = ScienceMath.rows(grades).firstOrNull()?.let { "Most right: ${it.model}, ${it.right} of ${ScienceBank.ITEMS.size}" }
+    val scienceLatest = ScienceMath.best(ScienceMath.rows(grades))
     val decisions by st.tests.decisionHistory.collectAsState()
     val decisionLatest = decisions.maxByOrNull { it.at }?.let { last ->
         decisions.filter { it.at == last.at }.sortedWith(DecisionTest.RANK).firstOrNull()?.let { "Best last time: ${it.name}, ${it.right}/${it.asked}" }
