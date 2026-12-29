@@ -42,7 +42,7 @@ object AskedOnce {
     /**
      * For the TiinyOS update by three buttons (5.8.143, his choice A of 28 Dec 2026): whether the Tiiny is ready for an
      * update and which job runs, as the tiiny-control-panel's firmware.py asks them (/api/v2/device, /api/v2/jobs/current
-     * of the upgrade service). Never asked on a Tiiny by this app before. Only read. A list of their own, not [ASKED]:
+     * of the upgrade service). /jobs/current was new to this app; /device had been read for the version all along (DeviceStats). Only read. A list of their own, not [ASKED]:
      * that one counts as answered for a Tiiny asked in 5.8.105 ([done]).
      */
     internal val UPDATE_STEPS = listOf(
