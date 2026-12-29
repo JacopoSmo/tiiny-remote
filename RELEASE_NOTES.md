@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.148
+
+- Science test: for every answer that was wrong or couldn't be read, the log (Activity, Tests) now holds the number expected, what the app read, and the model's ANSWER line, or the end of its answer where there is no such line, with how the answer came about (twice the room, without thinking, stopped at the length limit). One line per model.
+- A Science run kept under the tests still to finish says this once at the app's next start, so the pilot of 28 Dec needn't run again.
+- The NAS agent is unchanged (2.9.56).
+
 ## What's new in 5.8.147 (NAS agent 2.9.56)
 
 - NAS agent 2.9.56: the recommendation review and automations with tools keep their tools in every request, as Code and Chat do since 5.8.146 (issue #12). A lookup past the limit isn't carried out and the model is told. An automation whose model still asks for a tool at its step limit no longer gives that call as its answer: what it wrote beside it is the answer, and with nothing beside it the run fails and says why.

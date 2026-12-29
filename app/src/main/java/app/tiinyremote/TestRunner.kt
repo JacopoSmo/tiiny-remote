@@ -362,6 +362,9 @@ class Tests(
     internal val _incomplete = MutableStateFlow(loadIncomplete())
     val incomplete: StateFlow<List<LastQuality>> = _incomplete.asStateFlow()
 
+    // 5.8.148: a Science run kept as still to finish says once what its wrong and unreadable answers were.
+    init { for (lq in _incomplete.value) runCatching { scienceDetails(lq.raw, lq.at) } }
+
     private fun loadIncomplete(): List<LastQuality> = try {
         prefs.getString("quality_incomplete", null)?.let { JSONArray(it) }?.let { a ->
             (0 until a.length()).mapNotNull { runCatching { lastFrom(a.getJSONObject(it)) }.getOrNull() }

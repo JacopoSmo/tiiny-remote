@@ -182,6 +182,31 @@ object ScienceCheck {
         return Result(Outcome.WRONG, x, "wrong: ${shown(x)}, not ${shown(item.ref)}" + (trap?.let { ". That is " + it.second } ?: "") + " (checked by the app)")
     }
 
+    private fun one(s: String, most: Int) = s.replace(Regex("\\s+"), " ").trim().let { if (it.length > most) it.take(most).trimEnd() + "…" else it }
+
+    /**
+     * What a model wrote where its answer was wrong or couldn't be read (5.8.148), one entry per such question: the
+     * number expected, what the app read, and the ANSWER line itself, or the end of the answer where there is none.
+     * The pilot of 28 Dec 2026 left only counts in the log: nothing said how Sage went wrong in four questions, nor
+     * why two models' O5 had no readable line. [flags]: per item id, how the answer came about ("twice the room" …).
+     */
+    fun details(answers: Map<String, String>, flags: Map<String, String> = emptyMap()): List<String> = ScienceBank.ITEMS.mapNotNull { i ->
+        val a = answers[i.id] ?: return@mapNotNull null
+        val r = judge(i, a)
+        if (r.outcome == Outcome.RIGHT) return@mapNotNull null
+        val text = a.withoutThinking().trim()
+        val line = answerLine(text)
+        "${i.id} (${i.title}), expected ${shown(i.ref)}: " + when (r.outcome) {
+            Outcome.WRONG -> "wrong, read as ${r.given?.let { shown(it) }}" + (if (". That is " in r.why) " (" + r.why.substringAfter(". That is ").substringBefore(" (checked") + ")" else "")
+            Outcome.NONE -> "no answer"
+            else -> r.why
+        } + (when {
+            text.isEmpty() -> ""
+            line != null -> "; its ANSWER line: «" + one(line, 120) + "»"
+            else -> "; ${fmtTokens(text.length)} characters, ending: «" + one(text.takeLast(600), 600).takeLast(160) + "»"
+        }) + (flags[i.id]?.takeIf { it.isNotEmpty() }?.let { " [$it]" } ?: "")
+    }
+
     /**
      * One model's answers to the set in words, for the log: right and wrong of those that count, format failures and
      * missing answers apart, and the known mistakes it made. [answers]: item id to answer text ("" for none).
