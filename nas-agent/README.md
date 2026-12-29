@@ -75,7 +75,8 @@ file)? Build it again: `sudo docker compose up -d --build`. Optionally free spac
 nothing uses any more: `sudo docker image prune -f`.
 
 What 2.9.54 changes (with app 5.8.144): a new Quality set's writer is no longer checked by the second model when its
-answer holds no list of tasks (the app asks for this with "needs": "list" in the job's check). On 28 Dec 2026 a checker
+answer holds no list (no "[ … { … ]" in it: none at all, or one cut off; the app asks for this with "needs": "list" in
+the job's check). On 28 Dec 2026 a checker
 worked twelve minutes on such an answer, and nothing could be kept of it.
 
 What 2.9.53 changes (with app 5.8.139): only words. The app's page "Test" is called "Tests" now, and the agent's notices

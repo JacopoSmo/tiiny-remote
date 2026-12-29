@@ -996,7 +996,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(model.id, true)
             try {
                 AppStops.mark(model.id)
-                UserStop.mark()
+                UserStop.mark(model.id)
                 withContext(Dispatchers.IO) { api().stop(model.id) }
                 // Said in the log too: a NAS test using it then fails, and the log should say why (4 Dec).
                 ApiLog.add("${model.name} unloaded by you", "Models")
@@ -1033,6 +1033,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).
                 readyPausedUntil = System.currentTimeMillis() + 10 * 60_000L
                 AppStops.mark("*")
+                UserStop.mark()
                 withContext(Dispatchers.IO) { api().unloadAll() }
                 ApiLog.add("All models unloaded (asked from the app)", "Models")
                 if (settings.let { it.keepAsr || it.keepOcr || it.keepEmbed || it.keepRerank || it.keepTts || it.keepDecide })

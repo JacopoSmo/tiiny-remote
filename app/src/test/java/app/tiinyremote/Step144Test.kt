@@ -40,16 +40,22 @@ class Step144Test {
         assertFalse(QualityMath.freshKept(part))
     }
 
-    @Test fun `a stop by hand is told from the app's own stops`() {
+    @Test fun `a stop by hand counts for its model and from its step on`() {
         UserStop.forget()
         val began = 1_000L
-        assertFalse(UserStop.since(began))
-        UserStop.mark(now = 999L)      // before the step began: not this step's stop
-        assertFalse(UserStop.since(began))
-        UserStop.mark(now = 1_500L)
-        assertTrue(UserStop.since(began))
+        assertFalse(UserStop.since(began, "Q/Checker"))
+        UserStop.mark("Q/Checker", now = 999L)      // before the step began: not this step's stop
+        assertFalse(UserStop.since(began, "Q/Checker"))
+        UserStop.mark("Q/Other", now = 1_500L)       // another model unloaded: no stop of this one
+        assertFalse(UserStop.since(began, "Q/Checker"))
+        UserStop.mark("Q/Checker", now = 1_600L)
+        assertTrue(UserStop.since(began, "Q/Checker"))
         UserStop.forget()
-        assertFalse(UserStop.since(began))
+        UserStop.mark(now = 1_700L)                  // Interrupt, Unload all: every model
+        assertTrue(UserStop.since(began, "Q/Checker"))
+        assertTrue(UserStop.since(began, "Q/Writer"))
+        UserStop.forget()
+        assertFalse(UserStop.since(began, "Q/Checker"))
     }
 
     @Test fun `the page's stop shows while the set is written and while it is checked`() {

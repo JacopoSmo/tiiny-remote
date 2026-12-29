@@ -13,7 +13,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 ## What's new in 5.8.144 (NAS agent 2.9.54)
 
 - A new Quality set, written on the phone: a stop by you ends the making. "Stop writing the set" stays on the page while the second model checks (it went away as the check began). ⏳ Interrupt, or unloading the writer or the checker yourself, ends it as well. On 28 Dec the app took both for a failed check, asked the same model once more and then loaded the next best one.
-- A writer's reply that no tasks can be read from is no longer checked. On the NAS this needs agent 2.9.54; on 28 Dec the checker worked twelve minutes on such a reply, and nothing could be kept. With an older agent the check still runs.
+- A writer's reply that no tasks can be read from is no longer checked. On the phone: whenever the app can't read its tasks. On the NAS (agent 2.9.54): when the reply holds no list at all, or one that breaks off before its end; a list with too few usable tasks is still checked there. On 28 Dec a checker worked twelve minutes on a reply nothing could be kept of (why that reply was unusable isn't known; from now on the log says). With an older agent the check always runs.
 - Why a reply was unusable is said now, on the page and in Activity: the reply was empty, it holds no list, its list breaks off before its end (cut off or stopped), its list isn't valid JSON, or it holds too few usable tasks (with the numbers). Before: "had no usable set of tasks (it should be a JSON list)".
 - Not in this build: checking the tasks kept from the set before. It needs a decision first (see the message of 29 Dec).
 

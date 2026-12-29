@@ -527,16 +527,12 @@ def chat_streamed_retry(jid, model, body, say, info=None):
 
 
 def holds_list(text):
-    """The answer holds a JSON list with at least one object in it (after any thinking), as the app reads a set of tasks."""
+    """The answer holds a list with an object in it (after any thinking): [ … { … ] . By its brackets only, not by
+    reading it: the app reads a list more forgivingly than json.loads (a comma too many), and a list it could have
+    read must never go unchecked, since unchecked tasks aren't used."""
     t = clean(text)
     a, b = t.find("["), t.rfind("]")
-    if a < 0 or b <= a:
-        return False
-    try:
-        v = json.loads(t[a:b + 1])
-    except ValueError:
-        return False
-    return isinstance(v, list) and any(isinstance(x, dict) for x in v)
+    return 0 <= a < b and "{" in t[a:b]
 
 
 def run_chat(j, say):

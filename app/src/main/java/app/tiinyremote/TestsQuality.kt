@@ -365,7 +365,9 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     _fresh.value = "Writing: ${parts.first().writer.name} is loading…"
     Background.set(app, "fresh", "Writing a new Quality set") // kept running with the screen off (5.8.28)
     RoomHold.making = true // nothing loads by itself between the writer and the checker (5.8.106)
-    val began = System.currentTimeMillis()
+    // The part under way: since when, and whose answer it waits for (for a stop by hand, 5.8.144).
+    var step = System.currentTimeMillis()
+    var stepModel = parts.first().writer.id
     scope.launch {
         val said = ArrayList<String>()
         fun kept() = if (said.isEmpty()) "nothing changed" else "${said.size} of ${parts.size} parts were done and are kept"
@@ -375,6 +377,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
             try {
                 for (p in parts) {
                     if (freshStop) break
+                    step = System.currentTimeMillis(); stepModel = p.writer.id
                     val text = withContext(Dispatchers.IO) { writeTasks(c, p.writer, promptOf(p), p.tasks.size) }
                     if (freshStop) break // what it wrote so far isn't a whole set: not kept
                     // The checker twice, then the next best twice (5.8.106): a start that broke off once often works again.
@@ -412,7 +415,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
             } else _fresh.value = said.joinToString("\n")
         } catch (e: Exception) {
             // 5.8.144: the writer's answer ended by your Interrupt or by unloading it is a stop too.
-            if (freshStop || UserStop.since(began)) {
+            if (freshStop || UserStop.since(step, stepModel)) {
                 ApiLog.add("New Quality set stopped by you: ${kept()}", "Test")
                 _fresh.value = (said + "Stopped: ${kept()}.").joinToString("\n")
                 return@launch
@@ -601,9 +604,9 @@ internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String
     val done = Work.labelled("Checking a new Quality set") { c.streamChat(body, { _, _ -> }, { freshStop }) }
     // An answer that holds no verdicts is no check either (5.8.106: such tasks were "used unchecked").
     done.content.takeIf { done.ended && QualityMath.parseCheck(it).isNotEmpty() }
-        ?: null.also { if (!userStopped(began)) ApiLog.add("New Quality set: ${checker.name} gave no usable answer to the check" + QualityMath.checkNext(again), "Test", isProblem = true) }
+        ?: null.also { if (!userStopped(began, checker.id)) ApiLog.add("New Quality set: ${checker.name} gave no usable answer to the check" + QualityMath.checkNext(again), "Test", isProblem = true) }
 } catch (e: Exception) {
-    if (!userStopped(began)) ApiLog.add("New Quality set: ${checker.name} couldn't check the tasks (${e.message})" + QualityMath.checkNext(again), "Test", isProblem = true)
+    if (!userStopped(began, checker.id)) ApiLog.add("New Quality set: ${checker.name} couldn't check the tasks (${e.message})" + QualityMath.checkNext(again), "Test", isProblem = true)
     null
 } }
 
@@ -611,9 +614,10 @@ internal fun Tests.checkTasks(c: DeviceClient, checker: ModelInfo, reply: String
  * The check ended because you stopped it (5.8.144): by "Stop writing the set", or since [began] by Interrupt or by
  * unloading a model yourself. Then the making of the set ends: until now only the first counted, and the other two
  * were taken for a failed check, asked once more and then put to the next model (28 Dec 2026, twice).
+ * Unloading another model than [model] is no stop of this.
  */
-private fun Tests.userStopped(began: Long): Boolean {
-    if (!freshStop && UserStop.since(began)) freshStop = true
+private fun Tests.userStopped(began: Long, model: String): Boolean {
+    if (!freshStop && UserStop.since(began, model)) freshStop = true
     return freshStop
 }
 
