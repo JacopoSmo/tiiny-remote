@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.144" to listOf(
+            Item("✦", "A new Quality set: your stop ends it", "Stop writing the set now shows during the check too. Interrupt, or unloading the model yourself, also ends the making. Before, the app took that for a failed check and asked the next model.", "test", "Tests"),
+            Item("✦", "No check of a reply without tasks", "A writer's reply no tasks can be read from is no longer checked by the second model (NAS agent 2.9.54), and the app says why it was unusable: no list, a list cut off, or too few tasks.", "test", "Tests"),
+        ),
         "5.8.143" to listOf(
             Item("🔌", "TiinyOS update: a first look", "Once per TiinyOS version the app asks the Tiiny whether it is ready for an update and which update job runs, and writes the answers' field names into Activity. Only read: nothing is downloaded or installed. The three buttons come on what it answers."),
         ),

@@ -776,6 +776,30 @@ object QualityMath {
     }
 
     /**
+     * Why [parseFresh] reads no set of tasks from [reply] (5.8.144), in words for the log and the page; null: it reads
+     * one. On 28 Dec 2026 a reply "had no usable set of tasks" and nothing said why.
+     */
+    fun freshFault(reply: String, min: Int = GRADED.size - 2): String? {
+        if (parseFresh(reply, min) != null) return null
+        val text = reply.withoutThinking().trim()
+        val size = fmtTokens(text.length) + " characters"
+        val start = text.indexOf('[')
+        val end = text.lastIndexOf(']')
+        if (text.isEmpty()) return "the reply was empty"
+        if (start < 0) return "it holds no list at all ($size of other text)"
+        val a = if (start < end) runCatching { JSONArray(text.substring(start, end + 1)) }.getOrNull() else null
+        if (a == null) return if (!text.endsWith("]") && !text.endsWith("```")) "its list breaks off before its end ($size): the answer was cut off or stopped"
+            else "its list isn't valid JSON ($size)"
+        val usable = parseFresh(reply, 0)?.size ?: 0
+        return "its list holds ${if (usable == 0) "no" else "only $usable"} usable ${if (usable == 1) "task" else "tasks"} of ${a.length()} (each needs a prompt and a rubric; at least $min are needed)"
+    }
+
+    /** What is said of a reply no set can be read from; [whole]: a whole set, else tasks written anew. */
+    fun freshUnusable(by: String, reply: String, whole: Boolean): String =
+        if (whole) "$by's reply had no usable set of tasks: ${freshFault(reply) ?: "it should be a JSON list"}. Try again, or with another model."
+        else "$by's reply had no usable tasks: ${freshFault(reply, 1) ?: "it should be a JSON list"}. The tasks stay as they are."
+
+    /**
      * Reads a fresh set from the model's reply: the JSON array anywhere in it (after any thinking). Tasks without a
      * prompt or rubric are dropped; ids are made safe and unique. Null when fewer than ${GRADED.size - 2} usable tasks came.
      */

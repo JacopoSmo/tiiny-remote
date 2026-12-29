@@ -8,6 +8,19 @@ import java.util.Locale
  * reported as dropped by the Tiiny. For a minute. Kept here for the whole app (5.8.85): the Models page alone knew
  * of its own unloads, not of a job's (Tools.stop).
  */
+/**
+ * When you last stopped something on the Tiiny by hand from the app: Interrupt, unloading a model, Unload all
+ * (5.8.144). Unlike [AppStops], never marked by the app's own work, so a job can tell your stop from a fault.
+ */
+internal object UserStop {
+    private val at = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** [id]: the model you unloaded; "*": Interrupt or Unload all, which reach every model. */
+    fun mark(id: String = "*", now: Long = System.currentTimeMillis()) { at[id] = now }
+    /** You stopped [id] (or everything) at or after [t]. */
+    fun since(t: Long, id: String): Boolean = (at[id] ?: 0L) >= t || (at["*"] ?: 0L) >= t
+    internal fun forget() = at.clear()
+}
+
 internal object AppStops {
     const val FOR_MS = 60_000L
     private val at = java.util.concurrent.ConcurrentHashMap<String, Long>()

@@ -526,6 +526,15 @@ def chat_streamed_retry(jid, model, body, say, info=None):
         retry += 1
 
 
+def holds_list(text):
+    """The answer holds a list with an object in it (after any thinking): [ … { … ] . By its brackets only, not by
+    reading it: the app reads a list more forgivingly than json.loads (a comma too many), and a list it could have
+    read must never go unchecked, since unchecked tasks aren't used."""
+    t = clean(text)
+    a, b = t.find("["), t.rfind("]")
+    return 0 <= a < b and "{" in t[a:b]
+
+
 def run_chat(j, say):
     s, jid = j["spec"], j["id"]
     make_room(jid, s["model"], say)
@@ -549,6 +558,13 @@ def run_chat(j, say):
     chk = s.get("check")
     if isinstance(chk, dict) and isinstance(chk.get("model"), str) and chk["model"]:
         name = str(chk.get("name") or chk["model"].split("/")[-1])
+        # 2.9.54: an answer that holds no list isn't checked, where the app says the check needs one ("needs": "list";
+        # a new Quality set's tasks). On 28 Dec 2026 a checker worked twelve minutes on a reply the app then couldn't
+        # read as tasks.
+        if chk.get("needs") == "list" and not holds_list(text):
+            log(f"{name} doesn't check the answer: it holds no list the check could work through")
+            out["check_skipped"] = "no list"
+            return out, "an answer"
         try:
             check_stop(jid)
             make_room(jid, chk["model"], say)
