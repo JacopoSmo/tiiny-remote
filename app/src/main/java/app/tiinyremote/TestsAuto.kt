@@ -389,6 +389,7 @@ fun Tests.keepQuality(
         val given = ScienceBank.ITEMS.mapNotNull { i -> raw.answers.firstOrNull { it.model == m && it.task == i.taskId }?.let { i.id to it.text } }.toMap()
         ApiLog.add("Science test (bank ${ScienceBank.VERSION}), $m: " + ScienceCheck.summary(given), "Test")
     }
+    scienceDetails(raw, at)
     val regradedOwn = before != null && before.verdicts2.isEmpty() && raw.verdicts2.isNotEmpty()
     fun line(m: String) = summary.lineSequence().firstOrNull { it.startsWith("$m:") } ?: m
     val head = when {
@@ -797,5 +798,20 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             deviceBusy.set(false)
             Background.set(app, "quality", null)
         }
+    }
+}
+
+/**
+ * A Science run's answers that were wrong or unreadable, said in the log once per run ([at]): one line per model
+ * (5.8.148). Also at the app's start for a run kept as still to finish, so the pilot of 28 Dec 2026 needn't run again.
+ */
+internal fun Tests.scienceDetails(raw: QualityRaw, at: Long) {
+    if (!QualityMath.isScience(raw.set) || prefs.getBoolean("science_said_$at", false)) return
+    prefs.edit().putBoolean("science_said_$at", true).apply()
+    for (m in raw.answers.map { it.model }.distinct()) {
+        val mine = ScienceBank.ITEMS.mapNotNull { i -> raw.answers.firstOrNull { it.model == m && it.task == i.taskId }?.let { i.id to it } }.toMap()
+        val flags = mine.mapValues { (_, a) -> listOfNotNull("twice the room".takeIf { a.doubleRoom }, "without thinking".takeIf { a.noThink }, "stopped at the length limit".takeIf { a.cut }).joinToString(", ") }
+        val list = ScienceCheck.details(mine.mapValues { it.value.text }, flags)
+        if (list.isNotEmpty()) ApiLog.add("Science test (bank ${ScienceBank.VERSION}), $m, what it wrote where the answer was wrong or unreadable: " + list.joinToString(" | "), "Test")
     }
 }

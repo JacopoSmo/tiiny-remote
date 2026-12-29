@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.148" to listOf(
+            Item("🔬", "Science test: what a model wrote", "For every wrong or unreadable answer the log now holds the number expected, what the app read and the model's ANSWER line. A run kept as still to finish says it once at the next start."),
+        ),
         "5.8.147" to listOf(
             Item("🪜", "The NAS keeps its tools to the last step too", "NAS agent 2.9.56: the recommendation review and automations with tools no longer send their last request without tools. A call past the limit isn't carried out and can't pass for the answer."),
         ),
