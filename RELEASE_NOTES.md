@@ -10,6 +10,14 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.152
+
+- Quality set, writer: when a reply holds no tasks, Activity keeps its first and last 200 characters (a short reply whole). On 29 Dec a writer answered twice with text that held no list, and nothing showed what it had written.
+- Quality set, writer: the current tasks now stand in its request as marked, quoted material with the order not to answer them, and the request says once more that the whole reply is a JSON list, also for a single task. Whether this was the cause of the two failed replies is not known; the new log lines will show.
+- Quality set: a kind of task a set has lost (its new task and the one before both had a fault, or the writer left it out) is remembered. The line under Writer names it, and the next whole new set is asked for it again. The task-by-task renewal can't bring it back.
+- Recommended models, Scientific work: Qwen3.8-27B first and DaisyRose-27B-Turbo second, each with 34 of 35 right in this app's Science test. Sage-A1.5-Turbo (31 of 35) is no pick any more. The built-in set is dated "29 Dec 2026, evening" and replaces a reviewed one once.
+- The NAS agent is unchanged (2.9.56).
+
 ## What's new in 5.8.151
 
 - Unlock over Tailscale: unlocking goes to the Tiiny's Tailscale address while the app reaches it that way. By hand as at home; by itself only the saved login key is sent there, never the password. Not tried on a locked Tiiny: whether its account service answers at that address, and whether its Tailscale is up while it is locked, the first try will show (the log says how far it got).

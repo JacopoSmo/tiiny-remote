@@ -117,6 +117,8 @@ fun Tests.addFreshSet(tasks: List<QualityTask>, by: String): QualitySet {
         .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
     val set = QualitySet("fresh$made", "Quality, $day", made, by, tasks.filter { it.check.isBlank() } + QualityGen.tasks(made))
     keepSetBefore(set.id)
+    rememberKinds(_sets.value.firstOrNull())
+    rememberKinds(set)
     val list = listOf(set)
     prefs.edit().putString("quality_sets", JSONArray(list.map { QualityMath.setJson(it) }).toString())
         .putString("quality_set", set.id).remove("fresh_queued").apply()
@@ -234,7 +236,28 @@ fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): Str
     val all = (freshBase() ?: freshFallback()).tasks.count { it.check.isBlank() }
     if (!(pick != null && freshWhole())) freshUnrun()?.let { return it }
     val plan = if (pick != null && freshWhole()) null else freshPlan(models, pick)
-    return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all, restSay())
+    return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all, restSay()) + QualityMath.lostSaid(lostKinds(), plan == null)
+}
+
+/** The graded kinds Quality sets on this phone have had (5.8.152), see [QualityMath.kinds]. */
+internal fun Tests.knownKinds(): List<QualityTask> = runCatching {
+    QualityMath.setFrom(JSONObject().put("id", "kinds").put("tasks", JSONArray(prefs.getString("quality_kinds", null) ?: "[]")))?.tasks
+}.getOrNull().orEmpty()
+
+/** [set]'s graded kinds join the ones remembered (before it is replaced, and when it is kept). */
+internal fun Tests.rememberKinds(set: QualitySet?) {
+    if (set == null || !set.id.startsWith("fresh")) return
+    prefs.edit().putString("quality_kinds", QualityMath.tasksJson(QualityMath.kinds(knownKinds(), set.tasks)).toString()).apply()
+}
+
+/**
+ * The kinds the current Quality set lacks (5.8.152): of those remembered, and of the set before while its tasks are
+ * kept with their text (so a kind lost before this version is found too). Empty: none, or there is no Quality set yet.
+ */
+internal fun Tests.lostKinds(): List<QualityTask> {
+    val now = freshBase() ?: return emptyList()
+    val before = prefs.getString("quality_set_before", null)?.let { runCatching { QualityMath.setFrom(JSONObject(it)) }.getOrNull() }
+    return QualityMath.lostKinds(QualityMath.kinds(QualityMath.kinds(emptyList(), before?.takeIf { it.id.startsWith("fresh") }?.tasks.orEmpty()), knownKinds()), now.tasks)
 }
 
 /**
@@ -319,7 +342,8 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
         return
     }
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
-    fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: freshFallback()).tasks }, taskResults())
+    // 5.8.152: a whole set is asked for the kinds an earlier set had and this one lacks as well.
+    fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: freshFallback()).tasks }, taskResults(), if (p.tasks.isEmpty()) lostKinds() else emptyList())
     // 5.8.101: the best other model checks a writer's tasks before they are used (5.8.106: unchecked, they aren't used).
     // 5.8.102: for a task written by the model best at it, the second best at that task; else the second best overall.
     // 5.8.106: the next best stands by, for a checker that can't be loaded or gives no answer.
@@ -659,9 +683,12 @@ fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: 
     // (22:35 that day the page said why, the log nothing).
     // 5.8.144: a reply no tasks can be read from is said as that, with the reason, whether or not it was checked
     // (it isn't checked any more: nothing in it to check).
-    val said = if (QualityMath.parseFresh(reply, if (ids != null) 1 else QualityMath.GRADED.size - 2) == null) QualityMath.freshUnusable(by, reply, whole = ids == null)
+    val unusable = QualityMath.parseFresh(reply, if (ids != null) 1 else QualityMath.GRADED.size - 2) == null
+    val said = if (unusable) QualityMath.freshUnusable(by, reply, whole = ids == null)
         else if (check == null || QualityMath.parseCheck(check).isEmpty()) QualityMath.unchecked(by, checker) else keepChecked(reply, by, ids, base, check, checker)
     if (!QualityMath.freshKept(said)) ApiLog.add("Quality set: nothing new kept. $said", "Test", isProblem = true)
+    // 5.8.152: of a reply no task could be read from, the log keeps how it began and ended (it holds test tasks, nothing of yours).
+    if (unusable && reply.withoutThinking().isNotBlank()) ApiLog.add("Quality set: $by's unusable reply " + QualityMath.excerpt(reply), "Test")
     return said
 }
 
@@ -735,6 +762,7 @@ internal fun Tests.addFreshPart(tasks: List<QualityTask>, by: String, ids: List<
     if (_qualityHistory.value.any { it.set == base.id && !it.average.isNaN() }) {
         val ids2 = base.tasks.filter { it.id in ids && replaced.first { r -> r.id == it.id } != it }.map { it.id }.toSet()
         val set = base.copy(tasks = replaced)
+        rememberKinds(base)
         markRenewed(set.id, ids2)
         prefs.edit().putString("quality_sets", JSONArray(listOf(QualityMath.setJson(set))).toString())
             .putString("quality_set", set.id).remove("fresh_queued").apply()
@@ -751,6 +779,7 @@ internal fun Tests.addFreshPart(tasks: List<QualityTask>, by: String, ids: List<
     // The parts of one update name the set they renew: the newer set counts as that one too.
     val root = prefs.getString("fresh_parent_${base.id}", null)?.takeIf { fresh } ?: base.id
     keepSetBefore(set.id, part = fresh)
+    rememberKinds(base)
     prefs.edit().putString("quality_sets", JSONArray(listOf(QualityMath.setJson(set))).toString())
         .putString("quality_set", set.id).putString("fresh_parent_${set.id}", root).remove("fresh_queued").apply()
     _sets.value = listOf(set)

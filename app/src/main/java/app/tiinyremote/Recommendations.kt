@@ -37,7 +37,7 @@ object Recs {
         RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
         RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
         // 5.8.126 (asked for 27 Dec 2026): the model for scientific work. Built-in picks since 5.8.141 (his choice A of
-        // 28 Dec 2026), by public science benchmarks; no test of this app ranks it yet.
+        // 28 Dec 2026), since 5.8.152 by this app's Science test; the test doesn't rank the row by itself yet.
         RecTask("science", "Scientific work", "research-level questions in the natural and life sciences and in medicine: reasoning from evidence, methods, data and statistics; being right comes before speed", bench = "GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench"),
         // 5.8.113: code, translating, describing an image, using tools and long documents are functions of their own
         // (they were "chat" or "chat, fast"); this Tiiny's tests rank each of them (RecRank).
@@ -101,15 +101,18 @@ object Recs {
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "29 Dec 2026", "Claude's analysis",
+        "29 Dec 2026, evening", "Claude's analysis",
         listOf(
             // 5.8.141, looked up on 28 Dec 2026. Sage-A1.5 (Shanghai AI Laboratory, on Qwen3.6-35B-A3B and Agents-A1) is the
             // Store's one model made for science; the figures are its maker's, for the full model and partly with tools,
             // and the Store has its Turbo build. On this Tiiny (27 Dec): 22.9 tokens a second, Reasoning 9 to 10, but
             // Long document 2.0 in three of four sets. Qwen3.8-27B: GPQA Diamond 89.2 on its card (Qwen4-35B-A3B 86.9,
             // gemma-4-31B 84.3), Long document 10 in every set here.
-            Rec("science", "InternScience/Sage-A1.5-Turbo", "made for science; its maker's FrontierScience-Research 48.3 (its base Qwen3.6-35B-A3B: 2.9); 48% NPU; weak on long documents here"),
-            Rec("science", "Qwen/Qwen3.8-27B", "GPQA Diamond 89.2, the best published of the Store's models (Qwen4-35B-A3B 86.9); Long document 10 here"),
+            // 5.8.152: by this app's Science test on this Tiiny (35 questions, checked by the app, 28 and 29 Dec 2026):
+            // Qwen3.8-27B 34 right, DaisyRose-27B-Turbo 34, Sage-A1.5-Turbo 31. The owner's choice of 29 Dec: Qwen3.8
+            // first, DaisyRose second; Sage is no pick any more.
+            Rec("science", "Qwen/Qwen3.8-27B", "34 of 35 right in this app's Science test (29 Dec 2026), level with DaisyRose-27B-Turbo; GPQA Diamond 89.2 on its card; Long document 10 here"),
+            Rec("science", "RadixArk/DaisyRose-27B-Turbo", "34 of 35 right in this app's Science test (29 Dec 2026), level with Qwen3.8-27B"),
             // 5.8.113: the chat picks name what this Tiiny measured on 25 Dec 2026 (the Quality set of that day with 14
             // models, the Reference set, the Speed, Translate, Decision, Memory and Reuse statistics its owner sent).
             Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "9.9 in the Quality set of 25 Dec and in the Reference; 56% of the NPU's memory"),

@@ -20,7 +20,7 @@ class Step141Test {
 
     @Test fun `Scientific work and Video have their built-in picks`() {
         val picks = Recs.basePicks()
-        assertEquals(listOf("InternScience/Sage-A1.5-Turbo", "Qwen/Qwen3.8-27B"), picks["science"])
+        assertEquals(listOf("Qwen/Qwen3.8-27B", "RadixArk/DaisyRose-27B-Turbo"), picks["science"])   // 5.8.152
         assertEquals(listOf("lightx2v/MiniMax-H3-Turbo", "Pika-Labs/Pika-H3-Flex-Turbo"), picks["video"])
         assertTrue(Recs.NO_BUILT_IN.isEmpty())
         // Still not ranked by this app's tests.
