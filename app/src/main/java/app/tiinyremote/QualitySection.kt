@@ -312,6 +312,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
                 missing.ifBlank { null }?.let {
                     "is missing $it; a missing answer has no grade (it isn't counted) until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
                 },
+                if (QualityMath.isScience(lq.raw.set)) "An answer without a readable ANSWER line counts as missing; a wrong one isn't asked again. A question a model thought through to its limit can take an hour to ask again." else null,
                 if (selfGraded) "${lq.raw.judgeName} graded its own answers" + (second?.let { "; ${it.name} can grade them, from the answers kept." } ?: ".") else null,
             ).joinToString(" "),
             modifier = Modifier.weight(1f),

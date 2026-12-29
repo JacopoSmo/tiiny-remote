@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.149
+
+- Science test: an answer the app couldn't read (no line "ANSWER: <number>", or nothing after the thinking) now counts as missing. Under the tests still to finish, mark the models and tap Ask only these again: just those questions are asked, and the rest of the run stays. A wrong answer isn't asked again: asking until the number is right would be no test.
+- A test the app checks itself (Quick check, Science) can be asked again at all. Its row said "No grader: pick one first", and Gaps passed such tests by, because no grader is kept for them. One of the tested models now stands in, as at the start of the test; it grades nothing.
+- Gaps completes a kept Quick check by itself from now on. A Science run is asked again by hand only: a question a model thought through to its limit can take an hour.
+- The NAS agent is unchanged (2.9.56).
+
 ## What's new in 5.8.148
 
 - Science test: for every answer that was wrong or couldn't be read, the log (Activity, Tests) now holds the number expected, what the app read, and the model's ANSWER line, or the end of its answer where there is no such line, with how the answer came about (twice the room, without thinking, stopped at the length limit). One line per model.
