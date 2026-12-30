@@ -1125,7 +1125,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onC
                             title = { ClosableTitle({ cv.compareSeen() }) { Text("👁 ${cmp.path}") } },
                             text = {
                                 Column {
-                                    Text(cmp.note + " Red −: only here. Green +: only on GitHub.", style = MaterialTheme.typography.bodySmall)
+                                    Text(cmp.note + " Red −: only here. Green +: only on GitHub. Line numbers: a − line's is yours, every other GitHub's.", style = MaterialTheme.typography.bodySmall)
                                     // Only what differs, with two lines around it; long files stay readable. With line
                                     // numbers and the look of 👁 Changes since 5.8.160 ([DiffLines]).
                                     DiffLines(remember(cmp) { EditDiff.fold(cmp.lines) }, wrap, CodeColours.langOf(cmp.path))
