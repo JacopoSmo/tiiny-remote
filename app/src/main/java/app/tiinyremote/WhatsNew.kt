@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.160" to listOf(
+            Item("⤶", "Code: wrap long lines", "A chip in Code's row: long lines of code go on in the next line, or stay whole and scroll sideways."),
+        ),
         "5.8.159" to listOf(
             Item("▁", "A stripe that shows it is working", "A thin moving stripe along the bottom of the answer being made in Chat and Code, and under Translate's status line."),
         ),

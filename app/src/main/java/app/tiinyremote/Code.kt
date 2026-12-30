@@ -125,6 +125,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
     var showFiles by rememberSaveable { mutableStateOf(false) }
     // Web search for the model (5.8.137): off until switched on, then kept.
     var web by rememberSaveable { mutableStateOf(st.setting("code.web", "") == "on") }
+    // ⤶ Wrap (5.8.160): long lines of code go on in the next line, or stay whole and scroll sideways (off, as it was).
+    // Here in Code, where the code is, not in Settings; kept for next time.
+    var wrap by rememberSaveable { mutableStateOf(st.setting("code.wrap", "") == "on") }
     var menu by remember { mutableStateOf(false) }
     var projMenu by remember { mutableStateOf(false) }
     var newProject by remember { mutableStateOf(false) }
@@ -261,6 +264,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     label = { SignText(choiceLabel("🌐", "Web search")) },
                     modifier = Modifier.hint("On: the model may search the web and read pages from its own results, for the documentation of a library or an API. Off: nothing is searched"),
                 )
+                FilterChip(
+                    selected = wrap,
+                    onClick = { wrap = !wrap; st.setSetting("code.wrap", if (wrap) "on" else "") },
+                    label = { SignText(choiceLabel("⤶", "Wrap")) },
+                    modifier = Modifier.hint("On: a long line of code goes on in the next line, so nothing is off the screen. Off: lines stay whole and the code scrolls sideways"),
+                )
                 if (current != null) SearchButton("Find words in this project's chat") { searching = true }
             }
             Box {
@@ -358,7 +367,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     if (i in hits) Modifier.border(if (hits.getOrNull(hitAt) == i) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(12.dp)) else Modifier,
                 ),
             ) {
-                CodeBubble(m, live = answering && i == msgs.lastIndex, onAnswerNow = { cv.answerNow() })
+                CodeBubble(m, live = answering && i == msgs.lastIndex, wrap = wrap, onAnswerNow = { cv.answerNow() })
             }
         }
         // ⤒ ⤓ (5.8.67): message by message; twice quickly, to the top or the end. After ⤒ a streaming answer no longer
@@ -559,12 +568,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             if (previewFromGallery) { previewFromGallery = false; toGallery() }
         }
     }
-    if (github) GitHubDialog(cv, current) { github = false }
+    if (github) GitHubDialog(cv, current, wrap) { github = false }
 }
 
 /** A message: text with Markdown, code blocks in monospace with a Copy button, and what was done with the files. */
 @Composable
-private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = null) {
+private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onAnswerNow: (() -> Unit)? = null) {
     val mine = m.role == "user"
     val clipboard = LocalClipboardManager.current
     // The bubble, and inside it the padded content; between the two, at the bubble's bottom edge, the stripe (5.8.159).
@@ -606,7 +615,8 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
                         TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this code") }
                     }
                     SelectionContainer {
-                        Text(code, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.horizontalScroll(rememberScrollState()))
+                        // ⤶ Wrap (5.8.160): in the next line, or whole and scrolling sideways.
+                        Text(code, fontFamily = FontFamily.Monospace, fontSize = 12.sp, softWrap = wrap, modifier = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                     }
                 }
             } else if (t.isNotBlank()) {
@@ -912,7 +922,7 @@ internal fun blockedLiveSite(consoleLine: String): String? {
 
 /** GitHub: the token, this project's repository (or a new one), Push, and copying a repository into a new project. */
 @Composable
-private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Unit) {
+private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onClose: () -> Unit) {
     val busy by cv.busy.collectAsState()
     val t = remember(project) { cv.gitTarget() }
     var token by remember { mutableStateOf(cv.githubToken()) }
@@ -1033,12 +1043,12 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                                         cmp.lines.forEachIndexed { i, l -> if (keep[i]) { if (gap && out.isNotEmpty()) out += '…' to "⋯"; gap = false; out += l } else gap = true }
                                         out.take(1500)
                                     }
-                                    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp).horizontalScroll(rememberScrollState())) {
+                                    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp).then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
                                         items(near.size) { i ->
                                             val (k, line) = near[i]
                                             Text(
                                                 (when (k) { '-' -> "− "; '+' -> "+ "; '…' -> ""; else -> "  " }) + line,
-                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = false,
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = wrap,
                                                 color = when (k) { '-' -> MaterialTheme.colorScheme.error; '+' -> androidx.compose.ui.graphics.Color(0xFF2E7D32); else -> MaterialTheme.colorScheme.onSurfaceVariant },
                                             )
                                         }
