@@ -97,7 +97,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Sort automations (newest, A–Z, type, last or next run) and results (also by type, From: one automation); 🔍 Search both.
 - **Translate:** typed text, a photo (or any image) or speech; the translation can be said aloud by a Read aloud
   model (Speaking model: Off, Automatic or your choice; 🗣 Say aloud says a finished translation whenever you like).
-- **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS service 0.1.61 heard while it's spoken), transcription, loops and
+- **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text; a PDF by its own text or page by page as images), voice (built-in, described or cloned; with TiinyOS service 0.1.61 heard while it's spoken), transcription, loops and
   songs, video (Format, Resolution and the lengths the model takes; played by the app's own player, 5.8.50), 3D models, vectorising an image into an editable drawing (SVG), text embedding, reranking and classification. Results are kept in the Gallery (search,
   filters, grouped by day, month or year; folders of your own; images imported from the phone; your Code projects under 💻 Code) and can be saved to the phone or shared. What you write stays while you're on
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift

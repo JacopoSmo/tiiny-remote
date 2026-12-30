@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.158" to listOf(
+            Item("📄", "Read text: a PDF two ways", "A PDF with text of its own is read by that text, whole and without the model; scans page by page as images. Two chips change the pick."),
+        ),
         "5.8.157" to listOf(
             Item("🌐", "Search queries are checked", "A query over 200 characters, or one that looks as if it holds a key or a password, isn't sent. In Chat, Code and automations."),
             Item("🌐", "Hidden page text is left out", "Text a page or an email hides from its reader no longer reaches the model (NAS agent 2.9.59 does the same)."),

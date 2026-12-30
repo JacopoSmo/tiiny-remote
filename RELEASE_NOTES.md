@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.158
+
+- Read text (Create → Text) reads a PDF in one of two ways, and picks one itself. **Own text**: the text the PDF holds, exactly as it stands, whole, at once and without the model. **As images**: each page read by the OCR model, as every PDF was until now (the first 30 pages). The app picks Own text when the PDF averages at least 100 characters of its own text a page, else As images; two chips under the file change the pick, and a grey line says what was picked and why. A PDF with no text of its own (scans) shows no chips.
+- Own text loses the layout: a table or columns can come out of order. As images is the way for scans, tables and text inside figures.
+- The result's name says which way it was read ("its own text" or "read as images").
+- The NAS agent is unchanged (2.9.59).
+
 ## What's new in 5.8.157 (with NAS agent 2.9.59)
 
 Safety of what a model reads from the web (from a reading of the app against OWASP's AI Testing Guide):

@@ -551,6 +551,9 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var source by remember { mutableStateOf<TextSource?>(null) }
+    // How a PDF is read (5.8.158): "text", its own text, or "images", page by page with the model. The app picks when
+    // the PDF is opened ([DocText.pdfRoute]); the chips under it change it.
+    var route by remember { mutableStateOf("images") }
     var opening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // 📄 File opens where the last one was picked (5.8.24), else on the main storage.
@@ -562,6 +565,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
             error = null
             try {
                 source = withContext(Dispatchers.IO) { DocText.open(ctx, uri) }
+                (source as? TextSource.Pages)?.let { route = DocText.pdfRoute(it.own, it.total) }
             } catch (e: Exception) {
                 error = e.message ?: "Couldn't open that file."
             } finally {
@@ -585,7 +589,28 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Pages -> {
-            Text("${s.name} · ${count(s.pages.size, "page")}" + (if (s.total > s.pages.size) " of ${s.total} (the first ${DocText.MAX_PAGES} are read)" else ""))
+            val own = DocText.ownChars(s.own)
+            Text(
+                if (route == "text") "${s.name} · ${count(s.total, "page")}, $own characters of its own text"
+                else "${s.name} · ${count(s.pages.size, "page")}" + (if (s.total > s.pages.size) " of ${s.total} (the first ${DocText.MAX_PAGES} are read)" else ""),
+            )
+            // Two ways, the app's pick ticked (5.8.158). Without text of its own there is one way only, and no choice.
+            if (own == 0) Explain("This PDF holds no text of its own (scans, or images of pages): the model reads it page by page.")
+            else {
+                Chips(
+                    listOf("images" to "As images", "text" to "Own text"), route,
+                    notes = mapOf(
+                        "images" to "The model reads each page as an image: for scans, tables and text inside figures. The first ${DocText.MAX_PAGES} pages",
+                        "text" to "The text the PDF holds itself, exactly as it stands: whole, at once and without the model",
+                    ),
+                ) { route = it }
+                val picked = DocText.pdfRoute(s.own, s.total)
+                Explain(
+                    (if (picked == "text") "Picked for you: Own text, since this PDF holds text of its own. " else "Picked for you: As images, since this PDF holds little text of its own ($own characters on ${count(s.total, "page")}): it looks like scans. ") +
+                        "Own text is exact, whole and needs no model, but loses the layout: a table or columns can come out of order. " +
+                        "As images reads what the pages show, with the model.",
+                )
+            }
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Document -> {
@@ -595,18 +620,25 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
         null -> {}
     }
     val doc = source as? TextSource.Document
+    // A PDF read by its own text needs no model, like a document.
+    val ownText = (source as? TextSource.Pages)?.takeIf { route == "text" && it.own.isNotBlank() }
     val why = when {
         source == null -> "Choose something to read."
-        doc != null -> null
+        doc != null || ownText != null -> null
         else -> notReady
     }
-    RunPanel("ocr", if (source is TextSource.Pages) "Read text  ·  ${(source as TextSource.Pages).pages.size} pages" else "Read text", why == null, why, st) {
+    RunPanel("ocr", if (source is TextSource.Pages && ownText == null) "Read text  ·  ${(source as TextSource.Pages).pages.size} pages" else "Read text", why == null, why, st) {
         val s = source!!
         val id = model?.id ?: ""
+        val byText = ownText != null
         st.run("ocr") { c, store, p, _ ->
             when (s) {
                 is TextSource.Picture -> Tools.ocr(c, store, id, s.image.dataUri, p)
-                is TextSource.Pages -> Tools.ocrPages(c, store, id, s.name, s.pages, s.total, p)
+                // Its name says which way it was read (5.8.158), and so does its model: "document" or the OCR model.
+                is TextSource.Pages -> if (byText) {
+                    ApiLog.add("Read text: ${s.name} by its own text (${DocText.ownChars(s.own)} characters, ${s.total} pages), without the model", "Create")
+                    ResultEntry(store.newId(), "ocr", "Text from ${s.name} (its own text)", emptyList(), s.own, "document", System.currentTimeMillis())
+                } else Tools.ocrPages(c, store, id, s.name, s.pages, s.total, p)
                 is TextSource.Document -> ResultEntry(store.newId(), "ocr", "Text from ${s.name}", emptyList(), s.text, "document", System.currentTimeMillis())
             }
         }
