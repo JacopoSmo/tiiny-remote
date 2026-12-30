@@ -122,7 +122,7 @@ object Docs {
                 ext == "xlsx" || ext == "xlsm" -> xlsx(input, name)
                 ext in setOf("doc", "xls", "ppt") -> throw MediaException("$name is an old Office format: save it as .${ext}x (or PDF) first.")
                 // Text: only the start matters (at most 60,000 characters go along); 4 MB is plenty for that.
-                else -> (readAtMost(input, 4L * 1024 * 1024) ?: throw MediaException("$name is a very large text file: only up to 4 MB can be read.")).toString(Charsets.UTF_8)
+                else -> (readAtMost(input, 4L * 1024 * 1024) ?: throw MediaException("$name is a very large text file: only up to 4 MB can be read.")).let { TextBytes.decode(it, cut = it.size >= 4 * 1024 * 1024) }
             }
         } } catch (e: OutOfMemoryError) {
             throw MediaException("$name is too big to read on the phone.")

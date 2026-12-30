@@ -30,6 +30,8 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.156" to listOf(
+            Item("📄", "Text files with ä ö ü", "A CSV or note from Excel or Notepad no longer shows � for umlauts and accents; UTF-16 files are read too."),
+            Item("🗣", "A dialogue line without a name", "It goes on in the voice that spoke last, not in the newest one."),
             Item("✦", "New Quality set names its writer rightly", "Tonight's line named the grader, not the writer you chose. The right model wrote all along."),
             Item("✦", "Rules sweep, round 4", "Share in Chat lists As PDF before As text; one long log line became two sentences."),
         ),

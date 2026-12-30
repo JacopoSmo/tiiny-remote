@@ -56,10 +56,10 @@ object DocText {
                     ?: throw MediaException("Couldn't read that file.")
                 val text = when {
                     ext in ZIP_EXT -> zipText(bytes, ext)
-                    ext in HTML_EXT || mime == "text/html" -> html(String(bytes))
-                    ext == "rtf" || mime.contains("rtf") -> rtf(String(bytes))
+                    ext in HTML_EXT || mime == "text/html" -> html(TextBytes.decode(bytes))
+                    ext == "rtf" || mime.contains("rtf") -> rtf(TextBytes.decode(bytes))
                     ext in setOf("doc", "xls", "ppt") -> throw MediaException("Old Office files (.$ext) can't be read here: save it as .${ext}x or PDF.")
-                    ext in TEXT_EXT || mime.startsWith("text/") || mime.contains("json") || mime.contains("xml") -> String(bytes)
+                    ext in TEXT_EXT || mime.startsWith("text/") || mime.contains("json") || mime.contains("xml") -> TextBytes.decode(bytes)
                     else -> throw MediaException("That kind of file can't be read: use an image, PDF or document.")
                 }.trim()
                 if (text.isBlank()) throw MediaException("There's no text in that document.")
@@ -137,6 +137,13 @@ object DocText {
         return t.replace(Regex("\n{3,}"), "\n\n")
     }
 
-    private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-        .replace("&apos;", "'").replace("&amp;", "&")
+    // 5.8.156: numbered ones too (&#8364; &#x20AC;), as Docs.kt's reader beside this one always did.
+    internal fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace(Regex("&#(x[0-9a-fA-F]{1,6}|[0-9]{1,7});")) { m ->
+            val v = m.groupValues[1]
+            (if (v.startsWith("x")) v.drop(1).toIntOrNull(16) else v.toIntOrNull())?.takeIf { Character.isValidCodePoint(it) }
+                ?.let { String(Character.toChars(it)) } ?: m.value
+        }
+        .replace("&amp;", "&")
 }

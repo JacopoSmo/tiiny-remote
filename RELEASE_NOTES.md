@@ -12,6 +12,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.156
 
+Content faults (old findings looked up again and mended):
+
+- Text files in other encodings are read rightly: a CSV or note saved by Excel or Notepad in Windows-1252 showed "�" for ä ö ü é, and a UTF-16 file came out as noise. The app now goes by the file's byte-order mark, then UTF-8 where the bytes are valid UTF-8, else Windows-1252. For files attached in Chat and for Read text.
+- OpenDocument files (.odt, .ods, .odp): numbered characters such as &#8364; are read as the character (€).
+- A dialogue for several voices: a line without "Name:" goes on in the voice that spoke last. It went to the name that had appeared last for the first time, so after Anna, Ben, Anna such a line was given to Ben.
+
 From the rules sweep, round 4 (wording, sentence length and menu order, read across the app):
 
 - New Quality set, 🌙 Tonight with a Writer chosen and Whole set on: the line under the buttons named the wrong model ("Qwen3.8-27B-heretic-ara-Turbo writes a new Quality set" while Arete-27B-Turbo, the chosen writer, wrote it). The right model was sent all along; only the line was wrong.
