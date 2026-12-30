@@ -123,9 +123,9 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
         // On a narrow phone Connectors goes on the next line (5.8.41: it was squeezed to 10 dp, a letter a line).
         TextWithButtons(text = { Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
             FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") }, modifier = Modifier.hint("Your agents and processes, and examples to start from"))
-            FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { Text("Results") }, modifier = Modifier.hint("What the automations brought back, newest first"))
+            FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { SignText("📬 Results") }, modifier = Modifier.hint("What the automations brought back, newest first"))
         } }) {
-            FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { Text("Connectors") }, modifier = Modifier.hint("Calendar, email, NAS agent: where automations fetch from"))
+            FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { SignText("🔗 Connectors") }, modifier = Modifier.hint("Calendar, email, NAS agent: where automations fetch from"))
         }
         note?.let { n ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {

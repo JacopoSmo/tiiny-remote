@@ -19,6 +19,7 @@ From the rules sweep (old findings looked up again in today's code):
 - Create → Image: the Resolution chips scroll sideways instead of running off a narrow screen.
 - Automate → Results: a result's three buttons wrap onto a second line on a narrow screen instead of being squeezed.
 - Compare texts says the same about its box as Rank documents: one per line, or separated by blank lines (both always split the same way).
+- Automate: the chips Results and Connectors carry their signs (📬, 🔗, as in the Guide), like Automate beside them.
 - A leftover of the chat list's old "ask before deleting" was taken out; nothing on screen changes.
 - The NAS agent is unchanged (2.9.56).
 
