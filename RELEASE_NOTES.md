@@ -23,10 +23,18 @@ Reading files:
 - EPUB (Read text): the chapters come in the book's own reading order. Until now they were sorted by their files' names, which put a book with named chapter files out of order. Pages outside the reading order (a cover, a contents page) are left out; a book without a readable index is read as before.
 - RTF (Read text): letters outside plain English are read rightly. Bytes are taken in the file's own code page (Central European, Cyrillic and others; Western when none is named), RTF's Unicode characters are kept, and dashes, curly quotes and bullets no longer vanish.
 
+Smaller things:
+- A result made on the NAS (an image, a video, a song, speech, an answer) keeps the name of the model that made it in the Gallery. Needs NAS agent 2.9.59.
+- Find the Tiiny / Find the NAS on a network larger than 254 addresses: when nothing is found, the note says which part was searched.
+- A zoomed image in the Gallery stops at its edges; it could be dragged off the screen.
+- The helper that loads by itself before an answer stands back while a job of the app runs (a Translate or Create step, an automation), as its other way of loading already did.
+- Automations: a calendar entry that reads like instructions to a model is named in Activity, like emails and web pages (on the NAS: in the agent's log).
+- Automate → Connectors with "no NAS" set: a grey line and a Show button instead of a sentence to tap.
+
 Also:
 - Mark what to change (Edit image): strokes are placed rightly also after the image changes its size on screen while the window is open (a turned phone, a resized window).
 - Create → Image, characters: the long-press note says that with several characters ticked the first one's seed is used.
-- NAS agent 2.9.59: hidden text left out, a secret-looking query not sent, instruction-like text named in its log. Update it with the line in its README.
+- NAS agent 2.9.59: hidden text left out, a secret-looking query not sent, instruction-like text named in its log, the model sent with a result. Update it with the line in its README.
 
 ## What's new in 5.8.156 (with NAS agent 2.9.58)
 

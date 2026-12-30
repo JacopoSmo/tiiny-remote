@@ -221,6 +221,10 @@ def _run_job(j):
         if heat is not None:
             result["temp_max"] = round(heat, 1)
             summary += f" · hottest {heat:.0f} °C" + (f", waited {cooled // 60} min to cool first" if cooled >= 60 else "")
+        # What made it (2.9.59): the app keeps it with the result in its Gallery. Only where one model makes the result.
+        made_by = j.get("spec", {}).get("model") if isinstance(j.get("spec"), dict) else None
+        if j.get("kind") in ("chat", "image", "video", "speech", "music") and isinstance(made_by, str) and made_by and isinstance(result, dict):
+            result.setdefault("model", made_by)
         try:
             save(os.path.join(job_dir(jid), "result.json"), result)
         except OSError as e:

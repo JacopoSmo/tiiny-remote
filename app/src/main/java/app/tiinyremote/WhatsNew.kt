@@ -35,6 +35,7 @@ object WhatsNew {
             Item("🌐", "Pages that give instructions are named", "A page, a result or an email that seems to instruct the model gets a line in Activity; it still counts as data only."),
             Item("🧩", "Code: after a secret file, no web", "Once a file that looks secret was read, the web isn't used for the rest of that answer."),
             Item("📄", "Excel, EPUB and RTF read better", "Excel sheets by their names and tab order; EPUB chapters in the book's order; RTF with the right letters, dashes and quotes."),
+            Item("🖼", "Smaller things", "NAS-made results keep their model; a zoomed image stops at its edges; a search of a large network says which part it asked."),
             Item("✦", "Two small mends in Create → Image", "Strokes in Mark what to change follow a resized image; the characters' note says whose seed is used."),
         ),
         "5.8.156" to listOf(

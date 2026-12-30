@@ -77,7 +77,8 @@ nothing uses any more: `sudo docker image prune -f`.
 What 2.9.59 changes (with app 5.8.157): text a web page or an email hides from its reader (the hidden attribute,
 display:none or visibility:hidden on the element itself) is left out before a model reads it. A search query that looks
 as if it holds a key, a token or a password isn't sent. A page, a search's results or an email that seems to give a
-model instructions is named in the log; it still goes along as data only.
+model instructions is named in the log, a calendar entry too; it still goes along as data only. A finished job's
+result names the model that made it.
 
 What 2.9.58 changed (with app 5.8.156): when the model that checks a new Quality set's tasks sends an empty answer (its
 thinking used up its room), it is asked once more without thinking, and the log says so. Empty again, the result names

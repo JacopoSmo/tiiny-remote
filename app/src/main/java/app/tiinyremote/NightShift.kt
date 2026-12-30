@@ -401,7 +401,7 @@ object NightShift {
                 "Recommendation review on the NAS failed: ${e.message}"
             }
             else {
-                val e = ResultEntry(store.newId(), "answer", "Answer: ${j.title.take(60)}", emptyList(), res.optString("text"), "", System.currentTimeMillis())
+                val e = ResultEntry(store.newId(), "answer", "Answer: ${j.title.take(60)}", emptyList(), res.optString("text"), res.optString("model"), System.currentTimeMillis())
                 add(e)
                 "${j.title}: in the Gallery"
             }
@@ -419,7 +419,9 @@ object NightShift {
                     }
                 }
                 val kind = mapOf("image" to "image", "video" to "video", "music" to "song", "speech" to "speech").getValue(j.kind)
-                add(ResultEntry(id, kind, j.title.take(80), files, j.title, "", System.currentTimeMillis()))
+                // With the model that made it (5.8.157; agent 2.9.59 sends it): a result made on the NAS had none, so the
+                // Gallery couldn't say what made it and "Make more" had nothing to start from. Blank from an older agent.
+                add(ResultEntry(id, kind, j.title.take(80), files, j.title, res.optString("model"), System.currentTimeMillis()))
                 "${j.title}: in the Gallery"
             }
         }

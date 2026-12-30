@@ -143,6 +143,20 @@ class Step157Test {
         assertEquals("one\ntwo", DocText.rtf("{\\rtf1\\ansi one\\par two}"))
     }
 
+    @Test fun `a zoomed image stops at its edges`() {
+        // Twice as large on a side of 1000 px: 500 px to either side, no further.
+        assertEquals(500f, zoomHold(900f, 1000, 2f), 0.01f)
+        assertEquals(-500f, zoomHold(-2000f, 1000, 2f), 0.01f)
+        assertEquals(120f, zoomHold(120f, 1000, 2f), 0.01f)
+        assertEquals(0f, zoomHold(300f, 1000, 1f), 0.01f)
+    }
+
+    @Test fun `a search of a larger network says which part it asked`() {
+        assertEquals("", Discover.partWords(intArrayOf(192, 168, 45, 20), 24))
+        assertEquals("", Discover.partWords(intArrayOf(10, 0, 0, 5), 28))
+        assertTrue(Discover.partWords(intArrayOf(192, 168, 4, 20), 22).contains("Only 192.168.4.1–254 was searched"))
+    }
+
     @Test fun `the agent this app comes with`() {
         assertEquals("2.9.59", NasAgent.NEWEST)
     }

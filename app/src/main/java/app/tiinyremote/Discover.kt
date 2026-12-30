@@ -60,6 +60,16 @@ object Discover {
         null
     }
 
+    /**
+     * What to add when a search found nothing and this network is larger than the part searched (5.8.157): on a
+     * network of 510 or 1022 addresses (a /23 or /22) only the 254 around the phone's own are asked, and a device in
+     * another part isn't found. Blank on an ordinary home network, and when the phone isn't on Wi-Fi.
+     */
+    fun partNote(ctx: Context): String = myNet(ctx)?.let { (b, prefix) -> partWords(b, prefix) } ?: ""
+
+    internal fun partWords(b: IntArray, prefix: Int): String =
+        if (prefix >= 24) "" else " Only ${b[0]}.${b[1]}.${b[2]}.1–254 was searched, and this network is larger than that: if it sits in another part, type its address."
+
     // The Tiiny's own NPU answer, not just the word "tiiny" (any page or device can say that).
     private fun looksTiiny(body: String) = "hm_smi_available" in body || ("\"npu\"" in body && "status" in body)
 

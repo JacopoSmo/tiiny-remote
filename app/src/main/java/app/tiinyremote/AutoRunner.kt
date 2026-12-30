@@ -175,7 +175,7 @@ object AutoRunner {
             }
             "calendar" -> {
                 progress("Reading the calendar…")
-                Safety.wrap("calendar", PhoneCalendar.events(ctx, a.sourceArg.ifBlank { "today" }), "calendar").also { steps += "calendar read" }
+                Safety.wrap("calendar", PhoneCalendar.events(ctx, a.sourceArg.ifBlank { "today" }).also { WebSearch.watch("Automation: a calendar entry", it, "Automate") }, "calendar").also { steps += "calendar read" }
             }
             "email" -> {
                 progress("Reading email…")
@@ -344,7 +344,10 @@ object AutoRunner {
         }
         "read_calendar" -> {
             progress("Reading the calendar…")
-            Safety.wrap("calendar", PhoneCalendar.events(ctx, args.optString("range", "today")), "calendar")
+            // An invitation is someone else's text too (5.8.157): named in Activity when it reads like instructions.
+            val entries = PhoneCalendar.events(ctx, args.optString("range", "today"))
+            WebSearch.watch("Automation: a calendar entry", entries, "Automate")
+            Safety.wrap("calendar", entries, "calendar")
         }
         "read_email" -> {
             progress("Reading email…")
