@@ -10,7 +10,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.156
+## What's new in 5.8.156 (with NAS agent 2.9.58)
+
+- New Quality set on the NAS: when the checking model sends an empty answer, the agent (2.9.58) asks it once more without thinking. On 30 Dec a checker worked for 30 minutes, about its whole room, and sent nothing; the new tasks were then dropped, and the app said "there was no second model to check them" though one had run. If the check is empty twice, the app now names the model that couldn't check.
 
 Content faults (old findings looked up again and mended):
 
@@ -26,7 +28,7 @@ From the rules sweep, round 4 (wording, sentence length and menu order, read acr
 - New Quality set, 🌙 Tonight with a Writer chosen and Whole set on: the line under the buttons named the wrong model ("Qwen3.8-27B-heretic-ara-Turbo writes a new Quality set" while Arete-27B-Turbo, the chosen writer, wrote it). The right model was sent all along; only the line was wrong.
 - Chat → options → Share: "As PDF" stands before "As text" (A to Z).
 - One log line of 277 characters ("…reckoned with N% more of the NPU…") is two sentences now.
-- The NAS agent is unchanged (2.9.57).
+- NAS agent 2.9.58: the empty check asked again. Update it with the line in its README.
 
 ## What's new in 5.8.155 (with NAS agent 2.9.57)
 
