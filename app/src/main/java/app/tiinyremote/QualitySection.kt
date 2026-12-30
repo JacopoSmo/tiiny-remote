@@ -486,7 +486,8 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all0 by st.tests.qualityHistory.collectAsState()
     val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
     val on = st.tests.installedMatcher(installedOnly.value)
-    val all = all0.filter { on(it.model) }
+    // 5.8.154: without the Science results: they have their statistics in the Science test's part (he, 30 Dec 2026).
+    val all = all0.filter { on(it.model) && !QualityMath.isScience(it.set) }
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,

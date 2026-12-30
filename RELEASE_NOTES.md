@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.154
+
+- Quality statistics: the Science table is gone from them, and so are the Science runs under "Last three tests". The Science results stand in Tests → Science test → 📊 Statistics alone.
+- Quality statistics, Clear history: the Science results stay; they have their own Clear in the Science statistics.
+- Settings → Tiiny: Power off and Restart stand under a heading "Power" of their own, above "TiinyOS update". Below the update's greyed buttons they looked like a part of it.
+- Unlock over Tailscale (5.8.151) does not work, and the texts say so now: on 30 Dec 2026 a locked Tiiny (TiinyOS 0.1.64) did not answer at its Tailscale address at all, and answered at once through WireGuard. The Guide and the VPN page name home or WireGuard for unlocking. The code of 5.8.151 stays; it does no harm.
+- Code: with the Files list open, the box you type in no longer shrinks to a line when the keyboard comes up. While the keyboard is open the list keeps to about two rows (it scrolls) and is back at its size when the keyboard closes. Not tried on a phone here.
+- The NAS agent is unchanged (2.9.56).
+
 ## What's new in 5.8.153
 
 - Science test: a part of its own on the Tests page (after Reuse check), with a tile on Start. It is no longer a choice under the Quality test's Tasks. It still runs through the Quality test's machinery: one of the two at a time, and "Runs on" is shared.
@@ -17,7 +26,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Science test: a model with a result is asked only its open questions (the 15 new ones, and answers the app couldn't read); its other answers stay. A model without a result answers all 50. One tap sends one job, the open questions first; the line above the button says what a tap asks.
 - Science test: 📊 Statistics of its own (the most right first, with the wrong and the open questions; Share sends it as text), and a switch "Science" in Test automations: up to 3 models with open questions a night, else one model without a result.
 - Recommended models: Scientific work is ranked by the Science test. 3 right answers or more is a clear gap; below that two models are tied, and the one clearly quicker (10% or more) goes first. Only results that hold the new questions count, so the row follows the test once your models have answered them.
-- Not tried on a device: all of the above. The Quality statistics still hold a Science table as well.
+- Not tried on a device when it was published: all of the above.
 - The NAS agent is unchanged (2.9.56).
 
 ## What's new in 5.8.152

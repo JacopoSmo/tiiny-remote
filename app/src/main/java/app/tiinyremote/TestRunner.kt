@@ -489,10 +489,12 @@ class Tests(
     }
 
     fun clearQualityHistory() {
-        prefs.edit().remove("quality_history").apply()
-        _qualityHistory.value = emptyList()
+        // 5.8.154: the Science results stay: they are no part of these statistics any more, and have their own Clear.
+        val science = _qualityHistory.value.filter { QualityMath.isScience(it.set) }
+        prefs.edit().putString("quality_history", JSONArray(science.map { it.json() }).toString()).apply()
+        _qualityHistory.value = science
         // Said in the log (5.8.88): on 22 Dec 2026 results were gone and nothing told whether they had been cleared.
-        ApiLog.add("Quality statistics: cleared by you (Clear history)", "Test")
+        ApiLog.add("Quality statistics: cleared by you (Clear history)" + if (science.isEmpty()) "" else "; the Science results stay", "Test")
     }
 
     /** One table's results alone (5.8.128): its kept results and its unfinished tests go; every other set stays. */

@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.154" to listOf(
+            Item("🔬", "Science results in one place", "The Quality statistics no longer show the Science table. Clear history there leaves the Science results alone."),
+            Item("✦", "Code: room to type", "With the Files list open, the keyboard no longer squeezes the box you type in: the list keeps to two rows while you type."),
+            Item("✦", "Power has its own heading", "Settings → Tiiny: Power off and Restart stand under \"Power\", above the TiinyOS update."),
+        ),
         "5.8.153" to listOf(
             Item("🔬", "Science test: a part of its own", "Tests → Science test, with a tile on Start, statistics of its own and a switch in Test automations. It is no longer under the Quality test's Tasks.", "test", "Science test"),
             Item("🔬", "15 harder science questions", "Three in each field, 50 in all. A model with a result answers only its open questions; its other answers stay."),
