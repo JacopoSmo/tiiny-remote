@@ -324,10 +324,13 @@ internal fun Tools.transcribeSpeakers(
  * then it went to the name that had appeared last for the first time: after Anna, Ben, Anna a line without a name was
  * given to Ben).
  */
-internal fun dialogueLines(script: String): List<String> {
+internal fun dialogueLines(script: String): List<String> = dialogueParts(script).first
+
+/** The lines as [dialogueLines] gives them, and the speakers' names (lower case) in the order they first appear. */
+internal fun dialogueParts(script: String): Pair<List<String>, List<String>> {
     val names = LinkedHashMap<String, Int>()
     var spoke: String? = null
-    return script.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+    val lines = script.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
         val m = Regex("^([^:]{1,40}):\\s*(.+)$").find(line)
         val who = m?.groupValues?.get(1)?.trim() ?: spoke ?: "A"
         spoke = who
@@ -335,6 +338,7 @@ internal fun dialogueLines(script: String): List<String> {
         if (n > 4) throw MediaException("Up to 4 people can speak in one dialogue ($who is the fifth).")
         "Speaker $n: ${m?.groupValues?.get(2)?.trim() ?: line}"
     }
+    return lines to names.keys.toList()
 }
 
 /**
@@ -342,7 +346,7 @@ internal fun dialogueLines(script: String): List<String> {
  * first appear (up to 4), sent whole lines at a time so a turn is never split.
  */
 fun Tools.dialogue(c: DeviceClient, store: ResultStore, model: String, script: String, language: String, p: Progress): ResultEntry {
-    val lines = dialogueLines(script)
+    val (lines, names) = dialogueParts(script)
     if (lines.isEmpty()) throw MediaException("Write the dialogue: one line per turn, like “Anna: Hello!”.")
     val parts = ArrayList<String>()
     val cur = StringBuilder()
@@ -365,7 +369,7 @@ fun Tools.dialogue(c: DeviceClient, store: ResultStore, model: String, script: S
     ApiLog.add("Dialogue: ${names.size} voices, ${lines.size} turns", "Create")
     val id = store.newId()
     val file = store.saveFile(id, "dialogue.wav", Wav.join(wavs))
-    return ResultEntry(id, "speech", "Dialogue: ${names.keys.joinToString(", ")}", listOf(file), script, model, System.currentTimeMillis())
+    return ResultEntry(id, "speech", "Dialogue: ${names.joinToString(", ")}", listOf(file), script, model, System.currentTimeMillis())
 }
 
 /**
