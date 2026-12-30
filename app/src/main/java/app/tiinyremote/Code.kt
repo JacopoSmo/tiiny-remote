@@ -5,6 +5,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material.icons.filled.Search
@@ -565,15 +566,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
 private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = null) {
     val mine = m.role == "user"
     val clipboard = LocalClipboardManager.current
+    // The bubble, and inside it the padded content; between the two, at the bubble's bottom edge, the stripe (5.8.159).
     Column(
         Modifier.fillMaxWidth()
-            .background(
-                if (mine) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(10.dp),
-            )
-            .padding(Space.card),
-        verticalArrangement = Arrangement.spacedBy(Space.gap),
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (mine) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
     ) {
+    Column(Modifier.fillMaxWidth().padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         // The thinking, folded as in Chat: open it to follow along (a loop shows at once).
         val writing by androidx.compose.runtime.produceState(false, m.text.length, live) {
             if (live && m.text.isNotEmpty()) { value = true; kotlinx.coroutines.delay(1500); value = false } else value = false
@@ -613,6 +612,9 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
                 SelectionContainer { if (mine) Text(t.trim()) else MarkdownText(t.trim()) }
             }
         }
+    }
+    // The work under way: a thin moving stripe along the bubble's bottom edge, as in Chat.
+    if (live && !mine) LiveStripe()
     }
 }
 

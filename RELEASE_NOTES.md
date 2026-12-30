@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.159
+
+- A thin moving stripe along the bottom edge of the answer being made, in Chat and in Code, from the first moment to the last word: it shows that things are still moving while the model thinks, searches or writes. In Translate it stands under the line that says what is being done (a translation comes whole, not word by word). It shows no percentage: how long an answer gets isn't known.
+- The NAS agent is unchanged (2.9.59).
+
 ## What's new in 5.8.158
 
 - Read text (Create → Text) reads a PDF in one of two ways, and picks one itself. **Own text**: the text the PDF holds, exactly as it stands, whole, at once and without the model. **As images**: each page read by the OCR model, as every PDF was until now (the first 30 pages). The app picks Own text when the PDF averages at least 100 characters of its own text a page, else As images; two chips under the file change the pick, and a grey line says what was picked and why. A PDF with no text of its own (scans) shows no chips.

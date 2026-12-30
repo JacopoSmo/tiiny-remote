@@ -266,6 +266,9 @@ internal fun ChatBubble(
                     }
                 }
             }
+            // The answer being made: a thin moving stripe along its bottom edge (5.8.159), from the first moment to the
+            // last word. The small circle showed only until the first thinking or status came.
+            if (live && !mine) LiveStripe()
         }
     }
 }

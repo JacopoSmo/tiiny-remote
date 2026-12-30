@@ -298,6 +298,9 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             modifier = Modifier.whyOff(off(waitQueued to "It's waiting already.", (busy != null) to WhyOff.WORKING, (needs != null) to (needs ?: ""), !ready to "Type or pick something to translate first.")).fillMaxWidth().hint("Translate it with a chat model on the Tiiny"),
         ) { SignText(choiceLabel(SIGN_TRANSLATE, "Translate into $to")) }
         HelperLine(st)
+        // While it works (5.8.159): the stripe under the line that says what it is doing. A translation comes whole,
+        // not word by word, so there is no half-written result to put it on.
+        if (busy != null) LiveStripe()
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         result?.let { r ->
             Card(Modifier.fillMaxWidth().onGloballyPositioned { resultTop = it.positionInParent().y.toInt() }) {

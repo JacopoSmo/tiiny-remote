@@ -2,6 +2,8 @@ package app.tiinyremote
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +18,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+
+/**
+ * The thin moving stripe along the bottom edge of what is being made right now (5.8.159): an answer in Chat or Code
+ * while it is thought about, searched for or written, a translation while it is worked on. It says only that things
+ * are moving; how far along they are isn't known (nobody knows how long an answer gets). Create has its own bar,
+ * which does know.
+ */
+@Composable
+internal fun LiveStripe(modifier: Modifier = Modifier) {
+    androidx.compose.material3.LinearProgressIndicator(
+        modifier = modifier.fillMaxWidth().height(2.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+        trackColor = androidx.compose.ui.graphics.Color.Transparent,
+    )
+}
 
 /**
  * The waiting line (5.8.28): what is at work on the Tiiny right now that a new request would disturb, in words
