@@ -510,13 +510,14 @@ def drop_hidden(s):
         m = _TAG_OPEN.search(s, at)
         if not m:
             break
-        if not hides(m.group(2)):
+        name = m.group(1).lower()
+        # Never the page itself: some pages hide their <body> until a script has run, and a reader does see it.
+        if name in ("html", "body") or not hides(m.group(2)):
             out.append(s[at:m.end()])
             at = m.end()
             continue
         out.append(s[at:m.start()])
         out.append(" ")
-        name = m.group(1).lower()
         end = -1
         if name not in _VOID and not m.group(2).rstrip().endswith("/") and name not in no_close:
             end = _close_of(s, name, m.end())
@@ -580,7 +581,14 @@ def query_no(query):
     return None
 
 
+def shown_part(s):
+    """A page or an email for reading: its hidden elements left out, unless that would leave under a fifth of a page
+    of some length. Such a page shows itself by script, and what a reader sees after that is all of it: it is kept whole, as before 2.9.59."""
+    shown = drop_hidden(s)
+    return s if len(s) >= 2000 and len(shown) < len(s) / 5 else shown
+
+
 def strip_html(s):
-    s = drop_hidden(strip_blocks(s[:3_000_000]))
+    s = shown_part(strip_blocks(s[:3_000_000]))
     s = re.sub(r"<[^>]{0,4000}>", " ", s)
     return re.sub(r"\s+", " ", html.unescape(s)).strip()

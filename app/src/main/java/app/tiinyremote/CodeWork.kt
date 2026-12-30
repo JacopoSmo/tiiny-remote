@@ -1005,6 +1005,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // query and a page's address both leave the phone, and the model now holds what the file said.
         secretRead?.let { path ->
             ApiLog.add("Code: $name not carried out: $path, which looks secret, was read in this answer", "Code")
+            "🌐 web not used after reading $path, which looks secret".let { if (it !in steps) steps.add(it) }
             return "The web isn't used for the rest of this answer: $path, which looks secret, was read. Go on without the web."
         }
         if (name == "web_search") {

@@ -129,7 +129,7 @@ object DocText {
      * The names of an EPUB's text parts in reading order, from its index ([index]: META-INF/container.xml and the
      * package file it names, by their names in the archive); null when the index is missing, can't be read, or names
      * none of [names]. Parts the spine doesn't list (a cover page, the table of contents as its own page) are left
-     * out: the spine is the book.
+     * out: the spine is the book. Unless the spine names a part that isn't found: then the rest follows at the end.
      */
     internal fun epubOrder(index: Map<String, String>, names: Collection<String>): List<String>? {
         fun attr(tag: String, name: String) = Regex("(?:^|\\s)" + Regex.escape(name) + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").find(tag)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
@@ -141,9 +141,10 @@ object DocText {
             (attr(m.groupValues[1], "id") ?: return@mapNotNull null) to (attr(m.groupValues[1], "href") ?: return@mapNotNull null)
         }.toMap()
         val have = names.toSet()
+        var lost = false
         val order = Regex("<(?:\\w+:)?itemref\\b([^>]*)>").findAll(opf).mapNotNull { m ->
-            val href = hrefs[attr(m.groupValues[1], "idref") ?: return@mapNotNull null] ?: return@mapNotNull null
-            val plain = runCatching { java.net.URLDecoder.decode(unescape(href).substringBefore('#').replace("+", "%2B"), "UTF-8") }.getOrNull() ?: return@mapNotNull null
+            val href = hrefs[attr(m.groupValues[1], "idref") ?: return@mapNotNull null] ?: return@mapNotNull null.also { lost = true }
+            val plain = runCatching { java.net.URLDecoder.decode(unescape(href).substringBefore('#').replace("+", "%2B"), "UTF-8") }.getOrNull() ?: return@mapNotNull null.also { lost = true }
             // Relative to the package file's folder; "." and ".." taken out.
             val path = ArrayList<String>()
             for (seg in (if (plain.startsWith("/")) plain.drop(1) else if (base.isEmpty()) plain else "$base/$plain").split('/')) when (seg) {
@@ -151,9 +152,11 @@ object DocText {
                 ".." -> if (path.isNotEmpty()) path.removeAt(path.size - 1)
                 else -> path += seg
             }
-            path.joinToString("/").takeIf { it in have }
+            path.joinToString("/").takeIf { it in have }.also { if (it == null) lost = true }
         }.distinct().toList()
-        return order.ifEmpty { null }
+        // A chapter the index names but the archive holds under another name: nothing is left out then. The parts not
+        // placed follow at the end, in the old order.
+        return order.ifEmpty { null }?.let { if (lost) it + names.filter { n -> n !in it } else it }
     }
 
     /** OpenDocument XML to text: paragraphs and rows become lines. */

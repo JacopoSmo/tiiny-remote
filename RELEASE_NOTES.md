@@ -15,12 +15,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 Safety of what a model reads from the web (from a reading of the app against OWASP's AI Testing Guide):
 - A web search's query isn't sent when it is over 200 characters or looks as if it holds a key, a token or a password; the model is told why. In Chat, Code and automations (on the NAS: the secret check; queries were already cut to 200 there). Until now only the model's instructions kept a file's text out of a query.
 - Code: once the model has read a file that looks secret (.env, a key file, a token in its text), the web isn't used for the rest of that answer.
-- Text a web page or an email hides from its reader is left out before a model sees it: elements with the hidden attribute, or with display:none or visibility:hidden in their own style. Not found: text hidden by a style sheet, or coloured like its background.
+- Text a web page or an email hides from its reader is left out before a model sees it: elements with the hidden attribute, or with display:none or visibility:hidden in their own style. Not found: text hidden by a style sheet, or coloured like its background. A page that hides its whole body, or nearly all of itself, until a script runs is read whole as before, and Activity says so. Sections a page keeps folded this way (a closed tab, a folded answer) are left out too.
 - A page, a search's results or an email that seems to give a model instructions is named in Activity (on the NAS: in the agent's log). The text still goes along as data; attachments and project files were already checked this way.
 
 Reading files:
 - Excel: sheets come under their own names and in the order of the tabs ("Sheet "Budget":"), a hidden one marked so. Until now they were "Sheet 1", "Sheet 2" by the order they were made in. Wherever an Excel file is read (Chat, projects, Translate, Read text); a file whose list can't be read keeps the numbers.
-- EPUB (Read text): the chapters come in the book's own reading order. Until now they were sorted by their files' names, which put a book with named chapter files out of order. Pages outside the reading order (a cover, a contents page) are left out; a book without a readable index is read as before.
+- EPUB (Read text): the chapters come in the book's own reading order (if its index names a chapter that isn't found, nothing is left out: the rest follows at the end). Until now they were sorted by their files' names, which put a book with named chapter files out of order. Pages outside the reading order (a cover, a contents page) are left out; a book without a readable index is read as before.
 - RTF (Read text): letters outside plain English are read rightly. Bytes are taken in the file's own code page (Central European, Cyrillic and others; Western when none is named), RTF's Unicode characters are kept, and dashes, curly quotes and bullets no longer vanish.
 
 Smaller things:

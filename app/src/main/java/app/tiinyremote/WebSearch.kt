@@ -632,14 +632,30 @@ object WebSearch {
         while (at < raw.length) {
             val m = TAG_OPEN.find(raw, at) ?: break
             val after = m.range.last + 1
-            if (!hides(m.groupValues[2])) { out.append(raw, at, after); at = after; continue }
-            out.append(raw, at, m.range.first).append(' ')
             val name = m.groupValues[1].lowercase()
+            // Never the page itself: some pages hide their <body> until a script has run, and a reader does see it.
+            if (name == "html" || name == "body" || !hides(m.groupValues[2])) { out.append(raw, at, after); at = after; continue }
+            out.append(raw, at, m.range.first).append(' ')
             at = if (name in VOID || m.groupValues[2].trimEnd().endsWith("/") || name in noClose) after
             else closeOf(raw, name, after).also { if (it < 0) noClose += name }.let { if (it < 0) after else it }
         }
         if (at < raw.length) out.append(raw, at, raw.length)
         return out.toString()
+    }
+
+    /**
+     * A page for reading: its hidden elements left out ([dropHidden]), unless that would leave under a fifth of a
+     * page of some length. Such a page shows itself by script (its content sits in an element hidden at first), and what a reader sees
+     * after that is all of it: it is kept whole, as before 5.8.157. [said] gets a line for the log either way, when
+     * more than a little went.
+     */
+    internal fun shownPart(open: String, said: (String) -> Unit = {}): String {
+        val shown = dropHidden(open)
+        val gone = open.length - shown.length
+        return when {
+            open.length >= 2000 && shown.length < open.length / 5 -> open.also { said("nearly all of it is in elements hidden at first (it shows itself by script): read whole") }
+            else -> shown.also { if (gone >= 2000) said("$gone characters in elements the page hides from its reader left out") }
+        }
     }
 
     /** Where the element [name] opened just before [from] ends (after its closing tag), counting the same element nested in it; -1: never. */
@@ -675,7 +691,7 @@ object WebSearch {
         }
         val text = when {
             type.contains("html", true) || raw.trimStart().startsWith("<") -> {
-                val body = dropHidden(stripBlocks(raw))
+                val body = shownPart(stripBlocks(raw)) { ApiLog.add("Web page from ${runCatching { URL(url).host }.getOrDefault("a site")}: $it", "Search") }
                 Html.fromHtml(body, Html.FROM_HTML_MODE_LEGACY).toString().replace('￼', ' ')
             }
             type.startsWith("text/") || type.contains("json") || type.contains("xml") -> raw

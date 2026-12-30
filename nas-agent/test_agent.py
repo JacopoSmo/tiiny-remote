@@ -4626,6 +4626,11 @@ class Agent2959(unittest.TestCase):
         self.assertEqual(agent.strip_html("<span style=\"color:red; display: none\">x</span>y"), "y")
         self.assertEqual(agent.strip_html("<div style='visibility:hidden'>q<br/></div>ok"), "ok")
 
+    def test_a_page_that_hides_nearly_all_of_itself_is_read_whole(self):
+        self.assertEqual(agent.strip_html("<html><body style=\"display:none\"><p>all of it</p></body></html>"), "all of it")
+        self.assertIn("the whole article", agent.strip_html("<div id=\"app\" style=\"display:none\">" + "<p>the whole article</p>" * 200 + "</div>"))
+        self.assertNotIn("xxxx", agent.strip_html("<p>seen</p>" * 900 + "<div hidden>" + "x" * 2500 + "</div>"))
+
     def test_what_only_mentions_hidden_stays(self):
         self.assertEqual(agent.strip_html("<a title=\"a hidden gem\">kept</a>"), "kept")
         self.assertEqual(agent.strip_html("<div class=\"hidden\">by a style sheet</div>"), "by a style sheet")

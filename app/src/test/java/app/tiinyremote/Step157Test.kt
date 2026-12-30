@@ -15,6 +15,19 @@ class Step157Test {
         assertEquals(" z", WebSearch.dropHidden("<DIV HIDDEN>x</div>z"))
     }
 
+    @Test fun `a page that hides its body, or nearly all of itself, is read whole`() {
+        val whole = "<html><body style=\"display:none\"><p>all of it</p></body></html>"
+        assertEquals(whole, WebSearch.dropHidden(whole))
+        val byScript = "<div id=\"app\" style=\"display:none\">" + "<p>the whole article</p>".repeat(200) + "</div>"
+        val said = ArrayList<String>()
+        assertEquals(byScript, WebSearch.shownPart(byScript) { said += it })
+        assertTrue(said.single().contains("read whole"))
+        // A hidden part beside a visible page still goes, and a large one is said.
+        val page = "<p>seen</p>".repeat(900) + "<div hidden>" + "x".repeat(2500) + "</div>"
+        assertEquals("<p>seen</p>".repeat(900) + " ", WebSearch.shownPart(page) { said += it })
+        assertTrue(said.last().contains("left out"))
+    }
+
     @Test fun `what only mentions hidden stays`() {
         val title = "<a title=\"a hidden gem\">kept</a>"
         assertEquals(title, WebSearch.dropHidden(title))
@@ -109,6 +122,11 @@ class Step157Test {
     @Test fun `an EPUB's parts come in the book's own order`() {
         assertEquals(
             listOf("OEBPS/text/zebra.xhtml", "OEBPS/text/middle.xhtml", "OEBPS/text/An apple.xhtml"),
+            DocText.epubOrder(mapOf("META-INF/container.xml" to container, "OEBPS/book.opf" to opf.replace("<itemref idref=\"gone\"/>", "")), names),
+        )
+        // The index names a chapter the archive doesn't hold under that name: nothing is left out, the rest follows.
+        assertEquals(
+            listOf("OEBPS/text/zebra.xhtml", "OEBPS/text/middle.xhtml", "OEBPS/text/An apple.xhtml", "OEBPS/nav.xhtml"),
             DocText.epubOrder(mapOf("META-INF/container.xml" to container, "OEBPS/book.opf" to opf), names),
         )
         // The package file at the top of the archive, and found without the container.
