@@ -254,14 +254,15 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
      * for the step at [at]. Nothing is kept when nothing changed or the text isn't known. The newest 300 of a project
      * are kept; they go with the conversation (Clear) and the project (Delete), and are sealed like its files.
      */
-    private fun keepEdit(p: String, at: Int, old: String?, new: String?) {
+    private fun keepEdit(p: String, at: Int, path: String, old: String?, new: String?) {
         if (old == null || new == null) return
         try {
             val lines = EditDiff.make(old, new)
             if (lines.isEmpty()) return
             val id = System.currentTimeMillis().toString(36) + "-" + editCount.incrementAndGet().toString(36)
             val d = editsDir(p).apply { mkdirs() }
-            CodeSeal.writeText(File(d, "$id.txt"), EditDiff.pack(lines))
+            // The file's name first (a line of kind '@'): its ending says which language's colours the lines get.
+            CodeSeal.writeText(File(d, "$id.txt"), EditDiff.pack(listOf(EditDiff.Line('@', 0, path)) + lines))
             editIds[at] = id
             d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(300)?.forEach { it.delete() }
         } catch (e: Throwable) {
@@ -273,10 +274,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     /** [CodeMsg.edits] for the answer under way with [n] steps; empty when none of them changed a file. */
     private fun editsOf(n: Int): List<String> = if (editIds.isEmpty()) emptyList() else (0 until n).map { editIds[it] ?: "" }
 
-    /** What the step kept under [id] changed; null when it isn't there any more. */
-    fun editLines(id: String): List<EditDiff.Line>? = _current.value?.let { p ->
+    /** What the step kept under [id] changed: the file's name and its lines; null when it isn't there any more. */
+    fun editShown(id: String): Pair<String, List<EditDiff.Line>>? = _current.value?.let { p ->
         if (!Regex("[a-z0-9-]{1,40}").matches(id)) return null
-        runCatching { EditDiff.unpack(CodeSeal.readText(File(editsDir(p), "$id.txt"))) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        val all = runCatching { EditDiff.unpack(CodeSeal.readText(File(editsDir(p), "$id.txt"))) }.getOrNull() ?: return null
+        val lines = all.filter { it.kind != '@' }
+        if (lines.isEmpty()) null else (all.firstOrNull { it.kind == '@' }?.text.orEmpty() to lines)
     }
 
     private fun loadMsgs(p: String): List<CodeMsg> = try {
@@ -1172,7 +1175,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 CodeSeal.writeText(f, content)
                 steps.add("✎ ${if (existed) "rewrote" else "wrote"} $path (${kb(content.toByteArray().size)})")
-                keepEdit(p, steps.size - 1, before, content)
+                keepEdit(p, steps.size - 1, path, before, content)
                 "Written: $path (${content.length} characters)"
             }
             "edit_file" -> {
@@ -1194,7 +1197,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         val now = t.replace(old, a.optString("new"))
                         CodeSeal.writeText(f, now)
                         steps.add("✎ edited $path")
-                        keepEdit(p, steps.size - 1, t, now)
+                        keepEdit(p, steps.size - 1, path, t, now)
                         "Edited: $path"
                     }
                 }
@@ -1208,7 +1211,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val add = a.optString("content")
                 CodeSeal.writeText(f, t + add)
                 steps.add("✎ added to $path (${kb(add.toByteArray().size)})")
-                keepEdit(p, steps.size - 1, t, t + add)
+                keepEdit(p, steps.size - 1, path, t, t + add)
                 "Added to $path: now ${t.length + add.length} characters"
             }
             "copy_file" -> {
@@ -1235,7 +1238,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val gone = textOf(f)
                 f.delete()
                 steps.add("🗑 deleted $path")
-                keepEdit(p, steps.size - 1, gone, "")
+                keepEdit(p, steps.size - 1, path, gone, "")
                 "Deleted: $path"
             }
             else -> "Unknown tool: $name"

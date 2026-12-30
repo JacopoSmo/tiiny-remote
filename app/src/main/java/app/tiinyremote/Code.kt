@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material.icons.filled.Search
@@ -131,8 +132,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
     // 👁 Changes (5.8.160): the step whose change to a file is shown (the name it is kept under, and the step's line).
     var changes by remember { mutableStateOf<Pair<String, String>?>(null) }
     changes?.let { (id, step) ->
-        val lines by androidx.compose.runtime.produceState<List<EditDiff.Line>?>(null, id) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.editLines(id) ?: emptyList() }
+        val shown by androidx.compose.runtime.produceState<Pair<String, List<EditDiff.Line>>?>(null, id) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.editShown(id) ?: ("" to emptyList()) }
         }
         ScaledAlertDialog(
             scrollText = false,
@@ -140,13 +141,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             title = { ClosableTitle({ changes = null }) { Text(step, maxLines = 2) } },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                    val l = lines
+                    val l = shown?.second
                     when {
                         l == null -> Text("…")
                         l.isEmpty() -> Text("What this step changed isn't kept any more (the newest 300 changes of a project are).", style = MaterialTheme.typography.bodySmall)
                         else -> {
                             Text(EditDiff.count(l) + " lines. Red −: gone. Green +: new. The numbers are the lines' places in the file.", style = MaterialTheme.typography.bodySmall)
-                            DiffLines(l, wrap)
+                            DiffLines(l, wrap, CodeColours.langOf(shown?.first.orEmpty()))
                         }
                     }
                 }
@@ -650,7 +651,7 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChang
                     }
                     SelectionContainer {
                         // ⤶ Wrap (5.8.160): in the next line, or whole and scrolling sideways.
-                        Text(code, fontFamily = FontFamily.Monospace, fontSize = 12.sp, softWrap = wrap, modifier = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                        Text(codeColoured(code, CodeColours.langOf(lang)), fontFamily = FontFamily.Monospace, fontSize = 12.sp, softWrap = wrap, modifier = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                     }
                 }
             } else if (t.isNotBlank()) {
@@ -955,12 +956,39 @@ internal fun blockedLiveSite(consoleLine: String): String? {
 }
 
 /**
+ * [code] with its parts coloured by what they are (5.8.160, [CodeColours]): the language's own words, quoted texts,
+ * comments and numbers, in colours for a dark or a light page. One colour, as before, for a language not known.
+ */
+@Composable
+internal fun codeColoured(code: String, lang: String): AnnotatedString {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return remember(code, lang, dark) {
+        val spans = CodeColours.spans(code, lang)
+        if (spans.isEmpty()) AnnotatedString(code) else androidx.compose.ui.text.buildAnnotatedString {
+            append(code)
+            for (s in spans) addStyle(androidx.compose.ui.text.SpanStyle(color = codeColour(s.kind, dark)), s.start, s.end)
+        }
+    }
+}
+
+/** The colour of a part of code: purple for the language's words, green for texts, grey for comments, orange for numbers. */
+internal fun codeColour(kind: CodeColours.Kind, dark: Boolean): androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(
+    when (kind) {
+        CodeColours.Kind.KEYWORD -> if (dark) 0xFFC792EA else 0xFF7B1FA2
+        CodeColours.Kind.STRING -> if (dark) 0xFFC3E88D else 0xFF2E7D32
+        CodeColours.Kind.COMMENT -> if (dark) 0xFF8B949E else 0xFF6B7280
+        CodeColours.Kind.NUMBER -> if (dark) 0xFFF78C6C else 0xFFC2410C
+    },
+)
+
+/**
  * A change line by line (5.8.160): each line's number first ("-12" gone, "+12" new, "12" unchanged), lines gone on
- * red, new ones on green, "⋯" where unchanged lines are folded away. [wrap] (the ⤶ chip): long lines go on under
+ * red, new ones on green, "⋯" where unchanged lines are folded away. [lang] (a word of [CodeColours.langOf]): the
+ * language whose colours the lines get; "" for none. [wrap] (the ⤶ chip): long lines go on under
  * themselves, beside the numbers; off, the whole scrolls sideways.
  */
 @Composable
-internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, modifier: Modifier = Modifier) {
+internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, lang: String = "", modifier: Modifier = Modifier) {
     val width = remember(lines) { (lines.maxOfOrNull { EditDiff.label(it).length } ?: 1) }
     val red = MaterialTheme.colorScheme.error
     val green = androidx.compose.ui.graphics.Color(0xFF4CAF50)
@@ -974,7 +1002,8 @@ internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, modifier: Modi
                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    if (l.kind == '…') "" else l.text, softWrap = wrap, modifier = if (wrap) Modifier.weight(1f) else Modifier,
+                    // Coloured by what its parts are, each line by itself ([codeColoured]).
+                    if (l.kind == '…') AnnotatedString("") else codeColoured(l.text, lang), softWrap = wrap, modifier = if (wrap) Modifier.weight(1f) else Modifier,
                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
                     color = if (l.kind == ' ') MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
@@ -1099,7 +1128,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onC
                                     Text(cmp.note + " Red −: only here. Green +: only on GitHub.", style = MaterialTheme.typography.bodySmall)
                                     // Only what differs, with two lines around it; long files stay readable. With line
                                     // numbers and the look of 👁 Changes since 5.8.160 ([DiffLines]).
-                                    DiffLines(remember(cmp) { EditDiff.fold(cmp.lines) }, wrap)
+                                    DiffLines(remember(cmp) { EditDiff.fold(cmp.lines) }, wrap, CodeColours.langOf(cmp.path))
                                 }
                             },
                             confirmButton = {},
