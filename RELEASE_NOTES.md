@@ -10,6 +10,14 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.156
+
+From the rules sweep, round 4 (wording, sentence length and menu order, read across the app):
+
+- Chat → options → Share: "As PDF" stands before "As text" (A to Z).
+- One log line of 277 characters ("…reckoned with N% more of the NPU…") is two sentences now.
+- The NAS agent is unchanged (2.9.57).
+
 ## What's new in 5.8.155 (with NAS agent 2.9.57)
 
 - The Writer menu of a Quality set and the two "graded by" menus: a model's marks stand as "9.8 / 9.2" (its grade / its Translate mark; "— / 7.0" without a grade), and they are never cut. A long name is cut with "…" instead. Until now the line ended "· 9.8 · translates 9.2" and was cut at the end, where the marks stood.

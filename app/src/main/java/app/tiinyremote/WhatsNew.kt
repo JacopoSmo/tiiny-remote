@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.156" to listOf(
+            Item("✦", "Rules sweep, round 4", "Share in Chat lists As PDF before As text; one long log line became two sentences."),
+        ),
         "5.8.155" to listOf(
             Item("📊", "Marks you can read", "Writer and \"graded by\" menus show a model's marks as 9.8 / 9.2 and never cut them; a long name is cut instead."),
             Item("✦", "One way to write a percentage", "\"80%\" everywhere, the alerts too. The NAS agent's alerts follow with agent 2.9.57."),

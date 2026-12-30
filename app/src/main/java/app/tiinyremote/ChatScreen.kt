@@ -284,7 +284,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             }
                             "share" -> {
                                 DropdownMenuItem(text = { Text("◂ Back") }, onClick = { sub = null })
-                                for ((pdf, label) in listOf(false to "As text", true to "As PDF")) DropdownMenuItem(
+                                for ((pdf, label) in listOf(true to "As PDF", false to "As text")) DropdownMenuItem( // A to Z (5.8.156)
                                     text = { Text(label) },
                                     onClick = { options = false; sub = null; shareChat(pdf) },
                                 )
