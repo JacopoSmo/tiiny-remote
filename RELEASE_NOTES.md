@@ -15,6 +15,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Quality statistics: the Science table is gone from them, and so are the Science runs under "Last three tests". The Science results stand in Tests → Science test → 📊 Statistics alone.
 - Quality statistics, Clear history: the Science results stay; they have their own Clear in the Science statistics.
 - Settings → Tiiny: Power off and Restart stand under a heading "Power" of their own, above "TiinyOS update". Below the update's greyed buttons they looked like a part of it.
+- Unlock over Tailscale (5.8.151) does not work, and the texts say so now: on 30 Dec 2026 a locked Tiiny (TiinyOS 0.1.64) did not answer at its Tailscale address at all, and answered at once through WireGuard. The Guide and the VPN page name home or WireGuard for unlocking. The code of 5.8.151 stays; it does no harm.
 - The NAS agent is unchanged (2.9.56).
 
 ## What's new in 5.8.153

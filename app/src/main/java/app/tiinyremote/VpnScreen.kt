@@ -117,7 +117,7 @@ internal fun VpnScreen(s: UiState, vm: MainViewModel) {
                     BtnLabel("Tailscale on", symbol = "📲", note = "Ask the Tailscale app on this phone to switch its VPN on. Not while another VPN is on: switch that one off first")
                 }
             }
-            Text("Over Tailscale only the Tiiny is reached. The NAS agent isn't in the Tailscale network: Automate, the tests on the NAS and its alerts need WireGuard or home. Unlocking after a restart isn't done over Tailscale either.", style = MaterialTheme.typography.bodySmall)
+            Text("Over Tailscale only the Tiiny is reached. The NAS agent isn't in the Tailscale network: Automate, the tests on the NAS and its alerts need WireGuard or home. A locked Tiiny doesn't answer over Tailscale: after a restart unlock it at home or through WireGuard.", style = MaterialTheme.typography.bodySmall)
             TailscaleCard(s, onAddress = { vm.updateVpnStatus() })
         }
         Fold("vpn_wireguard", "WireGuard", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (v.active) " · on" else ""), open = true) {
