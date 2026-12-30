@@ -3655,7 +3655,7 @@ class Agent2920Alerts(unittest.TestCase):
             at(t0 + 45, 99, hot=79.0)
             at(t0 + 60, 0, apps=(), hot=74.0)
             at(t0 + 90, 0, apps=(), hot=60.0)
-            self.assertEqual(said[2:], ["Tiiny: NPU below 5 % for 30 s"])
+            self.assertEqual(said[2:], ["Tiiny: NPU below 5% for 30 s"])
             rows = agent.public_telemetry(1)["alarms"]
             self.assertEqual([(r["kind"], round(r["t"] - t0), round(r["end"] - t0), r["peak"]) for r in rows],
                              [("heat", 30, 60, 79.0), ("npu_above", 0, 60, 99.0), ("npu_below", 60, 90, 0.0)])
