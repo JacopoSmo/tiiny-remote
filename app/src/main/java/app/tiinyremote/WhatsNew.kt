@@ -31,6 +31,7 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.154" to listOf(
             Item("🔬", "Science results in one place", "The Quality statistics no longer show the Science table. Clear history there leaves the Science results alone."),
+            Item("✦", "Code: room to type", "With the Files list open, the keyboard no longer squeezes the box you type in: the list keeps to two rows while you type."),
             Item("✦", "Power has its own heading", "Settings → Tiiny: Power off and Restart stand under \"Power\", above the TiinyOS update."),
         ),
         "5.8.153" to listOf(

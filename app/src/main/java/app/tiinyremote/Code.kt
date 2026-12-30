@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -302,8 +303,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                 )
             }
         }
+        // 5.8.154: while the keyboard is open the lists above the conversation keep to two rows or so. They are measured
+        // before the box you type in, and with the keyboard up they took the room it needs: it shrank to a line
+        // (a user's report with a screenshot, 30 Dec 2026). Read in the code, not reproduced on a phone here.
+        val typing = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         if (showFiles) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = if (typing) 88.dp else 220.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
                 if (files.isEmpty()) Text("No files yet. Build makes them, or ⋮ → New file.", style = MaterialTheme.typography.bodySmall)
                 for (f in files) Row(Modifier.fillMaxWidth().clickable { editing = f.path }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(f.path, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -324,7 +329,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Conversation and files") {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
-            if (query.isNotBlank() && fileHits.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState())) {
+            if (query.isNotBlank() && fileHits.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = if (typing) 88.dp else 160.dp).verticalScroll(rememberScrollState())) {
                 for ((path, line) in fileHits) Column(Modifier.fillMaxWidth().clickable { editing = path }.padding(vertical = 4.dp)) {
                     Text("📄 $path", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

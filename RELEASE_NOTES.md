@@ -16,6 +16,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Quality statistics, Clear history: the Science results stay; they have their own Clear in the Science statistics.
 - Settings → Tiiny: Power off and Restart stand under a heading "Power" of their own, above "TiinyOS update". Below the update's greyed buttons they looked like a part of it.
 - Unlock over Tailscale (5.8.151) does not work, and the texts say so now: on 30 Dec 2026 a locked Tiiny (TiinyOS 0.1.64) did not answer at its Tailscale address at all, and answered at once through WireGuard. The Guide and the VPN page name home or WireGuard for unlocking. The code of 5.8.151 stays; it does no harm.
+- Code: with the Files list open, the box you type in no longer shrinks to a line when the keyboard comes up. While the keyboard is open the list keeps to about two rows (it scrolls) and is back at its size when the keyboard closes. Not tried on a phone here.
 - The NAS agent is unchanged (2.9.56).
 
 ## What's new in 5.8.153
