@@ -71,6 +71,13 @@ internal object StepLimit {
     const val LAST_CHAT = "(App note: this is the last step of this answer. Tool calls are no longer carried out now. " +
         "Answer from what you have.)"
 
+    /** ⏩ Answer now while tools ran (5.8.158): the step after them is the last, and answers without tools. */
+    const val NOW_CHAT = "(App note: the user asked for the answer now. Tool calls are no longer carried out. " +
+        "Answer from what you have gathered so far, directly. Mention briefly anything you couldn't finish checking.)"
+
+    /** Under the answer, when the model still asked for a tool after ⏩ Answer now. */
+    const val NOW_STILL_ASKED = "⏩ Answer now: the model still asked for a tool, which wasn't carried out. Send \"go on\" to let it continue."
+
     /** Under the answer, when the model still asked for a tool at the limit. */
     fun said(steps: Int) = "Stopped after $steps steps with tools: the work isn't finished. Send \"go on\" to continue."
 

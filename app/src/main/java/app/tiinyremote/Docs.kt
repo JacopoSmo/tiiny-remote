@@ -132,7 +132,7 @@ object Docs {
         return PickedFile(name, clean.take(MAX_CHARS), clean.length > MAX_CHARS, clean.takeIf { it.length > MAX_CHARS })
     }
 
-    private fun pdf(ctx: Context, input: java.io.InputStream, name: String): String {
+    internal fun pdf(ctx: Context, input: java.io.InputStream, name: String): String {
         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx.applicationContext)
         return try {
             com.tom_roush.pdfbox.pdmodel.PDDocument.load(input).use { doc ->

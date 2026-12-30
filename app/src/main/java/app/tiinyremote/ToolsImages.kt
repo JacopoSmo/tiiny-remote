@@ -422,7 +422,7 @@ fun Tools.ocrPages(c: DeviceClient, store: ResultStore, model: String, name: Str
     }
     if (!failed && total > pages.size) out.append("(Only the first ${pages.size} of $total pages were read.)")
     val id = store.newId()
-    return ResultEntry(id, "ocr", "Text from $name", emptyList(), out.toString().trim(), model, System.currentTimeMillis())
+    return ResultEntry(id, "ocr", "Text from $name (read as images)", emptyList(), out.toString().trim(), model, System.currentTimeMillis())
 }
 
 /** OCR as a chat: the picture and GLM-OCR's own instruction ("Text Recognition:"). */

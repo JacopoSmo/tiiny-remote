@@ -15,7 +15,8 @@ import java.util.zip.ZipInputStream
 /** What the Text tab was given: a picture to read with the OCR model, PDF pages to read, or a document's own text. */
 sealed class TextSource(val name: String) {
     class Picture(name: String, val image: PickedImage) : TextSource(name)
-    class Pages(name: String, val pages: List<String>, val total: Int) : TextSource(name) // JPEG data URIs
+    /** A PDF: its first pages as JPEG data URIs, how many it has, and the text it holds itself ([own]; blank for scans). */
+    class Pages(name: String, val pages: List<String>, val total: Int, val own: String = "") : TextSource(name)
     class Document(name: String, val text: String) : TextSource(name)
 }
 
@@ -25,6 +26,19 @@ sealed class TextSource(val name: String) {
  */
 object DocText {
     const val MAX_PAGES = 30
+
+    /** A PDF's own text is taken when it averages this many characters a page (spaces not counted); under it, it looks like scans. */
+    const val OWN_PER_PAGE = 100
+
+    /** The characters that count in a PDF's own text: all but spaces and line ends. */
+    fun ownChars(text: String): Int = text.count { !it.isWhitespace() }
+
+    /**
+     * Which way a PDF is read unless the user says otherwise (5.8.158): "text", its own text as it stands, when it
+     * holds enough of it for its [pages]; else "images", page by page with the OCR model, as every PDF was until now.
+     * A scan holds none; a scan with a page number or a stamp typed over it holds a little, and stays with the images.
+     */
+    fun pdfRoute(own: String, pages: Int): String = if (pages > 0 && ownChars(own) >= OWN_PER_PAGE * pages) "text" else "images"
 
     val MIMES = arrayOf("image/*", "application/pdf", "text/*", "application/*")
 
@@ -90,7 +104,15 @@ object DocText {
                     }
                 }
                 if (pages.isEmpty()) throw MediaException("That PDF has no pages.")
-                return TextSource.Pages(name, pages, r.pageCount)
+                // The text the PDF holds itself (5.8.158), as Chat's attachments take it: whole, exact and without the
+                // model. A PDF it can't be taken from (protected, damaged, too large for the phone) is read as images.
+                val own = try {
+                    ctx.contentResolver.openInputStream(uri)?.use { Docs.pdf(ctx, it, name) }.orEmpty().lines().joinToString("\n") { l -> l.trimEnd() }.trim()
+                } catch (e: Throwable) {
+                    ApiLog.add("Read text: the PDF's own text couldn't be taken (${e.javaClass.simpleName}); it is read as images", "Create")
+                    ""
+                }
+                return TextSource.Pages(name, pages, r.pageCount, own)
             }
         }
     }

@@ -202,11 +202,18 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // The messages as a list that draws only what's on screen (5.8.21): long chats open and stream quickly. Its
     // items: a head (notes above the messages), one per message, and a foot (follow-ups, buttons).
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // The app's own scrolling to the end is under way: not a move of the user's finger (see [follow]).
+    var auto by remember { mutableStateOf(false) }
     suspend fun toEnd(animated: Boolean) {
         val last = list.layoutInfo.totalItemsCount - 1
         if (last < 0) return
-        if (animated) list.animateScrollToItem(last) else list.scrollToItem(last)
-        list.scrollBy(1_000_000f) // the end of a tall last item too
+        auto = true
+        try {
+            if (animated) list.animateScrollToItem(last) else list.scrollToItem(last)
+            list.scrollBy(1_000_000f) // the end of a tall last item too
+        } finally {
+            auto = false
+        }
     }
     /** How far the newest content is below the screen's bottom (px); 0 at the end. */
     fun belowEnd(): Int {
@@ -221,12 +228,26 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var held by remember(current) { mutableStateOf(false) }
     val atEnd by remember { derivedStateOf { !list.canScrollForward } }
     LaunchedEffect(atEnd) { if (atEnd) held = false }
+    // Whether a growing answer is followed to its end (5.8.158). Your finger decides: any scroll of yours lets go at
+    // once, and it follows again only when that scroll comes to rest at the very end. Until now it followed whenever
+    // you were within half a screen of the end, so with the end of an answer in sight (its Sources) every new piece
+    // pulled the chat back down, and scrolling up a little was undone at once.
+    var follow by remember(current) { mutableStateOf(true) }
+    val endSlack = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
+    LaunchedEffect(list, current) {
+        androidx.compose.runtime.snapshotFlow { list.isScrollInProgress }.collect { moving ->
+            if (!auto) follow = !moving && belowEnd() <= endSlack
+        }
+    }
     val ideasNow = suggestions[current]
     LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, msgs.lastOrNull()?.reasoning?.length, ideasNow) {
-        // A new message always shows; a streaming answer follows only while you're near the end, so reading higher up stays put.
-        val viewport = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset
-        val near = belowEnd() < viewport / 2 + 200 && !held
-        if (msgs.size != lastCount || near) { if (msgs.size != lastCount) held = false; toEnd(animated = msgs.size != lastCount) }
+        // A new message always shows; a streaming answer follows only while you're at its end, so reading higher up stays put.
+        val near = follow && !held && !list.isScrollInProgress
+        if (msgs.size != lastCount || near) {
+            if (msgs.size != lastCount) held = false
+            toEnd(animated = msgs.size != lastCount)
+            follow = true
+        }
         lastCount = msgs.size
     }
     val ui = LocalUi.current
@@ -685,7 +706,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             // to the next one down. Twice quickly: the top, or the newest message. After ⤒ a streaming answer doesn't
             // pull the chat down again (held). ⤓ shows once the end is more than a fifth of a screen below.
             val below by remember { derivedStateOf { val v = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset; belowEnd() > v / 5 } }
-            if (msgs.isNotEmpty()) JumpButtons(list, "message", canDown = below, onMoved = { up -> if (up) held = true }, toBottom = { toEnd(animated = true) })
+            if (msgs.isNotEmpty()) JumpButtons(list, "message", canDown = below, onMoved = { up -> if (up) held = true }, toBottom = { toEnd(animated = true); follow = true })
         }
         // In a project: its name and files, above the message; tap for the project, ✕ takes this chat out of it.
         val proj by st.currentProject.collectAsState()
@@ -862,7 +883,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             when {
                 busy -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    // ⏩ Answer now is in the 💭 thinking line since 5.8.22, with its word.
+                    // ⏩ Answer now is in the 💭 thinking line since 5.8.22 (5.8.158: for as long as the model works), with its word.
                     StopAsking(
                         "this answer", "What's written so far stays in the chat. Say \"go on\" later to continue it.",
                         onStop = { st.stopChat() },

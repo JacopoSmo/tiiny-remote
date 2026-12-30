@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.158" to listOf(
+            Item("⏩", "Answer now, the whole time", "While the model thinks, searches or reads pages: no more tools, and it answers from what it has found. It was gone after the first line."),
+            Item("⤓", "Scrolling while an answer is written", "The chat follows only at its very end; scrolling up a little no longer jumps back down."),
+            Item("📄", "Read text: a PDF two ways", "A PDF with text of its own is read by that text, whole and without the model; scans page by page as images. Two chips change the pick."),
+        ),
         "5.8.157" to listOf(
             Item("🌐", "Search queries are checked", "A query over 200 characters, or one that looks as if it holds a key or a password, isn't sent. In Chat, Code and automations."),
             Item("🌐", "Hidden page text is left out", "Text a page or an email hides from its reader no longer reaches the model (NAS agent 2.9.59 does the same)."),
