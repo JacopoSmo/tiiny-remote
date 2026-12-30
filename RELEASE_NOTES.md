@@ -16,6 +16,9 @@ Content faults (old findings looked up again and mended):
 
 - Text files in other encodings are read rightly: a CSV or note saved by Excel or Notepad in Windows-1252 showed "�" for ä ö ü é, and a UTF-16 file came out as noise. The app now goes by the file's byte-order mark, then UTF-8 where the bytes are valid UTF-8, else Windows-1252. For files attached in Chat and for Read text.
 - OpenDocument files (.odt, .ods, .odp): numbered characters such as &#8364; are read as the character (€).
+- Automate → Results → 🪙 Tokens: the week's tokens are added up per automation, not per name. Two automations of one name were added together, and a renamed one stood there twice.
+- Audio picked from the Gallery goes to the Tiiny under its own type: a .flac or .ogg went out as "audio/mpeg".
+- Mark what to change (Edit image): a stroke the system interrupts is kept like one you finished. It stayed on screen but wasn't sent with Apply.
 - A dialogue for several voices: a line without "Name:" goes on in the voice that spoke last. It went to the name that had appeared last for the first time, so after Anna, Ben, Anna such a line was given to Ben.
 
 From the rules sweep, round 4 (wording, sentence length and menu order, read across the app):

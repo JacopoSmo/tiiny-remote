@@ -216,7 +216,9 @@ internal fun AudioInput(
                 return@launch
             }
             val wav = bytes.size > 44 && String(bytes, 0, 4) == "RIFF"
-            onAudio(PickedAudio(bytes, if (wav) "audio/wav" else "audio/mpeg", f.name, if (wav) wavSeconds(bytes) else null))
+            // 5.8.156: by the file's ending (a .flac or .ogg went out as "audio/mpeg").
+            val type = if (wav) "audio/wav" else when (f.extension.lowercase()) { "flac" -> "audio/flac"; "ogg", "oga", "opus" -> "audio/ogg"; "m4a", "mp4", "aac" -> "audio/mp4"; else -> "audio/mpeg" }
+            onAudio(PickedAudio(bytes, type, f.name, if (wav) wavSeconds(bytes) else null))
         }
     }
     val recorder = remember { WavRecorder() }

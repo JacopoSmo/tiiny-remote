@@ -310,7 +310,10 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         val dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         val week = all0.filter { now - it.at < 7 * 86_400_000L }
         val today = week.filter { it.at >= dayStart }.sumOf { it.tokens }
-        val perName = week.groupBy { it.name }.mapValues { (_, l) -> l.sumOf { it.tokens } to l.size }.entries.sortedByDescending { it.value.first }
+        // 5.8.156: by the automation itself (its id), under its newest name. By name alone, two automations of one name
+        // were added together and a renamed one stood there twice.
+        val perName = week.groupBy { it.automationId.ifBlank { it.name } }.values
+            .map { l -> l.maxBy { it.at }.name to (l.sumOf { it.tokens } to l.size) }.sortedByDescending { it.second.first }
         TextButton(onClick = { budgetOpen = !budgetOpen }, modifier = Modifier.hint("Tokens the automations used, per automation")) {
             SignText((if (budgetOpen) "▾ " else "▸ ") + "🪙 Tokens: ${fmtTokens(today)} today · ${fmtTokens(week.sumOf { it.tokens })} in 7 days")
         }
