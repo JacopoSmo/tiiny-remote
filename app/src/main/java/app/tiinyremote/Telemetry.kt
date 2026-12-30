@@ -82,17 +82,20 @@ object Telemetry {
         else -> 0xFF8B949E
     }
 
-    /** An alarm in words: "19 Dec 10:12 to 10:14 · NPU above 80 % (up to 99 %)". */
-    fun alarmLine(a: Alarm): String {
-        val day = java.text.SimpleDateFormat(DAY_TIME, java.util.Locale.ENGLISH)
-        val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH)
+    /**
+     * An alarm in words: "19 Dec 10:12 to 10:14 · NPU above 80% (up to 99%)". [loc] (5.8.155): English for the shared
+     * summary; on screen the phone's language, as every date there since 5.8.78.
+     */
+    fun alarmLine(a: Alarm, loc: java.util.Locale = java.util.Locale.ENGLISH): String {
+        val day = java.text.SimpleDateFormat(DAY_TIME, loc)
+        val clock = java.text.SimpleDateFormat("HH:mm", loc)
         val time = day.format(java.util.Date(a.at)) + (a.end?.let { " to " + (if (it - a.at < 20 * 3_600_000L) clock else day).format(java.util.Date(it)) } ?: ", still going on")
-        // A whole number without ".0" ("80 %", "78.5 °C").
+        // A whole number without ".0" ("80%", "78.5 °C").
         fun n(v: Double) = if (v == Math.rint(v)) String.format(java.util.Locale.ROOT, "%.0f", v) else SpeedMath.f(v)
         return time + " · " + when (a.kind) {
             "heat" -> "heat above ${n(a.limit)} °C" + (if (a.peak.isNaN()) "" else " (up to ${n(a.peak)} °C)")
-            "npu_above" -> "NPU above ${n(a.limit)} %" + (if (a.peak.isNaN()) "" else " (up to ${n(a.peak)} %)")
-            "npu_below" -> "NPU below ${n(a.limit)} %: it went quiet"
+            "npu_above" -> "NPU above ${n(a.limit)}%" + (if (a.peak.isNaN()) "" else " (up to ${n(a.peak)}%)")
+            "npu_below" -> "NPU below ${n(a.limit)}%: it went quiet"
             else -> a.kind
         }
     }
@@ -102,7 +105,7 @@ object Telemetry {
         (agent + phone.filter { p -> p.at >= from && agent.none { Math.abs(it.at - p.at) < 120_000 } }.map { Fault(it.at, "", "", it.models) }).sortedBy { it.at }
 
     /** A fault in words: "13 Dec 13:29 · NPU fault [backend_failure] · Sage". */
-    fun faultLine(f: Fault): String = dayTime(f.at, java.util.Locale.ENGLISH) +
+    fun faultLine(f: Fault, loc: java.util.Locale = java.util.Locale.ENGLISH): String = dayTime(f.at, loc) +
         " · NPU fault" + (if (f.code.isBlank()) "" else " [${f.code}]") + (if (f.models.isEmpty()) "" else " · " + f.models.joinToString(", "))
 
     /** What the agent sent, as [Data]; columns are found by name, so a later agent may add some. */
@@ -282,13 +285,13 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         if (alarms.isNotEmpty()) {
                             Text("🔔 Alerts: a band over the time each lasted, in the colour of its curve (red heat, blue NPU above its mark; grey: the NPU went quiet).",
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            for (a in alarms.asReversed().take(ALARMS_LISTED)) Text(Telemetry.alarmLine(a), style = MaterialTheme.typography.bodySmall, color = Color(Telemetry.alarmColour(a.kind)))
+                            for (a in alarms.asReversed().take(ALARMS_LISTED)) Text(Telemetry.alarmLine(a, SCREEN), style = MaterialTheme.typography.bodySmall, color = Color(Telemetry.alarmColour(a.kind)))
                             if (alarms.size > ALARMS_LISTED) Text("…and ${alarms.size - ALARMS_LISTED} earlier (Share summary lists them all).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         val at = pick
                         if (at != null) {
                             val stamp = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
-                            if (at.fault != null) SignText(Telemetry.faultLine(at.fault) + if (at.row == null) " · no reading then" else "", style = MaterialTheme.typography.bodySmall, color = FAULT_COLOUR)
+                            if (at.fault != null) SignText(Telemetry.faultLine(at.fault, SCREEN) + if (at.row == null) " · no reading then" else "", style = MaterialTheme.typography.bodySmall, color = FAULT_COLOUR)
                             else Text(stamp.format(java.util.Date(at.row?.at ?: at.at)) + if (at.row == null) " · no reading" else "", style = MaterialTheme.typography.bodySmall)
                             at.row?.let { r ->
                                 for (c in shown.filter { it.key !in hidden }) c.of(r).takeIf { !it.isNaN() }?.let { v ->

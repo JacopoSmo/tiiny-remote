@@ -11,14 +11,22 @@ import androidx.compose.runtime.remember
  */
 object GraderList {
     const val UNTESTED = "Not tested yet, A to Z"
-    const val KEY = "Marks:  ☑ chosen   ·   ● loaded   ·   after the name: its grade, and its Translate mark"
+    const val KEY = "Marks:  ☑ chosen   ·   ● loaded   ·   after the name: its grade / its Translate mark (— none)"
 
     class Row(val id: String, val name: String, val running: Boolean = false)
 
-    /** One line of the menu: ☑ the chosen one, ● loaded, the name, then its grade and its Translate mark. */
+    /**
+     * One line of the menu: ☑ the chosen one, ● loaded, the name, then its marks as "9.8 / 9.2" (its grade / its
+     * Translate mark). The marks stand after [MENU_TAIL]: a long name is cut, they never are (5.8.155; until then the
+     * line read "· 9.8 · translates 9.2" and was cut at the end, where the marks stood: his screenshots of 30 Dec 2026).
+     */
     fun label(r: Row, chosen: Boolean, grade: Double?, translate: Double?): String =
-        (if (chosen) "☑ " else "☐ ") + (if (r.running) "● " else "") + r.name +
-            (grade?.let { " · ${n1(it)}" } ?: "") + (translate?.let { " · translates ${n1(it)}" } ?: "")
+        (if (chosen) "☑ " else "☐ ") + (if (r.running) "● " else "") + r.name + when {
+            grade != null && translate != null -> "$MENU_TAIL · ${n1(grade)} / ${n1(translate)}"
+            grade != null -> "$MENU_TAIL · ${n1(grade)}"
+            translate != null -> "$MENU_TAIL · — / ${n1(translate)}"
+            else -> ""
+        }
 
     /**
      * The menu's options ([MENU_HEADING] rows are headings). [graded]: best first, with their grades, from [where]

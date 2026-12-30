@@ -991,15 +991,15 @@ def alert_tick(now=None):
     for what, since, value in npu_alert_step(ALERT["npu"], now, float(util), own, a["above"], a["below"], a["for_s"]):
         if what == "above_start":
             ALERT["above_row"] = alarm_open("npu_above", since, a["above"], value)
-            alert_tell(f"Tiiny: NPU above {a['above']:.0f} % for {secs}",
-                       f"The NPU has been above {a['above']:.0f} % since {alert_clock(since)} (now {value:.0f} %).")
+            alert_tell(f"Tiiny: NPU above {a['above']:.0f}% for {secs}",
+                       f"The NPU has been above {a['above']:.0f}% since {alert_clock(since)} (now {value:.0f}%).")
         elif what == "above_end":
             alarm_close(ALERT["above_row"], now)
             ALERT["above_row"] = None
         elif what == "below":
             alarm_open("npu_below", since, a["below"], value, end=now)
-            alert_tell(f"Tiiny: NPU below {a['below']:.0f} % for {secs}",
-                       f"The NPU went quiet at {alert_clock(since)} (now {value:.0f} %).")
+            alert_tell(f"Tiiny: NPU below {a['below']:.0f}% for {secs}",
+                       f"The NPU went quiet at {alert_clock(since)} (now {value:.0f}%).")
     if ALERT["above_row"] is not None and util > (ALERT["above_row"].get("peak") or 0):
         ALERT["above_row"]["peak"] = round(float(util), 1)
     return s

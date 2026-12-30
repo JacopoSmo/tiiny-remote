@@ -161,7 +161,7 @@ fun ResultCard(
                             val part = t.substringBeforeLast('.').substringAfterLast("song-")
                             val label = mapOf("bgm" to "Backing", "vocal" to "Vocals", "vocals" to "Vocals", "drums" to "Drums", "bass" to "Bass")[part.lowercase()]
                                 ?: part.replace('_', ' ').replaceFirstChar { it.uppercase() }
-                            OutlinedButton(onClick = { Player.toggle(tf) }, modifier = Modifier.hint("Play this track alone, or stop it")) { Text((if (on) "■ " else "▶ ") + label) }
+                            OutlinedButton(onClick = { Player.toggle(tf) }, modifier = Modifier.hint("Play this track alone, or stop it")) { BtnLabel(label, symbol = if (on) "■" else SIGN_PLAY, tag = label) } // a BtnLabel since 5.8.155: it follows Labels
                         }
                     }
                     for (t in tracks) SoundSeek(st.store.file(t))

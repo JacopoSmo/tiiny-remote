@@ -10,6 +10,29 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.155 (with NAS agent 2.9.57)
+
+- The Writer menu of a Quality set and the two "graded by" menus: a model's marks stand as "9.8 / 9.2" (its grade / its Translate mark; "— / 7.0" without a grade), and they are never cut. A long name is cut with "…" instead. Until now the line ended "· 9.8 · translates 9.2" and was cut at the end, where the marks stood.
+- Menu rows in the model lists and pickers are 40 dp high (48 before; buttons are 32), so a long list shows more rows. The plain rows of other menus ("Clear the list", the ⋮ menus) keep their 48 dp for now.
+
+From the rules sweep (old findings looked up again in today's code):
+
+- "Improve prompt" in Create → Image and a song's track buttons (Vocals, Backing…) follow Settings → Labels now. They were plain text and showed their word whatever Labels said.
+- The set-up guides' link to GitHub carries ↗, the sign for what leaves the app.
+- Create → Image: the Resolution chips scroll sideways instead of running off a narrow screen.
+- Automate → Results: a result's three buttons wrap onto a second line on a narrow screen instead of being squeezed.
+- Compare texts says the same about its box as Rank documents: one per line, or separated by blank lines (both always split the same way).
+- Automate: the chips Results and Connectors carry their signs (📬, 🔗, as in the Guide), like Automate beside them.
+- Closing the app is "Close" everywhere: the window is titled "Close Tiiny Remote?" and the top bar's ⏻ says "Close the app". Its buttons said Close already; "Shut down" was the title's word alone.
+- Create → Song: "Separate tracks" says that 🌙 Tonight makes one mix (it always did, without a word).
+- Automate: the day chips and the tool chips stand as far apart as every other row of chips.
+- Percentages are written one way, without a space: "NPU above 80%". The alerts (the phone's and the NAS agent's notifications, the Telemetry lines, the alert sliders in Settings) and a model's "% NPU" in the voice list wrote "80 %"; everything else wrote "80%".
+- Telemetry: the alert lines and a picked NPU fault show their dates in the phone's language, as every date on screen. The shared summary stays English. The load-ahead plan's weekdays follow the phone's language too.
+- A result's full view: Delete is the red button, as on the result's card.
+- Create → Classify text: the questions are kept when you leave the page or turn the phone, like the text beside them. Until now they went back to one empty question.
+- A leftover of the chat list's old "ask before deleting" was taken out; nothing on screen changes.
+- NAS agent 2.9.57: only the alert texts' percentages. Update it with the line in its README; the app says when it is older.
+
 ## What's new in 5.8.154
 
 - Quality statistics: the Science table is gone from them, and so are the Science runs under "Last three tests". The Science results stand in Tests → Science test → 📊 Statistics alone.

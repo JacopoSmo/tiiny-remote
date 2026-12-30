@@ -590,7 +590,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         // A–Z (5.8.76).
         Triple("bgm", "Instrumental", "No vocals"),
     ) + (if (sm.plain) emptyList() else listOf(
-        Triple("separate", "Separate tracks", "The song, plus vocals and backing as their own files"),
+        Triple("separate", "Separate tracks", "The song, plus vocals and backing as their own files; by 🌙 Tonight it comes as one mix"), // the last part said since 5.8.155
     )) + listOf(
         Triple("vocal", "Vocals only", "A cappella vocal track"),
         Triple("mixed", "With vocals", "Singing over music"),

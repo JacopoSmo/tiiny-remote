@@ -272,7 +272,7 @@ internal fun toolSpecs(): JSONArray {
                 .put("bpm", JSONObject().put("type", "integer").put("minimum", 100).put("maximum", 150)),
             "tags")))
         .put(fn("find_models", "List AI models: those installed on the user's Tiiny and those in its Model Store, each with " +
-            "its type, what it's for, its share of the NPU (models loaded together must stay under 100 %) and its download size. " +
+            "its type, what it's for, its share of the NPU (models loaded together must stay under 100%) and its download size. " +
             "Call it whenever the user asks which model to use, load, download or install for something.", obj(
             JSONObject().put("where", JSONObject().put("type", "string").put("enum", JSONArray(listOf("both", "installed", "store")))
                 .put("description", "Which list; \"both\" if unsure.")))))

@@ -123,9 +123,9 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
         // On a narrow phone Connectors goes on the next line (5.8.41: it was squeezed to 10 dp, a letter a line).
         TextWithButtons(text = { Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
             FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") }, modifier = Modifier.hint("Your agents and processes, and examples to start from"))
-            FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { Text("Results") }, modifier = Modifier.hint("What the automations brought back, newest first"))
+            FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { SignText("📬 Results") }, modifier = Modifier.hint("What the automations brought back, newest first"))
         } }) {
-            FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { Text("Connectors") }, modifier = Modifier.hint("Calendar, email, NAS agent: where automations fetch from"))
+            FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { SignText("🔗 Connectors") }, modifier = Modifier.hint("Calendar, email, NAS agent: where automations fetch from"))
         }
         note?.let { n ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
@@ -233,6 +233,7 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, stoppa
 
 /** How Automate's results can be ordered. */
 private val RESULT_SORTS = listOf(
+    // A sort menu: the standard choice first, the rest A to Z. A named exception to A to Z (his choice A of 30 Dec 2026).
     "new" to "Newest first", "name" to "By automation", "kind" to "By type", "old" to "Oldest first", "problems" to "Problems first",
 )
 
@@ -356,7 +357,8 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row {
+                    // 5.8.155: a wrapping row; with words shown on a narrow phone the three were squeezed.
+                    androidx.compose.foundation.layout.FlowRow {
                         if (r.ok) TextButton(onClick = { st.startChatWith(r.name, r.text); openChat() }) { BtnLabel("Continue in chat", symbol = "💬", note = "Open a new chat with this result, to ask about it", link = true) }
                         TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(r.text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this result") }
                         TextButton(onClick = { av.deleteRuns(listOf(r)) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this result (Undo brings it back)") }
@@ -417,7 +419,7 @@ private fun AutomationEditor(
                         label = { Text("Time (HH:MM)") }, singleLine = true, isError = normTime(a.time) == null,
                         modifier = Modifier.width(160.dp),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         for (d in 1..7) FilterChip(
                             selected = d in a.days,
                             onClick = { a = a.copy(days = if (d in a.days) a.days - d else a.days + d) },
@@ -455,7 +457,7 @@ private fun AutomationEditor(
                     }
                 } else {
                     Text("Tools the agent may use", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         for ((k, label) in AGENT_TOOLS.map { (k, sign, name) -> k to "$sign $name" }) {
                             // Email needs its connector: greyed until it's set up (one chosen before can still be taken off).
                             val can = k != "email" || conn.emailReady || k in a.tools

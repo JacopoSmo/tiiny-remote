@@ -149,8 +149,8 @@ object Alerts {
         val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH)
         val u = "%.0f".format(java.util.Locale.ROOT, util)
         for (e in events) when (e.what) {
-            AlertMath.What.ABOVE_START -> tell(ctx, 7502, "NPU above ${s.above} % for ${s.forS} s", "The NPU has been above ${s.above} % since ${clock.format(java.util.Date(e.since))} (now $u %).")
-            AlertMath.What.BELOW -> tell(ctx, 7503, "NPU below ${s.below} % for ${s.forS} s", "The NPU went quiet at ${clock.format(java.util.Date(e.since))} (now $u %).")
+            AlertMath.What.ABOVE_START -> tell(ctx, 7502, "NPU above ${s.above}% for ${s.forS} s", "The NPU has been above ${s.above}% since ${clock.format(java.util.Date(e.since))} (now $u%).")
+            AlertMath.What.BELOW -> tell(ctx, 7503, "NPU below ${s.below}% for ${s.forS} s", "The NPU went quiet at ${clock.format(java.util.Date(e.since))} (now $u%).")
             AlertMath.What.ABOVE_END -> Unit
         }
     }

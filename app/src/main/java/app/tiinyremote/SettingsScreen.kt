@@ -750,10 +750,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
                 Mark("Alert: heat above ${alerts.heat} °C", "60 °C", "95 °C", alerts.heat.toFloat(), 60f..95f) { alerts = alerts.copy(heat = it.toInt()) }
                 // "Above 100 %" can't happen, so the top end is off; "below 0 %" neither, so the bottom end is.
-                Mark(alerts.above?.let { "Alert: NPU above $it %" } ?: "Alert: NPU above: off", "0 %", "off", (alerts.above ?: 100).toFloat(), 0f..100f) {
+                Mark(alerts.above?.let { "Alert: NPU above $it%" } ?: "Alert: NPU above: off", "0%", "off", (alerts.above ?: 100).toFloat(), 0f..100f) {
                     alerts = alerts.copy(above = it.toInt().takeIf { v -> v < 100 })
                 }
-                Mark(alerts.below?.let { "Alert: NPU below $it %" } ?: "Alert: NPU below: off", "off", "50 %", (alerts.below ?: 0).toFloat(), 0f..50f) {
+                Mark(alerts.below?.let { "Alert: NPU below $it%" } ?: "Alert: NPU below: off", "off", "50%", (alerts.below ?: 0).toFloat(), 0f..50f) {
                     alerts = alerts.copy(below = it.toInt().takeIf { v -> v > 0 })
                 }
                 if (alerts.above != null || alerts.below != null) {

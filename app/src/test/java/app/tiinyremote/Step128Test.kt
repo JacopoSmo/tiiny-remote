@@ -15,8 +15,8 @@ class Step128Test {
         assertEquals("" to WRITER_AUTO, options.first())
         // Everyone is there: the graded ones best first with their grade, the one not tested under them.
         assertEquals(listOf("a/Best", "a/Other", "a/New"), options.map { it.first }.filter { it.isNotEmpty() && it != MENU_HEADING })
-        assertTrue(options.any { it.second == "☐ Best · 9.8" })
-        assertTrue(options.any { it.second == "☑ ● Other · 9.3 · translates 8.9" })
+        assertTrue(options.any { it.second == "☐ Best$MENU_TAIL · 9.8" })
+        assertTrue(options.any { it.second == "☑ ● Other$MENU_TAIL · 9.3 / 8.9" })
         assertTrue(options.any { it.first == MENU_HEADING && it.second == GraderList.UNTESTED })
     }
 }

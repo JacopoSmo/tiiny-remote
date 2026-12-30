@@ -45,8 +45,9 @@ object LoadAheadMath {
     }
 
     /** The plan as people read it: per model, its usual times ("Mon–Fri 08:00, Sat 10:00"). */
-    fun describe(plan: List<UseSlot>): List<String> {
-        val dn = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    fun describe(plan: List<UseSlot>, loc: java.util.Locale = java.util.Locale.ENGLISH): List<String> {
+        // 5.8.155: the weekdays in [loc] (on screen the phone's language); they were a fixed English list.
+        val dn = (1..7).map { java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, loc) }
         return plan.groupBy { it.name }.map { (name, l) ->
             val byHour = l.groupBy { it.hour }.toSortedMap().map { (h, s) ->
                 val ds = s.map { it.dow }.sorted()

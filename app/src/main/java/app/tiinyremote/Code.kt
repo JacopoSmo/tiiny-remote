@@ -273,7 +273,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                                 TextButton(onClick = { menu = false; onClick() }, enabled = enabled, modifier = Modifier.fillMaxWidth().hint(note)) {
                                     SignText(label, modifier = Modifier.fillMaxWidth())
                                 }
-                            // A to Z (5.8.22), Delete last: Add files, GitHub, New file, New project, Preview, Project from a .zip, Share, Undo, Clear.
+                            // A to Z (5.8.22) with two named exceptions (his choice A of 30 Dec 2026): Clear this conversation near the end and
+                            // Delete last, as both throw something away. Add files, GitHub, New file, New project, Preview, Project from a .zip, Share, Undo, Clear.
                             Act("$SIGN_ADD Add files", current != null && busy == null, note = "Copy files from the phone into this project; nothing is overwritten") { pickFiles.launch(arrayOf("*/*")) }
                             Act("🐙 GitHub…", note = "Copy a repository, pull, push, or make a pull request") { github = true }
                             Act("📄 New file", current != null, note = "Write a file into this project yourself") { editing = "" }

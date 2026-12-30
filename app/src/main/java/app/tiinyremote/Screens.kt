@@ -376,8 +376,8 @@ fun AppRoot(vm: MainViewModel) {
                         }
                         // Bottom middle: close the app completely (background connection included).
                         Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
-                            IconButton(onClick = { quitting = true }, modifier = Modifier.hint("Shut down the app")) {
-                                Icon(PowerIcon, contentDescription = "Shut down the app", tint = MaterialTheme.colorScheme.error)
+                            IconButton(onClick = { quitting = true }, modifier = Modifier.hint("Close the app")) {
+                                Icon(PowerIcon, contentDescription = "Close the app", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -784,7 +784,7 @@ internal fun SettingDropdown(
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton( /* value chip */ onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            val text = shown?.invoke(selected) ?: options.firstOrNull { it.first == selected }?.second ?: selected
+            val text = shown?.invoke(selected) ?: options.firstOrNull { it.first == selected }?.second?.replace(MENU_TAIL, "") ?: selected
             Text((if (label.isBlank()) "" else "$label: ") + "$text  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -792,7 +792,13 @@ internal fun SettingDropdown(
                 // A heading inside the menu (5.8.87): said, not chosen.
                 if (v == MENU_HEADING) Text(l, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Space.card, vertical = Space.tight))
-                else WideMenuItem(text = { Text(l, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }, onClick = { onSelect(v); open = false })
+                else WideMenuItem(text = {
+                    // What stands after MENU_TAIL (a model's marks) is never cut: the part before it gives way.
+                    if (MENU_TAIL in l) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(l.substringBefore(MENU_TAIL), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(l.substringAfter(MENU_TAIL), maxLines = 1, softWrap = false)
+                    } else Text(l, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                }, onClick = { onSelect(v); open = false })
             }
         }
     }
@@ -800,6 +806,9 @@ internal fun SettingDropdown(
 
 /** The value of a [SettingDropdown] option that is a heading inside the menu, not a choice. */
 internal const val MENU_HEADING = "\u0001heading"
+
+/** Inside a [SettingDropdown] option's text: what follows is kept whole when the line is too long (the text before it is cut with "…"). */
+internal const val MENU_TAIL = "\u0002"
 
 
 /** SearXNG in Docker on the NAS, over SSH: what Settings → Web search → Set up SearXNG shows. */

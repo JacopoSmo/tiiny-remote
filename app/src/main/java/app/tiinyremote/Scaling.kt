@@ -283,7 +283,7 @@ fun isSquare(widthDp: Int, heightDp: Int): Boolean {
 @androidx.compose.runtime.Composable
 fun WideMenuItem(text: @androidx.compose.runtime.Composable () -> Unit, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier.fillMaxWidth().heightIn(min = 40.dp) // 40 since 5.8.155 (his choice A of 30 Dec 2026; 48 before, buttons are 32)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
