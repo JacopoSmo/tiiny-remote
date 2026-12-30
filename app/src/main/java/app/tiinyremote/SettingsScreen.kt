@@ -548,9 +548,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             LaunchedEffect(cur.tiinyUrl, cur.apiKey) {
                 if (cur.tiinyConfigured) withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OsUpdate.check(DeviceClient(cur.tiinyUrl, cur.apiKey)) } }
             }
-            // 5.8.145: with its three steps by button (Download, Install, Restart to finish).
-            OsUpdateCard(s)
-            // Restart and power off: in the Tiiny's own section, beside its address and key.
+            // Restart and power off: in the Tiiny's own section, beside its address and key. 5.8.154: under a heading of
+            // their own and above the update (he, 30 Dec 2026: below its greyed buttons they read as a part of it).
+            Text("Power", style = MaterialTheme.typography.labelMedium)
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
             val tiinyOn = s.device == DeviceState.ONLINE
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -587,6 +587,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     dismissButton = { TextButton(onClick = { powerAsk = null }) { BtnLabel("Keep it on", symbol = "✕", note = "Nothing happens to the Tiiny") } },
                 )
             }
+            // 5.8.145: with its three steps by button (Download, Install, Restart to finish). A to Z: Power, TiinyOS update.
+            OsUpdateCard(s)
 
             // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
             // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).

@@ -31,6 +31,7 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.154" to listOf(
             Item("🔬", "Science results in one place", "The Quality statistics no longer show the Science table. Clear history there leaves the Science results alone."),
+            Item("✦", "Power has its own heading", "Settings → Tiiny: Power off and Restart stand under \"Power\", above the TiinyOS update."),
         ),
         "5.8.153" to listOf(
             Item("🔬", "Science test: a part of its own", "Tests → Science test, with a tile on Start, statistics of its own and a switch in Test automations. It is no longer under the Quality test's Tasks.", "test", "Science test"),
