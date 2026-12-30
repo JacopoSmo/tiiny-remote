@@ -175,6 +175,11 @@ object DocText {
         "bullet" to "•", "emspace" to " ", "enspace" to " ", "line" to "\n",
     )
 
+    // \\uN with none, one or two stand-ins after it (each a byte written \\'hh, or one plain character).
+    private val RTF_U0 = Regex("\\\\u(-?\\d{1,6}) ?()")
+    private val RTF_U1 = Regex("\\\\u(-?\\d{1,6}) ?((?:\\\\'[0-9a-fA-F]{2}|[^\\\\{}\n])?)")
+    private val RTF_U2 = Regex("\\\\u(-?\\d{1,6}) ?((?:\\\\'[0-9a-fA-F]{2}|[^\\\\{}\n]){0,2})")
+
     /**
      * A rough RTF reader: drops groups like fonts and colours, control words, keeps the text.
      *
@@ -189,7 +194,7 @@ object DocText {
         t = t.replace(Regex("\\\\par[d]?\\b ?"), "\n").replace(Regex("\\\\tab\\b ?"), "\t")
         // \uN, then as many stand-ins for old readers as \ucN says (one when it says nothing): those are skipped.
         val standIns = Regex("\\\\uc(\\d)\\b").find(s)?.groupValues?.get(1)?.toInt() ?: 1
-        t = t.replace(Regex("\\\\u(-?\\d{1,6}) ?((?:\\\\'[0-9a-fA-F]{2}|[^\\\\{}\n]){0,$standIns})")) { m ->
+        t = t.replace(when (standIns) { 0 -> RTF_U0; 1 -> RTF_U1; else -> RTF_U2 }) { m ->
             val n = m.groupValues[1].toInt().let { if (it < 0) it + 65536 else it }
             if (n in 0..0xFFFF) n.toChar().toString() else m.groupValues[2]
         }
