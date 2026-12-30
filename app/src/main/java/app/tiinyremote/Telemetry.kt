@@ -82,8 +82,10 @@ object Telemetry {
         else -> 0xFF8B949E
     }
 
-    /** An alarm in words: "19 Dec 10:12 to 10:14 · NPU above 80% (up to 99%)". */
-    /** [loc] (5.8.155): English for the shared summary; on screen the phone's language, as every date there since 5.8.78. */
+    /**
+     * An alarm in words: "19 Dec 10:12 to 10:14 · NPU above 80% (up to 99%)". [loc] (5.8.155): English for the shared
+     * summary; on screen the phone's language, as every date there since 5.8.78.
+     */
     fun alarmLine(a: Alarm, loc: java.util.Locale = java.util.Locale.ENGLISH): String {
         val day = java.text.SimpleDateFormat(DAY_TIME, loc)
         val clock = java.text.SimpleDateFormat("HH:mm", loc)
