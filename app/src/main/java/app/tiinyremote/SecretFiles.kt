@@ -19,5 +19,8 @@ object SecretFiles {
     /** A name that's for secrets (.env, keys, credentials): not served to a previewed page, not pushed (5.8.22). */
     fun secretName(path: String): Boolean = NAMES.containsMatchIn(path.trim())
 
+    /** Text that holds what looks like a key, a token or a password (5.8.157: also asked of a web search's query). */
+    fun secretText(text: String): Boolean = CONTENT.containsMatchIn(text.take(200_000))
+
     fun looksSecret(path: String, text: String): Boolean = NAMES.containsMatchIn(path.trim()) || CONTENT.containsMatchIn(text.take(200_000))
 }

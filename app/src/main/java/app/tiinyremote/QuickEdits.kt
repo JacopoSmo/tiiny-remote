@@ -162,7 +162,9 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
                 Box(Modifier.size(wDp, hDp)) {
                     Image(src.asImageBitmap(), null, Modifier.fillMaxSize())
                     DrawCanvas(
-                        Modifier.fillMaxSize().pointerInput(Unit) {
+                        // 5.8.157: keyed by the scale (it was Unit): after the image's size on screen changes with the window
+                        // open, strokes are mapped with the new scale, not the first one.
+                        Modifier.fillMaxSize().pointerInput(scale) {
                             detectDragGestures(
                                 onDragStart = { current = listOf(it / scale) },
                                 onDrag = { ch, _ -> ch.consume(); current = current + (ch.position / scale) },

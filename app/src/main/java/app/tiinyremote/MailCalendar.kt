@@ -196,7 +196,7 @@ object Mail {
         when {
             p.isMimeType("text/plain") -> p.content as? String ?: ""
             p.isMimeType("text/html") -> // Style sheets and scripts aren't text to read (5.8.41): left in, their code filled the start of an HTML-only email.
-            android.text.Html.fromHtml((p.content as? String ?: "").replace(Regex("(?is)<(style|script)\\b.*?</\\1\\s*>"), " "), android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+            android.text.Html.fromHtml(WebSearch.dropHidden((p.content as? String ?: "").replace(Regex("(?is)<(style|script)\\b.*?</\\1\\s*>"), " ")), android.text.Html.FROM_HTML_MODE_LEGACY).toString()
             p.isMimeType("multipart/alternative") -> {
                 val mp = p.content as javax.mail.Multipart
                 val parts = (0 until mp.count).map { mp.getBodyPart(it) }

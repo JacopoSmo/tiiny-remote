@@ -297,8 +297,10 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             // What you have: no NAS (and none set up): one line instead of the whole set-up.
             val haveNasCtx = LocalContext.current
             var showNas by remember { mutableStateOf(Have.nas(haveNasCtx) || conn.nasReady) }
-            if (!showNas) TextButton(onClick = { showNas = true }, modifier = Modifier.hint("Show the NAS agent set-up here")) {
-                Text("NAS agent hidden (Settings → What you have). Show", style = MaterialTheme.typography.bodySmall)
+            // A grey line and a button of its own (5.8.157): the whole sentence was the button, without a sign.
+            if (!showNas) {
+                Explain("The NAS agent's set-up is hidden: Settings → What you have says you have no NAS.")
+                TextButton(onClick = { showNas = true }) { BtnLabel("Show", symbol = "👁", note = "Show the NAS agent's set-up here all the same") }
             }
             if (showNas) Fold(
                 "conn_nas", "NAS agent (optional, runs 24/7)",
@@ -331,7 +333,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         val hits = Discover.findPort(nasFindCtx, port) { nasFinding = it }
                         nasFound = hits
                         nasFindNote = when (hits.size) {
-                            0 -> "Nothing on this Wi-Fi answers on port $port. Is the NAS on, the agent's container running, and the phone on the same network?"
+                            0 -> "Nothing on this Wi-Fi answers on port $port. Is the NAS on, the agent's container running, and the phone on the same network?" + Discover.partNote(nasFindCtx)
                             1 -> { nasUrl = nasAt(hits[0]); "Found at ${hits[0]} (filled in). Test checks that it is your agent." }
                             else -> "Several addresses answer on port $port: pick one, then Test."
                         }

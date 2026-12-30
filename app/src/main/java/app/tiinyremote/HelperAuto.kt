@@ -150,6 +150,9 @@ internal object HelperPause {
  */
 internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppSettings, mainId: String, status: (String) -> Unit): String? {
     if (!st.autoHelper || !st.helperOn || st.helperModel.isBlank() || st.helperModel == mainId || NpuGate.held) return null
+    // Not while a job of the app runs (5.8.157), as the other way it loads by itself ([autoHelper], 5.8.66): a
+    // Translate or Create step, or an automation, may have taken the helper out for a model of its own.
+    if (Work.jobRunning()) return null
     val models = runCatching { TiinyApi(st.tiinyUrl, st.apiKey).catalog().models }.getOrNull() ?: return null
     val helper = models.firstOrNull { it.id == st.helperModel && it.isChat } ?: return null
     if (helper.running || models.any { it.status == "loading" }) return null

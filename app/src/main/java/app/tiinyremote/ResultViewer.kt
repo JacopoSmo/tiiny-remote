@@ -72,6 +72,9 @@ fun rememberThumbnail(file: java.io.File, maxSide: Int = 1024): android.graphics
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.thumbnail(file, maxSide) }
     }.value
 
+/** How far a picture zoomed to [scale] may be moved along a side of [side] px: until its own edge reaches the screen's. */
+internal fun zoomHold(at: Float, side: Int, scale: Float): Float = (side * (scale - 1f) / 2f).coerceAtLeast(0f).let { at.coerceIn(-it, it) }
+
 /** A picture you can pinch to zoom, drag, and double-tap to reset. */
 @Composable
 fun ZoomImage(file: java.io.File, modifier: Modifier = Modifier, onSwipe: ((Int) -> Unit)? = null) {
@@ -85,7 +88,9 @@ fun ZoomImage(file: java.io.File, modifier: Modifier = Modifier, onSwipe: ((Int)
             .pointerInput(file.path) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     scale = (scale * zoom).coerceIn(1f, 6f)
-                    offset = if (scale == 1f) Offset.Zero else offset + pan
+                    // Held at its edges (5.8.157): it could be dragged off the screen altogether, and then only a
+                    // double tap brought it back.
+                    offset = if (scale == 1f) Offset.Zero else Offset(zoomHold(offset.x + pan.x, size.width, scale), zoomHold(offset.y + pan.y, size.height, scale))
                 }
             }
             .pointerInput("tap" + file.path) {

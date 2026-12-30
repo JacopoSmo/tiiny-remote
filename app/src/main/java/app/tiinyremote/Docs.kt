@@ -167,6 +167,26 @@ object Docs {
             .replace(Regex("<[^>]+>"), ""),
     )
 
+    /** One sheet as the workbook lists it: the number of its file (sheet3.xml: 3), its name on the tab, whether it is hidden. */
+    internal data class SheetName(val file: Int, val name: String, val hidden: Boolean)
+
+    /**
+     * The workbook's sheets in the order of its tabs (5.8.157), from xl/workbook.xml ([workbook]: name and r:id of each)
+     * and xl/_rels/workbook.xml.rels ([rels]: which file an r:id is). Empty when either is missing or can't be matched.
+     */
+    internal fun sheetList(workbook: String, rels: String): List<SheetName> {
+        fun attr(tag: String, name: String) = Regex("(?:^|\\s)" + Regex.escape(name) + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").find(tag)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
+        val files = Regex("<(?:\\w+:)?Relationship\\b([^>]*)>").findAll(rels).mapNotNull { r ->
+            val id = attr(r.groupValues[1], "Id") ?: return@mapNotNull null
+            val file = Regex("worksheets/sheet(\\d+)\\.xml$").find(attr(r.groupValues[1], "Target") ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+            id to file
+        }.toMap()
+        return Regex("<(?:\\w+:)?sheet\\b([^>]*)>").findAll(workbook).mapNotNull { s ->
+            val file = files[attr(s.groupValues[1], "r:id") ?: return@mapNotNull null] ?: return@mapNotNull null
+            SheetName(file, unescape(attr(s.groupValues[1], "name") ?: return@mapNotNull null), attr(s.groupValues[1], "state").let { it == "hidden" || it == "veryHidden" })
+        }.toList()
+    }
+
     /** Excel: each sheet as tab-separated rows, shared strings filled in. */
     internal fun xlsx(input: java.io.InputStream, name: String): String {
         var shared = emptyList<String>()
@@ -174,13 +194,17 @@ object Docs {
         var kinds = emptyList<Char>()
         var date1904 = false
         val sheets = ArrayList<Pair<Int, String>>()
+        // The workbook's own list of its sheets, and which file each is (5.8.157): their names and their order.
+        var workbook = ""
+        var rels = ""
         val left = longArrayOf(120L * 1024 * 1024)
         ZipInputStream(input).use { z ->
             var e = z.nextEntry
             while (e != null && left[0] > 0) {
-                val xml = if (e.name == "xl/sharedStrings.xml" || e.name == "xl/styles.xml" || e.name == "xl/workbook.xml" || e.name.matches(Regex("xl/worksheets/sheet\\d+\\.xml"))) part(z, name, left) else null
+                val xml = if (e.name == "xl/sharedStrings.xml" || e.name == "xl/styles.xml" || e.name == "xl/workbook.xml" || e.name == "xl/_rels/workbook.xml.rels" || e.name.matches(Regex("xl/worksheets/sheet\\d+\\.xml"))) part(z, name, left) else null
                 if (e.name == "xl/styles.xml" && xml != null) kinds = XlsxFormats.styleKinds(xml)
-                else if (e.name == "xl/workbook.xml" && xml != null) date1904 = Regex("<workbookPr[^>]*date1904=\"(1|true)\"").containsMatchIn(xml)
+                else if (e.name == "xl/_rels/workbook.xml.rels" && xml != null) rels = xml
+                else if (e.name == "xl/workbook.xml" && xml != null) { workbook = xml; date1904 = Regex("<workbookPr[^>]*date1904=\"(1|true)\"").containsMatchIn(xml) }
                 else if (e.name == "xl/sharedStrings.xml" && xml != null) {
                     shared = Regex("(?s)<si>(.*?)</si>").findAll(xml).map { si ->
                         unescape(Regex("(?s)<t[^>]*>(.*?)</t>").findAll(si.groupValues[1]).joinToString("") { it.groupValues[1] })
@@ -193,8 +217,14 @@ object Docs {
         }
         if (sheets.isEmpty()) throw MediaException("$name doesn't look like a valid Excel file.")
         val cell = Regex("(?s)<c ([^>]*?)(?:/>|>(.*?)</c>)")
-        return sheets.sortedBy { it.first }.joinToString("\n\n") { (n, xml) ->
-            "Sheet $n:\n" + Regex("(?s)<row[^>]*>(.*?)</row>").findAll(xml).map { row ->
+        // As the workbook shows them (5.8.157): by its own order and under their names. Until now they came by their
+        // files' numbers as "Sheet 1", "Sheet 2", which is the order they were made in, not the one on the tabs, and a
+        // question about "the Budget sheet" had nothing to go by. A sheet the workbook doesn't list keeps its number.
+        val listed = sheetList(workbook, rels)
+        val place = listed.withIndex().associate { (i, s) -> s.file to i }
+        return sheets.sortedWith(compareBy({ place[it.first] ?: Int.MAX_VALUE }, { it.first })).joinToString("\n\n") { (n, xml) ->
+            val named = listed.firstOrNull { it.file == n }
+            (if (named == null) "Sheet $n" else "Sheet \"${named.name}\"" + if (named.hidden) " (hidden)" else "") + ":\n" + Regex("(?s)<row[^>]*>(.*?)</row>").findAll(xml).map { row ->
                 // Each value under its own column (5.8.41): an empty cell isn't in the file at all, so values joined in
                 // the order they come slid left under the wrong heading. The cell's own reference (r="C5") places it.
                 val cells = ArrayList<String>()

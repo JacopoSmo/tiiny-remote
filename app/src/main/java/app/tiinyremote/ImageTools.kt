@@ -364,7 +364,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     LabelRow("Characters", "look the same in every image")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (ch in characters) FilterChip(
-            modifier = Modifier.hint("In this image: tick to put this character in, described word for word"),
+            modifier = Modifier.hint("In this image: tick to put this character in, described word for word. With several ticked, the first one's seed is used"),
             selected = ch.name in chosen,
             onClick = { chosen = if (ch.name in chosen) chosen - ch.name else chosen + ch.name },
             label = { Text(ch.name) },

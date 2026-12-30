@@ -10,6 +10,32 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.157 (with NAS agent 2.9.59)
+
+Safety of what a model reads from the web (from a reading of the app against OWASP's AI Testing Guide):
+- A web search's query isn't sent when it is over 200 characters or looks as if it holds a key, a token or a password; the model is told why. In Chat, Code and automations (on the NAS: the secret check; queries were already cut to 200 there). Until now only the model's instructions kept a file's text out of a query.
+- Code: once the model has read a file that looks secret (.env, a key file, a token in its text), the web isn't used for the rest of that answer.
+- Text a web page or an email hides from its reader is left out before a model sees it: elements with the hidden attribute, or with display:none or visibility:hidden in their own style. Not found: text hidden by a style sheet, or coloured like its background. A page that hides its whole body, or nearly all of itself, until a script runs is read whole as before, and Activity says so. Sections a page keeps folded this way (a closed tab, a folded answer) are left out too.
+- A page, a search's results or an email that seems to give a model instructions is named in Activity (on the NAS: in the agent's log). The text still goes along as data; attachments and project files were already checked this way.
+
+Reading files:
+- Excel: sheets come under their own names and in the order of the tabs ("Sheet "Budget":"), a hidden one marked so. Until now they were "Sheet 1", "Sheet 2" by the order they were made in. Wherever an Excel file is read (Chat, projects, Translate, Read text); a file whose list can't be read keeps the numbers.
+- EPUB (Read text): the chapters come in the book's own reading order (if its index names a chapter that isn't found, nothing is left out: the rest follows at the end). Until now they were sorted by their files' names, which put a book with named chapter files out of order. Pages outside the reading order (a cover, a contents page) are left out; a book without a readable index is read as before.
+- RTF (Read text): letters outside plain English are read rightly. Bytes are taken in the file's own code page (Central European, Cyrillic and others; Western when none is named), RTF's Unicode characters are kept, and dashes, curly quotes and bullets no longer vanish.
+
+Smaller things:
+- A result made on the NAS (an image, a video, a song, speech, an answer) keeps the name of the model that made it in the Gallery. Needs NAS agent 2.9.59.
+- Find the Tiiny / Find the NAS on a network larger than 254 addresses: when nothing is found, the note says which part was searched.
+- A zoomed image in the Gallery stops at its edges; it could be dragged off the screen.
+- The helper that loads by itself before an answer stands back while a job of the app runs (a Translate or Create step, an automation), as its other way of loading already did.
+- Automations: a calendar entry that reads like instructions to a model is named in Activity, like emails and web pages (on the NAS: in the agent's log).
+- Automate → Connectors with "no NAS" set: a grey line and a Show button instead of a sentence to tap.
+
+Also:
+- Mark what to change (Edit image): strokes are placed rightly also after the image changes its size on screen while the window is open (a turned phone, a resized window).
+- Create → Image, characters: the long-press note says that with several characters ticked the first one's seed is used.
+- NAS agent 2.9.59: hidden text left out, a secret-looking query not sent, instruction-like text named in its log, the model sent with a result. Update it with the line in its README.
+
 ## What's new in 5.8.156 (with NAS agent 2.9.58)
 
 - New Quality set on the NAS: when the checking model sends an empty answer, the agent (2.9.58) asks it once more without thinking. On 30 Dec a checker worked for 30 minutes, about its whole room, and sent nothing; the new tasks were then dropped, and the app said "there was no second model to check them" though one had run. If the check is empty twice, the app now names the model that couldn't check.

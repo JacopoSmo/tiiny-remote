@@ -489,7 +489,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                         when (hits.size) {
                             0 -> findNote = when (maybe.size) {
                                 0 -> if (second) "On this Wi-Fi the Tiiny shows at no other address than the first. Its second one is in another network (its cable's, or another Wi-Fi): type it in, or look again with the phone in that network."
-                                else "No Tiiny answered on this Wi-Fi. Is it on, and on the same network?"
+                                else "No Tiiny answered on this Wi-Fi. Is it on, and on the same network?" + Discover.partNote(findCtx)
                                 1 -> { fill(maybe[0]); "Maybe the Tiiny: ${maybe[0]} (it wants the API key; filled in, Save to try it)." }
                                 else -> "These may be the Tiiny (they want the API key): pick one, then Save to try it."
                             }
