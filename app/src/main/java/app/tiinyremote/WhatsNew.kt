@@ -30,6 +30,10 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.157" to listOf(
+            Item("🌐", "Search queries are checked", "A query over 200 characters, or one that looks as if it holds a key or a password, isn't sent. In Chat, Code and automations."),
+            Item("🌐", "Hidden page text is left out", "Text a page or an email hides from its reader no longer reaches the model (NAS agent 2.9.59 does the same)."),
+            Item("🌐", "Pages that give instructions are named", "A page, a result or an email that seems to instruct the model gets a line in Activity; it still counts as data only."),
+            Item("🧩", "Code: after a secret file, no web", "Once a file that looks secret was read, the web isn't used for the rest of that answer."),
             Item("✦", "Two small mends in Create → Image", "Strokes in Mark what to change follow a resized image; the characters' note says whose seed is used."),
         ),
         "5.8.156" to listOf(

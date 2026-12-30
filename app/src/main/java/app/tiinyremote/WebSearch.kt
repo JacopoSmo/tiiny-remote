@@ -607,6 +607,60 @@ object WebSearch {
         return out.toString()
     }
 
+    private val TAG_OPEN = Regex("<([a-zA-Z][a-zA-Z0-9-]*)(\\s[^>]{0,4000})>")
+    private val ATTR = Regex("([^\\s=/>\"']+)(?:\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]*))?")
+    private val HIDING = Regex("(?i)(?:^|;)\\s*(?:display\\s*:\\s*none|visibility\\s*:\\s*hidden)\\b")
+    private val VOID = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
+
+    /** Whether a tag's attributes hide it from a reader: the hidden attribute, or display:none / visibility:hidden in its own style. */
+    internal fun hides(attrs: String): Boolean = ATTR.findAll(attrs).any { a ->
+        val name = a.groupValues[1].lowercase()
+        name == "hidden" || (name == "style" && HIDING.containsMatchIn(a.groupValues[2].trim('"', '\'')))
+    }
+
+    /**
+     * Elements a page hides from its reader left out, with all inside them (5.8.157): their text reached the model,
+     * though no person reading the page sees it, which is where a page puts instructions meant for a model. Only what
+     * the element says of itself counts; text hidden by a style sheet, or coloured like its background, isn't found.
+     * An element never closed loses its tag only, as in [stripBlocks], and is looked for once per name.
+     */
+    internal fun dropHidden(raw: String): String {
+        if (!raw.contains("hidden", true) && !raw.contains("display", true)) return raw
+        val out = StringBuilder(raw.length)
+        val noClose = HashSet<String>()
+        var at = 0
+        while (at < raw.length) {
+            val m = TAG_OPEN.find(raw, at) ?: break
+            val after = m.range.last + 1
+            if (!hides(m.groupValues[2])) { out.append(raw, at, after); at = after; continue }
+            out.append(raw, at, m.range.first).append(' ')
+            val name = m.groupValues[1].lowercase()
+            at = if (name in VOID || m.groupValues[2].trimEnd().endsWith("/") || name in noClose) after
+            else closeOf(raw, name, after).also { if (it < 0) noClose += name }.let { if (it < 0) after else it }
+        }
+        if (at < raw.length) out.append(raw, at, raw.length)
+        return out.toString()
+    }
+
+    /** Where the element [name] opened just before [from] ends (after its closing tag), counting the same element nested in it; -1: never. */
+    private fun closeOf(raw: String, name: String, from: Int): Int {
+        var depth = 1
+        for (t in Regex("(?i)<(/?)" + Regex.escape(name) + "\\b[^>]{0,4000}>").findAll(raw, from)) {
+            if (t.groupValues[1].isEmpty()) { if (!t.value.trimEnd('>').trimEnd().endsWith("/")) depth++ } else depth--
+            if (depth == 0) return t.range.last + 1
+        }
+        return -1
+    }
+
+    /**
+     * A line in Activity when text from the web or an email looks as if it gives a model instructions (5.8.157). The
+     * text still goes along, marked as source material; this only says so. [what] names the source, never its text.
+     */
+    fun watch(what: String, text: String, type: String) {
+        val odd = Safety.screenWeb(text)
+        if (odd.isNotEmpty()) ApiLog.add("$what holds text that looks like instructions to a model (${odd.joinToString("; ")}): it went along as source material only", type)
+    }
+
     /** A web page as plain text: part [part] of parts of [max] characters (5.8.22: a long page could be read only to its first 8,000). Public addresses only. */
     fun read(url: String, max: Int = 8000, sameHost: Boolean = false, part: Int = 1): String {
         if (!url.startsWith("http://") && !url.startsWith("https://")) throw MediaException("Only web addresses (http/https) can be opened.")
@@ -621,7 +675,7 @@ object WebSearch {
         }
         val text = when {
             type.contains("html", true) || raw.trimStart().startsWith("<") -> {
-                val body = stripBlocks(raw)
+                val body = dropHidden(stripBlocks(raw))
                 Html.fromHtml(body, Html.FROM_HTML_MODE_LEGACY).toString().replace('￼', ' ')
             }
             type.startsWith("text/") || type.contains("json") || type.contains("xml") -> raw

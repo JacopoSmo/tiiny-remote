@@ -306,6 +306,8 @@ internal fun StudioViewModel.modelCatalogue(where: String, models: List<ModelInf
 internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject, cfg: AppSettings, c: DeviceClient, helper: String?, question: String): String {
     if (name == "web_search") {
         val q = args.optString("query").trim().ifBlank { return "Give a query to search for." }
+        // Not every query is sent (5.8.157): one that is long, or that looks as if it holds a secret, stays here.
+        Safety.queryNo(q)?.let { no -> ApiLog.add("web search not sent: the query " + (if (q.length > Safety.QUERY_MOST) "was ${q.length} characters long" else "looked as if it held a secret"), "Search"); return no }
         setStatus(id, "Searching the web: $q")
         val found = WebSearch.search(cfg, q)
         val hits = found.hits
@@ -314,12 +316,14 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
         upd(id) { list ->
             if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> m.copy(sources = (m.sources + hits.map { Source(it.title, it.url) }).distinctBy { it.url }) }
         }
+        WebSearch.watch("A web search's results", hits.joinToString("\n") { it.title + "\n" + it.snippet.take(400) }, "Search")
         // Marked as source material (Safety.RULE): a result's text can't instruct the model.
         return Safety.wrap(q, hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(400)}" }.joinToString("\n\n"), "web search")
     }
     if (name == "news") {
         val topic = args.optString("topic").trim()
         val region = args.optString("region").trim()
+        Safety.queryNo(topic)?.let { no -> ApiLog.add("news not asked for: the topic " + (if (topic.length > Safety.QUERY_MOST) "was ${topic.length} characters long" else "looked as if it held a secret"), "Search"); return no }
         setStatus(id, if (topic.isEmpty()) "Getting today's headlines" else "Getting news: $topic")
         val found = WebSearch.news(cfg, topic, region)
         ApiLog.add("news via ${found.via}: ${found.hits.size} items" + if (found.skipped.isNotEmpty()) " (skipped: ${found.skipped.joinToString("; ")})" else "")
@@ -327,6 +331,7 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
             if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> m.copy(sources = (m.sources + found.hits.map { Source(it.title, it.url) }).distinctBy { it.url }) }
         }
         if (found.hits.isEmpty()) return "News (via ${found.via}): nothing found" + (if (topic.isBlank()) "." else " for \"$topic\".")
+        WebSearch.watch("The news results", found.hits.joinToString("\n") { it.title + "\n" + it.snippet.take(300) }, "Search")
         return "News (via ${found.via}):\n\n" + Safety.wrap(topic.ifBlank { "headlines" }, found.hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(300)}" }.joinToString("\n\n"), "news")
     }
     val url = args.optString("url").trim()
@@ -348,6 +353,7 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
     val part = args.optInt("part", 1).coerceAtLeast(1)
     if (part > 1) setStatus(id, "Reading $host, part $part")
     val text = WebSearch.read(url, sameHost = !listed, part = part)
+    WebSearch.watch("The page from $host", text, "Search")
     upd(id) { list ->
         if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> if (m.sources.any { it.url == url }) m else m.copy(sources = m.sources + Source(host, url)) }
     }

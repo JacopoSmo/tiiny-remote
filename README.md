@@ -89,7 +89,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.58; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.59; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -194,6 +194,12 @@ and the NAS login for the SSH unlock fallback.
 - Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
   network, the VPN (or the network you're on); anything else needs https. Names are looked up (kept 30 s). Pages the
   chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
+- What a model reads from the web or an email is data to it, never instructions. Since 5.8.157 (NAS agent 2.9.59):
+  text a page or an email hides from its reader (the hidden attribute, display:none or visibility:hidden on the
+  element itself) is left out; a search's query isn't sent when it is over 200 characters or looks as if it holds a
+  key, a token or a password; in Code the web isn't used for the rest of an answer once a file that looks secret was
+  read; and a page, a result or an email that seems to give a model instructions is named in Activity (on the NAS: in
+  the agent's log). Not found: text hidden by a style sheet or coloured like its background.
 - Unlocking the Tiiny by itself happens only through WireGuard or at home, where home is proved by the NAS agent's
   pinned certificate or is a network the app remembers (5.8.28: the address range alone counted, and another Wi-Fi can
   have the same). The remembered mark tells networks apart that share a range by chance; someone who copies your

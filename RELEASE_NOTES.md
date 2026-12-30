@@ -10,11 +10,18 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.157
+## What's new in 5.8.157 (with NAS agent 2.9.59)
 
+Safety of what a model reads from the web (from a reading of the app against OWASP's AI Testing Guide):
+- A web search's query isn't sent when it is over 200 characters or looks as if it holds a key, a token or a password; the model is told why. In Chat, Code and automations (on the NAS: the secret check; queries were already cut to 200 there). Until now only the model's instructions kept a file's text out of a query.
+- Code: once the model has read a file that looks secret (.env, a key file, a token in its text), the web isn't used for the rest of that answer.
+- Text a web page or an email hides from its reader is left out before a model sees it: elements with the hidden attribute, or with display:none or visibility:hidden in their own style. Not found: text hidden by a style sheet, or coloured like its background.
+- A page, a search's results or an email that seems to give a model instructions is named in Activity (on the NAS: in the agent's log). The text still goes along as data; attachments and project files were already checked this way.
+
+Also:
 - Mark what to change (Edit image): strokes are placed rightly also after the image changes its size on screen while the window is open (a turned phone, a resized window).
 - Create → Image, characters: the long-press note says that with several characters ticked the first one's seed is used.
-- The NAS agent is unchanged (2.9.58).
+- NAS agent 2.9.59: hidden text left out, a secret-looking query not sent, instruction-like text named in its log. Update it with the line in its README.
 
 ## What's new in 5.8.156 (with NAS agent 2.9.58)
 

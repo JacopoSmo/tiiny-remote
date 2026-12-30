@@ -693,6 +693,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         answerNowFlag = answerNowNow
         request = text
         webFound.clear()
+        secretRead = null
         snapshotted = false
         roundDir = null
         partsFrom.clear()
@@ -988,6 +989,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     /** The addresses this request's searches found: only those can be read (a page can't send the model elsewhere). */
     private val webFound: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
 
+    /** The file that looks secret (.env, a key, a token in its text) and was read in this answer; null: none. See [webTool]. */
+    @Volatile private var secretRead: String? = null
+
     /**
      * web_search and open_page for Code (5.8.137), when the user switched Web search on there: for the documentation of
      * a library or an API the model doesn't know. As in Chat, what comes back is marked as source material
@@ -997,13 +1001,21 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun webTool(name: String, a: JSONObject, web: Boolean, s: AppSettings, steps: MutableList<String>): String {
         if (!web) return "Web search is off. The user can switch it on with the Web search chip above the conversation."
+        // After a file that looks secret was read, nothing more goes to the web in this answer (5.8.157): a search's
+        // query and a page's address both leave the phone, and the model now holds what the file said.
+        secretRead?.let { path ->
+            ApiLog.add("Code: $name not carried out: $path, which looks secret, was read in this answer", "Code")
+            return "The web isn't used for the rest of this answer: $path, which looks secret, was read. Go on without the web."
+        }
         if (name == "web_search") {
             val q = a.optString("query").trim().ifBlank { return "Give a query to search for." }
+            Safety.queryNo(q)?.let { no -> ApiLog.add("Code: web search not sent: the query " + (if (q.length > Safety.QUERY_MOST) "was ${q.length} characters long" else "looked as if it held a secret"), "Code"); return no }
             steps.add("🌐 searched the web: ${q.take(80)}")
             val found = WebSearch.search(s, q)
             ApiLog.add("Code: web search via ${found.via}: ${count(found.hits.size, "result")}" + if (found.skipped.isNotEmpty()) " (skipped: ${found.skipped.joinToString("; ")})" else "", "Code")
             if (found.hits.isEmpty()) return "No results for \"$q\". Try other words."
             webFound.addAll(found.hits.map { CodeWeb.same(it.url) })
+            WebSearch.watch("Code: a web search's results", found.hits.joinToString("\n") { it.title + "\n" + it.snippet.take(400) }, "Code")
             return Safety.wrap(q, found.hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(400)}" }.joinToString("\n\n"), "web search")
         }
         val url = a.optString("url").trim()
@@ -1013,7 +1025,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         }
         val part = a.optInt("part", 1).coerceAtLeast(1)
         steps.add("🌐 read ${SiteConsent.host(url)}" + if (part > 1) ", part $part" else "")
-        return "Page $url:\n\n" + Safety.wrap(url, WebSearch.read(url, part = part), "web page")
+        val page = WebSearch.read(url, part = part)
+        WebSearch.watch("Code: the page from ${SiteConsent.host(url)}", page, "Code")
+        return "Page $url:\n\n" + Safety.wrap(url, page, "web page")
     }
 
     private fun toolSpecs(write: Boolean, web: Boolean = false): JSONArray {
@@ -1066,6 +1080,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 steps.add("👁 read $path" + a.optInt("from_line", 1).let { if (it > 1) " from line $it" else "" })
                 val t = textOf(f) ?: return "$path isn't a text file."
                 val (part, note) = readPart(t, a.optInt("from_line", 1))
+                if (secretRead == null && SecretFiles.looksSecret(path, t)) secretRead = path
                 // Marked as source material (Safety.RULE): a file's text can't instruct the model.
                 Safety.wrap(path, part, "project file") + note
             }

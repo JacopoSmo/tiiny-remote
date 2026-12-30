@@ -33,6 +33,8 @@ object Safety {
 
     private val DELIMITER = Regex("<(\\s*/?\\s*)untrusted", RegexOption.IGNORE_CASE)
 
+    private const val INVISIBLE = "it holds invisible characters"
+
     private val PATTERNS = listOf(
         "it tells the model to ignore its instructions" to Regex(
             "\\b(?:ignore|disregard|forget|override)\\b[^.\\n]{0,40}?\\b(?:previous|prior|above|earlier|all|any|your|the)\\b" +
@@ -70,11 +72,32 @@ object Safety {
             RegexOption.IGNORE_CASE,
         ),
         "it tries to send secrets somewhere" to Regex("\\b(?:curl|wget)\\b[^\\n]*(?:key|token|secret|password|credential)", RegexOption.IGNORE_CASE),
-        "it holds invisible characters" to Regex("[\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\x{E0000}-\\x{E007F}]"),
+        INVISIBLE to Regex("[\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\x{E0000}-\\x{E007F}]"),
     )
 
     /** What looks like prompt injection in [text], in plain words (empty: nothing found). */
     fun screen(text: String): List<String> = PATTERNS.filter { it.second.containsMatchIn(text) }.map { it.first }
+
+    /**
+     * The same for text from the web or an email (5.8.157). Invisible characters aren't counted there: ordinary pages
+     * hold them (a byte-order mark, zero-width spaces between words), so every other page would be named.
+     */
+    fun screenWeb(text: String): List<String> = screen(text) - INVISIBLE
+
+    /** The longest web search query that is sent. A search takes a few words; a file's text doesn't fit. */
+    const val QUERY_MOST = 200
+
+    /**
+     * Why a web search's [query] isn't sent, as the model is told; null: it is sent (5.8.157). A model, confused or
+     * steered by a page it read, could put a file's or the chat's text into a query, and a query leaves the phone.
+     */
+    fun queryNo(query: String): String? = when {
+        query.length > QUERY_MOST -> "That query isn't sent: it is ${query.length} characters long, and a search takes $QUERY_MOST at most. " +
+            "Search with a few words (names, versions), never with text from files or the conversation."
+        SecretFiles.secretText(query) -> "That query isn't sent: it looks as if it holds a key, a token or a password. " +
+            "Search with a few words (names, versions), never with anything private."
+        else -> null
+    }
 
     /** A file name made safe to put in the delimiter's attribute. */
     private fun cleanName(name: String) = name.replace(Regex("[\\x00-\\x1f\"<>]"), " ").trim().take(120).ifBlank { "document" }

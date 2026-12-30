@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.58
+# Tiiny Remote NAS agent 2.9.59
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,17 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.58#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.59#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.58 changes (with app 5.8.156): when the model that checks a new Quality set's tasks sends an empty answer (its
+What 2.9.59 changes (with app 5.8.157): text a web page or an email hides from its reader (the hidden attribute,
+display:none or visibility:hidden on the element itself) is left out before a model reads it. A search query that looks
+as if it holds a key, a token or a password isn't sent. A page, a search's results or an email that seems to give a
+model instructions is named in the log; it still goes along as data only.
+
+What 2.9.58 changed (with app 5.8.156): when the model that checks a new Quality set's tasks sends an empty answer (its
 thinking used up its room), it is asked once more without thinking, and the log says so. Empty again, the result names
 the checker, so the app can say who couldn't check. Until now the tasks went back with no word of a checker.
 
