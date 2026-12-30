@@ -376,8 +376,8 @@ fun AppRoot(vm: MainViewModel) {
                         }
                         // Bottom middle: close the app completely (background connection included).
                         Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
-                            IconButton(onClick = { quitting = true }, modifier = Modifier.hint("Shut down the app")) {
-                                Icon(PowerIcon, contentDescription = "Shut down the app", tint = MaterialTheme.colorScheme.error)
+                            IconButton(onClick = { quitting = true }, modifier = Modifier.hint("Close the app")) {
+                                Icon(PowerIcon, contentDescription = "Close the app", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }

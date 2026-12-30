@@ -382,7 +382,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
     }
     ScaledAlertDialog(
         onDismissRequest = { if (!closing) onClose() },
-        title = { Text("Shut down Tiiny Remote?") },
+        title = { Text("Close Tiiny Remote?") }, // "Close" everywhere since 5.8.155 (his choice A of 30 Dec 2026; "Shut down" was the title's word alone)
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
