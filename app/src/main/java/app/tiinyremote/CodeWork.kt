@@ -108,7 +108,11 @@ internal object StepLimit {
     }
 }
 
-data class CodeMsg(val role: String, val text: String, val steps: List<String> = emptyList(), val reasoning: String = "")
+data class CodeMsg(
+    val role: String, val text: String, val steps: List<String> = emptyList(), val reasoning: String = "",
+    /** Beside [steps], one each (5.8.160): the name a step's change to a file is kept under, "" for a step without one. */
+    val edits: List<String> = emptyList(),
+)
 
 data class CodeFile(val path: String, val size: Long)
 
@@ -234,12 +238,54 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return }
         _msgs.value = emptyList()
         saveMsgs(p)
+        editsDir(p).deleteRecursively() // the changes its steps showed go with the conversation
+    }
+
+    // ---------- 👁 Changes (5.8.160): what a step did to a file, kept beside the conversation ----------
+
+    private fun editsDir(p: String) = File(meta(p), "edits")
+    private val editCount = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The steps of the answer under way that changed a file: the step's place in the list → the name its change is kept under. */
+    private val editIds = java.util.concurrent.ConcurrentHashMap<Int, String>()
+
+    /**
+     * Keeps what a step changed in a file ([old] → [new]; "" for a file that wasn't there, or is gone) and notes it
+     * for the step at [at]. Nothing is kept when nothing changed or the text isn't known. The newest 300 of a project
+     * are kept; they go with the conversation (Clear) and the project (Delete), and are sealed like its files.
+     */
+    private fun keepEdit(p: String, at: Int, old: String?, new: String?) {
+        if (old == null || new == null) return
+        try {
+            val lines = EditDiff.make(old, new)
+            if (lines.isEmpty()) return
+            val id = System.currentTimeMillis().toString(36) + "-" + editCount.incrementAndGet().toString(36)
+            val d = editsDir(p).apply { mkdirs() }
+            CodeSeal.writeText(File(d, "$id.txt"), EditDiff.pack(lines))
+            editIds[at] = id
+            d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(300)?.forEach { it.delete() }
+        } catch (e: Throwable) {
+            // Showing a change is a help, never a reason for the change itself to fail.
+            ApiLog.add("Code: couldn't keep what a step changed (${e.javaClass.simpleName})", "Code")
+        }
+    }
+
+    /** [CodeMsg.edits] for the answer under way with [n] steps; empty when none of them changed a file. */
+    private fun editsOf(n: Int): List<String> = if (editIds.isEmpty()) emptyList() else (0 until n).map { editIds[it] ?: "" }
+
+    /** What the step kept under [id] changed; null when it isn't there any more. */
+    fun editLines(id: String): List<EditDiff.Line>? = _current.value?.let { p ->
+        if (!Regex("[a-z0-9-]{1,40}").matches(id)) return null
+        runCatching { EditDiff.unpack(CodeSeal.readText(File(editsDir(p), "$id.txt"))) }.getOrNull()?.takeIf { it.isNotEmpty() }
     }
 
     private fun loadMsgs(p: String): List<CodeMsg> = try {
         val a = JSONArray(CodeSeal.readText(File(meta(p), "chat.json")))
         (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
-            CodeMsg(o.optString("role"), o.optString("text"), o.optJSONArray("steps")?.let { s -> (0 until s.length()).map { s.optString(it) } } ?: emptyList())
+            CodeMsg(
+                o.optString("role"), o.optString("text"), o.optJSONArray("steps")?.let { s -> (0 until s.length()).map { s.optString(it) } } ?: emptyList(),
+                edits = o.optJSONArray("edits")?.let { s -> (0 until s.length()).map { s.optString(it) } } ?: emptyList(),
+            )
         }
     } catch (e: Exception) {
         emptyList()
@@ -247,7 +293,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun saveMsgs(p: String) {
         val a = JSONArray()
-        for (m in _msgs.value.takeLast(200)) a.put(JSONObject().put("role", m.role).put("text", m.text).put("steps", JSONArray(m.steps)))
+        for (m in _msgs.value.takeLast(200)) a.put(JSONObject().put("role", m.role).put("text", m.text).put("steps", JSONArray(m.steps)).also { o -> if (m.edits.any { it.isNotEmpty() }) o.put("edits", JSONArray(m.edits)) })
         try {
             CodeSeal.writeText(File(meta(p), "chat.json"), a.toString())
         } catch (e: Exception) {
@@ -709,6 +755,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         request = text
         webFound.clear()
         secretRead = null
+        editIds.clear()
         snapshotted = false
         roundDir = null
         partsFrom.clear()
@@ -722,7 +769,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             // Records what the request needed (ThinkRoom), once it's over: set where the request's figures live.
             var record: (() -> Unit)? = null
             fun show(extra: String = "", thought: String = "") {
-                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text + extra, steps = steps.toList(), reasoning = it.reasoning + thought) }
+                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text + extra, steps = steps.toList(), reasoning = it.reasoning + thought, edits = editsOf(steps.size)) }
             }
             try {
                 withContext(Dispatchers.IO) {
@@ -955,7 +1002,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 if (halt.get()) ApiLog.add("Code: ■ stopped by you", "Code")
                 record?.invoke()
-                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text.trim(), steps = steps.toList()) }
+                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text.trim(), steps = steps.toList(), edits = editsOf(steps.size)) }
                 saveMsgs(p)
                 refreshFiles()
                 _answering.value = false
@@ -1110,7 +1157,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val existed = f.exists()
                 // A big file rewritten much shorter (5.8.21): usually parts lost to a model that didn't read it all.
                 // Refused unless the request asks for something shorter.
-                val old = if (existed && f.length() > 8_192) textOf(f) else null
+                // What it held before, for 👁 Changes (5.8.160); "" for a new file, null for one that isn't text.
+                val before = if (existed) textOf(f) else ""
+                val old = if (existed && f.length() > 8_192) before else null
                 // Written in parts (5.8.22): the first part is short by design; the whole is checked once the request is done.
                 val inParts = a.optBoolean("more_follows", false)
                 if (inParts && old != null) partsFrom.putIfAbsent(path, old.length)
@@ -1123,6 +1172,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 CodeSeal.writeText(f, content)
                 steps.add("✎ ${if (existed) "rewrote" else "wrote"} $path (${kb(content.toByteArray().size)})")
+                keepEdit(p, steps.size - 1, before, content)
                 "Written: $path (${content.length} characters)"
             }
             "edit_file" -> {
@@ -1141,8 +1191,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     count > 1 -> "The text to replace occurs more than once in $path: include more of the lines around it."
                     else -> {
                         if (!snapshotted) { snapshotted = true; snapshot(p, request) } // only for a change that happens
-                        CodeSeal.writeText(f, t.replace(old, a.optString("new")))
+                        val now = t.replace(old, a.optString("new"))
+                        CodeSeal.writeText(f, now)
                         steps.add("✎ edited $path")
+                        keepEdit(p, steps.size - 1, t, now)
                         "Edited: $path"
                     }
                 }
@@ -1156,6 +1208,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val add = a.optString("content")
                 CodeSeal.writeText(f, t + add)
                 steps.add("✎ added to $path (${kb(add.toByteArray().size)})")
+                keepEdit(p, steps.size - 1, t, t + add)
                 "Added to $path: now ${t.length + add.length} characters"
             }
             "copy_file" -> {
@@ -1179,8 +1232,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val f = safe(p, path) ?: return "Not allowed: $path"
                 if (!f.isFile) return "No such file: $path"
                 if (!snapshotted) { snapshotted = true; snapshot(p, request) }
+                val gone = textOf(f)
                 f.delete()
                 steps.add("🗑 deleted $path")
+                keepEdit(p, steps.size - 1, gone, "")
                 "Deleted: $path"
             }
             else -> "Unknown tool: $name"

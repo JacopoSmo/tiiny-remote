@@ -13,6 +13,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 ## What's new in 5.8.160
 
 - Code: a ⤶ Wrap chip in the row under the model. On, a long line of code goes on in the next line, so nothing is off the screen; off (as until now), lines stay whole and the code scrolls sideways. For the code in the model's answers and for Compare with GitHub; kept for next time.
+- Code: 👁 Changes beside every step that changed a file ("✎ edited", "✎ rewrote", "✎ wrote", "✎ added to", "🗑 deleted"). It shows what that step did: lines that went on red with −, new lines on green with +, each with its line number, two unchanged lines around them, the rest folded away (⋯). Until now a step said only that a file was edited. The newest 300 changes of a project are kept with its conversation, sealed like its files; steps of earlier answers have none.
+- 👁 Compare with GitHub shows its lines the same way, with line numbers. ⤶ Wrap applies to both.
 - The NAS agent is unchanged (2.9.59).
 
 ## What's new in 5.8.159

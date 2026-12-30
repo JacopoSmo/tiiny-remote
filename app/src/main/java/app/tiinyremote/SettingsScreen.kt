@@ -226,7 +226,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📟" to "Console (Code's preview): what the page's JavaScript wrote, errors with file and line",
         "↳" to "To the request (Code's preview): the console's errors into the request box",
         "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
-        "👁" to "Show or hide (a password, a token)",
+        "👁" to "Show or hide (a password, a token); Code: Changes (what a step did to a file) and Compare (with GitHub's version)",
         "👋" to "The welcome tour again (Settings, at the bottom). Sign out: the Tiiny out of your Tailscale network (VPN → Tailscale)",
         "📡" to "Switch on: remote access to the Tiiny over Tailscale (VPN → Tailscale)",
         "‹" to "Previous (in the full view)",

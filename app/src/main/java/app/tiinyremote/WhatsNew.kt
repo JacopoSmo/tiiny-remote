@@ -30,6 +30,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.160" to listOf(
+            Item("👁", "Code: see what a step changed", "👁 Changes beside \"✎ edited\": lines gone in red, new ones in green, with line numbers. Compare with GitHub looks the same."),
             Item("⤶", "Code: wrap long lines", "A chip in Code's row: long lines of code go on in the next line, or stay whole and scroll sideways."),
         ),
         "5.8.159" to listOf(
