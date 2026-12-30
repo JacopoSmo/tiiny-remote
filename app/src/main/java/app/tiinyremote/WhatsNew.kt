@@ -30,6 +30,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.155" to listOf(
+            Item("📊", "Marks you can read", "Writer and \"graded by\" menus show a model's marks as 9.8 / 9.2 and never cut them; a long name is cut instead."),
             Item("✦", "One way to write a percentage", "\"80%\" everywhere, the alerts too. The NAS agent's alerts follow with agent 2.9.57."),
             Item("✦", "Classify keeps its questions", "Create → Classify text: the questions stay when you leave the page."),
             Item("✦", "Small mends from the rules sweep", "Improve prompt and a song's track buttons follow Labels; Resolution chips scroll; a result's buttons wrap on a narrow screen."),

@@ -12,6 +12,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.155 (with NAS agent 2.9.57)
 
+- The Writer menu of a Quality set and the two "graded by" menus: a model's marks stand as "9.8 / 9.2" (its grade / its Translate mark; "— / 7.0" without a grade), and they are never cut. A long name is cut with "…" instead. Until now the line ended "· 9.8 · translates 9.2" and was cut at the end, where the marks stood.
+- Menu rows in the model lists and pickers are 40 dp high (48 before; buttons are 32), so a long list shows more rows. The plain rows of other menus ("Clear the list", the ⋮ menus) keep their 48 dp for now.
+
 From the rules sweep (old findings looked up again in today's code):
 
 - "Improve prompt" in Create → Image and a song's track buttons (Vocals, Backing…) follow Settings → Labels now. They were plain text and showed their word whatever Labels said.

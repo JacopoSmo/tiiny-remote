@@ -62,11 +62,11 @@ class Step116Test {
         )
         assertEquals(listOf(
             MENU_HEADING to "By the newest Quality set, best first",
-            "v/Daisy" to "☐ ● Daisy · 9.9",
-            "v/Arete" to "☑ Arete · 9.8 · translates 9.2",
+            "v/Daisy" to "☐ ● Daisy$MENU_TAIL · 9.9",
+            "v/Arete" to "☑ Arete$MENU_TAIL · 9.8 / 9.2",
             MENU_HEADING to GraderList.UNTESTED,
             "v/Gemma" to "☐ Gemma",
-            "v/qwen" to "☐ qwen · translates 7.0",
+            "v/qwen" to "☐ qwen$MENU_TAIL · — / 7.0",
             MENU_HEADING to GraderList.KEY,
         ), o)
         // No graded model anywhere: one list A to Z, without headings but the key.
