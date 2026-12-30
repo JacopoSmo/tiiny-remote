@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.157" to listOf(
+            Item("✦", "Two small mends in Create → Image", "Strokes in Mark what to change follow a resized image; the characters' note says whose seed is used."),
+        ),
         "5.8.156" to listOf(
             Item("✦", "A check that comes back empty", "New Quality set on the NAS: the checker is asked once more without thinking (agent 2.9.58), and the app names it if it still can't."),
             Item("📄", "Text files with ä ö ü", "A CSV or note from Excel or Notepad no longer shows � for umlauts and accents; UTF-16 files are read too."),

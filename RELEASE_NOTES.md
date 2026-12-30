@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.157
+
+- Mark what to change (Edit image): strokes are placed rightly also after the image changes its size on screen while the window is open (a turned phone, a resized window).
+- Create → Image, characters: the long-press note says that with several characters ticked the first one's seed is used.
+- The NAS agent is unchanged (2.9.58).
+
 ## What's new in 5.8.156 (with NAS agent 2.9.58)
 
 - New Quality set on the NAS: when the checking model sends an empty answer, the agent (2.9.58) asks it once more without thinking. On 30 Dec a checker worked for 30 minutes, about its whole room, and sent nothing; the new tasks were then dropped, and the app said "there was no second model to check them" though one had run. If the check is empty twice, the app now names the model that couldn't check.
