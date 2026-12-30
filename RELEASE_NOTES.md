@@ -21,6 +21,8 @@ From the rules sweep (old findings looked up again in today's code):
 - Compare texts says the same about its box as Rank documents: one per line, or separated by blank lines (both always split the same way).
 - Automate: the chips Results and Connectors carry their signs (📬, 🔗, as in the Guide), like Automate beside them.
 - Closing the app is "Close" everywhere: the window is titled "Close Tiiny Remote?" and the top bar's ⏻ says "Close the app". Its buttons said Close already; "Shut down" was the title's word alone.
+- Create → Song: "Separate tracks" says that 🌙 Tonight makes one mix (it always did, without a word).
+- Automate: the day chips and the tool chips stand as far apart as every other row of chips.
 - A leftover of the chat list's old "ask before deleting" was taken out; nothing on screen changes.
 - The NAS agent is unchanged (2.9.56).
 

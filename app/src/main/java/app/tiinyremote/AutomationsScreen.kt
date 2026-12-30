@@ -418,7 +418,7 @@ private fun AutomationEditor(
                         label = { Text("Time (HH:MM)") }, singleLine = true, isError = normTime(a.time) == null,
                         modifier = Modifier.width(160.dp),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         for (d in 1..7) FilterChip(
                             selected = d in a.days,
                             onClick = { a = a.copy(days = if (d in a.days) a.days - d else a.days + d) },
@@ -456,7 +456,7 @@ private fun AutomationEditor(
                     }
                 } else {
                     Text("Tools the agent may use", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         for ((k, label) in AGENT_TOOLS.map { (k, sign, name) -> k to "$sign $name" }) {
                             // Email needs its connector: greyed until it's set up (one chosen before can still be taken off).
                             val can = k != "email" || conn.emailReady || k in a.tools
