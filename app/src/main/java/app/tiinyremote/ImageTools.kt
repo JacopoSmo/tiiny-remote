@@ -332,7 +332,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             OutlinedButton(
                 enabled = prompt.text.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(prompt.text.isBlank() to "Describe the image first.", (helper != null) to WhyOff.HELPER)).hint("A model rewrites your description into a fuller prompt; Undo brings yours back"),
                 onClick = { if (qwenImage && pe == null && showRecs) peOffer = true else improve() },
-            ) { Text(if (helper?.startsWith("Improving") == true) helper!! else "✦ Improve prompt") }
+            ) { if (helper?.startsWith("Improving") == true) Text(helper!!) else BtnLabel("Improve prompt", symbol = "✦") } // a BtnLabel since 5.8.155: it follows Labels
         }
         before?.let { old ->
             Spacer(Modifier.width(Space.gap))
@@ -404,7 +404,8 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         Column(Modifier.weight(1f)) {
             LabelRow("Resolution")
             val shown = resList.minByOrNull { Math.abs(it - res) } ?: res
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
+            // 5.8.155: the row scrolls sideways; with many resolutions on a narrow phone it ran off the edge.
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                 for (r in resList) FilterChip( /* value chip */ selected = r == shown, onClick = { res = r; st.setSetting("img.res", "$r") }, label = { Text("$r") })
             }
         }

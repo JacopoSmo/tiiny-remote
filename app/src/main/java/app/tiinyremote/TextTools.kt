@@ -115,7 +115,7 @@ internal fun items(text: String): List<String> {
 @Composable
 internal fun EmbedTool(model: ModelInfo?, notReady: String?, st: StudioViewModel) {
     var texts by rememberSaveable { mutableStateOf("") }
-    Field(texts, { texts = it }, "Texts to compare, one per line", lines = 6)
+    Field(texts, { texts = it }, "Texts to compare: one per line, or separated by blank lines", lines = 6)
     Explain("Shows how close the texts are in meaning. Useful to test an embedding model before using it for search.")
     val list = items(texts)
     val why = notReady ?: if (list.size < 2) "Enter at least two texts." else null

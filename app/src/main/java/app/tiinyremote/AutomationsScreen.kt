@@ -356,7 +356,8 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row {
+                    // 5.8.155: a wrapping row; with words shown on a narrow phone the three were squeezed.
+                    androidx.compose.foundation.layout.FlowRow {
                         if (r.ok) TextButton(onClick = { st.startChatWith(r.name, r.text); openChat() }) { BtnLabel("Continue in chat", symbol = "💬", note = "Open a new chat with this result, to ask about it", link = true) }
                         TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(r.text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this result") }
                         TextButton(onClick = { av.deleteRuns(listOf(r)) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this result (Undo brings it back)") }

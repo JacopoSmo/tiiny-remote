@@ -137,11 +137,10 @@ internal fun ChatHistoryMenu(
     val loose = if (q.isNotEmpty()) chats.filter { found?.first?.contains(it.id) ?: Find.matches(it.title, q) }
         else chats.filter { it.project == null || it.project !in ids }
     val shownProjects = if (q.isNotEmpty()) projects.filter { Find.matches(it.name, q) } else projects
-    var confirm by remember { mutableStateOf<String?>(null) }
     ScaledAlertDialog(
         scrollText = false,
-        onDismissRequest = { confirm = null; onDismiss() },
-        title = { ClosableTitle({ confirm = null; onDismiss() }) { Text("Chats") } },
+        onDismissRequest = { onDismiss() },
+        title = { ClosableTitle({ onDismiss() }) { Text("Chats") } },
         text = {
             Column {
                 // Projects first: a name, files and chats; each question in them gets the matching pieces of the files.
@@ -193,7 +192,7 @@ internal fun ChatHistoryMenu(
                             IconButton(onClick = { onDelete(c) }, modifier = Modifier.hint("Delete")) {
                                 Icon(
                                     Icons.Filled.Delete, contentDescription = "Delete",
-                                    tint = if (confirm == c.id) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant, // (a red "asked first" tint went in 5.8.155: delete is at once, with Undo)
                                     modifier = Modifier.size(20.dp),
                                 )
                             }

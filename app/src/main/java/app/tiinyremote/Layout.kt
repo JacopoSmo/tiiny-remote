@@ -272,7 +272,7 @@ fun TerminalGuide(
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // A link to the same guide elsewhere (GitHub), first.
                 link?.let { (label, url) ->
-                    androidx.compose.material3.TextButton(onClick = { runCatching { uri.openUri(url) } }, modifier = Modifier.hint("Opens in the browser")) { Text(label) }
+                    androidx.compose.material3.TextButton(onClick = { runCatching { uri.openUri(url) } }, modifier = Modifier.hint("Opens in the browser")) { BtnLabel(label, symbol = "↗", tag = label) } // ↗: it leaves the app (5.8.155)
                 }
                 for ((what, cmd) in steps) {
                     // "## …" starts a part of the guide; a step without commands is only text.

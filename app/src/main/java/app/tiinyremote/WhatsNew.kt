@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.155" to listOf(
+            Item("✦", "Small mends from the rules sweep", "Improve prompt and a song's track buttons follow Labels; Resolution chips scroll; a result's buttons wrap on a narrow screen."),
+        ),
         "5.8.154" to listOf(
             Item("🔬", "Science results in one place", "The Quality statistics no longer show the Science table. Clear history there leaves the Science results alone."),
             Item("✦", "Code: room to type", "With the Files list open, the keyboard no longer squeezes the box you type in: the list keeps to two rows while you type."),

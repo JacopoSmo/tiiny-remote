@@ -10,6 +10,18 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.155
+
+From the rules sweep (old findings looked up again in today's code):
+
+- "Improve prompt" in Create → Image and a song's track buttons (Vocals, Backing…) follow Settings → Labels now. They were plain text and showed their word whatever Labels said.
+- The set-up guides' link to GitHub carries ↗, the sign for what leaves the app.
+- Create → Image: the Resolution chips scroll sideways instead of running off a narrow screen.
+- Automate → Results: a result's three buttons wrap onto a second line on a narrow screen instead of being squeezed.
+- Compare texts says the same about its box as Rank documents: one per line, or separated by blank lines (both always split the same way).
+- A leftover of the chat list's old "ask before deleting" was taken out; nothing on screen changes.
+- The NAS agent is unchanged (2.9.56).
+
 ## What's new in 5.8.154
 
 - Quality statistics: the Science table is gone from them, and so are the Science runs under "Last three tests". The Science results stand in Tests → Science test → 📊 Statistics alone.
