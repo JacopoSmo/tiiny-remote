@@ -10,7 +10,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.155
+## What's new in 5.8.155 (with NAS agent 2.9.57)
 
 From the rules sweep (old findings looked up again in today's code):
 
@@ -23,8 +23,12 @@ From the rules sweep (old findings looked up again in today's code):
 - Closing the app is "Close" everywhere: the window is titled "Close Tiiny Remote?" and the top bar's ⏻ says "Close the app". Its buttons said Close already; "Shut down" was the title's word alone.
 - Create → Song: "Separate tracks" says that 🌙 Tonight makes one mix (it always did, without a word).
 - Automate: the day chips and the tool chips stand as far apart as every other row of chips.
+- Percentages are written one way, without a space: "NPU above 80%". The alerts (the phone's and the NAS agent's notifications, the Telemetry lines, the alert sliders in Settings) and a model's "% NPU" in the voice list wrote "80 %"; everything else wrote "80%".
+- Telemetry: the alert lines and a picked NPU fault show their dates in the phone's language, as every date on screen. The shared summary stays English. The load-ahead plan's weekdays follow the phone's language too.
+- A result's full view: Delete is the red button, as on the result's card.
+- Create → Classify text: the questions are kept when you leave the page or turn the phone, like the text beside them. Until now they went back to one empty question.
 - A leftover of the chat list's old "ask before deleting" was taken out; nothing on screen changes.
-- The NAS agent is unchanged (2.9.56).
+- NAS agent 2.9.57: only the alert texts' percentages. Update it with the line in its README; the app says when it is older.
 
 ## What's new in 5.8.154
 

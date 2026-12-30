@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.56")
+        self.assertEqual(agent.VERSION, "2.9.57")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -3651,7 +3651,7 @@ class Agent2920Alerts(unittest.TestCase):
             at(t0 + 15, 95)
             self.assertEqual(said, [])
             at(t0 + 30, 97, hot=78.0)
-            self.assertEqual(said, ["Tiiny: heat above 75 °C", "Tiiny: NPU above 80 % for 30 s"])
+            self.assertEqual(said, ["Tiiny: heat above 75 °C", "Tiiny: NPU above 80% for 30 s"])
             at(t0 + 45, 99, hot=79.0)
             at(t0 + 60, 0, apps=(), hot=74.0)
             at(t0 + 90, 0, apps=(), hot=60.0)
@@ -3675,7 +3675,7 @@ class Agent2920Alerts(unittest.TestCase):
             agent.ALERT["npu"] = {}
             for i in range(4):
                 at(t0 + 420 + 15 * i, 95, apps=("Tiiny Remote",))
-            self.assertEqual(said, ["Tiiny: NPU above 80 % for 30 s"])
+            self.assertEqual(said, ["Tiiny: NPU above 80% for 30 s"])
         finally:
             agent.tiiny, agent.hottest, agent.notify = keep
             agent.ALARMS["rows"] = None

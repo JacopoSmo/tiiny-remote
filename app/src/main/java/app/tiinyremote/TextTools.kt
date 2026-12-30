@@ -150,10 +150,22 @@ internal class QuestionDraft(type: String = "noul") {
     var options by mutableStateOf("")
 }
 
+/** Classify's questions as plain strings (type, instructions, options, three a question), and back. */
+internal val QuestionsSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<QuestionDraft>, String>(
+    save = { l -> l.flatMap { listOf(it.type, it.instructions, it.options) } },
+    restore = { s ->
+        androidx.compose.runtime.mutableStateListOf<QuestionDraft>().apply {
+            addAll(s.chunked(3).filter { it.size == 3 }.map { (t, i, o) -> QuestionDraft(t).also { q -> q.instructions = i; q.options = o } })
+            if (isEmpty()) add(QuestionDraft())
+        }
+    },
+)
+
 @Composable
 internal fun ClassifyTool(model: ModelInfo?, notReady: String?, st: StudioViewModel) {
     var text by rememberSaveable { mutableStateOf("") }
-    val questions = remember { androidx.compose.runtime.mutableStateListOf(QuestionDraft()) }
+    // 5.8.155: kept like the text beside them (they were lost on leaving the page or turning the phone).
+    val questions = rememberSaveable(saver = QuestionsSaver) { androidx.compose.runtime.mutableStateListOf(QuestionDraft()) }
     Field(text, { text = it }, "Text to classify", lines = 5)
     Explain("Ask typed questions about the text; the model answers with probabilities instead of writing text.")
     for ((i, q) in questions.withIndex()) {

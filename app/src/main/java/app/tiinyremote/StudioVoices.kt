@@ -269,7 +269,7 @@ internal fun StudioViewModel.setStatus(id: String, text: String) {
  */
 internal fun StudioViewModel.modelCatalogue(where: String, models: List<ModelInfo>): String {
     fun gb(b: Long) = if (b > 0) " · " + gbSize(b) else ""
-    fun npu(n: Double?) = n?.let { " · ${it.toInt()} % NPU" } ?: ""
+    fun npu(n: Double?) = n?.let { " · ${it.toInt()}% NPU" } ?: ""
     fun desc(d: String) = d.replace(Regex("\\s+"), " ").trim().take(160).let { if (it.isBlank()) "" else " — $it" }
     val out = StringBuilder()
     val installedIds = models.map { it.id }.toSet()

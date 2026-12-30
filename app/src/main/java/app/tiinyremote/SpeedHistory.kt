@@ -213,7 +213,7 @@ private fun speedWhen(at: Long, locale: java.util.Locale = java.util.Locale.ENGL
 @Composable
 fun LoadAheadDialog(onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val learned = remember { LoadAheadMath.describe(LoadAhead.slots(ctx)) }
+    val learned = remember { LoadAheadMath.describe(LoadAhead.slots(ctx), SCREEN) }
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,
