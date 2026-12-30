@@ -152,6 +152,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     private val _busy = MutableStateFlow<String?>(null)
     val busy: StateFlow<String?> = _busy.asStateFlow()
 
+    /**
+     * An answer is being made (5.8.159). [busy] also says so for an undo, a push to GitHub or files being taken in,
+     * and the newest answer isn't being written then: its ⏩ Answer now (shown in every step since 5.8.158) and its
+     * moving stripe belong to the answer under way only.
+     */
+    private val _answering = MutableStateFlow(false)
+    val answering: StateFlow<Boolean> = _answering.asStateFlow()
+
     private val _note = MutableStateFlow<String?>(null)
     val note: StateFlow<String?> = _note.asStateFlow()
     fun noteShown() {
@@ -707,6 +715,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val boost = roomBoost
         roomBoost = 1
         _busy.value = if (mode == "build") "Building…" else "Writing…"
+        _answering.value = true
         Background.set(getApplication(), "code", "Coding on the Tiiny")
         viewModelScope.launch {
             val steps = ArrayList<String>()
@@ -949,6 +958,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text.trim(), steps = steps.toList()) }
                 saveMsgs(p)
                 refreshFiles()
+                _answering.value = false
                 _busy.value = null
                 Background.set(getApplication(), "code", null)
             }
