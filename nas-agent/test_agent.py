@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.57")
+        self.assertEqual(agent.VERSION, "2.9.58")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -4422,6 +4422,25 @@ class Agent2929(unittest.TestCase):
             self.assertEqual(res["text"], "[tasks]")
             self.assertEqual((res["check"], res["check_by"]), ('[{"id": "code", "ok": false}]', "Checker"))
             self.assertEqual(bodies[1]["messages"][1]["content"], "Check these:\n[tasks]")
+        # 2.9.58: an empty check is asked once more without thinking; empty again, the checker is still named.
+        calls = []
+
+        def empty_first(jid, model, body, say, info=None):
+            calls.append((model, body.get("chat_template_kwargs")))
+            if model == "Q/Writer":
+                return "[tasks]", 3.0
+            return ("" if len([c for c in calls if c[0] == "Q/Checker"]) == 1 else '[{"id": "code", "ok": true}]'), 3.0
+        with mock.patch.object(agent, "make_room", lambda jid, m, say: None), \
+                mock.patch.object(agent, "chat_streamed_retry", empty_first):
+            res, _ = agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertEqual([c[0] for c in calls], ["Q/Writer", "Q/Checker", "Q/Checker"])
+            self.assertEqual(calls[2][1], {"enable_thinking": False})
+            self.assertEqual((res["check"], res["check_by"]), ('[{"id": "code", "ok": true}]', "Checker"))
+        with mock.patch.object(agent, "make_room", lambda jid, m, say: None), \
+                mock.patch.object(agent, "chat_streamed_retry", lambda jid, model, body, say, info=None: ("[tasks]" if model == "Q/Writer" else "", 3.0)):
+            res, _ = agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertNotIn("check", res)
+            self.assertEqual(res["check_by"], "Checker")
             self.assertEqual(bodies[1]["seed"], 7)
             # Without a check in the job: as before.
             res2, _ = agent.run_chat({"id": "j", "spec": {k: v for k, v in spec.items() if k != "check"}}, lambda m: None)

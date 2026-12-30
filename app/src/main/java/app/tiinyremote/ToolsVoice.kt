@@ -320,18 +320,33 @@ internal fun Tools.transcribeSpeakers(
 }
 
 /**
- * A dialogue read by several voices (VibeVoice): "Name: text" lines become "Speaker 1: …" in the order the names
- * first appear (up to 4), sent whole lines at a time so a turn is never split.
+ * A script's lines as "Speaker n: text". A line without "Name:" goes on in the voice that spoke last (5.8.156; until
+ * then it went to the name that had appeared last for the first time: after Anna, Ben, Anna a line without a name was
+ * given to Ben).
  */
-fun Tools.dialogue(c: DeviceClient, store: ResultStore, model: String, script: String, language: String, p: Progress): ResultEntry {
+internal fun dialogueLines(script: String): List<String> = dialogueParts(script).first
+
+/** The lines as [dialogueLines] gives them, and the speakers' names (lower case) in the order they first appear. */
+internal fun dialogueParts(script: String): Pair<List<String>, List<String>> {
     val names = LinkedHashMap<String, Int>()
+    var spoke: String? = null
     val lines = script.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
         val m = Regex("^([^:]{1,40}):\\s*(.+)$").find(line)
-        val who = m?.groupValues?.get(1)?.trim() ?: names.keys.lastOrNull() ?: "A"
+        val who = m?.groupValues?.get(1)?.trim() ?: spoke ?: "A"
+        spoke = who
         val n = names.getOrPut(who.lowercase()) { names.size + 1 }
         if (n > 4) throw MediaException("Up to 4 people can speak in one dialogue ($who is the fifth).")
         "Speaker $n: ${m?.groupValues?.get(2)?.trim() ?: line}"
     }
+    return lines to names.keys.toList()
+}
+
+/**
+ * A dialogue read by several voices (VibeVoice): "Name: text" lines become "Speaker 1: …" in the order the names
+ * first appear (up to 4), sent whole lines at a time so a turn is never split.
+ */
+fun Tools.dialogue(c: DeviceClient, store: ResultStore, model: String, script: String, language: String, p: Progress): ResultEntry {
+    val (lines, names) = dialogueParts(script)
     if (lines.isEmpty()) throw MediaException("Write the dialogue: one line per turn, like “Anna: Hello!”.")
     val parts = ArrayList<String>()
     val cur = StringBuilder()
@@ -354,7 +369,7 @@ fun Tools.dialogue(c: DeviceClient, store: ResultStore, model: String, script: S
     ApiLog.add("Dialogue: ${names.size} voices, ${lines.size} turns", "Create")
     val id = store.newId()
     val file = store.saveFile(id, "dialogue.wav", Wav.join(wavs))
-    return ResultEntry(id, "speech", "Dialogue: ${names.keys.joinToString(", ")}", listOf(file), script, model, System.currentTimeMillis())
+    return ResultEntry(id, "speech", "Dialogue: ${names.joinToString(", ")}", listOf(file), script, model, System.currentTimeMillis())
 }
 
 /**

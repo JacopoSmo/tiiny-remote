@@ -10,6 +10,26 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.156 (with NAS agent 2.9.58)
+
+- New Quality set on the NAS: when the checking model sends an empty answer, the agent (2.9.58) asks it once more without thinking. On 30 Dec a checker worked for 30 minutes, about its whole room, and sent nothing; the new tasks were then dropped, and the app said "there was no second model to check them" though one had run. If the check is empty twice, the app now names the model that couldn't check.
+
+Content faults (old findings looked up again and mended):
+
+- Text files in other encodings are read rightly: a CSV or note saved by Excel or Notepad in Windows-1252 showed "�" for ä ö ü é, and a UTF-16 file came out as noise. The app now goes by the file's byte-order mark, then UTF-8 where the bytes are valid UTF-8, else Windows-1252. For files attached in Chat and for Read text.
+- OpenDocument files (.odt, .ods, .odp): numbered characters such as &#8364; are read as the character (€).
+- Automate → Results → 🪙 Tokens: the week's tokens are added up per automation, not per name. Two automations of one name were added together, and a renamed one stood there twice.
+- Audio picked from the Gallery goes to the Tiiny under its own type: a .flac or .ogg went out as "audio/mpeg".
+- Mark what to change (Edit image): a stroke the system interrupts is kept like one you finished. It stayed on screen but wasn't sent with Apply.
+- A dialogue for several voices: a line without "Name:" goes on in the voice that spoke last. It went to the name that had appeared last for the first time, so after Anna, Ben, Anna such a line was given to Ben.
+
+From the rules sweep, round 4 (wording, sentence length and menu order, read across the app):
+
+- New Quality set, 🌙 Tonight with a Writer chosen and Whole set on: the line under the buttons named the wrong model ("Qwen3.8-27B-heretic-ara-Turbo writes a new Quality set" while Arete-27B-Turbo, the chosen writer, wrote it). The right model was sent all along; only the line was wrong.
+- Chat → options → Share: "As PDF" stands before "As text" (A to Z).
+- One log line of 277 characters ("…reckoned with N% more of the NPU…") is two sentences now.
+- NAS agent 2.9.58: the empty check asked again. Update it with the line in its README.
+
 ## What's new in 5.8.155 (with NAS agent 2.9.57)
 
 - The Writer menu of a Quality set and the two "graded by" menus: a model's marks stand as "9.8 / 9.2" (its grade / its Translate mark; "— / 7.0" without a grade), and they are never cut. A long name is cut with "…" instead. Until now the line ended "· 9.8 · translates 9.2" and was cut at the end, where the marks stood.

@@ -577,8 +577,21 @@ def run_chat(j, say):
                 body2["seed"] = chk["seed"]
             qwen_sampling(body2, chk["model"], True)
             checked, _ = chat_streamed_retry(jid, chk["model"], body2, say, {})
+            if not checked:
+                # 2.9.58: an empty check is asked once more without thinking, and said. On 30 Dec 2026 a checker worked
+                # 30 minutes (about its whole room at its speed) and sent nothing; the answer then went back with no
+                # word of a checker, and the app said "there was no second model to check them".
+                log(f"{name}'s check came back empty (its thinking may have used up its room): asked once more without thinking")
+                say(f"{name} checks it again, without thinking")
+                body3 = {k: v for k, v in body2.items() if k not in ("temperature", "top_p")}
+                thinking_off(body3, chk["model"])
+                qwen_sampling(body3, chk["model"], False)
+                checked, _ = chat_streamed_retry(jid, chk["model"], body3, say, {})
             if checked:
                 out["check"], out["check_by"] = checked, name
+            else:
+                log(f"{name}'s check came back empty again; the answer goes back unchecked")
+                out["check_by"] = name
         except (Stopped, NightOver):
             raise
         except Exception as e:  # noqa: BLE001

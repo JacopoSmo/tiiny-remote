@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.156" to listOf(
+            Item("✦", "A check that comes back empty", "New Quality set on the NAS: the checker is asked once more without thinking (agent 2.9.58), and the app names it if it still can't."),
+            Item("📄", "Text files with ä ö ü", "A CSV or note from Excel or Notepad no longer shows � for umlauts and accents; UTF-16 files are read too."),
+            Item("🗣", "A dialogue line without a name", "It goes on in the voice that spoke last, not in the newest one."),
+            Item("✦", "New Quality set names its writer rightly", "Tonight's line named the grader, not the writer you chose. The right model wrote all along."),
+            Item("✦", "Rules sweep, round 4", "Share in Chat lists As PDF before As text; one long log line became two sentences."),
+        ),
         "5.8.155" to listOf(
             Item("📊", "Marks you can read", "Writer and \"graded by\" menus show a model's marks as 9.8 / 9.2 and never cut them; a long name is cut instead."),
             Item("✦", "One way to write a percentage", "\"80%\" everywhere, the alerts too. The NAS agent's alerts follow with agent 2.9.57."),

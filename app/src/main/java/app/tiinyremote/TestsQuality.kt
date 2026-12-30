@@ -372,7 +372,9 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                 }
                 last?.let { waitFor("fresh", it) }
                 prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
-                if (plan == null) NightShift.queuedText(app, "${judge.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
+                // 5.8.156: the writer that was sent (the chosen one), not the grader: on 30 Dec 2026 the line named
+                // Qwen3.8-27B-heretic-ara-Turbo while Arete-27B-Turbo, chosen under Writer, wrote the set.
+                if (plan == null) NightShift.queuedText(app, "${parts.first().writer.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
                 else NightShift.queuedText(app, parts.joinToString("; ") { p -> "${p.writer.name} writes ${p.tasks.joinToString(", ") { it.title }} anew" },
                     "Each is the best at those tasks; the other tasks stay. The updated set is chosen for the quality test.")
             } catch (e: Exception) {

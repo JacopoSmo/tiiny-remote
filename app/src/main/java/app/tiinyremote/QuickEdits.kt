@@ -167,6 +167,8 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
                                 onDragStart = { current = listOf(it / scale) },
                                 onDrag = { ch, _ -> ch.consume(); current = current + (ch.position / scale) },
                                 onDragEnd = { strokes.add(current); current = emptyList() },
+                                // 5.8.156: a drag the system cancels is kept like one that ended (it stayed on screen and wasn't sent with Apply).
+                                onDragCancel = { if (current.isNotEmpty()) strokes.add(current); current = emptyList() },
                             )
                         },
                     ) {

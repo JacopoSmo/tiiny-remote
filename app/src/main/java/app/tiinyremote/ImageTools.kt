@@ -428,7 +428,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("Steps, guidance, seed, live preview and more")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
+                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("Steps, guidance, seed, live preview and more")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") } // an opener with its word, on purpose: with pictograms only an arrow alone would say nothing
                 Spacer(Modifier.weight(1f))
                 Text(summary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
