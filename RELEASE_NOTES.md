@@ -14,6 +14,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 From the rules sweep, round 4 (wording, sentence length and menu order, read across the app):
 
+- New Quality set, 🌙 Tonight with a Writer chosen and Whole set on: the line under the buttons named the wrong model ("Qwen3.8-27B-heretic-ara-Turbo writes a new Quality set" while Arete-27B-Turbo, the chosen writer, wrote it). The right model was sent all along; only the line was wrong.
 - Chat → options → Share: "As PDF" stands before "As text" (A to Z).
 - One log line of 277 characters ("…reckoned with N% more of the NPU…") is two sentences now.
 - The NAS agent is unchanged (2.9.57).
