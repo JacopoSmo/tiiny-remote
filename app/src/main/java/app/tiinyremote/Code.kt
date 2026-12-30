@@ -106,6 +106,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
     val files by cv.files.collectAsState()
     val msgs by cv.msgs.collectAsState()
     val busy by cv.busy.collectAsState()
+    val answering by cv.answering.collectAsState()
     val note by cv.note.collectAsState()
     var mode by rememberSaveable { mutableStateOf(st.setting("code.mode", "ask")) }
     // How deeply to think, as in Chat (Off … Max); from the old on/off switch: on became Auto.
@@ -357,7 +358,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     if (i in hits) Modifier.border(if (hits.getOrNull(hitAt) == i) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(12.dp)) else Modifier,
                 ),
             ) {
-                CodeBubble(m, live = busy != null && i == msgs.lastIndex, onAnswerNow = { cv.answerNow() })
+                CodeBubble(m, live = answering && i == msgs.lastIndex, onAnswerNow = { cv.answerNow() })
             }
         }
         // ⤒ ⤓ (5.8.67): message by message; twice quickly, to the top or the end. After ⤒ a streaming answer no longer

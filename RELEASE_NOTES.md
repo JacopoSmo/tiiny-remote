@@ -14,6 +14,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 - A thin moving stripe along the bottom edge of the answer being made, in Chat and in Code, from the first moment to the last word: it shows that things are still moving while the model thinks, searches or writes. In Translate it stands under the line that says what is being done (a translation comes whole, not word by word). It shows no percentage: how long an answer gets isn't known.
 - The log says how long each web search's query was (its length only, never its words): the limit of 200 characters was chosen, not measured, and this will show what real queries look like.
+- ⏩ Answer now no longer shows on a finished answer while something else is at work: in Code during an undo, a push to GitHub or files being taken in, in Chat during "Make it anyway" (a slip of 5.8.158; pressing it did nothing).
 - The NAS agent is unchanged (2.9.59).
 
 ## What's new in 5.8.158

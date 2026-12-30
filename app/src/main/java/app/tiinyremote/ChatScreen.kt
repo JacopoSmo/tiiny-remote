@@ -635,7 +635,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     // While it is read: what the Tiiny is doing ("preparing the speech", "Speaking…"), so a wait isn't taken for a failure.
                     reading = readNow, readNote = if (readLiveNow) liveReadSaid.takeIf { it.isNotBlank() } else if (readNow) helperBusy?.let { "🗣 $it" } else st.readNotes[readKey],
                     startedAt = if (live) st.answerStarted[current] else null,
-                    onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,
+                    // Only while an answer is under way (5.8.159): the chat also counts as at work while "Make it anyway"
+                    // makes something, and the newest answer isn't being written then.
+                    onAnswerNow = if (live && m.role == "assistant" && st.answerNows.containsKey(current)) { { st.answerNow() } } else null,
                     onMoreRoom = if (!busy && i == msgs.lastIndex && m.by == null && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,
                     moreRoomLabel = if (LOST_NOTE in m.text) "Ask again" else "Again with more room",
                     onEdit = if (!busy && i == lastQ && current !in locked) { { editQuestion() } } else null,
