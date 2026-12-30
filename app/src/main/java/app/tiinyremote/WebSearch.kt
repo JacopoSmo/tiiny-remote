@@ -163,6 +163,9 @@ object WebSearch {
      * phone: Tavily if you added a key, else Bing, DuckDuckGo, then Wikipedia. mode: auto, searx (only SearXNG) or phone.
      */
     fun search(s: AppSettings, query: String, count: Int = 6): Found {
+        // How long real queries are (5.8.159), never what they say: the limit of 200 characters (Safety.QUERY_MOST)
+        // was chosen, not measured, and this is what it will be judged by.
+        ApiLog.add("web search: a query of ${query.length} characters", "Search")
         val errors = ArrayList<String>()
         val useSearx = s.searchMode != "phone" && s.searxUrl.isNotBlank()
         if (useSearx) {
@@ -210,6 +213,7 @@ object WebSearch {
      * Google News feeds. topic blank = top stories; region "ch", "de", "us", "uk" or blank for world (English).
      */
     fun news(s: AppSettings, topic: String, region: String, count: Int = 10): Found {
+        if (topic.isNotBlank()) ApiLog.add("news: a topic of ${topic.length} characters", "Search")
         val errors = ArrayList<String>()
         val q = topic.trim()
         // SearXNG's news of the day, else of the week; only a handful (2 stray items, say) goes on to the other sources.
