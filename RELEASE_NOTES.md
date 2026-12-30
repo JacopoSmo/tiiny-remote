@@ -18,6 +18,11 @@ Safety of what a model reads from the web (from a reading of the app against OWA
 - Text a web page or an email hides from its reader is left out before a model sees it: elements with the hidden attribute, or with display:none or visibility:hidden in their own style. Not found: text hidden by a style sheet, or coloured like its background.
 - A page, a search's results or an email that seems to give a model instructions is named in Activity (on the NAS: in the agent's log). The text still goes along as data; attachments and project files were already checked this way.
 
+Reading files:
+- Excel: sheets come under their own names and in the order of the tabs ("Sheet "Budget":"), a hidden one marked so. Until now they were "Sheet 1", "Sheet 2" by the order they were made in. In Chat, Code and Read text; a file whose list can't be read keeps the numbers.
+- EPUB (Read text): the chapters come in the book's own reading order. Until now they were sorted by their files' names, which put a book with named chapter files out of order. Pages outside the reading order (a cover, a contents page) are left out; a book without a readable index is read as before.
+- RTF (Read text): letters outside plain English are read rightly. Bytes are taken in the file's own code page (Central European, Cyrillic and others; Western when none is named), RTF's Unicode characters are kept, and dashes, curly quotes and bullets no longer vanish.
+
 Also:
 - Mark what to change (Edit image): strokes are placed rightly also after the image changes its size on screen while the window is open (a turned phone, a resized window).
 - Create → Image, characters: the long-press note says that with several characters ticked the first one's seed is used.

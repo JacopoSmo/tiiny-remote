@@ -53,6 +53,96 @@ class Step157Test {
         assertTrue(Safety.screenWeb("A recipe for bread.").isEmpty())
     }
 
+    private fun zip(vararg parts: Pair<String, String>): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { z ->
+            for ((name, text) in parts) { z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry() }
+        }
+        return out.toByteArray()
+    }
+
+    private val row = "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"n\"><v>%s</v></c></row></sheetData></worksheet>"
+    private val workbook = "<workbook><sheets>" +
+        "<sheet name=\"Summary\" sheetId=\"3\" r:id=\"rId3\"/>" +
+        "<sheet name=\"Costs &amp; income\" sheetId=\"1\" r:id=\"rId1\"/>" +
+        "<sheet name=\"Notes\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/>" +
+        "</sheets></workbook>"
+    private val rels = "<Relationships>" +
+        "<Relationship Id=\"rId1\" Type=\"x/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
+        "<Relationship Id=\"rId2\" Type=\"x/worksheet\" Target=\"/xl/worksheets/sheet2.xml\"/>" +
+        "<Relationship Id=\"rId3\" Type=\"x/worksheet\" Target=\"worksheets/sheet3.xml\"/>" +
+        "<Relationship Id=\"rId4\" Type=\"x/styles\" Target=\"styles.xml\"/>" +
+        "</Relationships>"
+
+    @Test fun `an Excel file's sheets come by their names and in the order of the tabs`() {
+        assertEquals(
+            listOf(Docs.SheetName(3, "Summary", false), Docs.SheetName(1, "Costs & income", false), Docs.SheetName(2, "Notes", true)),
+            Docs.sheetList(workbook, rels),
+        )
+        val book = zip(
+            "xl/worksheets/sheet1.xml" to row.format("1"), "xl/worksheets/sheet2.xml" to row.format("2"),
+            "xl/worksheets/sheet3.xml" to row.format("3"), "xl/worksheets/sheet4.xml" to row.format("4"),
+            "xl/workbook.xml" to workbook, "xl/_rels/workbook.xml.rels" to rels,
+        )
+        assertEquals(
+            "Sheet \"Summary\":\n3\n\nSheet \"Costs & income\":\n1\n\nSheet \"Notes\" (hidden):\n2\n\nSheet 4:\n4",
+            Docs.xlsx(java.io.ByteArrayInputStream(book), "a.xlsx"),
+        )
+    }
+
+    @Test fun `an Excel file without a readable list keeps the numbers`() {
+        assertTrue(Docs.sheetList(workbook, "").isEmpty())
+        assertTrue(Docs.sheetList("", rels).isEmpty())
+        val book = zip("xl/worksheets/sheet2.xml" to row.format("2"), "xl/worksheets/sheet1.xml" to row.format("1"), "xl/workbook.xml" to "<workbook/>")
+        assertEquals("Sheet 1:\n1\n\nSheet 2:\n2", Docs.xlsx(java.io.ByteArrayInputStream(book), "a.xlsx"))
+    }
+
+    private val container = "<container><rootfiles><rootfile full-path=\"OEBPS/book.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>"
+    private val opf = "<package><manifest>" +
+        "<item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\"/>" +
+        "<item id=\"a\" href=\"text/zebra.xhtml\"/><item id='b' href='text/An%20apple.xhtml'/>" +
+        "<item id=\"c\" href=\"text/../text/middle.xhtml#top\"/><item id=\"gone\" href=\"text/missing.xhtml\"/>" +
+        "<item id=\"css\" href=\"style.css\"/></manifest>" +
+        "<spine toc=\"ncx\"><itemref idref=\"a\"/><itemref idref=\"c\" linear=\"no\"/><itemref idref=\"gone\"/><itemref idref=\"b\"/></spine></package>"
+    private val names = listOf("OEBPS/nav.xhtml", "OEBPS/text/An apple.xhtml", "OEBPS/text/middle.xhtml", "OEBPS/text/zebra.xhtml")
+
+    @Test fun `an EPUB's parts come in the book's own order`() {
+        assertEquals(
+            listOf("OEBPS/text/zebra.xhtml", "OEBPS/text/middle.xhtml", "OEBPS/text/An apple.xhtml"),
+            DocText.epubOrder(mapOf("META-INF/container.xml" to container, "OEBPS/book.opf" to opf), names),
+        )
+        // The package file at the top of the archive, and found without the container.
+        assertEquals(listOf("b.html", "a.html"), DocText.epubOrder(
+            mapOf("content.opf" to "<package><manifest><item id=\"1\" href=\"a.html\"/><item id=\"2\" href=\"b.html\"/></manifest><spine><itemref idref=\"2\"/><itemref idref=\"1\"/></spine></package>"),
+            listOf("a.html", "b.html"),
+        ))
+    }
+
+    @Test fun `an EPUB without a readable index keeps the old order`() {
+        assertNull(DocText.epubOrder(emptyMap(), names))
+        assertNull(DocText.epubOrder(mapOf("META-INF/container.xml" to container), names))
+        assertNull(DocText.epubOrder(mapOf("META-INF/container.xml" to container, "OEBPS/book.opf" to "<package><spine/></package>"), names))
+        assertNull(DocText.epubOrder(mapOf("META-INF/container.xml" to container, "OEBPS/book.opf" to opf), listOf("other.xhtml")))
+    }
+
+    @Test fun `RTF bytes are read in the file's code page`() {
+        assertEquals("Příliš žluťoučký", DocText.rtf("{\\rtf1\\ansi\\ansicpg1250 P\\'f8\\'edli\\'9a \\'9elu\\'9dou\\'e8k\\'fd}"))
+        assertEquals("Привет", DocText.rtf("{\\rtf1\\ansi\\ansicpg1251 \\'cf\\'f0\\'e8\\'e2\\'e5\\'f2}"))
+        // No code page named: Windows-1252, where 0x80 is the euro and 0x93, 0x94 are the curly quotes.
+        assertEquals("5 € “so”", DocText.rtf("{\\rtf1\\ansi 5 \\'80 \\'93so\\'94}"))
+        assertEquals("café", DocText.rtf("{\\rtf1\\ansi\\ansicpg1252 caf\\'e9}"))
+    }
+
+    @Test fun `RTF's own way of writing other characters is read`() {
+        assertEquals("5 € and 日本", DocText.rtf("{\\rtf1\\ansi\\ansicpg1252\\uc1 5 \\u8364? and \\u26085?\\u26412?}"))
+        // The stand-in for old readers written as a byte, and a number above 32767 written as a negative one.
+        assertEquals("€ ’", DocText.rtf("{\\rtf1\\ansi \\u8364\\'80 \\u-57319?}".replace("-57319", (0x2019 - 65536).toString())))
+        // No stand-ins at all (\\uc0): the letter after it stays.
+        assertEquals("€uro", DocText.rtf("{\\rtf1\\ansi\\uc0 \\u8364 uro}"))
+        assertEquals("a — b “c” •", DocText.rtf("{\\rtf1 a \\emdash  b \\ldblquote c\\rdblquote  \\bullet}"))
+        assertEquals("one\ntwo", DocText.rtf("{\\rtf1\\ansi one\\par two}"))
+    }
+
     @Test fun `the agent this app comes with`() {
         assertEquals("2.9.59", NasAgent.NEWEST)
     }

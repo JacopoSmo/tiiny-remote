@@ -97,10 +97,16 @@ object DocText {
 
     private fun zipText(bytes: ByteArray, ext: String): String {
         val parts = sortedMapOf<String, String>(compareBy({ it.length }, { it }))
+        // An EPUB's index (5.8.157): META-INF/container.xml names the package file, whose spine is the reading order.
+        val index = HashMap<String, String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
             while (true) {
                 val e = z.nextEntry ?: break
                 val n = e.name
+                if (ext == "epub" && (n == "META-INF/container.xml" || n.endsWith(".opf", true))) {
+                    index[n] = String(Inputs.readCapped(z, 8L * 1024 * 1024, "A part of that document"))
+                    continue
+                }
                 val wanted = when (ext) {
                     "epub" -> Regex(".*\\.x?html?", RegexOption.IGNORE_CASE).matches(n)
                     else -> n == "content.xml"
@@ -112,7 +118,42 @@ object DocText {
             }
         }
         if (parts.isEmpty()) throw MediaException("Couldn't find the text in that document.")
-        return parts.values.joinToString("\n\n") { if (ext == "epub") html(it) else xml(it) }
+        // The book's own order (5.8.157). Until now the parts came by the length of their names and then A to Z, which
+        // is right for "ch1 … ch10" and wrong for a book whose files are called by their titles, or "intro", "part-a",
+        // "appendix". Without a readable index, the old order.
+        val inOrder = if (ext == "epub") epubOrder(index, parts.keys)?.map { parts.getValue(it) } else null
+        return (inOrder ?: parts.values).joinToString("\n\n") { if (ext == "epub") html(it) else xml(it) }
+    }
+
+    /**
+     * The names of an EPUB's text parts in reading order, from its index ([index]: META-INF/container.xml and the
+     * package file it names, by their names in the archive); null when the index is missing, can't be read, or names
+     * none of [names]. Parts the spine doesn't list (a cover page, the table of contents as its own page) are left
+     * out: the spine is the book.
+     */
+    internal fun epubOrder(index: Map<String, String>, names: Collection<String>): List<String>? {
+        fun attr(tag: String, name: String) = Regex("(?:^|\\s)" + Regex.escape(name) + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").find(tag)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
+        val opfName = index["META-INF/container.xml"]?.let { c -> Regex("<(?:\\w+:)?rootfile\\b([^>]*)>").find(c)?.let { attr(it.groupValues[1], "full-path") } }
+            ?: index.keys.firstOrNull { it.endsWith(".opf", true) } ?: return null
+        val opf = index[opfName] ?: index.entries.firstOrNull { it.key.endsWith(".opf", true) }?.value ?: return null
+        val base = opfName.substringBeforeLast('/', "")
+        val hrefs = Regex("<(?:\\w+:)?item\\b([^>]*)>").findAll(opf).mapNotNull { m ->
+            (attr(m.groupValues[1], "id") ?: return@mapNotNull null) to (attr(m.groupValues[1], "href") ?: return@mapNotNull null)
+        }.toMap()
+        val have = names.toSet()
+        val order = Regex("<(?:\\w+:)?itemref\\b([^>]*)>").findAll(opf).mapNotNull { m ->
+            val href = hrefs[attr(m.groupValues[1], "idref") ?: return@mapNotNull null] ?: return@mapNotNull null
+            val plain = runCatching { java.net.URLDecoder.decode(unescape(href).substringBefore('#').replace("+", "%2B"), "UTF-8") }.getOrNull() ?: return@mapNotNull null
+            // Relative to the package file's folder; "." and ".." taken out.
+            val path = ArrayList<String>()
+            for (seg in (if (plain.startsWith("/")) plain.drop(1) else if (base.isEmpty()) plain else "$base/$plain").split('/')) when (seg) {
+                "", "." -> Unit
+                ".." -> if (path.isNotEmpty()) path.removeAt(path.size - 1)
+                else -> path += seg
+            }
+            path.joinToString("/").takeIf { it in have }
+        }.distinct().toList()
+        return order.ifEmpty { null }
     }
 
     /** OpenDocument XML to text: paragraphs and rows become lines. */
@@ -128,11 +169,37 @@ object DocText {
         Html.fromHtml(s.replace(Regex("(?is)<(script|style|head)[^>]*>.*?</\\1>"), ""), Html.FROM_HTML_MODE_LEGACY).toString()
             .replace('￼', ' ').replace(Regex("\n{3,}"), "\n\n")
 
-    /** A rough RTF reader: drops groups like fonts and colours, control words, keeps the text. */
-    private fun rtf(s: String): String {
+    /** RTF's words for single characters, which went with the other control words (5.8.157): a dash, a quote, a bullet. */
+    private val RTF_CHARS = mapOf(
+        "emdash" to "—", "endash" to "–", "lquote" to "‘", "rquote" to "’", "ldblquote" to "“", "rdblquote" to "”",
+        "bullet" to "•", "emspace" to " ", "enspace" to " ", "line" to "\n",
+    )
+
+    /**
+     * A rough RTF reader: drops groups like fonts and colours, control words, keeps the text.
+     *
+     * 5.8.157, its characters: a byte written as \'hh is read in the file's own code page (\ansicpg1250 for Central
+     * European, 1251 for Cyrillic; 1252 when none is named), and several in a row together, as East Asian code pages
+     * need. Until now each was taken as Latin-1: "ž" came as "\u009e", Cyrillic as accented Latin letters. And \uN,
+     * RTF's way of writing any other character, is that character: it was dropped as a control word, with the "?"
+     * written after it for old readers left standing in its place.
+     */
+    internal fun rtf(s: String): String {
         var t = s.replace(Regex("\\{\\\\(fonttbl|colortbl|stylesheet|info|\\*)[^{}]*(\\{[^{}]*\\}[^{}]*)*\\}"), "")
         t = t.replace(Regex("\\\\par[d]?\\b ?"), "\n").replace(Regex("\\\\tab\\b ?"), "\t")
-        t = t.replace(Regex("\\\\'([0-9a-fA-F]{2})")) { it.groupValues[1].toInt(16).toChar().toString() }
+        // \uN, then as many stand-ins for old readers as \ucN says (one when it says nothing): those are skipped.
+        val standIns = Regex("\\\\uc(\\d)\\b").find(s)?.groupValues?.get(1)?.toInt() ?: 1
+        t = t.replace(Regex("\\\\u(-?\\d{1,6}) ?((?:\\\\'[0-9a-fA-F]{2}|[^\\\\{}\n]){0,$standIns})")) { m ->
+            val n = m.groupValues[1].toInt().let { if (it < 0) it + 65536 else it }
+            if (n in 0..0xFFFF) n.toChar().toString() else m.groupValues[2]
+        }
+        val page = Regex("\\\\ansicpg(\\d{3,5})\\b").find(s)?.groupValues?.get(1)
+        val charset = page?.let { p -> listOf("windows-$p", "x-windows-$p", "cp$p", "ms$p").firstNotNullOfOrNull { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() } }
+            ?: java.nio.charset.Charset.forName("windows-1252")
+        t = t.replace(Regex("(?:\\\\'[0-9a-fA-F]{2})+")) { m ->
+            String(m.value.split("\\'").filter { it.isNotEmpty() }.map { it.toInt(16).toByte() }.toByteArray(), charset)
+        }
+        t = t.replace(Regex("\\\\(" + RTF_CHARS.keys.joinToString("|") + ")\\b ?")) { RTF_CHARS.getValue(it.groupValues[1]) }
         t = t.replace(Regex("\\\\[a-zA-Z]+-?\\d* ?"), "").replace(Regex("[{}]"), "")
         return t.replace(Regex("\n{3,}"), "\n\n")
     }
