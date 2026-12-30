@@ -233,6 +233,7 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, stoppa
 
 /** How Automate's results can be ordered. */
 private val RESULT_SORTS = listOf(
+    // A sort menu: the standard choice first, the rest A to Z. A named exception to A to Z (his choice A of 30 Dec 2026).
     "new" to "Newest first", "name" to "By automation", "kind" to "By type", "old" to "Oldest first", "problems" to "Problems first",
 )
 
