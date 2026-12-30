@@ -136,6 +136,15 @@ internal fun ChatBubble(
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (m.image != null) ChatImagesRow(m, live, st, mine, onImage)
                 m.fileName?.let { Text("📄 $it", style = MaterialTheme.typography.bodySmall) }
+                // ⏩ Answer now is there for as long as the model works on this answer without writing it (5.8.158):
+                // thinking, searching, reading a page, in any step. It was only there before the answer's first
+                // word, so once an interim line stood ("I'll try the comparison pages…") only ■ Stop was left.
+                // While text is arriving it is away: there is nothing to cut short then. "Arriving": within 1.5 s.
+                val writing by androidx.compose.runtime.produceState(false, m.text.length, live) {
+                    if (live && m.text.isNotEmpty()) { value = true; kotlinx.coroutines.delay(1500); value = false } else value = false
+                }
+                val canNow = live && !mine && onAnswerNow != null && !writing
+                val nowNote = "No more thinking or searching: the model answers from what it has"
                 if (m.reasoning.isNotBlank()) {
                     // While thinking: how long and how much so far (5.8.21), so you can tell whether waiting is worth it.
                     // The start comes from the chat (5.8.22): kept here, it began at 0:00 again after scrolling away and back.
@@ -160,7 +169,7 @@ internal fun ChatBubble(
                             else "Show thinking")
                         }
                         // ⏩ Answer now: beside the thinking it would cut short, with its word (5.8.22; it was by Stop).
-                        if (thinkingNow && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = "End the thinking: the model answers from what it has") }
+                        if (canNow && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = nowNote) }
                     }
                     if (showThinking) Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -241,11 +250,14 @@ internal fun ChatBubble(
                     if (!readNote.isNullOrBlank()) Text(readNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     TextButton(onClick = onStopReading) { BtnLabel("Stop reading", symbol = "■", note = "Stop reading this answer aloud; it goes on being written") }
                 }
+                // A model that doesn't think has no 💭 line: its ⏩ Answer now stands by what it is doing.
+                val nowHere = canNow && m.reasoning.isBlank() && m.status.isNotBlank() && onAnswerNow != null
                 if (live && m.status.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(Space.gap))
-                        Text(m.status, style = MaterialTheme.typography.bodySmall)
+                        Text(m.status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        if (nowHere && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = nowNote) }
                     }
                 }
             }

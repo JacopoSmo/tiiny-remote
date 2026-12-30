@@ -30,6 +30,8 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.158" to listOf(
+            Item("⏩", "Answer now, the whole time", "While the model thinks, searches or reads pages: no more tools, and it answers from what it has found. It was gone after the first line."),
+            Item("⤓", "Scrolling while an answer is written", "The chat follows only at its very end; scrolling up a little no longer jumps back down."),
             Item("📄", "Read text: a PDF two ways", "A PDF with text of its own is read by that text, whole and without the model; scans page by page as images. Two chips change the pick."),
         ),
         "5.8.157" to listOf(

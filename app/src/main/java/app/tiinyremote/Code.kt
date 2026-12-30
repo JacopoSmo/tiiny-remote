@@ -575,6 +575,9 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
         verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         // The thinking, folded as in Chat: open it to follow along (a loop shows at once).
+        val writing by androidx.compose.runtime.produceState(false, m.text.length, live) {
+            if (live && m.text.isNotEmpty()) { value = true; kotlinx.coroutines.delay(1500); value = false } else value = false
+        }
         if (m.reasoning.isNotBlank()) {
             var open by remember { mutableStateOf(false) }
             androidx.compose.foundation.layout.FlowRow {
@@ -582,7 +585,8 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
                     SignText("💭 " + if (open) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking… (show)" else "Show thinking")
                 }
                 // ⏩ Answer now beside the thinking it cuts short, with its word (5.8.22; it was by Stop).
-                if (live && m.text.isEmpty() && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = "End the thinking: the model answers from what it has") }
+                // 5.8.158: in every step, not only before the first word (see ChatBubble); away while text arrives.
+                if (live && !writing && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = "End the thinking: the model goes on from what it has thought") }
             }
             if (open) SelectionContainer {
                 Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

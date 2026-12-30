@@ -1598,12 +1598,25 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     var webRead = false
                     /** The last round only read on in the long file, not yet to its end. */
                     var readingOn = false
+                    // ⏩ Answer now was pressed (5.8.158): this answer uses no more tools; a call that still comes isn't
+                    // carried out, as at the step limit.
+                    var lastRound = false
                     try {
                         for (round in 0..maxRounds) {
+                            // ⏩ Answer now while the tools of the step before ran (5.8.158): they were let finish, and this
+                            // step answers from what there is, without thinking. Until now the button was only there, and
+                            // only worked, while the model thought before its first word.
+                            val wrapUp = round > 0 && answerNowFlag.getAndSet(false) && !chatStop.get()
+                            if (wrapUp) {
+                                lastRound = true
+                                spoiled = true // not a measurement of the room the question needs
+                                ApiLog.add("Chat: ⏩ Answer now after $round ${if (round == 1) "step" else "steps"} with tools: no more tools, no more thinking", "Chat")
+                                convo.put(JSONObject().put("role", "user").put("content", StepLimit.NOW_CHAT))
+                            }
                             // 5.8.146 (issue #12): the tools stay in the last request too; the model is told it is the last step.
-                            if (round == maxRounds && tools.length() > 0) convo.put(JSONObject().put("role", "user").put("content", StepLimit.LAST_CHAT))
+                            else if (round == maxRounds && tools.length() > 0) convo.put(JSONObject().put("role", "user").put("content", StepLimit.LAST_CHAT))
                             penalty = 0.0 // only the way out of a loop, never carried to the next step
-                            var thinkOff = false // ⏩ Answer now: the answer from the thinking so far, without more
+                            var thinkOff = wrapUp // ⏩ Answer now: the answer from what there is so far, without more thinking
                             // Reading on in a long file (5.8.22): those rounds go without thinking (a 75-page thesis
                             // thought 10 minutes per part); the round after the file's end thinks as set. Only for models
                             // that switch thinking per request: for the others a new effort makes the Tiiny read the
@@ -1614,7 +1627,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 Tools.sampling(b, model, level != "off" && mode != "none" && !thinkOff && !quickRead, penalty)
                                 if (tools.length() > 0) b.put("tools", tools)
                             }
-                            setStatus(id, "")
+                            setStatus(id, if (wrapUp) "Answering from what it has so far…" else "")
                             var watch = Tools.LoopWatch()
                             // Shown at most every 50 ms (2.x: every piece copied the chat and redrew every message; a long
                             // answer cost more the longer it got). What's left is shown when the stream ends.
@@ -1681,25 +1694,31 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 fitting()
                             }
                             var done = fitting()
-                            // ⏩ Answer now: stopped while thinking; the model answers from the thinking so far, not thinking more.
-                            if (answerNowFlag.getAndSet(false) && !chatStop.get() && done.calls.isEmpty()) {
+                            // ⏩ Answer now while this step thought (or began a tool call): the step is dropped and the model
+                            // answers from the thinking and from what it has gathered, without thinking more and without
+                            // tools. 5.8.158: in any step, not only before the first word of the answer; a call that was
+                            // being written when it was pressed isn't carried out (it may be cut off).
+                            val pressed = answerNowFlag.getAndSet(false) && !chatStop.get()
+                            // Pressed while the answer itself was being written: it ends where it is, and says so.
+                            val cutByNow = pressed && done.content.isNotBlank()
+                            if (pressed) lastRound = true
+                            if (pressed && done.content.isBlank()) {
                                 val thought = _all.value[id]?.lastOrNull()?.reasoning.orEmpty()
-                                val wrote = _all.value[id]?.lastOrNull()?.text.orEmpty()
-                                if (wrote.isBlank()) {
-                                    setStatus(id, "Answering from the thinking so far…")
-                                    ApiLog.add("Chat: ⏩ Answer now after ${thought.length} characters of thinking", "Chat")
-                                    convo.put(JSONObject().put("role", "user").put("content",
-                                        "(The user asked for the answer now. Your thinking so far:\n\n" + thought.takeLast(24_000) +
-                                            "\n\nAnswer now from that, directly, without thinking further. Mention briefly anything you couldn't finish checking.)"))
-                                    thinkOff = true
-                                    spoiled = true // not a measurement of the room the question needs
-                                    done = stream()
-                                    convo.remove(convo.length() - 1)
-                                    if (!chatStop.get() && done.calls.isEmpty()) upd(id) { list ->
-                                        val last = list.lastOrNull() ?: return@upd list
-                                        if (last.text.isBlank()) list else list.dropLast(1) + last.copy(text = last.text.trimEnd() + "\n\n*($ANSWERED_NOW_NOTE.)*")
-                                    }
-                                }
+                                setStatus(id, if (round == 0) "Answering from the thinking so far…" else "Answering from what it has so far…")
+                                ApiLog.add("Chat: ⏩ Answer now after ${thought.length} characters of thinking" + (if (round > 0) " and $round ${if (round == 1) "step" else "steps"} with tools" else ""), "Chat")
+                                convo.put(JSONObject().put("role", "user").put("content",
+                                    "(The user asked for the answer now. Your thinking so far:\n\n" + thought.takeLast(24_000) +
+                                        "\n\nAnswer now from that and from what you have gathered so far, directly, without thinking further and without calling tools. " +
+                                        "Mention briefly anything you couldn't finish checking.)"))
+                                thinkOff = true
+                                lastRound = true
+                                spoiled = true // not a measurement of the room the question needs
+                                done = stream()
+                                convo.remove(convo.length() - 1)
+                            }
+                            if ((wrapUp || (pressed && !cutByNow)) && !chatStop.get() && done.calls.isEmpty()) upd(id) { list ->
+                                val last = list.lastOrNull() ?: return@upd list
+                                if (last.text.isBlank()) list else list.dropLast(1) + last.copy(text = last.text.trimEnd() + "\n\n*(" + (if (round == 0) ANSWERED_NOW_NOTE else ANSWERED_NOW_TOOLS_NOTE) + ".)*")
                             }
                             // Going round in circles while thinking (nothing answered yet): its thinking is cleared and it
                             // starts once more with a penalty on repeating; a second loop is said, not hidden.
@@ -1723,6 +1742,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 // Or the Tiiny stopped sending without saying it was done (another app's request, say).
                                 val cut = when {
                                     done.calls.isNotEmpty() || chatStop.get() -> null
+                                    cutByNow -> "$ANSWER_ENDED_NOW_NOTE. Say \"go on\" for the rest."
                                     done.finish == "length" -> "$CUT_NOTE. Say \"go on\" for the rest, or ↻ Again with more room" +
                                         if (maxTokens < ThinkRoom.capFor(getApplication(), "chat", level) && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
                                     !done.ended && done.content.isNotBlank() -> "$STOPPED_SENDING_NOTE. Say \"go on\" for the rest."
@@ -1735,11 +1755,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 break
                             }
                             // The step limit: a call that still comes isn't carried out, and that is said.
-                            if (round == maxRounds) {
-                                ApiLog.add("Chat: " + StepLimit.logged(maxRounds, done.calls.map { it.name }), "Chat", isProblem = true)
+                            if (round == maxRounds || lastRound) {
+                                // After ⏩ Answer now the same holds, with its own words: nothing went wrong then.
+                                if (lastRound) ApiLog.add("Chat: ⏩ Answer now: the model still asked for " + done.calls.map { it.name }.distinct().sorted().joinToString(", ") + ": not carried out, said under the answer", "Chat")
+                                else ApiLog.add("Chat: " + StepLimit.logged(maxRounds, done.calls.map { it.name }), "Chat", isProblem = true)
                                 upd(id) { list ->
                                     val last = list.lastOrNull() ?: return@upd list
-                                    list.dropLast(1) + last.copy(text = (last.text.trimEnd() + "\n\n*(" + StepLimit.said(maxRounds) + ")*").trim())
+                                    list.dropLast(1) + last.copy(text = (last.text.trimEnd() + "\n\n*(" + (if (lastRound) StepLimit.NOW_STILL_ASKED else StepLimit.said(maxRounds)) + ")*").trim())
                                 }
                                 break
                             }
@@ -1907,6 +1929,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 internal const val CUT_NOTE = "Cut off: the answer reached the length limit"
 /** ⏩ Answer now's answer is marked (5.8.22): it may be thin, and ↻ Again with more room shows under it. */
 internal const val ANSWERED_NOW_NOTE = "⏩ Answered early, from the thinking so far"
+/** ⏩ Answer now after steps with tools (5.8.158): from what the searches and pages gave so far. */
+internal const val ANSWERED_NOW_TOOLS_NOTE = "⏩ Answered early, from what it had found so far"
+/** ⏩ Answer now pressed while the answer itself was being written (5.8.158): it ends there. */
+internal const val ANSWER_ENDED_NOW_NOTE = "⏩ Ended here by Answer now"
 /** ■ Stopped before any answer (5.8.22): said in the bubble, instead of an empty grey one. */
 internal const val STOPPED_NOTE = "■ Stopped before it answered"
 internal const val NO_ROOM_NOTE = "reasoned until it ran out of room and gave no answer"
@@ -1951,4 +1977,4 @@ internal const val ERROR_MARK = "⚠ Error: "
 private val ATTACHMENT_NAME = Regex("[A-Za-z0-9_]{1,120}\\.txt")
 
 /** "*(…)*" notes the app adds at an answer's end. */
-private val APP_NOTE = Regex("\\n*\\*\\((?:" + listOf(CUT_NOTE, ANSWERED_NOW_NOTE, STOPPED_NOTE, STOPPED_SENDING_NOTE).joinToString("|") { Regex.escape(it) } + ")[^)]*\\)\\*")
+private val APP_NOTE = Regex("\\n*\\*\\((?:" + listOf(CUT_NOTE, ANSWERED_NOW_NOTE, ANSWERED_NOW_TOOLS_NOTE, ANSWER_ENDED_NOW_NOTE, STOPPED_NOTE, STOPPED_SENDING_NOTE).joinToString("|") { Regex.escape(it) } + ")[^)]*\\)\\*")
