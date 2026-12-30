@@ -420,7 +420,7 @@ object NightShift {
                 }
                 val kind = mapOf("image" to "image", "video" to "video", "music" to "song", "speech" to "speech").getValue(j.kind)
                 // With the model that made it (5.8.157; agent 2.9.59 sends it): a result made on the NAS had none, so the
-                // Gallery couldn't say what made it and "Make more" had nothing to start from. Blank from an older agent.
+                // Gallery didn't name what made it and showed no rating buttons (ResultCard.kt). Blank from an older agent.
                 add(ResultEntry(id, kind, j.title.take(80), files, j.title, res.optString("model"), System.currentTimeMillis()))
                 "${j.title}: in the Gallery"
             }
