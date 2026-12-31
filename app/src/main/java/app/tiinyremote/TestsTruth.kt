@@ -37,8 +37,8 @@ fun Tests.truthStart(models: List<ModelInfo>, judge: ModelInfo, judge2: ModelInf
 
 /**
  * How many models the Truth test takes in one night by itself (5.8.163). One: on 31 Dec 2026 its 40 questions took
- * DaisyRose-27B-Turbo over an hour and a half for the first 23 (one question alone used up its thinking room twice).
- * His word: built with 1, the number set from the finished run's log.
+ * DaisyRose-27B-Turbo 5 hours 4 minutes (4 h 10 answering, 54 minutes of marking), under the three tries of then.
+ * Set from that run's log, as he asked; to be looked at again once runs with one try are measured.
  */
 internal const val TRUTH_NIGHT = 1
 
