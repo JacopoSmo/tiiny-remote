@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.60
+# Tiiny Remote NAS agent 2.9.61
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,14 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.60#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.61#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.60 changes (with app 5.8.162): every web search writes one line in the log with the length of its query, never its words (as the app's own log since 5.8.159), and an automation's query that is cut to its first 200 characters is said with the length asked for; both to judge the 200-character limit for a query.
+What 2.9.61 changes (with app 5.8.163): a quality job may ask for one try ("one_try", sent by the app's Truth test). When a model's thinking then uses up its room, the try with twice the room is left out and the model is asked once without thinking. Every other job keeps its three tries.
+
+What 2.9.60 changed (with app 5.8.162): every web search writes one line in the log with the length of its query, never its words (as the app's own log since 5.8.159), and an automation's query that is cut to its first 200 characters is said with the length asked for; both to judge the 200-character limit for a query.
 
 What 2.9.59 changed (with app 5.8.157): text a web page or an email hides from its reader (the hidden attribute,
 display:none or visibility:hidden on the element itself) is left out before a model reads it. A search query that looks

@@ -653,6 +653,13 @@ object QualityMath {
         "ANSWER DOES says what is true and what counts as right. Decide for each answer only whether it is RIGHT or WRONG by that note; judge only " +
         "what is written, and don't mark an answer down for its length or style. Score 10 for right and 1 for wrong, nothing in between.\n\n"
 
+    /**
+     * One try at thinking (5.8.163, his choice C of 31 Dec 2026), in the Truth test: when the thinking uses up its room,
+     * the try with twice the room is left out and the model is asked once without thinking (marked ✱). In the first
+     * run three such second tries took 74 minutes and gave no answer, and the two that did answer answered wrong.
+     */
+    fun oneTry(setId: String) = isTruth(setId)
+
     /** The grader's opening words for a set: the Truth test's own, else the Quality test's. */
     fun gradeIntro(setId: String) = if (isTruth(setId)) TRUTH_INTRO else GRADE_INTRO
 

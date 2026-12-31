@@ -10,10 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.163
+## What's new in 5.8.163 (with NAS agent 2.9.61)
 
+- Truth test, the first run's lessons (DaisyRose-27B-Turbo, 31 Dec 2026: 32 of 40 right in 5 hours; all 8 wrong were invented things told as real). On 5 questions, all about invented things, the model's thinking used up its room. Three tries with twice the room took 74 minutes and gave no answer; the two that did answer answered wrong.
+- Truth test: one try at thinking. When a model's thinking uses up its room, it is asked once more without thinking, with no try at twice the room in between. That answer is marked ✱ and counts by its mark. The Quality and Science tests keep their three tries. On the NAS this needs agent 2.9.61 (Automate → Connectors → Set up NAS, step 5); an older agent still makes the middle try.
+- Truth statistics: a result says how many answers came without thinking, lists them with right or wrong after "✱ Without thinking", and marks a wrong one among them with ✱. Results from before show it too.
+- Truth test: when the grader is the only model tested, the second best marks alone. Until now the grader first marked all its own answers and none of those marks counted: 26 minutes in the first run. With two or more models nothing changes.
 - Test automations: a ninth switch, Truth. On, the Truth test runs by itself for the chat models without a Truth result: one model a night, because its 40 questions take a model hours. Each model is tried once per version, so one that fails isn't sent again every night. It takes a night with nothing else queued, after the Reference and the Quality set and before the Science test. Off until you switch it on.
-- The NAS agent is unchanged (2.9.60).
 
 ## What's new in 5.8.162 (with NAS agent 2.9.60)
 

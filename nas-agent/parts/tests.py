@@ -506,7 +506,10 @@ def quality_job(j, say):
                     info3 = None
                     # Ran out of room (no answer, or one cut off at the cap; 2.7.9): twice the room first, then without
                     # thinking (2.5.8), each marked, as the app does.
-                    if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM:
+                    # 2.9.61: a job may ask for one try ("one_try", the app's Truth test): no second try with twice the
+                    # room, straight to the one without thinking. On 31 Dec 2026 three such second tries took 74 minutes
+                    # and gave no answer, and the two that did answer answered wrong.
+                    if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM and not s.get("one_try"):
                         log(f"Quality test: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
                         info = {}
                         text2, secs2 = chat_streamed_retry(jid, m["id"], dict(body, max_tokens=base + 2 * THINK_ROOM), lambda _m: None, info=info)

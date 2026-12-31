@@ -32,7 +32,7 @@ class Step162Test {
         assertEquals(0 to body.indexOf("*/") + 2, spans.first().start to spans.first().end)
     }
 
-    @Test fun `the app comes with agent 2 9 60`() {
-        assertEquals("2.9.60", NasAgent.NEWEST)
+    @Test fun `the app names the agent it comes with`() {
+        assertEquals("2.9.61", NasAgent.NEWEST)
     }
 }

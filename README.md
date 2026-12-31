@@ -25,7 +25,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   what is true (its own answers by the second best). 📊 Statistics shows right of counted, each kind apart, and what was
   wrong with the grader's reason. It runs through the Quality test's machinery on the phone or the NAS, needs no new
   NAS agent, and decides nothing in Recommended models. A switch in Test automations runs it by itself (5.8.163): one
-  model without a result a night, each tried once per version.
+  model without a result a night, each tried once per version. A model whose thinking uses up its room is asked once
+  more without thinking (✱), with no try at twice the room in between (NAS agent 2.9.61).
 - **Science test (5.8.142, a part of its own since 5.8.153):** Tests → Science test, with a tile on Start, asks 50 numerical
   questions (physics, chemistry, life sciences, medicine and pharmacy, statistics; 15 harder ones added in 5.8.153) with one
   right number each, checked by the app against a tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line
@@ -97,7 +98,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
   Code in colours by what its parts are (5.8.160; in Chat's answers too since 5.8.162), 👁 Changes beside every step that changed a file, and ⤶ Wrap for long lines (on at first since 5.8.162).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.60; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.61; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent

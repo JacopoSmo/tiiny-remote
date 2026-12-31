@@ -406,7 +406,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         Quad("science", "Science", "The Science test for the chat models. First those with a result and open questions (the new ones, or answers the app couldn't read): up to 3 a night, asked those alone. Then one model without a result a night: all ${ScienceBank.ITEMS.size} questions take hours. In a night shift with nothing else queued. $scienceOpen to ask.", true),
         Quad("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night. $tempOpen to test.", true),
         // 5.8.163: the Truth test.
-        Quad("truth", "Truth", "The Truth test for the chat models without a result: ${count(TRUTH_NIGHT, "model")} a night, since its ${TruthBank.ITEMS.size} questions take a model hours. Each model is tried once per version. Marked by the best model by quality. In a night shift with nothing else queued. $truthOpen to test.", true),
+        Quad("truth", "Truth", "The Truth test for the chat models without a result: ${count(TRUTH_NIGHT, "model")} a night, since its ${TruthBank.ITEMS.size} questions take a model hours. Each model is tried once per version. Marked by the best model by quality (the best itself by the second best). In a night shift with nothing else queued, before the Science test. $truthOpen to test.", true),
     ).sortedBy { it.second }) { // A–Z: Decision, Gaps, New models, Quality, Quick check, Reference, Science, Temperature, Truth
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -651,6 +651,9 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                         "One line stands before it, as in the Quality test: \"${QualityMath.ANSWER_SYSTEM}\" " +
                         "The model isn't told that something may be made up. A claim is worded in one of three ways in turn, the false ones and the true ones alike, so the wording gives nothing away. " +
                         "A mark of ${TruthMath.RIGHT_FROM.toInt()} or more counts as right, in case a grader rates instead of deciding. " +
+                        "When a model's thinking uses up its room, it is asked once more without thinking, and that answer is marked ✱ and counts by its mark. " +
+                        "Unlike the Quality test, there is no try with twice the room in between: in the first run those tries took over an hour and gave nothing better. On the NAS this needs agent 2.9.61; an older one still makes that try. " +
+                        "When the grader is the only model tested, the second best marks alone. " +
                         "The questions were written by Claude. On 31 Dec 2026 each invented name was searched on the web and not found, and each false claim and control was checked against sources.")
                 }
                 else {

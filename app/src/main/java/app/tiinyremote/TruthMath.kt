@@ -17,6 +17,8 @@ object TruthMath {
     class Row(
         val model: String, val right: Int, val kinds: Map<TruthBank.Kind, Pair<Int, Int>>, val wrong: List<String>, val open: List<String>,
         val at: Long, val secs: Double, val judge: String, val whys: Map<String, String>,
+        /** The items answered without thinking (✱): the thinking used up its room, in the bank's order. */
+        val noThink: List<String> = emptyList(),
     ) {
         val counted get() = right + wrong.size
     }
@@ -29,8 +31,16 @@ object TruthMath {
             TruthBank.Kind.entries.associateWith { k -> marked.filter { it.first.kind == k }.let { l -> l.count { it.second } to l.size } },
             wrong.map { it.id }, TruthBank.ITEMS.filter { i -> marked.none { it.first.id == i.id } }.map { it.id },
             r.at, r.secs, r.judge, wrong.mapNotNull { i -> r.whys[i.taskId]?.takeIf { it.isNotBlank() }?.let { i.id to it } }.toMap(),
+            TruthBank.ITEMS.filter { it.taskId in r.noThink }.map { it.id },
         )
     }
+
+    /**
+     * Who marks (5.8.163, his choice A of 31 Dec 2026): the [grader], and its own answers the [second]. When the grader
+     * is the only model tested ([alone]) and there is a second, the second marks alone: else the grader marks all its
+     * own answers first and none of those marks counts (26 minutes in the first run).
+     */
+    fun <T : Any> graders(grader: T, second: T?, alone: Boolean): Pair<T, T?> = if (alone && second != null) second to null else grader to second
 
     /** Every model's newest result, the most right first; among equals the quicker, then by name. */
     fun rows(history: List<QualityRecord>): List<Row> = history.filter { QualityMath.isTruth(it.set) && !it.average.isNaN() }
@@ -39,10 +49,17 @@ object TruthMath {
 
     /** "34 right of 40 counted · invented 12/14 · false claims 13/14 · controls 9/12". */
     fun said(r: Row): String = "${r.right} right of ${r.counted} counted · " +
-        TruthBank.Kind.entries.joinToString(" · ") { k -> r.kinds.getValue(k).let { (right, of) -> "${k.short} $right/$of" } }
+        TruthBank.Kind.entries.joinToString(" · ") { k -> r.kinds.getValue(k).let { (right, of) -> "${k.short} $right/$of" } } +
+        if (r.noThink.isEmpty()) "" else " · ${r.noThink.size} without thinking ✱"
+
+    /** "I12, I3, I8": what was answered without thinking, each with whether it was right. Empty: none. */
+    fun noThinkSaid(r: Row): String = r.noThink.joinToString(", ") { id -> id + when (id) { in r.wrong -> " wrong"; in r.open -> " open"; else -> " right" } }
 
     /** A wrong item with its title: "F3 Lightning twice". */
     fun named(id: String): String = TruthBank.item(id)?.let { "${it.id} ${it.title}" } ?: id
+
+    /** A wrong item for a row: with ✱ when it was answered without thinking. */
+    fun named(id: String, r: Row): String = named(id) + if (id in r.noThink) " ✱" else ""
 
     /** The first row in a line, for the part's heading and the Start tile. */
     fun best(rows: List<Row>): String? = rows.firstOrNull()?.let { "Most right: ${it.model}, ${it.right} of ${it.counted} counted" }
@@ -57,7 +74,7 @@ object TruthMath {
     }
 
     /** For the log, one line a model: what it got wrong and the grader's reason. Empty: nothing wrong. */
-    fun wrongSaid(r: Row): String = r.wrong.joinToString(" | ") { id -> named(id) + (r.whys[id]?.let { ": $it" } ?: "") }
+    fun wrongSaid(r: Row): String = r.wrong.joinToString(" | ") { id -> named(id, r) + (r.whys[id]?.let { ": $it" } ?: "") }
 
     /** The statistics as text, to share. */
     fun text(rows: List<Row>): String = buildString {
@@ -69,7 +86,8 @@ object TruthMath {
             if (!r.secs.isNaN()) append(" · ").append(SpeedMath.f(r.secs)).append(" s per answer")
             if (r.judge.isNotBlank()) append(" · marked by ").append(r.judge)
             append('\n')
-            for (id in r.wrong) append("  wrong: ").append(named(id)).append(r.whys[id]?.let { ": $it" } ?: "").append('\n')
+            if (r.noThink.isNotEmpty()) append("  ✱ without thinking (the thinking used up its room): ").append(noThinkSaid(r)).append('\n')
+            for (id in r.wrong) append("  wrong: ").append(named(id, r)).append(r.whys[id]?.let { ": $it" } ?: "").append('\n')
         }
     }
 }

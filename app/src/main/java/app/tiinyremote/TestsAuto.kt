@@ -183,9 +183,9 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // 5.8.163: the Truth test by itself, before the Science test (his word of 31 Dec 2026): the models without a
             // result, [TRUTH_NIGHT] a night, each tried once per version. Marked as when started by hand.
             if (autoOn("truth")) truthOwed(models).take(TRUTH_NIGHT).takeIf { it.isNotEmpty() }?.let { todo ->
-                val grader = graderFor(QualityMath.TRUTH, models) ?: judge
+                val (grader, second) = truthGraders(todo, models) ?: (judge to null)
                 NightShift.submit(app, "quality", "night", setShort(QualityMath.TRUTH) + " · " + count(todo.size, "model"),
-                    qSpec(todo, grader, QualityMath.TRUTH_SET, judge2 = secondGrader(models, grader, todo)))
+                    qSpec(todo, grader, QualityMath.TRUTH_SET, judge2 = second))
                 // Marked only once it is sent (as the Decision test): a send that failed leaves the model owed.
                 prefs.edit().putString("auto_night_day", today)
                     .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put(truthTriedKey(m.testKey, m.versionLabel), now) }.toString()).apply()
@@ -455,7 +455,7 @@ internal const val QUALITY_SEED = 20261210
  * long think outlasts the Tiiny's 10-minute wait for a silent request; room for the thinking on top. Ran out of room
  * (no answer, or one cut off at the cap): once more with twice the room, then once without thinking (each marked).
  */
-internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thinkRoom: Int = THINK_ROOM): QualityAnswer {
+internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thinkRoom: Int = THINK_ROOM, oneTry: Boolean = false): QualityAnswer {
     val mode = Tools.thinkingMode(c, model)
     val thinks = mode != "none"
     // A fixed seed (5.8.27): the Tiiny passes it to the model, so the same model gives the same answer next month, and
@@ -491,7 +491,8 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
     val (first, short) = ask(body(thinkRoom), "")
     if (!short || qualityStop) return if (first.isNotBlank()) QualityAnswer(task.id, "", first, secs) else throw MediaException("an empty answer")
     // Its thinking used up the room: first twice the room (unless it had that already), then without thinking.
-    if (thinkRoom < 2 * THINK_ROOM) {
+    // [oneTry] (5.8.163, the Truth test): straight to the try without thinking.
+    if (thinkRoom < 2 * THINK_ROOM && !oneTry) {
         ApiLog.add("Quality test: ${task.title}: the thinking used up its room; asked again with twice the room (${2 * THINK_ROOM / 1024}k)", "Test")
         val (second, short2) = ask(body(2 * THINK_ROOM), " with twice the room")
         if (!short2) return QualityAnswer(task.id, "", second, secs, doubleRoom = true)
@@ -653,7 +654,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 asked += task.id
                                 show("${m.name} (${i + 1} of ${models.size}), task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title}")
                                 val got = try {
-                                    answer(c, m.id, task).copy(model = m.testKey)
+                                    answer(c, m.id, task, oneTry = QualityMath.oneTry(set.id)).copy(model = m.testKey)
                                 } catch (e: Exception) {
                                     if (qualityStop) throw e
                                     ApiLog.add("Quality test: ${m.name}, ${task.title}: no answer (${e.message})", "Test", isProblem = true)

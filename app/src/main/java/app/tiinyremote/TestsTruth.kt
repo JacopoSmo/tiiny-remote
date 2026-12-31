@@ -17,6 +17,12 @@ internal fun Tests.truthLatest(models: List<ModelInfo>): Map<String, QualityReco
         .mapValues { (_, l) -> l.maxBy { it.at } }
 }
 
+/** Who marks a Truth test of [tested]: the grader and, for its own answers, the second ([TruthMath.graders]). Null: no chat model to mark. */
+internal fun Tests.truthGraders(tested: List<ModelInfo>, all: List<ModelInfo>): Pair<ModelInfo, ModelInfo?>? {
+    val grader = graderFor(QualityMath.TRUTH, all) ?: return null
+    return TruthMath.graders(grader, secondGrader(all, grader, tested), tested.isNotEmpty() && tested.all { it.id == grader.id })
+}
+
 /**
  * Starts the Truth test: each of [models] answers every question, then [judge] marks each question's answers right
  * or wrong, side by side and blind; where [judge] is among the tested, [judge2] marks its answers. [nas]: on the NAS
