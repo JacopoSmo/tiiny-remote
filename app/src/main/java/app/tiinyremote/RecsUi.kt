@@ -329,6 +329,8 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
     val store = shop?.storeModel(id)
     val quality by st.tests.qualityHistory.collectAsState()
     val speed by st.tests.speedHistory.collectAsState()
+    // The Truth results that still count (not one of an older version of a model): the same the picks are reckoned from.
+    val truthNow = remember(quality, models) { st.tests.truthLatest(models) }
     val mine = set.recs.filter { it.id == id }
     fun short(id: String) = id.substringAfterLast('/')
     fun nameOf(id: String) = models.firstOrNull { it.id == id }?.name ?: short(id)
@@ -346,8 +348,8 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
         val code = speed.filter { it.big == key && !it.bigCodeRate.isNaN() }.map { it.bigCodeRate }
         val job = speed.flatMap { r -> listOfNotNull(r.smallJob.takeIf { r.small == key && !it.isNaN() }, r.bigJob.takeIf { r.big == key && !it.isNaN() }) }
         return q + listOfNotNull(
-            // 5.8.164: the Truth test's newest result.
-            TruthMath.rows(quality.filter { it.model == key }).firstOrNull()?.let { TruthMath.warning(it).removePrefix("⚖ ") },
+            // 5.8.164: the Truth test's newest result that still counts.
+            truthNow[key]?.let { TruthMath.warning(TruthMath.row(it)).removePrefix("⚖ ") },
             writes.takeIf { it.isNotEmpty() }?.let { "writes ${SpeedMath.f(SpeedMath.median(it))} tok/s" },
             code.takeIf { it.isNotEmpty() }?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s" },
             job.takeIf { it.isNotEmpty() }?.let { "helper job ${SpeedMath.f(job.average())} s" },
