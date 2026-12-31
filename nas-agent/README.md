@@ -74,7 +74,7 @@ The setup file names a fixed version of the image (since 2.9.5), so an update is
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.60 changes (with app 5.8.162): every web search writes one line in the log with the length of its query, never its words (as the app's own log since 5.8.159), to judge the 200-character limit for a query.
+What 2.9.60 changes (with app 5.8.162): every web search writes one line in the log with the length of its query, never its words (as the app's own log since 5.8.159), and an automation's query that is cut to its first 200 characters is said with the length asked for; both to judge the 200-character limit for a query.
 
 What 2.9.59 changed (with app 5.8.157): text a web page or an email hides from its reader (the hidden attribute,
 display:none or visibility:hidden on the element itself) is left out before a model reads it. A search query that looks

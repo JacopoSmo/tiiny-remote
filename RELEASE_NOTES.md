@@ -14,7 +14,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 - Code: ⤶ Wrap is on at first, so a long line of code goes on in the next line and nothing is off the screen. Whoever had not switched it on gets it on once; a tap on the chip switches it off, and that is kept from now on.
 - Chat: code in an answer is coloured as in Code: the language's own words purple, quoted texts green, comments grey, numbers orange, for the usual languages. A block that names no language, or one the app doesn't know, stays in one colour. Lines wrap as before; Chat has no Wrap switch.
-- NAS agent 2.9.60: every web search of an automation or a review writes one line in the agent's log with the length of its query, never its words, as the app's own log does since 5.8.159. It is there to judge the 200-character limit for a query. Update in Automate → Connectors → Set up NAS, step 5.
+- NAS agent 2.9.60: every web search of an automation or a review writes one line in the agent's log with the length of its query, never its words, as the app's own log does since 5.8.159. An automation's query over 200 characters is cut to its first 200, as before; the log now says so with the length asked for, on the phone too. Both are there to judge the 200-character limit for a query. Update in Automate → Connectors → Set up NAS, step 5.
 
 ## What's new in 5.8.161
 

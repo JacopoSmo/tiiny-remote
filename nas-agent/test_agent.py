@@ -1851,6 +1851,20 @@ class Agent2960(unittest.TestCase):
         self.assertEqual(lines, ["web search: a query of 23 characters"])
         self.assertFalse(any("holiday" in l for l in said))
 
+    def test_a_cut_query_is_said_with_its_length(self):
+        said = []
+        keep = agent.log
+        agent.log = said.append
+        try:
+            self.assertEqual(agent.cut_query("short words", "web_search"), "short words")
+            self.assertEqual(said, [])
+            long = "secret " * 50                              # 350 characters
+            self.assertEqual(agent.cut_query(long, "web_search"), long[:200])
+            self.assertEqual(agent.cut_query(None, "news"), "None"[:200])
+        finally:
+            agent.log = keep
+        self.assertEqual(said, ["Automation: web_search: the query asked for was 350 characters long; its first 200 are used"])
+
 if __name__ == "__main__":
     unittest.main()
 

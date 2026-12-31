@@ -572,6 +572,18 @@ _SECRET = re.compile(
     r"""^\s*(export\s+)?[\w.-]*(key|token|secret|passw(or)?d)\s*[:=]\s*[^\s"'#()\[\]{}]{8,}\s*$""")
 
 
+QUERY_MOST = 200
+
+
+def cut_query(asked, what):
+    """An automation's query at its first QUERY_MOST characters, as before. 2.9.60: the log says when one was cut and
+    how long it was (never its words); without that, the search's own line would show 200 for every longer query."""
+    asked = str(asked)
+    if len(asked) > QUERY_MOST:
+        log(f"Automation: {what}: the query asked for was {len(asked)} characters long; its first {QUERY_MOST} are used")
+    return asked[:QUERY_MOST]
+
+
 def query_no(query):
     """Why a web search's query isn't sent, as the model is told; None: it is sent (2.9.59, as the app's 5.8.157). A
     query leaves the home network, and a model steered by a page could put what it read into one."""

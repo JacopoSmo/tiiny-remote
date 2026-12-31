@@ -768,7 +768,7 @@ def agent(a, model, steps, started):
                 elif name not in names:
                     result = "No such tool."
                 elif name in ("web_search", "news"):
-                    q = str(args.get("topic" if name == "news" else "query", ""))[:200]
+                    q = cut_query(args.get("topic" if name == "news" else "query", ""), name)
                     no = query_no(q)
                     if no:
                         log(f"Automation: {name} not sent: the query looked as if it held a secret")

@@ -321,7 +321,11 @@ object AutoRunner {
         progress: (String) -> Unit,
     ): String = when (name) {
         "web_search", "news" -> {
-            val q = args.optString(if (name == "news") "topic" else "query").take(Safety.QUERY_MOST)
+            // 5.8.162: said in the log when a query is cut, with its length (never its words): the search's own line
+            // would show 200 for every longer one, and the limit couldn't be judged from it.
+            val asked = args.optString(if (name == "news") "topic" else "query")
+            if (asked.length > Safety.QUERY_MOST) ApiLog.add("Automation: $name: the query asked for was ${asked.length} characters long; its first ${Safety.QUERY_MOST} are used", "Automate")
+            val q = asked.take(Safety.QUERY_MOST)
             val no = Safety.queryNo(q)
             if (no != null) { ApiLog.add("Automation: $name not sent: the query looked as if it held a secret", "Automate"); no } else {
             progress(if (name == "news") "News: $q" else "Searching: $q")
