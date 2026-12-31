@@ -352,6 +352,36 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(bodies[1]["max_tokens"], 100 + 2 * agent.THINK_ROOM)   # first twice the room (2.7.9)
         self.assertEqual(bodies[2]["max_tokens"], 100)   # then without the thinking room
 
+    def test_one_try_goes_straight_to_without_thinking(self):
+        # 2.9.61: a job with "one_try" (the Truth test) skips the try with twice the room.
+        setup_app()
+        real_chat, real_mode = agent.chat_streamed_retry, agent.thinking_mode
+        bodies = []
+
+        def chat(jid, model, body, say, *a, **k):
+            if model == "Q/Judge":
+                return real_chat(jid, model, body, say, *a, **k)
+            bodies.append(body)
+            off = (body.get("chat_template_kwargs") or {}).get("enable_thinking") is False
+            return ("an answer" if off else ""), 1.0
+
+        agent.chat_streamed_retry, agent.thinking_mode = chat, lambda m: "switch"
+        try:
+            tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+            spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": tasks, "one_try": True,
+                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]}}
+            j = job("quality", spec)
+            agent.run_job(j)
+        finally:
+            agent.chat_streamed_retry, agent.thinking_mode = real_chat, real_mode
+        a = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]["answers"][0]
+        self.assertEqual(a["text"], "an answer")
+        self.assertTrue(a["no_think"])
+        self.assertNotIn("double_room", a)
+        self.assertEqual(len(bodies), 2)                                        # the try with thinking, then the one without
+        self.assertEqual(bodies[0]["max_tokens"], 100 + agent.THINK_ROOM)
+        self.assertEqual(bodies[1]["max_tokens"], 100)
+
     def test_out_of_room_answers_with_twice_the_room(self):
         setup_app()
         real_chat, real_mode = agent.chat_streamed_retry, agent.thinking_mode
@@ -614,7 +644,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.60")
+        self.assertEqual(agent.VERSION, "2.9.61")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words

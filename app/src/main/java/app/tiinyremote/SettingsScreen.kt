@@ -131,7 +131,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🩺" to "The system test: every connection and setting checked at once (Tests → System test; also offered after an error)",
         "⚖" to "The Truth test: does a model make things up, and does it correct a false claim (Tests → Truth test)",
         "◆" to "A quality grade answered only with twice the room to think",
-        "✱" to "A quality grade answered without thinking (its thinking ran out of room twice)",
+        "✱" to "A test answer given without thinking, because the thinking ran out of room: in the Quality test after two tries, in the Truth test after one",
         "⋯" to "A quality grade for an answer that stopped at the task's length limit and was graded as it was",
         "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which. With a number in the status bar (shown while the NAS agent is set up, also 🌙 0): jobs on the NAS (tap for the queue, the agent and the night shift)",
         "🛡" to "The VPN: in the status bar it's on (tap to switch it off); set it up, allow it, turn it on or off",
