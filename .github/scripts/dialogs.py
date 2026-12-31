@@ -57,7 +57,8 @@ def buttons(body):
     return out
 
 
-SELF_SCROLL = re.compile(r'verticalScroll|Lazy|fillMaxHeight|fillMaxSize|\.weight\(')
+# DiffLines (Code.kt) is a list of its own (a LazyColumn inside), as its callers' dialogs must know.
+SELF_SCROLL = re.compile(r'verticalScroll|Lazy|DiffLines\(|fillMaxHeight|fillMaxSize|\.weight\(')
 
 
 def main():

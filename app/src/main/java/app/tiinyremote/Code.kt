@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material.icons.filled.Search
@@ -125,6 +126,35 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
     var showFiles by rememberSaveable { mutableStateOf(false) }
     // Web search for the model (5.8.137): off until switched on, then kept.
     var web by rememberSaveable { mutableStateOf(st.setting("code.web", "") == "on") }
+    // ⤶ Wrap (5.8.160): long lines of code go on in the next line, or stay whole and scroll sideways (off, as it was).
+    // Here in Code, where the code is, not in Settings; kept for next time.
+    var wrap by rememberSaveable { mutableStateOf(st.setting("code.wrap", "") == "on") }
+    // 👁 Changes (5.8.160): the step whose change to a file is shown (the name it is kept under, and the step's line).
+    var changes by remember { mutableStateOf<Pair<String, String>?>(null) }
+    changes?.let { (id, step) ->
+        val shown by androidx.compose.runtime.produceState<Pair<String, List<EditDiff.Line>>?>(null, id) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.editShown(id) ?: ("" to emptyList()) }
+        }
+        ScaledAlertDialog(
+            scrollText = false,
+            onDismissRequest = { changes = null },
+            title = { ClosableTitle({ changes = null }) { Text(step, maxLines = 2) } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    val l = shown?.second
+                    when {
+                        l == null -> Text("…")
+                        l.isEmpty() -> Text("What this step changed isn't kept any more (the newest 300 changes of a project are).", style = MaterialTheme.typography.bodySmall)
+                        else -> {
+                            Text(EditDiff.count(l) + " lines. Red −: gone. Green +: new. The numbers are the lines' places in the file.", style = MaterialTheme.typography.bodySmall)
+                            DiffLines(l, wrap, CodeColours.langOf(shown?.first.orEmpty()))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
     var menu by remember { mutableStateOf(false) }
     var projMenu by remember { mutableStateOf(false) }
     var newProject by remember { mutableStateOf(false) }
@@ -261,6 +291,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     label = { SignText(choiceLabel("🌐", "Web search")) },
                     modifier = Modifier.hint("On: the model may search the web and read pages from its own results, for the documentation of a library or an API. Off: nothing is searched"),
                 )
+                FilterChip(
+                    selected = wrap,
+                    onClick = { wrap = !wrap; st.setSetting("code.wrap", if (wrap) "on" else "") },
+                    label = { SignText(choiceLabel("⤶", "Wrap")) },
+                    modifier = Modifier.hint("On: a long line of code goes on in the next line, so nothing is off the screen. Off: lines stay whole and the code scrolls sideways"),
+                )
                 if (current != null) SearchButton("Find words in this project's chat") { searching = true }
             }
             Box {
@@ -358,7 +394,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     if (i in hits) Modifier.border(if (hits.getOrNull(hitAt) == i) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(12.dp)) else Modifier,
                 ),
             ) {
-                CodeBubble(m, live = answering && i == msgs.lastIndex, onAnswerNow = { cv.answerNow() })
+                CodeBubble(m, live = answering && i == msgs.lastIndex, wrap = wrap, onChanges = { id, step -> changes = id to step }, onAnswerNow = { cv.answerNow() })
             }
         }
         // ⤒ ⤓ (5.8.67): message by message; twice quickly, to the top or the end. After ⤒ a streaming answer no longer
@@ -559,12 +595,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             if (previewFromGallery) { previewFromGallery = false; toGallery() }
         }
     }
-    if (github) GitHubDialog(cv, current) { github = false }
+    if (github) GitHubDialog(cv, current, wrap) { github = false }
 }
 
 /** A message: text with Markdown, code blocks in monospace with a Copy button, and what was done with the files. */
 @Composable
-private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = null) {
+private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChanges: ((String, String) -> Unit)? = null, onAnswerNow: (() -> Unit)? = null) {
     val mine = m.role == "user"
     val clipboard = LocalClipboardManager.current
     // The bubble, and inside it the padded content; between the two, at the bubble's bottom edge, the stripe (5.8.159).
@@ -592,7 +628,15 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
                 Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        for (step in m.steps) Text(step, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+        for ((i, step) in m.steps.withIndex()) {
+            // 👁 Changes (5.8.160): what this step did to the file, beside the step that says it did.
+            val edit = m.edits.getOrNull(i).orEmpty()
+            if (edit.isEmpty() || onChanges == null) Text(step, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(step, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onChanges(edit, step) }) { BtnLabel("Changes", symbol = "👁", note = "Show what this step changed in the file: lines gone in red, new lines in green, with their numbers") }
+            }
+        }
         if (m.text.isEmpty() && m.reasoning.isEmpty() && live) Text("…")
         // Fenced code blocks shown apart, each with its own Copy.
         val parts = remember(m.text) { m.text.split(Regex("(?m)^```")).mapIndexed { i, t -> (i % 2 == 1) to t } }
@@ -606,7 +650,8 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
                         TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this code") }
                     }
                     SelectionContainer {
-                        Text(code, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.horizontalScroll(rememberScrollState()))
+                        // ⤶ Wrap (5.8.160): in the next line, or whole and scrolling sideways.
+                        Text(codeColoured(code, CodeColours.langOf(lang)), fontFamily = FontFamily.Monospace, fontSize = 12.sp, softWrap = wrap, modifier = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                     }
                 }
             } else if (t.isNotBlank()) {
@@ -910,9 +955,66 @@ internal fun blockedLiveSite(consoleLine: String): String? {
     return SiteConsent.host("https://" + url.substring(6)).ifBlank { null }
 }
 
+/**
+ * [code] with its parts coloured by what they are (5.8.160, [CodeColours]): the language's own words, quoted texts,
+ * comments and numbers, in colours for a dark or a light page. One colour, as before, for a language not known.
+ */
+@Composable
+internal fun codeColoured(code: String, lang: String): AnnotatedString {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return remember(code, lang, dark) {
+        val spans = CodeColours.spans(code, lang)
+        if (spans.isEmpty()) AnnotatedString(code) else androidx.compose.ui.text.buildAnnotatedString {
+            append(code)
+            for (s in spans) addStyle(androidx.compose.ui.text.SpanStyle(color = codeColour(s.kind, dark)), s.start, s.end)
+        }
+    }
+}
+
+/** The colour of a part of code: purple for the language's words, green for texts, grey for comments, orange for numbers. */
+internal fun codeColour(kind: CodeColours.Kind, dark: Boolean): androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(
+    when (kind) {
+        CodeColours.Kind.KEYWORD -> if (dark) 0xFFC792EA else 0xFF7B1FA2
+        CodeColours.Kind.STRING -> if (dark) 0xFFC3E88D else 0xFF2E7D32
+        CodeColours.Kind.COMMENT -> if (dark) 0xFF8B949E else 0xFF6B7280
+        CodeColours.Kind.NUMBER -> if (dark) 0xFFF78C6C else 0xFFC2410C
+    },
+)
+
+/**
+ * A change line by line (5.8.160): each line's number first ("-12" gone, "+12" new, "12" unchanged), lines gone on
+ * red, new ones on green, "⋯" where unchanged lines are folded away. [lang] (a word of [CodeColours.langOf]): the
+ * language whose colours the lines get; "" for none. [wrap] (the ⤶ chip): long lines go on under
+ * themselves, beside the numbers; off, the whole scrolls sideways.
+ */
+@Composable
+internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, lang: String = "", modifier: Modifier = Modifier) {
+    val width = remember(lines) { (lines.maxOfOrNull { EditDiff.label(it).length } ?: 1) }
+    val red = MaterialTheme.colorScheme.error
+    val green = androidx.compose.ui.graphics.Color(0xFF4CAF50)
+    androidx.compose.foundation.lazy.LazyColumn(modifier.heightIn(max = 420.dp).then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
+        items(lines.size) { i ->
+            val l = lines[i]
+            val tint = when (l.kind) { '-' -> red; '+' -> green; else -> null }
+            Row((if (wrap) Modifier.fillMaxWidth() else Modifier).background(tint?.copy(alpha = 0.14f) ?: androidx.compose.ui.graphics.Color.Transparent)) {
+                Text(
+                    EditDiff.label(l).padStart(width) + " ", softWrap = false,
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    // Coloured by what its parts are, each line by itself ([codeColoured]).
+                    if (l.kind == '…') AnnotatedString("") else codeColoured(l.text, lang), softWrap = wrap, modifier = if (wrap) Modifier.weight(1f) else Modifier,
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                    color = if (l.kind == ' ') MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
 /** GitHub: the token, this project's repository (or a new one), Push, and copying a repository into a new project. */
 @Composable
-private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Unit) {
+private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onClose: () -> Unit) {
     val busy by cv.busy.collectAsState()
     val t = remember(project) { cv.gitTarget() }
     var token by remember { mutableStateOf(cv.githubToken()) }
@@ -1023,26 +1125,10 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                             title = { ClosableTitle({ cv.compareSeen() }) { Text("👁 ${cmp.path}") } },
                             text = {
                                 Column {
-                                    Text(cmp.note + " Red −: only here. Green +: only on GitHub.", style = MaterialTheme.typography.bodySmall)
-                                    // Only what differs, with two lines around it; long files stay readable.
-                                    val near = remember(cmp) {
-                                        val keep = BooleanArray(cmp.lines.size)
-                                        cmp.lines.forEachIndexed { i, l -> if (l.first != ' ') for (k in maxOf(0, i - 2)..minOf(cmp.lines.size - 1, i + 2)) keep[k] = true }
-                                        val out = ArrayList<Pair<Char, String>>()
-                                        var gap = false
-                                        cmp.lines.forEachIndexed { i, l -> if (keep[i]) { if (gap && out.isNotEmpty()) out += '…' to "⋯"; gap = false; out += l } else gap = true }
-                                        out.take(1500)
-                                    }
-                                    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp).horizontalScroll(rememberScrollState())) {
-                                        items(near.size) { i ->
-                                            val (k, line) = near[i]
-                                            Text(
-                                                (when (k) { '-' -> "− "; '+' -> "+ "; '…' -> ""; else -> "  " }) + line,
-                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = false,
-                                                color = when (k) { '-' -> MaterialTheme.colorScheme.error; '+' -> androidx.compose.ui.graphics.Color(0xFF2E7D32); else -> MaterialTheme.colorScheme.onSurfaceVariant },
-                                            )
-                                        }
-                                    }
+                                    Text(cmp.note + " Red −: only here. Green +: only on GitHub. Line numbers: a − line's is yours, every other GitHub's.", style = MaterialTheme.typography.bodySmall)
+                                    // Only what differs, with two lines around it; long files stay readable. With line
+                                    // numbers and the look of 👁 Changes since 5.8.160 ([DiffLines]).
+                                    DiffLines(remember(cmp) { EditDiff.fold(cmp.lines) }, wrap, CodeColours.langOf(cmp.path))
                                 }
                             },
                             confirmButton = {},
