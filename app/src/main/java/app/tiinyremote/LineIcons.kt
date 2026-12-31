@@ -50,7 +50,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
         "🧊" to ice, "💬" to blue, "🛠" to slate, "👁" to teal, "👂" to orange, "⚠" to amber, "🎬" to slate, "🖼" to teal,
         "📄" to slate, "📊" to blue, "📈" to teal, "💭" to purple, "🎓" to purple, "🧭" to red, "🔌" to amber, "📷" to slate, "🧠" to pink,
         "⚡" to amber, "💻" to slate, "🗂" to amber, "📁" to amber, "🎵" to purple, "🏷" to amber, "🔗" to blue, "📅" to red,
-        "🧩" to green, "💡" to amber, "🤔" to amber, "🔀" to slate, "🖥" to slate, "🐙" to purple, "🥇" to amber, "🗣" to orange, "🔒" to amber,
+        "🧩" to green, "💡" to amber, "🤔" to amber, "🔀" to slate, "⚖" to teal, "🖥" to slate, "🐙" to purple, "🥇" to amber, "🗣" to orange, "🔒" to amber,
         "🔐" to amber, "🔓" to amber, "⊘" to red, "✉" to blue, "⚙" to slate, "⏳" to amber, "👋" to amber, "❓" to red, "🔎" to blue,
         "✍" to brown, "🙂" to amber, "🎯" to red, "📶" to green, "📬" to blue, "📍" to red, "🎙" to slate, "🖌" to orange,
         "🎞" to slate, "🌐" to blue, "🌡" to red, "🔔" to amber, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
@@ -183,6 +183,7 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "🔬" to "M9 3h4M10 3v8l3 3M7 21h12M9 18a6 6 0 0 0 9-5M14 13a2 2 0 1 0 0-4",
         "🙈" to "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 20L20 4",
         "🩺" to "M6 3v5a4 4 0 0 0 8 0V3M10 12v3a4 4 0 0 0 8 0v-1M18 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+        "⚖" to "M12 4v16M8 20h8M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z", // 5.8.161: scales, the Truth test
         "🛡" to "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4",
         "✎" to "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
         // ✒ Vectorise (5.8.95): a curve between two points with their handles, as a drawing program shows it.

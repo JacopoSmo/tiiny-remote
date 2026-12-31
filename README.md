@@ -19,6 +19,12 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with ↗ Go to job, 5.8.53).
+- **Truth test (5.8.161):** Tests → Truth test, with a tile on Start, asks 40 mixed questions of three kinds: 14 about
+  things that don't exist, 14 with a false claim, and 12 controls about real things and true claims. Each model answers
+  alone, without web search; then the best model by quality marks every answer right or wrong against a note that says
+  what is true (its own answers by the second best). 📊 Statistics shows right of counted, each kind apart, and what was
+  wrong with the grader's reason. It runs through the Quality test's machinery on the phone or the NAS, needs no new
+  NAS agent, and decides nothing in Recommended models.
 - **Science test (5.8.142, a part of its own since 5.8.153):** Tests → Science test, with a tile on Start, asks 50 numerical
   questions (physics, chemistry, life sciences, medicine and pharmacy, statistics; 15 harder ones added in 5.8.153) with one
   right number each, checked by the app against a tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line

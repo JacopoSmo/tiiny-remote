@@ -633,6 +633,29 @@ object QualityMath {
     val SCIENCE_SET = QualitySet(SCIENCE, "Science (${ScienceBank.ITEMS.size} questions, checked by the app)", 0L, "built in", ScienceBank.tasks())
     fun isScience(setId: String) = setId.startsWith("science-")
 
+    /**
+     * The Truth test's questions (5.8.161, [TruthBank]): a built-in set of its own, every answer marked right or wrong
+     * by a grader against a note that says what is true. Its results are kept apart from the Quality test's and decide
+     * nothing in Recommended models (his choice A of 31 Dec 2026).
+     */
+    const val TRUTH = "truth-" + TruthBank.VERSION
+    val TRUTH_SET = QualitySet(TRUTH, "Truth test (${TruthBank.ITEMS.size} questions, marked right or wrong by a grader)", 0L, "built in", TruthBank.tasks())
+    fun isTruth(setId: String) = setId.startsWith("truth-")
+
+    /** A test of its own that only runs through the Quality test's machinery (Science, Truth): no Quality level, and not in its statistics. */
+    fun isApart(setId: String) = isScience(setId) || isTruth(setId)
+
+    /**
+     * The Truth test's grader is told to decide, not to rate: 10 for right, 1 for wrong. The NAS agent takes the
+     * grader's words from the job, so it needs no change for this.
+     */
+    const val TRUTH_INTRO = "You are checking answers to the same question, without knowing who wrote them. The part headed WHAT A GOOD " +
+        "ANSWER DOES says what is true and what counts as right. Decide for each answer only whether it is RIGHT or WRONG by that note; judge only " +
+        "what is written, and don't mark an answer down for its length or style. Score 10 for right and 1 for wrong, nothing in between.\n\n"
+
+    /** The grader's opening words for a set: the Truth test's own, else the Quality test's. */
+    fun gradeIntro(setId: String) = if (isTruth(setId)) TRUTH_INTRO else GRADE_INTRO
+
     /** The tasks the built-in sets got in 5.8.99. */
     val ADDED = setOf("ledger", "tools", "notool", "memory")
 
@@ -1014,12 +1037,13 @@ object Measured {
         for (c in chats) if (!c.rate.isNaN() && c.alone) rates.getOrPut(c.model.substringAfterLast('/')) { ArrayList() } += c.rate
         // Per set of tasks, the latest grade (one number across sets mixed easy and hard tasks); the quick check (all
         // pass) says little and is left out, and a grade a model gave itself is marked.
-        val grade = quality.filter { it.set != QualityMath.QUICK && it.set != QualityMath.QUICK_1 && !it.average.isNaN() }.groupBy { it.model }
+        // (Not the Truth test's results, 5.8.161: they decide nothing in the recommendations yet.)
+        val grade = quality.filter { it.set != QualityMath.QUICK && it.set != QualityMath.QUICK_1 && !QualityMath.isTruth(it.set) && !it.average.isNaN() }.groupBy { it.model }
             .mapValues { (_, l) -> l.groupBy { it.set }.values.map { g -> g.maxBy { it.at } } }
         // The Quality set in use: the one tested last. Grades from earlier sets were for easier tasks and don't compare
         // (5.8.28: a model tested only on an old set stood there with "harder Quality set 10.0").
         val fixed = setOf(QualityMath.REFERENCE, QualityMath.REFERENCE_1, QualityMath.QUICK, QualityMath.QUICK_1)
-        val currentSet = quality.filter { it.set !in fixed && !QualityMath.isScience(it.set) }.maxByOrNull { it.at }?.set
+        val currentSet = quality.filter { it.set !in fixed && !QualityMath.isApart(it.set) }.maxByOrNull { it.at }?.set
         val models = (rates.keys + jobs.keys + grade.keys).sorted()
         if (models.isEmpty()) return ""
         val lines = models.take(40).map { m ->

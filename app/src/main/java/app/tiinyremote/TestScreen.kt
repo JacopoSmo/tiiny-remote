@@ -101,8 +101,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Fold("quality", "Quality test", listOfNotNull(
-            qualityLog.filter { !QualityMath.isScience(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
-            incomplete.count { !QualityMath.isScience(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
+            qualityLog.filter { !QualityMath.isApart(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
+            incomplete.count { !QualityMath.isApart(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
         ).joinToString(" · "), openNow = focus == "quality") {
             QualitySection(s, st)
         }
@@ -166,11 +166,20 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }, open = false, openNow = focus == "translate") {
             TranslateTestSection(s, st)
         }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        // 5.8.161: the Truth test (A to Z: after Translate test).
+        val truthRows = remember(qualityLog) { TruthMath.rows(qualityLog) }
+        Fold("truth", "Truth test", listOfNotNull(
+            if (truthRows.isEmpty()) "Nothing tested yet" else TruthMath.best(truthRows).orEmpty() + " · last ${fmt.format(java.util.Date(truthRows.maxOf { it.at }))}",
+            incomplete.count { QualityMath.isTruth(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
+        ).joinToString(" · "), open = false, openNow = focus == "truth") {
+            TruthSection(s, st)
+        }
     }
 }
 
 /** The Tests page's parts a Start tile can open. */
-internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "science", "speed", "system", "temperature", "timings", "translate")
+internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "science", "speed", "system", "temperature", "timings", "translate", "truth")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable

@@ -78,10 +78,11 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val grades by st.tests.qualityHistory.collectAsState()
     val speedLatest = speeds.firstOrNull()?.let { "Last: ${it.big} + ${it.small}, ${SpeedMath.verdictWord(it.bothGain).substringBefore(':')}" }
     // (Not the Science questions' results: they are no Quality level, 5.8.142.)
-    val qualityLatest = grades.filter { !QualityMath.isScience(it.set) }.maxByOrNull { it.at }?.let { last ->
+    val qualityLatest = grades.filter { !QualityMath.isApart(it.set) }.maxByOrNull { it.at }?.let { last ->
         grades.filter { it.at == last.at && !it.average.isNaN() }.maxByOrNull { it.average }?.let { "Best last time: ${it.model}, ${SpeedMath.f(it.average)}/10" }
     }
     val scienceLatest = ScienceMath.best(ScienceMath.rows(grades))
+    val truthLatest = TruthMath.best(TruthMath.rows(grades))
     val decisions by st.tests.decisionHistory.collectAsState()
     val decisionLatest = decisions.maxByOrNull { it.at }?.let { last ->
         decisions.filter { it.at == last.at }.sortedWith(DecisionTest.RANK).firstOrNull()?.let { "Best last time: ${it.name}, ${it.right}/${it.asked}" }
@@ -118,6 +119,8 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("sciencetest", "🔬", "Science test", scienceLatest ?: "Which model reckons science questions right?") { goTab(10); Nav.focus.value = "science" },
         Task("temperaturetest", "💭", "Temperature test", "Do two temperatures, thinking and answering, help a model?") { goTab(10); Nav.focus.value = "temperature" },
         Task("translatetest", SIGN_TRANSLATE, "Translate test", "Which model translates best?") { goTab(10); Nav.focus.value = "translate" },
+        // 5.8.161: the Truth test.
+        Task("truthtest", "⚖", "Truth test", truthLatest ?: "Which model makes nothing up and corrects a false claim?") { goTab(10); Nav.focus.value = "truth" },
         Task("classify", "🏷", "Classify text", "Yes/no, pick-one and score questions about a text") { tool("classify") },
         Task("embed", "🔗", "Compare texts", "How similar in meaning are a few texts?") { tool("embed") },
         Task("rerank", "🥇", "Rank documents", "Order texts by how well they answer a question") { tool("rerank") },

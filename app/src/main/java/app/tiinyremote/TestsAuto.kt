@@ -400,7 +400,11 @@ fun Tests.keepQuality(
     _qualityHistory.value = list
     noteOs("quality")
     noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
-    val summary = QualityMath.summary(raw, tasks)
+    // The Truth test (5.8.161): right and wrong, by kind, instead of an average of 10; and who marked.
+    val truth = QualityMath.isTruth(raw.set)
+    val summary = if (!truth) QualityMath.summary(raw, tasks) else TruthMath.summary(recs, raw.judgeName +
+        (if (raw.judge2Name.isBlank() || raw.verdicts2.isEmpty()) "" else "; its own answers by ${raw.judge2Name}"))
+    if (truth) truthDetails(recs)
     // The Science questions (5.8.142): per model, what counts and what doesn't, and the known mistakes made.
     if (QualityMath.isScience(raw.set)) for (m in raw.answers.map { it.model }.distinct()) {
         val mine = ScienceBank.ITEMS.mapNotNull { i -> raw.answers.firstOrNull { it.model == m && it.task == i.taskId }?.let { i.id to it } }.toMap()
@@ -712,7 +716,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             val labels = QualityMath.labels(shown.size)
                             val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
                                 labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
-                            })
+                            }, intro = QualityMath.gradeIntro(set.id))
                             order[task.id] = shown
                             verdicts[task.id] = try {
                                 grade(c, g.id, prompt, task.title, shown.size, g.contextWindow)
@@ -755,7 +759,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             val labels = QualityMath.labels(shown.size)
                             val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
                                 labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
-                            })
+                            }, intro = QualityMath.gradeIntro(set.id))
                             verdicts2[task.id] = try {
                                 grade(c, s2.id, prompt, task.title, shown.size, s2.contextWindow)
                             } catch (e: Exception) {
@@ -788,7 +792,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L, started = startedAt, redo = if (again == null) redo else emptySet())
             _quality.value = out
             ApiLog.add("Quality test: " + out.replace("\n", " | "), "Test")
-            Notifier.done(app, "Quality test finished", out)
+            Notifier.done(app, (if (QualityMath.isTruth(raw.set)) "Truth test" else "Quality test") + " finished", out)
         } catch (e: Exception) {
             val stopped = qualityStop
             val head = if (stopped) "Quality test: stopped by you" else "Quality test failed: ${e.message}"

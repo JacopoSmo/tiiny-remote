@@ -26,6 +26,7 @@ object TestTime {
      */
     internal val SEED = mapOf(
         "quick" to 36.0, "reference" to 43.0, "quality" to 151.0, "grade" to 46.0,
+        "truth" to 30.0, // 5.8.161: a guess (a short answer after some thinking), until the first runs are measured
         "decision" to 60.0, "temperature" to 211.0, "memory" to 90.0, "reuse" to 90.0,
         // The Translate test: one translation of one to three sentences, and one direction's marks. From the first runs
         // (22 Dec 2026, phone): 24 translations in 56 s, 6 directions graded in 90 s. 5.8.96 guessed 8 s and 25 s.
@@ -116,7 +117,7 @@ object TestTime {
     fun qualityKind(set: String): String = when (set) {
         QualityMath.QUICK -> "quick"
         QualityMath.REFERENCE, QualityMath.REFERENCE_1 -> "reference"
-        else -> "quality"
+        else -> if (QualityMath.isTruth(set)) "truth" else "quality"
     }
 
     /**
