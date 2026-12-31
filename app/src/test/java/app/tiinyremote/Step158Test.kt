@@ -36,6 +36,6 @@ class Step158Test {
     }
 
     @Test fun `the agent this app comes with`() {
-        assertEquals("2.9.59", NasAgent.NEWEST)
+        assertEquals("2.9.60", NasAgent.NEWEST)
     }
 }

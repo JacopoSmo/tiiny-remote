@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.162" to listOf(
+            Item("✎", "Chat: code in colours", "Code in an answer is coloured as in Code. In Code, ⤶ Wrap is on at first: long lines go on in the next line."),
+        ),
         "5.8.161" to listOf(
             Item("⚖", "Truth test", "Tests → Truth test, with a tile on Start: 40 mixed questions. Does a model make things up, correct a false claim, and still know what is real?"),
         ),

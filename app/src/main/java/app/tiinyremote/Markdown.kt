@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -26,16 +27,18 @@ fun MarkdownText(text: String) {
     val link = MaterialTheme.colorScheme.primary
     val code = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val quote = MaterialTheme.colorScheme.onSurfaceVariant
+    // 5.8.162: a code block's parts in Code's colours, for a dark or a light page.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     // Paragraph by paragraph, each kept once made (5.8.21): while an answer streams in, only its last paragraph is
     // made again, not the whole answer with every new piece (that got slower the longer it got).
-    val shown = remember(text, link, code, quote) {
+    val shown = remember(text, link, code, quote, dark) {
         val blocks = blocksOf(text)
-        if (blocks.size == 1) markdown(text, link, code, quote)
+        if (blocks.size == 1) markdown(text, link, code, quote, dark)
         else buildAnnotatedString {
             for ((i, b) in blocks.withIndex()) {
-                val key = "${link.value}|${code.value}|${quote.value}|$b"
+                val key = "${link.value}|${code.value}|${quote.value}|$dark|$b"
                 // The last paragraph may still be growing: made fresh, not kept.
-                append(if (i == blocks.lastIndex) markdown(b, link, code, quote) else synchronized(madeBlocks) { madeBlocks[key] } ?: markdown(b, link, code, quote).also { synchronized(madeBlocks) { madeBlocks[key] = it } })
+                append(if (i == blocks.lastIndex) markdown(b, link, code, quote, dark) else synchronized(madeBlocks) { madeBlocks[key] } ?: markdown(b, link, code, quote, dark).also { synchronized(madeBlocks) { madeBlocks[key] = it } })
                 if (i < blocks.lastIndex) append("\n\n")
             }
         }
@@ -78,14 +81,20 @@ private val inline = Regex(
         "(?<![\\w*])\\*(?!\\s)([^*\\n]+?)(?<!\\s)\\*(?![\\w*])|(https?://[^\\s<>()\\[\\]]+[^\\s<>()\\[\\].,;:!?'\"])",
 )
 
-private fun markdown(text: String, link: Color, code: Color, quote: Color): AnnotatedString = buildAnnotatedString {
-    var inCode = false
+/** A code block's own word after its opening marks ("```python" gives "python"; "" for none). */
+internal fun fenceWord(open: String): String = open.trimStart().removePrefix("```").trim()
+
+/** The line that closes the code block opened at [open], or the lines' count where it is still open (an answer being written). */
+internal fun fenceEnd(lines: List<String>, open: Int): Int =
+    (open + 1 until lines.size).firstOrNull { lines[it].trimStart().startsWith("```") } ?: lines.size
+
+private fun markdown(text: String, link: Color, code: Color, quote: Color, dark: Boolean): AnnotatedString = buildAnnotatedString {
     val lines = text.lines()
     var tableEnd = -1
     for ((i, raw) in lines.withIndex()) {
         if (i <= tableEnd) continue
         // A Markdown table (header, |---| line, rows): shown as aligned columns in a fixed-width font.
-        if (!inCode && tableRow.matches(raw) && lines.getOrNull(i + 1)?.let { tableRule.matches(it) } == true) {
+        if (tableRow.matches(raw) && lines.getOrNull(i + 1)?.let { tableRule.matches(it) } == true) {
             var end = i + 2
             while (end < lines.size && tableRow.matches(lines[end])) end++
             table(lines.subList(i, end).filterIndexed { k, _ -> k != 1 }, link, code)
@@ -93,13 +102,22 @@ private fun markdown(text: String, link: Color, code: Color, quote: Color): Anno
             if (end - 1 < lines.lastIndex) append('\n')
             continue
         }
+        // A code block: its lines as they are, in a fixed-width font. 5.8.162: the whole block at once, so that its
+        // parts get Code's colours ([CodeColours]: a comment or a text may run over several lines); the lines of the
+        // marks themselves aren't shown, and each line ends as before.
         if (raw.trimStart().startsWith("```")) {
-            inCode = !inCode
+            val end = fenceEnd(lines, i)
+            val body = lines.subList(i + 1, end).joinToString("\n")
+            if (end > i + 1) {
+                val at = length
+                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = code, fontSize = 0.9.em)) { append(body) }
+                for (s in CodeColours.spans(body, CodeColours.langOf(fenceWord(raw)))) addStyle(SpanStyle(color = codeColour(s.kind, dark)), at + s.start, at + s.end)
+                if (end - 1 < lines.lastIndex) append('\n')
+            }
+            tableEnd = end
             continue
         }
-        if (inCode) {
-            withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = code, fontSize = 0.9.em)) { append(raw) }
-        } else {
+        run {
             val h = heading.find(raw)
             val b = bullet.find(raw)
             val n = numbered.find(raw)

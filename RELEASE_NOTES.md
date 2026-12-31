@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.162 (with NAS agent 2.9.60)
+
+- Code: ⤶ Wrap is on at first, so a long line of code goes on in the next line and nothing is off the screen. Whoever had not switched it on gets it on once; a tap on the chip switches it off, and that is kept from now on.
+- Chat: code in an answer is coloured as in Code: the language's own words purple, quoted texts green, comments grey, numbers orange, for the usual languages. A block that names no language, or one the app doesn't know, stays in one colour. Lines wrap as before; Chat has no Wrap switch.
+- NAS agent 2.9.60: every web search of an automation or a review writes one line in the agent's log with the length of its query, never its words, as the app's own log does since 5.8.159. It is there to judge the 200-character limit for a query. Update in Automate → Connectors → Set up NAS, step 5.
+
 ## What's new in 5.8.161
 
 - Truth test, new: Tests → Truth test (after Translate test), with a tile on Start. 40 questions in one fixed mixed order: 14 about things that don't exist (a treaty, a study, a Python package and the like), 14 with a false claim, and 12 controls about real things and true claims. It shows whether a model makes things up, whether it corrects a false claim, and whether it still knows what is real. A model that denies everything fails the controls.

@@ -614,7 +614,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.59")
+        self.assertEqual(agent.VERSION, "2.9.60")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -1827,6 +1827,29 @@ class Agent2951(unittest.TestCase):
         self.assertIn("web and files, message 1: no answer (timed out)", lines[0])
         self.assertEqual(0, out[0])
 
+
+
+class Agent2960(unittest.TestCase):
+    """2.9.60: a web search says in the log how long its query is, never its words."""
+
+    def test_a_search_logs_the_length_only(self):
+        said = []
+        keep = agent.log
+        agent.log = said.append
+        try:
+            def fake_http(method, url, headers=None, body=None, timeout=20):
+                return 200, {}, b"<rss></rss>"
+            with mock.patch.object(agent, "config", return_value={"locale": "en-GB"}), mock.patch.object(agent, "http", fake_http):
+                try:
+                    agent.search("my secret holiday plans", news=True)
+                except Exception:
+                    pass                                   # what the search finds isn't the point here
+                agent.search("", news=True)                # headlines: no query of the user's or the model's
+        finally:
+            agent.log = keep
+        lines = [l for l in said if l.startswith("web search:")]
+        self.assertEqual(lines, ["web search: a query of 23 characters"])
+        self.assertFalse(any("holiday" in l for l in said))
 
 if __name__ == "__main__":
     unittest.main()
