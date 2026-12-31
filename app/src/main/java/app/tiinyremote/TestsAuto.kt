@@ -528,7 +528,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     // Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
     val secs = ((System.nanoTime() - t0) / 1e9).toLong()
     // What grading one answer takes this grader (5.8.88), under the name its records carry, as the NAS notes it.
-    TestTime.note(app, "grade", (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
+    TestTime.note(app, qualityGradeKind, (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
     val empty = first.withoutThinking().isBlank()
     ApiLog.add(
         "$qualityName: grading $title: ${Tools.fmtDuration(secs.toLong())}, ${(done.reasoning.length + first.length) / 1000}k characters" +
@@ -568,7 +568,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
     qualityStop = false
     // A Truth run's lines say "Truth test" (5.8.164), a Science run's "Science test" (5.8.165): by the set it runs,
     // found as below (one asked again keeps its set).
-    qualityName = QualityMath.testName(again?.raw?.set ?: only?.id ?: chosenTaskSet().id)
+    (again?.raw?.set ?: only?.id ?: chosenTaskSet().id).let { qualityName = QualityMath.testName(it); qualityGradeKind = TestTime.gradeKind(it) }
     NpuGate.testing = true
     _quality.value = "Testing…"
     Background.set(app, "quality", "$qualityName · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))

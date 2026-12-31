@@ -56,7 +56,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
     val graders = remember(s.models, history, chosen) { t.truthGraders(models, s.models) }
     val judge = graders?.first
     val judge2 = graders?.second
-    RunsOnChoice("quality", "Quality test", nasReady)
+    RunsOnChoice("quality", "Truth test", nasReady, shared = "the Quality and Science tests")
     Box {
         var pick by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the Truth test, up to $TRUTH_MOST"), enabled = !testing || nas) {

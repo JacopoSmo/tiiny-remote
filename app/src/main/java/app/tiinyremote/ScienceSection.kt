@@ -55,7 +55,7 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
     val plan = remember(history, chosen, quality, s.models) { t.sciencePlan(models) }
     val waiting = remember(history, chosen, quality, s.models) { t.scienceWaiting(models).size }
     val asked = plan.part.size + plan.full.size
-    RunsOnChoice("quality", "Quality test", nasReady)
+    RunsOnChoice("quality", "Science test", nasReady, shared = "the Quality and Truth tests")
     Box {
         var pick by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the Science test, up to $SCIENCE_MOST"), enabled = !testing || nas) {

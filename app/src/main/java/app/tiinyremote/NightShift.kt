@@ -392,7 +392,7 @@ object NightShift {
                 for (r in list) ApiLog.add(r.report, "Test", isProblem = false)
                 TempTest.summary(list)
             }
-            "quality" -> tests.noteGrading(res.optJSONObject("raw")?.optJSONObject("grade_took")).let { _ -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id)) }
+            "quality" -> tests.noteGrading(res.optJSONObject("raw")?.optJSONObject("grade_took"), res.optJSONObject("raw")?.optString("set").orEmpty()).let { _ -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id)) }
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
                 freshFor(ctx, j.id, j.title), res.optString("check").takeIf { it.isNotBlank() }, res.optString("check_by"))

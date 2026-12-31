@@ -102,7 +102,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val history by t.qualityHistory.collectAsState()
     // ✓ / ?: has this model been graded on the chosen set of tasks?
     val gradedHere = remember(history, setId) { history.filter { it.set == setId && !it.average.isNaN() }.map { it.model }.toSet() }
-    RunsOnChoice("quality", "Quality test", nasReady)
+    RunsOnChoice("quality", "Quality test", nasReady, shared = "the Science and Truth tests")
     Box {
         var pick by remember { mutableStateOf(false) }
         // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
@@ -360,7 +360,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         TextButton(onClick = {
             if (grader != null) {
                 val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
-                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.phoneStart("The quality test") { t.qualityTest(ask, grader, lq, judge2) }
+                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.phoneStart("The " + QualityMath.testName(lq.raw.set).lowercase()) { t.qualityTest(ask, grader, lq, judge2) }
             }
         }, enabled = grader != null && ask.isNotEmpty(), modifier = Modifier.whyOff(off((grader == null) to "No grader: pick one first.", ask.isEmpty() to "Mark answers to ask again first."))) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH, note = "Only the marked models answer what they missed") }
         if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty(), whyNot = "Mark answers to ask again first.")

@@ -466,6 +466,8 @@ class Tests(
     internal var qualityStop = false
     /** What the test running on the phone is called in its status and log lines ([QualityMath.testName]; one runs at a time). */
     @Volatile internal var qualityName = "Quality test"
+    /** The kind the running test's grading time is kept under ([TestTime.gradeKind]). */
+    @Volatile internal var qualityGradeKind = "grade"
     @Volatile
     internal var qualityClient: DeviceClient? = null
 
@@ -823,11 +825,11 @@ class Tests(
     }
 
     /** A NAS quality test's grading times (agent 2.9.31, "grade_took": grader → [seconds, answers graded]). */
-    internal fun noteGrading(o: JSONObject?) {
+    internal fun noteGrading(o: JSONObject?, set: String = "") {
         o ?: return
         for (g in o.keys()) o.optJSONArray(g)?.let { a ->
             val n = a.optInt(1)
-            if (n > 0) TestTime.note(app, "grade", g, a.optDouble(0) / n)
+            if (n > 0) TestTime.note(app, TestTime.gradeKind(set), g, a.optDouble(0) / n)
         }
     }
 
