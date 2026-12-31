@@ -126,9 +126,10 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
     var showFiles by rememberSaveable { mutableStateOf(false) }
     // Web search for the model (5.8.137): off until switched on, then kept.
     var web by rememberSaveable { mutableStateOf(st.setting("code.web", "") == "on") }
-    // ⤶ Wrap (5.8.160): long lines of code go on in the next line, or stay whole and scroll sideways (off, as it was).
-    // Here in Code, where the code is, not in Settings; kept for next time.
-    var wrap by rememberSaveable { mutableStateOf(st.setting("code.wrap", "") == "on") }
+    // ⤶ Wrap (5.8.160): long lines of code go on in the next line, or stay whole and scroll sideways.
+    // Here in Code, where the code is, not in Settings; kept for next time. On unless switched off (5.8.162, his word
+    // of 31 Dec 2026): until then "off" and "never chosen" were kept alike, so whoever hadn't switched it on gets it on once.
+    var wrap by rememberSaveable { mutableStateOf(wrapOn(st.setting("code.wrap", ""))) }
     // 👁 Changes (5.8.160): the step whose change to a file is shown (the name it is kept under, and the step's line).
     var changes by remember { mutableStateOf<Pair<String, String>?>(null) }
     changes?.let { (id, step) ->
@@ -293,7 +294,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                 )
                 FilterChip(
                     selected = wrap,
-                    onClick = { wrap = !wrap; st.setSetting("code.wrap", if (wrap) "on" else "") },
+                    onClick = { wrap = !wrap; st.setSetting("code.wrap", if (wrap) "on" else "off") },
                     label = { SignText(choiceLabel("⤶", "Wrap")) },
                     modifier = Modifier.hint("On: a long line of code goes on in the next line, so nothing is off the screen. Off: lines stay whole and the code scrolls sideways"),
                 )
@@ -954,6 +955,9 @@ internal fun blockedLiveSite(consoleLine: String): String? {
     val url = Regex("'([^']+)'").find(consoleLine)?.groupValues?.get(1)?.takeIf { it.startsWith("wss://", ignoreCase = true) } ?: return null
     return SiteConsent.host("https://" + url.substring(6)).ifBlank { null }
 }
+
+/** ⤶ Wrap as kept: on unless switched off ("off"; before 5.8.162 off was kept as "", as never chosen is). */
+internal fun wrapOn(kept: String) = kept != "off"
 
 /**
  * [code] with its parts coloured by what they are (5.8.160, [CodeColours]): the language's own words, quoted texts,

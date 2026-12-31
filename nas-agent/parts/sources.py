@@ -98,6 +98,9 @@ def search(query, news=False, count=8):
     # Headlines without a topic (2.9.9): today's news in the phone's language, from a headline feed where there is one,
     # with lists and front pages left out. (2.9.8 searched for the words "top news", which found pages with those words.)
     top = news and not query.strip()
+    # 2.9.60: how long a query is, never its words (as the app's log since 5.8.159): to judge the 200-character limit.
+    if not top:
+        log(f"web search: a query of {len(query)} characters")
     hl, gl = edition()
     if top:
         query = TODAY.get(hl, TODAY["en"])
