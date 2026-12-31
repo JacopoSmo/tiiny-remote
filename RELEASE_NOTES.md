@@ -12,7 +12,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.163
 
-- Test automations: a ninth switch, Truth. On, the Truth test runs by itself for the chat models without a Truth result: one model a night, because its 40 questions take a model hours. Each model is tried once per version, so one that fails isn't sent again every night. It takes a night with nothing else queued, after the Reference, the Quality set and the Science test. Off until you switch it on.
+- Test automations: a ninth switch, Truth. On, the Truth test runs by itself for the chat models without a Truth result: one model a night, because its 40 questions take a model hours. Each model is tried once per version, so one that fails isn't sent again every night. It takes a night with nothing else queued, after the Reference and the Quality set and before the Science test. Off until you switch it on.
 - The NAS agent is unchanged (2.9.60).
 
 ## What's new in 5.8.162 (with NAS agent 2.9.60)

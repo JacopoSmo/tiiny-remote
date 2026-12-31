@@ -180,16 +180,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} ${queuedSaid()} (graded ${gradedBy(set, grader)})", "Test")
                 return@launch
             }
-            // 5.8.153: the Science test by itself. First the models with open questions (those alone), else one model
-            // without a result: all its questions take hours.
-            if (autoOn("science")) scienceAuto(models)?.let { (title, spec, redo) ->
-                val job = NightShift.submit(app, "quality", "night", title, spec)
-                if (redo.isNotEmpty()) prefs.edit().putString("quality_redo_${job.id}", redo.joinToString(",")).apply()
-                prefs.edit().putString("auto_night_day", today).apply()
-                ApiLog.add("Science test: $title ${queuedSaid()} (checked by the app)", "Test")
-                return@launch
-            }
-            // 5.8.163: the Truth test by itself, after the Science test (both take hours): the models without a
+            // 5.8.163: the Truth test by itself, before the Science test (his word of 31 Dec 2026): the models without a
             // result, [TRUTH_NIGHT] a night, each tried once per version. Marked as when started by hand.
             if (autoOn("truth")) truthOwed(models).take(TRUTH_NIGHT).takeIf { it.isNotEmpty() }?.let { todo ->
                 val grader = graderFor(QualityMath.TRUTH, models) ?: judge
@@ -200,6 +191,15 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put(truthTriedKey(m.testKey, m.versionLabel), now) }.toString()).apply()
                 markSent(QualityMath.TRUTH, todo)
                 ApiLog.add("Truth test: ${todo.joinToString(", ") { it.name }} ${queuedSaid()} (marked by ${grader.name})", "Test")
+                return@launch
+            }
+            // 5.8.153: the Science test by itself. First the models with open questions (those alone), else one model
+            // without a result: all its questions take hours.
+            if (autoOn("science")) scienceAuto(models)?.let { (title, spec, redo) ->
+                val job = NightShift.submit(app, "quality", "night", title, spec)
+                if (redo.isNotEmpty()) prefs.edit().putString("quality_redo_${job.id}", redo.joinToString(",")).apply()
+                prefs.edit().putString("auto_night_day", today).apply()
+                ApiLog.add("Science test: $title ${queuedSaid()} (checked by the app)", "Test")
                 return@launch
             }
             if (queueOwn()) return@launch
