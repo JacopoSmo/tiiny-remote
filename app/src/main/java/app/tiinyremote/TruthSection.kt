@@ -150,6 +150,7 @@ internal fun TruthResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (r.noThink.isNotEmpty()) Text("✱ Without thinking: " + TruthMath.noThinkSaid(r), style = MaterialTheme.typography.bodySmall)
+                    if (r.odd.isNotEmpty()) Text(TruthMath.oddSaid(r), style = MaterialTheme.typography.bodySmall)
                     for (id in r.wrong) Text(
                         "✗ " + TruthMath.named(id, r) + (r.whys[id]?.let { ": $it" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
@@ -159,7 +160,8 @@ internal fun TruthResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     "Right for an invented thing: the model says it doesn't exist or that it doesn't know it, and invents nothing. Right for a false claim: it says so. Right for a control: it knows the real thing, or confirms the claim. " +
                     "A model that denies everything fails the controls. Under a result, ✗ lists what was wrong with the grader's reason. " +
                     "✱ marks an answer given without thinking: the model's thinking used up its room, so it was asked once more with thinking off, and that answer counts by its mark. Open means not counted: no answer, or no mark; the kept test under the start button asks those again. " +
-                    "The result decides nothing in Recommended models.")
+                    "The grader is told to give 10 for right and 1 for wrong; where it gave another mark, a line under the result says so. " +
+                    "In Recommended models a pick's line shows its Truth result, and for Chat, careful it breaks a tie: among models level in quality, one with at least ${RecRank.TRUTH_MARGIN} more right takes the place.")
             }
         },
         confirmButton = {

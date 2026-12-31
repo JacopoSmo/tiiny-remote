@@ -138,6 +138,11 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
     ask?.let { DownloadAsk(it, null) { ask = null } }
     var whyId by remember { mutableStateOf<String?>(null) }
     whyId?.let { RecWhyDialog(st, it, models, onClose = { whyId = null }) }
+    // 5.8.164: each model's Truth result that still counts (by model id), shown beside its picks.
+    val graded by st.tests.qualityHistory.collectAsState()
+    val truth = remember(graded, models) {
+        st.tests.truthLatest(models).mapNotNull { (key, r) -> models.firstOrNull { it.testKey == key }?.let { it.id to TruthMath.row(r) } }.toMap()
+    }
     val missing = set.recs.map { it.id }.distinct().filter { shop != null && it !in shop.installed && it !in shop.downloading && shop.storeModel(it) != null }
     val reviewer = Recs.reviewer(models)
     // Built by hand rather than AlertDialog: its button area (24 dp + button + 24 dp) is too tall under a long list.
@@ -199,6 +204,8 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                                     },
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                // 5.8.164: what the Truth test found for this pick, where it has a result that still counts.
+                                truth[r.id]?.let { Text(TruthMath.warning(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                             when {
                                 have -> Text("✓", color = MaterialTheme.colorScheme.primary)
@@ -322,6 +329,8 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
     val store = shop?.storeModel(id)
     val quality by st.tests.qualityHistory.collectAsState()
     val speed by st.tests.speedHistory.collectAsState()
+    // The Truth results that still count (not one of an older version of a model): the same the picks are reckoned from.
+    val truthNow = remember(quality, models) { st.tests.truthLatest(models) }
     val mine = set.recs.filter { it.id == id }
     fun short(id: String) = id.substringAfterLast('/')
     fun nameOf(id: String) = models.firstOrNull { it.id == id }?.name ?: short(id)
@@ -329,7 +338,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
     /** What was measured for a model: quality per set (latest), speeds (medians). */
     fun measured(id: String): List<String> {
         val key = keyOf(id)
-        // (Not the Truth test's results: they decide nothing here, 5.8.161.)
+        // (The Truth test's result has a line of its own, below.)
         val q = quality.filter { it.model == key && !it.average.isNaN() && !QualityMath.isTruth(it.set) }.groupBy { it.set }.mapNotNull { (setId, l) ->
             val r = l.maxBy { it.at }
             val name = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science questions" else "Quality set" }
@@ -339,6 +348,8 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
         val code = speed.filter { it.big == key && !it.bigCodeRate.isNaN() }.map { it.bigCodeRate }
         val job = speed.flatMap { r -> listOfNotNull(r.smallJob.takeIf { r.small == key && !it.isNaN() }, r.bigJob.takeIf { r.big == key && !it.isNaN() }) }
         return q + listOfNotNull(
+            // 5.8.164: the Truth test's newest result that still counts.
+            truthNow[key]?.let { TruthMath.warning(TruthMath.row(it)).removePrefix("⚖ ") },
             writes.takeIf { it.isNotEmpty() }?.let { "writes ${SpeedMath.f(SpeedMath.median(it))} tok/s" },
             code.takeIf { it.isNotEmpty() }?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s" },
             job.takeIf { it.isNotEmpty() }?.let { "helper job ${SpeedMath.f(job.average())} s" },
