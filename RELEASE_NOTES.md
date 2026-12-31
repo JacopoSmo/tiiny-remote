@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.163
+
+- Test automations: a ninth switch, Truth. On, the Truth test runs by itself for the chat models without a Truth result: one model a night, because its 40 questions take a model hours. Each model is tried once per version, so one that fails isn't sent again every night. It takes a night with nothing else queued, after the Reference, the Quality set and the Science test. Off until you switch it on.
+- The NAS agent is unchanged (2.9.60).
+
 ## What's new in 5.8.162 (with NAS agent 2.9.60)
 
 - Code: ⤶ Wrap is on at first, so a long line of code goes on in the next line and nothing is off the screen. Whoever had not switched it on gets it on once; a tap on the chip switches it off, and that is kept from now on.

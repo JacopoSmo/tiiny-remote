@@ -24,7 +24,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   alone, without web search; then the best model by quality marks every answer right or wrong against a note that says
   what is true (its own answers by the second best). 📊 Statistics shows right of counted, each kind apart, and what was
   wrong with the grader's reason. It runs through the Quality test's machinery on the phone or the NAS, needs no new
-  NAS agent, and decides nothing in Recommended models.
+  NAS agent, and decides nothing in Recommended models. A switch in Test automations runs it by itself (5.8.163): one
+  model without a result a night, each tried once per version.
 - **Science test (5.8.142, a part of its own since 5.8.153):** Tests → Science test, with a tile on Start, asks 50 numerical
   questions (physics, chemistry, life sciences, medicine and pharmacy, statistics; 15 harder ones added in 5.8.153) with one
   right number each, checked by the app against a tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line

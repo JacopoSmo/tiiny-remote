@@ -29,6 +29,26 @@ fun Tests.truthStart(models: List<ModelInfo>, judge: ModelInfo, judge2: ModelInf
     else phoneStart("The truth test") { qualityTest(models, judge, judge2 = judge2, only = set) }
 }
 
+/**
+ * How many models the Truth test takes in one night by itself (5.8.163). One: on 31 Dec 2026 its 40 questions took
+ * DaisyRose-27B-Turbo over an hour and a half for the first 23 (one question alone used up its thinking room twice).
+ * His word: built with 1, the number set from the finished run's log.
+ */
+internal const val TRUTH_NIGHT = 1
+
+/** Under this name a model counts as tried by the Truth test's automation: once per version of the model. */
+internal fun truthTriedKey(testKey: String, version: String) = "truth:$testKey:$version"
+
+/**
+ * The chat models the Truth test's switch still owes a run: without a Truth result, not sent in the last 6 hours,
+ * and not tried by the switch with this version before (a model that fails every time isn't sent again every night:
+ * a run takes hours). A result's open questions are asked again by hand, from the kept test in the Truth test's part.
+ */
+internal fun Tests.truthOwed(models: List<ModelInfo>): List<ModelInfo> {
+    val tried = json("auto_tried")
+    return untested(models, QualityMath.TRUTH).filter { !tried.has(truthTriedKey(it.testKey, it.versionLabel)) }
+}
+
 /** A Truth run kept: said in the log once per model, what it got wrong and the grader's reason for each. */
 internal fun Tests.truthDetails(records: List<QualityRecord>) {
     for (r in TruthMath.rows(records)) {
