@@ -35,6 +35,8 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
     val decide = _decisionHistory.value.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } }
     // The Science test (5.8.153): each model's newest result that still counts and holds a question added in 5.8.153.
     val science = scienceLatest(models).mapValues { ScienceMath.row(it.value) }.filterValues { it.current }
+    // The Truth test (5.8.164): each model's newest result that still counts, for the tie in "Chat, careful".
+    val truth = truthLatest(models).mapValues { TruthMath.row(it.value) }
     val out = models.filter { it.isChat || it.isClassifier }.map { m ->
         val d = decide[m.id]?.takeIf { !oldVersion(seen, "decision:${m.testKey}", m) && it.asked > 0 }
         RecRank.Tested(
@@ -47,6 +49,7 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
             helperJob = RecRank.middle(asSmall.filter { it.small == m.testKey }.map { it.smallJob }), npu = m.npuUsage ?: Double.NaN,
             others = elsewhere.mapNotNull { (other, by) -> by[m.testKey]?.let { other to it } }.toMap(),
             scienceRight = science[m.testKey]?.right ?: -1, scienceSec = science[m.testKey]?.secs ?: Double.NaN,
+            truthRight = truth[m.testKey]?.right ?: -1, truthCounted = truth[m.testKey]?.counted ?: 0,
         )
     }
     return out to where

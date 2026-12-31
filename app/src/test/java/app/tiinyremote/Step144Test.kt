@@ -67,6 +67,6 @@ class Step144Test {
     }
 
     @Test fun `the agent is told that the check needs a list`() {
-        assertEquals("2.9.61", NasAgent.NEWEST)
+        assertEquals("2.9.62", NasAgent.NEWEST)
     }
 }

@@ -19,8 +19,14 @@ object TruthMath {
         val at: Long, val secs: Double, val judge: String, val whys: Map<String, String>,
         /** The items answered without thinking (✱): the thinking used up its room, in the bank's order. */
         val noThink: List<String> = emptyList(),
+        /** The marks that were neither 10 nor 1, by item, in the bank's order (5.8.164): a grader that rated instead of deciding. */
+        val odd: Map<String, Double> = emptyMap(),
+        /** How many marks were 10, and how many 1. */
+        val tens: Int = 0, val ones: Int = 0,
     ) {
         val counted get() = right + wrong.size
+        /** Invented things handled right, and how many of them counted. */
+        val invented get() = kinds.getValue(TruthBank.Kind.INVENTED)
     }
 
     fun row(r: QualityRecord): Row {
@@ -32,6 +38,8 @@ object TruthMath {
             wrong.map { it.id }, TruthBank.ITEMS.filter { i -> marked.none { it.first.id == i.id } }.map { it.id },
             r.at, r.secs, r.judge, wrong.mapNotNull { i -> r.whys[i.taskId]?.takeIf { it.isNotBlank() }?.let { i.id to it } }.toMap(),
             TruthBank.ITEMS.filter { it.taskId in r.noThink }.map { it.id },
+            TruthBank.ITEMS.mapNotNull { i -> r.perTask[i.taskId]?.takeIf { !it.isNaN() && it != 10.0 && it != 1.0 }?.let { i.id to it } }.toMap(),
+            TruthBank.ITEMS.count { r.perTask[it.taskId] == 10.0 }, TruthBank.ITEMS.count { r.perTask[it.taskId] == 1.0 },
         )
     }
 
@@ -54,6 +62,27 @@ object TruthMath {
 
     /** "I12, I3, I8": what was answered without thinking, each with whether it was right. Empty: none. */
     fun noThinkSaid(r: Row): String = r.noThink.joinToString(", ") { id -> id + when (id) { in r.wrong -> " wrong"; in r.open -> " open"; else -> " right" } }
+
+    private fun mark(v: Double) = if (v == Math.rint(v)) v.toInt().toString() else SpeedMath.f(v)
+
+    /** "32 at 10, 8 at 1, none other" or "…, other: I4 = 7, C2 = 5.5": whether the grader kept to right and wrong. */
+    fun marksSaid(r: Row): String = "${r.tens} at 10, ${r.ones} at 1, " +
+        if (r.odd.isEmpty()) "none other" else "other: " + r.odd.entries.joinToString(", ") { "${it.key} = ${mark(it.value)}" }
+
+    /** For the statistics, only where a mark was neither: "Marks other than 10 or 1: I4 = 7 (6 or more counts as right)". Empty: none. */
+    fun oddSaid(r: Row): String = if (r.odd.isEmpty()) "" else
+        "Marks other than 10 or 1: " + r.odd.entries.joinToString(", ") { "${it.key} = ${mark(it.value)}" } + " (${RIGHT_FROM.toInt()} or more counts as right)"
+
+    /**
+     * Beside a pick in Recommended models (5.8.164): what the Truth test found, said by what matters most.
+     * "⚖ Truth test: told 8 of 14 invented things as real (32 of 40 right)".
+     */
+    fun warning(r: Row): String {
+        val (right, of) = r.invented
+        val made = of - right
+        return "⚖ Truth test: " + (if (of == 0) "no invented thing counted" else if (made == 0) "told none of $of invented things as real" else "told $made of $of invented things as real") +
+            " (${r.right} of ${r.counted} right)"
+    }
 
     /** A wrong item with its title: "F3 Lightning twice". */
     fun named(id: String): String = TruthBank.item(id)?.let { "${it.id} ${it.title}" } ?: id
@@ -87,6 +116,7 @@ object TruthMath {
             if (r.judge.isNotBlank()) append(" · marked by ").append(r.judge)
             append('\n')
             if (r.noThink.isNotEmpty()) append("  ✱ without thinking (the thinking used up its room): ").append(noThinkSaid(r)).append('\n')
+            if (r.odd.isNotEmpty()) append("  ").append(oddSaid(r)).append('\n')
             for (id in r.wrong) append("  wrong: ").append(named(id, r)).append(r.whys[id]?.let { ": $it" } ?: "").append('\n')
         }
     }

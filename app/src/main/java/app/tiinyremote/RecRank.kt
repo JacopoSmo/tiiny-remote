@@ -55,6 +55,14 @@ object RecRank {
     const val DECIDE_FLOOR = 0.8
     const val HELPER_FLOOR = 8.0
     const val HELPER_NPU = 30.0
+    /**
+     * The Truth test breaks a tie for "Chat, careful" (5.8.164, his choice of 31 Dec 2026): among the models level in
+     * quality (within [BAND] of the best mark), one with at least [TRUTH_MARGIN] more right than the set's pick takes the
+     * place. Both need a result with at least [TRUTH_COUNTED] of the questions counted. The margin is a first choice,
+     * not measured: one model had a result when it was set.
+     */
+    const val TRUTH_MARGIN = 4
+    const val TRUTH_COUNTED = 36
 
     /** The functions the tests can rank; every other one keeps its built-in or reviewed pick ("not ranked by tests"). */
     val RANKED = listOf("chat", "chatfast", "code", "translate", "describe", "tools", "longdoc", "decide", "helper", "science")
@@ -79,6 +87,8 @@ object RecRank {
          * one of the questions added in 5.8.153 (a result of the first 35 alone doesn't compare with one of all).
          */
         val scienceRight: Int = -1, val scienceSec: Double = Double.NaN,
+        /** The Truth test (5.8.164): how many answers were right and how many counted. -1: no result that still counts. */
+        val truthRight: Int = -1, val truthCounted: Int = 0,
     )
 
     /** The task marks a function is judged by (Reference ids; a generated set's "q_…" ids are folded onto them). */
@@ -163,6 +173,13 @@ object RecRank {
         }
 
         byMark("chat", null)?.let { out["chat"] = it }
+        // Level in quality: the Truth test may decide (only here, and only when the marks didn't).
+        if ("chat" !in out) base["chat"]?.firstOrNull()?.let { byId[it] }?.let { current ->
+            truthBest(models, current)?.let { best ->
+                out["chat"] = Rec("chat", best.id, "by your tests: level in quality (${f(mark("chat", best))} against ${f(mark("chat", current))} in $where), " +
+                    "and ${best.truthRight} against ${current.truthRight} right in the Truth test (the set's pick ${current.name})", tested = true)
+            }
+        }
         bySpeed("chatfast", { it.chatRate }, "tokens a second")?.let { out["chatfast"] = it }
         bySpeed("code", { it.codeRate }, "tokens a second at code")?.let { out["code"] = it }
         for (task in listOf("translate", "describe", "tools", "longdoc")) byMark(task, "chat")?.let { out[task] = it }
@@ -208,6 +225,23 @@ object RecRank {
         if (quick.id == current.id) return null
         if (current !in top) return quick
         return quick.takeIf { !it.scienceSec.isNaN() && !current.scienceSec.isNaN() && it.scienceSec < current.scienceSec * (1 - SPEED_BAND) }
+    }
+
+    /**
+     * The model the Truth test puts before [current] for "Chat, careful" when quality doesn't decide; null: none.
+     * Only when [current] is level with the best mark (within [BAND]); the candidates are the others level with it.
+     * The one with the most right wins (then the better mark, then by name) if it has at least [TRUTH_MARGIN] more
+     * right than [current]. A result with fewer than [TRUTH_COUNTED] counted doesn't take part, on either side.
+     */
+    internal fun truthBest(all: List<Tested>, current: Tested): Tested? {
+        fun counts(t: Tested) = t.truthRight >= 0 && t.truthCounted >= TRUTH_COUNTED
+        val cur = mark("chat", current).takeIf { !it.isNaN() } ?: return null
+        if (!counts(current)) return null
+        val top = all.map { mark("chat", it) }.filter { !it.isNaN() }.maxOrNull() ?: return null
+        if (top - cur > BAND + HAIR) return null // quality decides (byMark)
+        val best = all.filter { it.id != current.id && counts(it) && mark("chat", it).let { m -> !m.isNaN() && top - m <= BAND + HAIR } }
+            .maxWithOrNull(compareBy<Tested> { it.truthRight }.thenBy { mark("chat", it) }.thenByDescending { it.name }) ?: return null
+        return best.takeIf { it.truthRight - current.truthRight >= TRUTH_MARGIN }
     }
 
     /** Where a function's mark is from: the Translate test for translating, else the hardest Quality test ([where]). */

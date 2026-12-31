@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.164 (with NAS agent 2.9.62)
+
+- Recommended models: a pick with a Truth test result shows it under its reason, for example "⚖ Truth test: told 8 of 14 invented things as real (32 of 40 right)". The 👍 window of a model lists it with what else was measured. It is shown for information and changes no pick by itself.
+- Recommended models, Chat, careful: the Truth test breaks a tie. When the set's pick and other models are level in quality (within 0.3 marks of the best), one with at least 4 more right of 40 in the Truth test takes the place, and the reason says so. Both need a result with at least 36 of the 40 questions counted. Where the marks differ by more, quality decides as before. The margin of 4 is a first choice, to be looked at again when more models have results.
+- Truth test: the log says once per run how many marks were 10, how many 1, and each mark that was neither with its question. In 📊 Statistics a line under a result says so only where there was one. It shows for results from before too. A mark of 6 or more counts as right, so this tells whether that rule ever decided anything.
+- Truth test: its status and log lines say "Truth test" and no longer "Quality test", on the phone and on the NAS (agent 2.9.62; an older agent still writes "Quality test" in its own lines). The "Runs on" choice stays the one it shares with the Quality test.
+
 ## What's new in 5.8.163 (with NAS agent 2.9.61)
 
 - Truth test, the first run's lessons (DaisyRose-27B-Turbo, 31 Dec 2026: 32 of 40 right in 5 hours; all 8 wrong were invented things told as real). On 5 questions, all about invented things, the model's thinking used up its room. Three tries with twice the room took 74 minutes and gave no answer; the two that did answer answered wrong.

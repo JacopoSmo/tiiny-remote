@@ -635,8 +635,8 @@ object QualityMath {
 
     /**
      * The Truth test's questions (5.8.161, [TruthBank]): a built-in set of its own, every answer marked right or wrong
-     * by a grader against a note that says what is true. Its results are kept apart from the Quality test's and decide
-     * nothing in Recommended models (his choice A of 31 Dec 2026).
+     * by a grader against a note that says what is true. Its results are kept apart from the Quality test's. In
+     * Recommended models they show beside a pick and break a tie for "Chat, careful" ([RecRank.truthBest], 5.8.164).
      */
     const val TRUTH = "truth-" + TruthBank.VERSION
     val TRUTH_SET = QualitySet(TRUTH, "Truth test (${TruthBank.ITEMS.size} questions, marked right or wrong by a grader)", 0L, "built in", TruthBank.tasks())
@@ -659,6 +659,9 @@ object QualityMath {
      * run three such second tries took 74 minutes and gave no answer, and the two that did answer answered wrong.
      */
     fun oneTry(setId: String) = isTruth(setId)
+
+    /** What a run of a set is called in status and log lines (5.8.164): a Truth run is the "Truth test". */
+    fun testName(setId: String) = if (isTruth(setId)) "Truth test" else "Quality test"
 
     /** The grader's opening words for a set: the Truth test's own, else the Quality test's. */
     fun gradeIntro(setId: String) = if (isTruth(setId)) TRUTH_INTRO else GRADE_INTRO
@@ -1044,7 +1047,7 @@ object Measured {
         for (c in chats) if (!c.rate.isNaN() && c.alone) rates.getOrPut(c.model.substringAfterLast('/')) { ArrayList() } += c.rate
         // Per set of tasks, the latest grade (one number across sets mixed easy and hard tasks); the quick check (all
         // pass) says little and is left out, and a grade a model gave itself is marked.
-        // (Not the Truth test's results, 5.8.161: they decide nothing in the recommendations yet.)
+        // (Not the Truth test's results, 5.8.161: the review isn't told them; the app's own ranking uses them for a tie, RecRank.truthBest.)
         val grade = quality.filter { it.set != QualityMath.QUICK && it.set != QualityMath.QUICK_1 && !QualityMath.isTruth(it.set) && !it.average.isNaN() }.groupBy { it.model }
             .mapValues { (_, l) -> l.groupBy { it.set }.values.map { g -> g.maxBy { it.at } } }
         // The Quality set in use: the one tested last. Grades from earlier sets were for easier tasks and don't compare

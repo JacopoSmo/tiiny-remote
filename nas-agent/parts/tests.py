@@ -358,6 +358,12 @@ def run_quality(j, say):
     return quality_job(j, say)
 
 
+def says(s):
+    """What a quality job is called in the log (2.9.62): "Truth test" when the app says so, else "Quality test".
+    Only those two: the word comes with the job, and nothing else is taken from it into a log line."""
+    return "Truth test" if s.get("says") == "Truth test" else "Quality test"
+
+
 def quality_job(j, say):
     s = j["spec"]
     jid = j["id"]
@@ -380,7 +386,7 @@ def quality_job(j, say):
         given_verdicts = {k: v for k, v in (prev.get("verdicts") or {}).items() if v}
         given_verdicts2 = {k: v for k, v in (prev.get("verdicts2") or {}).items() if v}
         given_judges2 = {k: v for k, v in (prev.get("judges2") or {}).items() if isinstance(v, str)}
-        log(f"Quality test: going on with {len(given)} answers and {len(given_verdicts)} grades from before")
+        log(f"{says(s)}: going on with {len(given)} answers and {len(given_verdicts)} grades from before")
     answers = list(given)
     asked = set()
     verdicts, verdicts2, judges2 = {}, dict(given_verdicts2), dict(given_judges2)
@@ -407,7 +413,7 @@ def quality_job(j, say):
             answers.append({"task": t["id"], "model": m["name"], "secs": 0.0,
                             "text": str(t.get("not_asked") or "(not asked: this model doesn't see images)")})
         if blind:
-            log(f"Quality test: {m['name']} doesn't see images: {', '.join(repr(t.get('title', t['id'])) for t in blind)} not asked")
+            log(f"{says(s)}: {m['name']} doesn't see images: {', '.join(repr(t.get('title', t['id'])) for t in blind)} not asked")
             todo = [t for t in todo if t not in blind]
             keep()
         if not todo:
@@ -421,7 +427,7 @@ def quality_job(j, say):
             raise
         except Exception as e:
             check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
-            log(f"Quality test: {m['name']} couldn't be loaded ({e}): its tasks stay unanswered")
+            log(f"{says(s)}: {m['name']} couldn't be loaded ({e}): its tasks stay unanswered")
             for t in todo:
                 asked.add(t["id"])
                 answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
@@ -455,7 +461,7 @@ def quality_job(j, say):
             for x in lost:
                 answers.remove(x)
             if faults == 1:
-                log(f"Quality test: the Tiiny's NPU reported a fault ({f.get('code') or 'no name'}) while {m['name']} answered: "
+                log(f"{says(s)}: the Tiiny's NPU reported a fault ({f.get('code') or 'no name'}) while {m['name']} answered: "
                     f"{len(again)} answer(s) lost to it aren't counted and are asked once more")
                 try:
                     only_loaded(jid, [m["id"]], say)
@@ -465,9 +471,9 @@ def quality_job(j, say):
                     raise
                 except Exception as e:
                     check_stop(jid, False)
-                    log(f"Quality test: {m['name']} couldn't be loaded again after the fault ({e})")
+                    log(f"{says(s)}: {m['name']} couldn't be loaded again after the fault ({e})")
             else:
-                log(f"Quality test: a second NPU fault with {m['name']}: its open tasks stay open, marked as an NPU fault")
+                log(f"{says(s)}: a second NPU fault with {m['name']}: its open tasks stay open, marked as an NPU fault")
             for t in again + [t for t in queue[pos[0]:] if t not in again]:
                 answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0, "npu_fault": True})
             del queue[pos[0]:]
@@ -510,14 +516,14 @@ def quality_job(j, say):
                     # room, straight to the one without thinking. On 31 Dec 2026 three such second tries took 74 minutes
                     # and gave no answer, and the two that did answer answered wrong.
                     if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM and not s.get("one_try"):
-                        log(f"Quality test: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
+                        log(f"{says(s)}: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
                         info = {}
                         text2, secs2 = chat_streamed_retry(jid, m["id"], dict(body, max_tokens=base + 2 * THINK_ROOM), lambda _m: None, info=info)
                         secs += secs2
                         text, double = text2, True
                     if thinks and (not text or info.get("finish") == "length"):
                         check_stop(jid)
-                        log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
+                        log(f"{says(s)}: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
                         again = dict(body, max_tokens=base)
                         thinking_off(again, m["id"])
                         info3 = {}
@@ -531,7 +537,7 @@ def quality_job(j, say):
                     # an answer can be told from a poor one. (Answer now ends an answer too; that isn't this.)
                     cut = (info3 if no_think else info).get("finish") == "length" and (no_think or not thinks)
                     if cut:
-                        log(f"Quality test: {m['name']}, {t['title']}: the answer was cut off at the task's room ({base} tokens); graded as it is")
+                        log(f"{says(s)}: {m['name']}, {t['title']}: the answer was cut off at the task's room ({base} tokens); graded as it is")
                     answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs,
                                     **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {}),
                                     **({"cut": True} if cut else {})})
@@ -542,7 +548,7 @@ def quality_job(j, say):
                     if taken_away(jid, [m["id"]], say):
                         pos[0] -= 1  # the same task once more (2.9.42)
                         continue
-                    log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
+                    log(f"{says(s)}: {m['name']}, {t['title']}: no answer ({e})")
                     answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
                     failed_at[t["id"]] = time.time()
                     if not lost_to_fault():
@@ -592,7 +598,7 @@ def quality_job(j, say):
             raise
         except Exception as e:
             check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
-            log(f"Quality test: the grader {g['name']} couldn't be loaded ({e}): its tasks stay ungraded")
+            log(f"{says(s)}: the grader {g['name']} couldn't be loaded ({e}): its tasks stay ungraded")
             continue
         for k, t in enumerate(tasks):
             if t in regrade and grader_of(t)["id"] == gid:
@@ -614,7 +620,7 @@ def quality_job(j, say):
             raise
         except Exception as e:
             check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
-            log(f"Quality test: the second grader {g2['name']} couldn't be loaded ({e})")
+            log(f"{says(s)}: the second grader {g2['name']} couldn't be loaded ({e})")
             continue
         for k, t in enumerate(tasks):
             if t in again2 and second_of(t)["id"] == gid:
@@ -624,7 +630,7 @@ def quality_job(j, say):
                 keep()
     for t in tasks:
         if not t.get("check") and grader_of(t)["name"] in tested and not second_of(t):
-            log(f"Quality test: {grader_of(t)['name']} graded its own answer to {t['title']} (no second grader known)")
+            log(f"{says(s)}: {grader_of(t)['name']} graded its own answer to {t['title']} (no second grader known)")
     # The set's second grader named only when it graded something of the set's grader.
     judge2 = default2 if default2 and any(judges2.get(k) == default2["name"] or (k in verdicts2 and k not in judges2)
                                           for k in verdicts2) else None
@@ -672,7 +678,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
     full = grade_room(len(shown), t, len(prompt))
     room = grade_room(len(shown), t, len(prompt), window)
     if room < full:
-        log(f"Quality test: grading {t['title']}: {room} tokens of room instead of {full}, what {judge['name']}'s context window of {window} leaves")
+        log(f"{says(s)}: grading {t['title']}: {room} tokens of room instead of {full}, what {judge['name']}'s context window of {window} leaves")
     if window:
         most = max(2000, min(most, window - len(prompt) // 3 - 500))
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
@@ -690,21 +696,21 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
         took[0] += secs
         took[1] += len(shown)
         # Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
-        log(f"Quality test: grading {t['title']}: {int(secs) // 60} min {int(secs) % 60} s, "
+        log(f"{says(s)}: grading {t['title']}: {int(secs) // 60} min {int(secs) % 60} s, "
             f"{info.get('thought', 0) // 1000}k characters"
             + (f", {info['tokens']} tokens" if info.get("tokens") else "")
             + (f", stopped at the cap ({room} tokens)" if info.get("finish") == "length" else "")
             + ("" if verdict else ", nothing written"))
         if not verdict and info.get("finish") == "length" and room < most:
             # Thought to the cap and wrote nothing: once more with the most room (2.7.9), before grading without thinking.
-            log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {most // 1000}k")
+            log(f"{says(s)}: grading {t['title']}: the thinking used up its room; again with {most // 1000}k")
             # Not just the same thinking for longer (2.9.9): a penalty against repeating, the way out of a loop.
             verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=most, presence_penalty=0.5), lambda _m: None)
         if not verdict:
             check_stop(jid)
             # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
             # without thinking, which writes the grades straight away.
-            log(f"Quality test: grading {t['title']}: empty reply; graded again without thinking")
+            log(f"{says(s)}: grading {t['title']}: empty reply; graded again without thinking")
             thinking_off(body, judge["id"])
             if "qwen" in judge["id"].lower():
                 # Qwen's own values for a round without thinking (2.9.44; the thinking ones stayed).
@@ -713,7 +719,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
                 qwen_sampling(body, judge["id"], False)
             verdict, _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
             if not verdict:
-                log(f"Quality test: grading {t['title']}: empty again, left ungraded")
+                log(f"{says(s)}: grading {t['title']}: empty again, left ungraded")
         return verdict
     except (Stopped, NightOver):
         raise
@@ -721,7 +727,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
         check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
         if taken_away(jid, [judge["id"]], say):
             return grade_task(jid, judge, s, t, answers, k, n, say, own)  # once more (2.9.42)
-        log(f"Quality test: grading {t['title']} failed ({e})")
+        log(f"{says(s)}: grading {t['title']} failed ({e})")
         return ""
 
 

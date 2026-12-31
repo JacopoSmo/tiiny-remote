@@ -476,7 +476,7 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
     var secs = 0.0
     fun ask(b: JSONObject, what: String): Pair<String, Boolean> {
         val t0 = System.nanoTime()
-        val done = Work.labelled("Quality test: answering ${task.title}$what") { c.streamChat(b, { _, _ -> }, { qualityStop }) }
+        val done = Work.labelled("$qualityName: answering ${task.title}$what") { c.streamChat(b, { _, _ -> }, { qualityStop }) }
         secs += (System.nanoTime() - t0) / 1e9
         val text = done.content.withoutThinking().trim()
         return text to (text.isBlank() || done.finish == "length")
@@ -485,7 +485,7 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
         val (text, short0) = ask(body(0), "")
         if (text.isBlank()) throw MediaException("an empty answer")
         // Said (5.8.44): a model that doesn't think has only the task's own room; what is cut off is graded as it is.
-        if (short0 && !qualityStop) ApiLog.add("Quality test: ${task.title}: the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
+        if (short0 && !qualityStop) ApiLog.add("$qualityName: ${task.title}: the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
         return QualityAnswer(task.id, "", text, secs, cut = short0 && !qualityStop)
     }
     val (first, short) = ask(body(thinkRoom), "")
@@ -493,15 +493,15 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
     // Its thinking used up the room: first twice the room (unless it had that already), then without thinking.
     // [oneTry] (5.8.163, the Truth test): straight to the try without thinking.
     if (thinkRoom < 2 * THINK_ROOM && !oneTry) {
-        ApiLog.add("Quality test: ${task.title}: the thinking used up its room; asked again with twice the room (${2 * THINK_ROOM / 1024}k)", "Test")
+        ApiLog.add("$qualityName: ${task.title}: the thinking used up its room; asked again with twice the room (${2 * THINK_ROOM / 1024}k)", "Test")
         val (second, short2) = ask(body(2 * THINK_ROOM), " with twice the room")
         if (!short2) return QualityAnswer(task.id, "", second, secs, doubleRoom = true)
         if (qualityStop) return if (second.isNotBlank()) QualityAnswer(task.id, "", second, secs, doubleRoom = true) else throw MediaException("an empty answer")
     }
-    ApiLog.add("Quality test: ${task.title}: the thinking used up all its room; asked again without thinking", "Test")
+    ApiLog.add("$qualityName: ${task.title}: the thinking used up all its room; asked again without thinking", "Test")
     val (third, short3) = ask(Tools.thinking(body(0), mode, on = false), " without thinking")
     if (third.isBlank()) throw MediaException("an empty answer, also without thinking")
-    if (short3 && !qualityStop) ApiLog.add("Quality test: ${task.title}: without thinking the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
+    if (short3 && !qualityStop) ApiLog.add("$qualityName: ${task.title}: without thinking the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
     return QualityAnswer(task.id, "", third, secs, noThink = true, cut = short3 && !qualityStop)
 }
 
@@ -515,7 +515,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     val full = gradeRoom(answers, reasoning, long)
     val room = gradeRoom(answers, reasoning, long, context, prompt.length)
     val most = mostGradeRoom(answers, context, prompt.length)
-    if (room < full) ApiLog.add("Quality test: grading $title: $room tokens of room instead of $full, what the grader's context window of $context leaves", "Test")
+    if (room < full) ApiLog.add("$qualityName: grading $title: $room tokens of room instead of $full, what the grader's context window of $context leaves", "Test")
     // The fixed seed for the grader too (5.8.28): the same answers get the same grades next month.
     val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room).put("seed", QUALITY_SEED)
         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
@@ -523,7 +523,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     // grading that wrote nothing after 14 minutes); they get Qwen's own sampling.
     if (judge.contains("qwen", ignoreCase = true)) Tools.sampling(body, judge, thinking = true) else body.put("temperature", 0.0)
     val t0 = System.nanoTime()
-    val done = Work.labelled("Quality test: grading $title") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
+    val done = Work.labelled("$qualityName: grading $title") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
     val first = done.content
     // Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
     val secs = ((System.nanoTime() - t0) / 1e9).toLong()
@@ -531,25 +531,25 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     TestTime.note(app, "grade", (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
     val empty = first.withoutThinking().isBlank()
     ApiLog.add(
-        "Quality test: grading $title: ${Tools.fmtDuration(secs.toLong())}, ${(done.reasoning.length + first.length) / 1000}k characters" +
+        "$qualityName: grading $title: ${Tools.fmtDuration(secs.toLong())}, ${(done.reasoning.length + first.length) / 1000}k characters" +
             (if (done.finish == "length") ", stopped at the cap ($room tokens)" else "") + (if (empty) ", nothing written" else ""),
         "Test",
     )
     if (!empty || qualityStop) return first
     // Thought to the cap and wrote nothing: once more with the most room, before grading without thinking.
     if (done.finish == "length" && room < most) {
-        ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${most / 1000}k", "Test")
+        ApiLog.add("$qualityName: grading $title: the thinking used up its room; again with ${most / 1000}k", "Test")
         body.put("max_tokens", most)
         // Not just the same thinking for longer (5.8.28): a penalty against repeating, the way out of a loop.
         body.put("presence_penalty", 0.5)
-        val more = Work.labelled("Quality test: grading $title (more room)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
+        val more = Work.labelled("$qualityName: grading $title (more room)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
         if (more.withoutThinking().isNotBlank() || qualityStop) return more
     }
     // Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): again without thinking.
-    ApiLog.add("Quality test: the grader wrote nothing; grading again without thinking", "Test")
+    ApiLog.add("$qualityName: the grader wrote nothing; grading again without thinking", "Test")
     Tools.thinking(body, Tools.thinkingMode(c, judge), on = false)
     body.remove("presence_penalty")
-    return Work.labelled("Quality test: grading $title (no thinking)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
+    return Work.labelled("$qualityName: grading $title (no thinking)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
 }
 
 /**
@@ -566,9 +566,11 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
         return
     }
     qualityStop = false
+    // 5.8.164: a Truth run's lines say "Truth test" (also one asked again from a kept Truth test).
+    qualityName = QualityMath.testName(only?.id ?: again?.raw?.set.orEmpty())
     NpuGate.testing = true
     _quality.value = "Testing…"
-    Background.set(app, "quality", "Quality test · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
+    Background.set(app, "quality", "$qualityName · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
     scope.launch {
         // What the test has so far (5.8.31), kept when it is stopped or fails: every finished answer and grade. Before,
         // a stop after two hours of answers kept nothing. Only for a fresh test: one asked again adds to an earlier
@@ -595,7 +597,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                         val blind = notYet.filter { it.image.isNotBlank() && !m.seesImages }
                         for (t in blind) if (answers.none { it.task == t.id && it.model == m.testKey }) {
                             answers += QualityAnswer(t.id, m.testKey, QualityMath.NOT_ASKED, 0.0)
-                            ApiLog.add("Quality test: ${m.name} doesn't see images: \"${t.title}\" isn't asked, and it has no grade for it", "Test")
+                            ApiLog.add("$qualityName: ${m.name} doesn't see images: \"${t.title}\" isn't asked, and it has no grade for it", "Test")
                         }
                         val todo = notYet - blind.toSet()
                         if (todo.isEmpty()) continue
@@ -604,7 +606,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             onlyLoaded(c, listOf(m), ::show, p)
                         } catch (e: Exception) {
                             if (qualityStop) throw e
-                            ApiLog.add("Quality test: ${m.name} couldn't be loaded (${e.message}): its tasks stay unanswered", "Test", isProblem = true)
+                            ApiLog.add("$qualityName: ${m.name} couldn't be loaded (${e.message}): its tasks stay unanswered", "Test", isProblem = true)
                             for (t in todo) { asked += t.id; answers += QualityAnswer(t.id, m.testKey, "", 0.0) }
                             continue
                         }
@@ -629,17 +631,17 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             val redo = tasks.filter { t -> lost.any { it.task == t.id } }
                             answers.removeAll(lost.toSet())
                             if (faults == 1) {
-                                ApiLog.add("Quality test: the Tiiny's NPU reported a fault while ${m.name} answered: ${redo.size} answer(s) lost to it aren't counted and are asked once more", "Test", isProblem = true)
+                                ApiLog.add("$qualityName: the Tiiny's NPU reported a fault while ${m.name} answered: ${redo.size} answer(s) lost to it aren't counted and are asked once more", "Test", isProblem = true)
                                 try {
                                     onlyLoaded(c, listOf(m), ::show, p)
                                     for (t in redo) if (t !in queue.subList(pos, queue.size)) queue += t
                                     return true
                                 } catch (e: Exception) {
                                     if (qualityStop) throw e
-                                    ApiLog.add("Quality test: ${m.name} couldn't be loaded again after the fault (${e.message}): its open tasks stay unanswered", "Test", isProblem = true)
+                                    ApiLog.add("$qualityName: ${m.name} couldn't be loaded again after the fault (${e.message}): its open tasks stay unanswered", "Test", isProblem = true)
                                 }
                             } else {
-                                ApiLog.add("Quality test: a second NPU fault with ${m.name}: its open tasks stay unanswered (asked again as a gap)", "Test", isProblem = true)
+                                ApiLog.add("$qualityName: a second NPU fault with ${m.name}: its open tasks stay unanswered (asked again as a gap)", "Test", isProblem = true)
                             }
                             val open = redo + queue.subList(pos, queue.size).filter { it !in redo }
                             for (t in open) { asked += t.id; answers += QualityAnswer(t.id, m.testKey, "", 0.0) }
@@ -657,7 +659,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                     answer(c, m.id, task, oneTry = QualityMath.oneTry(set.id)).copy(model = m.testKey)
                                 } catch (e: Exception) {
                                     if (qualityStop) throw e
-                                    ApiLog.add("Quality test: ${m.name}, ${task.title}: no answer (${e.message})", "Test", isProblem = true)
+                                    ApiLog.add("$qualityName: ${m.name}, ${task.title}: no answer (${e.message})", "Test", isProblem = true)
                                     failedAt[task.id] = System.currentTimeMillis()
                                     null
                                 }
@@ -716,7 +718,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             onlyLoaded(c, listOf(g), ::show, p)
                         } catch (e: Exception) {
                             if (qualityStop) throw e
-                            ApiLog.add("Quality test: the grader ${g.name} couldn't be loaded (${e.message}): its tasks stay ungraded", "Test", isProblem = true)
+                            ApiLog.add("$qualityName: the grader ${g.name} couldn't be loaded (${e.message}): its tasks stay ungraded", "Test", isProblem = true)
                             for (task in its) {
                                 order[task.id] = again?.raw?.order?.get(task.id) ?: QualityMath.order(names, task.id, seed)
                                 verdicts[task.id] = ""
@@ -736,7 +738,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 grade(c, g.id, prompt, task.title, shown.size, g.contextWindow)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
-                                ApiLog.add("Quality test: grading ${task.title} failed (${e.message})", "Test", isProblem = true)
+                                ApiLog.add("$qualityName: grading ${task.title} failed (${e.message})", "Test", isProblem = true)
                                 ""
                             }
                             keepSoFar()
@@ -763,7 +765,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             onlyLoaded(c, listOf(s2), ::show, p)
                         } catch (e: Exception) {
                             if (qualityStop) throw e
-                            ApiLog.add("Quality test: the second grader ${s2.name} couldn't be loaded (${e.message})", "Test", isProblem = true)
+                            ApiLog.add("$qualityName: the second grader ${s2.name} couldn't be loaded (${e.message})", "Test", isProblem = true)
                             continue
                         }
                         for (task in its) {
@@ -778,7 +780,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 grade(c, s2.id, prompt, task.title, shown.size, s2.contextWindow)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
-                                ApiLog.add("Quality test: ${s2.name} grading ${task.title} failed (${e.message})", "Test", isProblem = true)
+                                ApiLog.add("$qualityName: ${s2.name} grading ${task.title} failed (${e.message})", "Test", isProblem = true)
                                 ""
                             }
                             judges2[task.id] = s2.testKey
@@ -797,25 +799,25 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     try {
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) Tools.stop(c, id)
-                        Tools.loadBack(c, before - now, "Quality test") { _quality.value = "Testing: $it…" }
+                        Tools.loadBack(c, before - now, qualityName) { _quality.value = "Testing: $it…" }
                     } catch (e: Exception) {
-                        ApiLog.add("Quality test: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
+                        ApiLog.add("$qualityName: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }
                 }
             }
             val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L, started = startedAt, redo = if (again == null) redo else emptySet())
             _quality.value = out
-            ApiLog.add("Quality test: " + out.replace("\n", " | "), "Test")
-            Notifier.done(app, (if (QualityMath.isTruth(raw.set)) "Truth test" else "Quality test") + " finished", out)
+            ApiLog.add("$qualityName: " + out.replace("\n", " | "), "Test")
+            Notifier.done(app, "$qualityName finished", out)
         } catch (e: Exception) {
             val stopped = qualityStop
-            val head = if (stopped) "Quality test: stopped by you" else "Quality test failed: ${e.message}"
+            val head = if (stopped) "$qualityName: stopped by you" else "$qualityName failed: ${e.message}"
             // The finished answers and grades are kept as an incomplete test: "Ask only these again" completes it.
             val kept = part.get()?.takeIf { r -> r.answers.any { it.text.isNotBlank() } }
             val out = try {
                 kept?.let { keepQuality(it, "phone", started = startedAt, redo = if (again == null) redo else emptySet()) }
             } catch (e2: Exception) {
-                ApiLog.add("Quality test: what it had couldn't be kept (${e2.message})", "Test", isProblem = true)
+                ApiLog.add("$qualityName: what it had couldn't be kept (${e2.message})", "Test", isProblem = true)
                 null
             }
             val n = kept?.answers?.count { it.text.isNotBlank() } ?: 0

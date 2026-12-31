@@ -60,6 +60,6 @@ internal fun Tests.truthDetails(records: List<QualityRecord>) {
     for (r in TruthMath.rows(records)) {
         val wrong = TruthMath.wrongSaid(r)
         ApiLog.add("Truth test (bank ${TruthBank.VERSION}), ${r.model}: ${TruthMath.said(r)}" + (if (r.open.isEmpty()) "" else "; open: " + r.open.joinToString(", ")) +
-            if (wrong.isBlank()) "" else "; wrong: $wrong", "Test")
+            "; marks: ${TruthMath.marksSaid(r)}" + if (wrong.isBlank()) "" else "; wrong: $wrong", "Test")
     }
 }

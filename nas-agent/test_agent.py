@@ -352,6 +352,34 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(bodies[1]["max_tokens"], 100 + 2 * agent.THINK_ROOM)   # first twice the room (2.7.9)
         self.assertEqual(bodies[2]["max_tokens"], 100)   # then without the thinking room
 
+    def test_a_truth_job_is_called_the_truth_test_in_the_log(self):
+        # 2.9.62: the job says what it is called; only "Truth test" is taken, anything else stays "Quality test".
+        self.assertEqual(agent.says({"says": "Truth test"}), "Truth test")
+        self.assertEqual(agent.says({}), "Quality test")
+        self.assertEqual(agent.says({"says": "Anything else: with a colon"}), "Quality test")
+        setup_app()
+        real_chat, real_mode, real_log = agent.chat_streamed_retry, agent.thinking_mode, agent.log
+        said = []
+
+        def chat(jid, model, body, say, *a, **k):
+            if model == "Q/Judge":
+                return real_chat(jid, model, body, say, *a, **k)
+            off = (body.get("chat_template_kwargs") or {}).get("enable_thinking") is False
+            return ("an answer" if off else ""), 1.0
+
+        agent.chat_streamed_retry, agent.thinking_mode = chat, lambda m: "switch"
+        agent.log = lambda line: (said.append(line), real_log(line))[1]
+        try:
+            tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+            spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": tasks, "one_try": True, "says": "Truth test",
+                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]}}
+            agent.run_job(job("quality", spec))
+        finally:
+            agent.chat_streamed_retry, agent.thinking_mode, agent.log = real_chat, real_mode, real_log
+        self.assertTrue(any(l.startswith("Truth test: Big, T1: the thinking used up all its room") for l in said), said)
+        self.assertTrue(any(l.startswith("Truth test: grading T1") for l in said), said)
+        self.assertFalse(any(l.startswith("Quality test:") for l in said), said)
+
     def test_one_try_goes_straight_to_without_thinking(self):
         # 2.9.61: a job with "one_try" (the Truth test) skips the try with twice the room.
         setup_app()
@@ -644,7 +672,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.61")
+        self.assertEqual(agent.VERSION, "2.9.62")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words

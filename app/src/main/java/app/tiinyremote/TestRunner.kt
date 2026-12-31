@@ -464,6 +464,8 @@ class Tests(
 
     @Volatile
     internal var qualityStop = false
+    /** What the test running on the phone is called in its status and log lines ([QualityMath.testName]; one runs at a time). */
+    @Volatile internal var qualityName = "Quality test"
     @Volatile
     internal var qualityClient: DeviceClient? = null
 
