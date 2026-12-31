@@ -359,9 +359,10 @@ def run_quality(j, say):
 
 
 def says(s):
-    """What a quality job is called in the log (2.9.62): "Truth test" when the app says so, else "Quality test".
-    Only those two: the word comes with the job, and nothing else is taken from it into a log line."""
-    return "Truth test" if s.get("says") == "Truth test" else "Quality test"
+    """What a quality job is called in the log (2.9.62): "Truth test" or (2.9.63) "Science test" when the app says so,
+    else "Quality test". Only these three: the word comes with the job, and nothing else is taken from it into a log line."""
+    said = s.get("says")
+    return said if isinstance(said, str) and said in ("Truth test", "Science test") else "Quality test"
 
 
 def quality_job(j, say):

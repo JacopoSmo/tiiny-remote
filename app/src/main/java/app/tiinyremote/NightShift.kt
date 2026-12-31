@@ -226,7 +226,7 @@ object NightShift {
             .put("seed", QUALITY_SEED) // agent 2.9.8: the same seed as on the phone, so answers repeat
             .put("grade", JSONObject().put("intro", QualityMath.gradeIntro(set.id)).put("outro", QualityMath.GRADE_OUTRO)) // 5.8.161: the Truth test's own opening words
         .apply { if (QualityMath.oneTry(set.id)) put("one_try", true) } // 5.8.163: read by agent 2.9.61; an older one keeps its three tries
-        .apply { if (QualityMath.isTruth(set.id)) put("says", QualityMath.testName(set.id)) } // 5.8.164: agent 2.9.62 begins its log lines with it
+        .apply { if (QualityMath.isApart(set.id)) put("says", QualityMath.testName(set.id)) } // agent 2.9.62 begins a Truth run's log lines with it, 2.9.63 a Science run's too
             .put("order", JSONObject().apply {
                 for (t in set.tasks) put(t.id, JSONArray(again?.order?.get(t.id) ?: QualityMath.order(names, t.id, seed)))
             })

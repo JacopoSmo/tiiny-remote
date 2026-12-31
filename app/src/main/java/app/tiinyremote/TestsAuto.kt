@@ -566,8 +566,9 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
         return
     }
     qualityStop = false
-    // 5.8.164: a Truth run's lines say "Truth test" (also one asked again from a kept Truth test).
-    qualityName = QualityMath.testName(only?.id ?: again?.raw?.set.orEmpty())
+    // A Truth run's lines say "Truth test" (5.8.164), a Science run's "Science test" (5.8.165): by the set it runs,
+    // found as below (one asked again keeps its set).
+    qualityName = QualityMath.testName(again?.raw?.set ?: only?.id ?: chosenTaskSet().id)
     NpuGate.testing = true
     _quality.value = "Testing…"
     Background.set(app, "quality", "$qualityName · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))

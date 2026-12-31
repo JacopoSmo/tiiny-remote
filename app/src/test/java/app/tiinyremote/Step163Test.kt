@@ -24,7 +24,7 @@ class Step163Test {
     @Test fun `one try at thinking in the Truth test alone`() {
         assertTrue(QualityMath.oneTry(QualityMath.TRUTH))
         assertFalse(QualityMath.oneTry(QualityMath.REFERENCE) || QualityMath.oneTry(QualityMath.SCIENCE) || QualityMath.oneTry("fresh1766000000000"))
-        assertEquals("2.9.62", NasAgent.NEWEST)
+        assertEquals("2.9.63", NasAgent.NEWEST)
     }
 
     @Test fun `a grader testing itself alone is marked by the second alone`() {

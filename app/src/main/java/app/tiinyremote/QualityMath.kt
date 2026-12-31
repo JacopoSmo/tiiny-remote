@@ -660,8 +660,8 @@ object QualityMath {
      */
     fun oneTry(setId: String) = isTruth(setId)
 
-    /** What a run of a set is called in status and log lines (5.8.164): a Truth run is the "Truth test". */
-    fun testName(setId: String) = if (isTruth(setId)) "Truth test" else "Quality test"
+    /** What a run of a set is called in status and log lines: a Truth run is the "Truth test" (5.8.164), a Science run the "Science test" (5.8.165). */
+    fun testName(setId: String) = if (isTruth(setId)) "Truth test" else if (isScience(setId)) "Science test" else "Quality test"
 
     /** The grader's opening words for a set: the Truth test's own, else the Quality test's. */
     fun gradeIntro(setId: String) = if (isTruth(setId)) TRUTH_INTRO else GRADE_INTRO
