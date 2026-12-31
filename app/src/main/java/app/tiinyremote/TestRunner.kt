@@ -68,7 +68,7 @@ internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
 internal fun count(n: Long, word: String) = "$n $word" + if (n != 1L) "s" else ""
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
-internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science" else "Quality set" }
+internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science" else if (QualityMath.isTruth(setId)) "Truth" else "Quality set" }
 
 /**
  * The speed and quality tests of the Tests page: run on the phone, or on the NAS agent (which measures the same and
@@ -490,11 +490,12 @@ class Tests(
 
     fun clearQualityHistory() {
         // 5.8.154: the Science results stay: they are no part of these statistics any more, and have their own Clear.
-        val science = _qualityHistory.value.filter { QualityMath.isScience(it.set) }
+        // 5.8.161: the Truth test's likewise.
+        val science = _qualityHistory.value.filter { QualityMath.isApart(it.set) }
         prefs.edit().putString("quality_history", JSONArray(science.map { it.json() }).toString()).apply()
         _qualityHistory.value = science
         // Said in the log (5.8.88): on 22 Dec 2026 results were gone and nothing told whether they had been cleared.
-        ApiLog.add("Quality statistics: cleared by you (Clear history)" + if (science.isEmpty()) "" else "; the Science results stay", "Test")
+        ApiLog.add("Quality statistics: cleared by you (Clear history)" + if (science.isEmpty()) "" else "; the Science and Truth results stay", "Test")
     }
 
     /** One table's results alone (5.8.128): its kept results and its unfinished tests go; every other set stays. */

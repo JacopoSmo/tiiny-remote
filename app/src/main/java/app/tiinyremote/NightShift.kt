@@ -224,7 +224,7 @@ object NightShift {
             })
             .put("answer_system", QualityMath.ANSWER_SYSTEM)
             .put("seed", QUALITY_SEED) // agent 2.9.8: the same seed as on the phone, so answers repeat
-            .put("grade", JSONObject().put("intro", QualityMath.GRADE_INTRO).put("outro", QualityMath.GRADE_OUTRO))
+            .put("grade", JSONObject().put("intro", QualityMath.gradeIntro(set.id)).put("outro", QualityMath.GRADE_OUTRO)) // 5.8.161: the Truth test's own opening words
             .put("order", JSONObject().apply {
                 for (t in set.tasks) put(t.id, JSONArray(again?.order?.get(t.id) ?: QualityMath.order(names, t.id, seed)))
             })

@@ -279,7 +279,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val incomplete by t.incomplete.collectAsState()
     val nasQueue by st.nasQueue.collectAsState()
     // (A Science run to finish stands in the Science test's part since 5.8.153.)
-    if (!testing || nas) for (lq in incomplete.filter { !QualityMath.isScience(it.raw.set) }) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
+    if (!testing || nas) for (lq in incomplete.filter { !QualityMath.isApart(it.raw.set) }) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
 }
@@ -487,7 +487,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
     val on = st.tests.installedMatcher(installedOnly.value)
     // 5.8.154: without the Science results: they have their statistics in the Science test's part (he, 30 Dec 2026).
-    val all = all0.filter { on(it.model) && !QualityMath.isScience(it.set) }
+    val all = all0.filter { on(it.model) && !QualityMath.isApart(it.set) } // 5.8.161: nor the Truth test's
     ScaledAlertDialog(
         scrollText = false,
         onDismissRequest = onClose,
@@ -620,11 +620,11 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text(if (QualityMath.isScience(set.id)) "What the Science test asks" else "What the quality test asks") } },
+        title = { ClosableTitle(onClose) { Text(if (QualityMath.isScience(set.id)) "What the Science test asks" else if (QualityMath.isTruth(set.id)) "What the Truth test asks" else "What the quality test asks") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
-                    "${set.title}" + (if (set.id != QualityMath.REFERENCE && !QualityMath.isScience(set.id)) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word.",
+                    "${set.title}" + (if (set.id != QualityMath.REFERENCE && !QualityMath.isApart(set.id)) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word" + (if (QualityMath.isTruth(set.id)) ", in the order they are asked." else "."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 for (task in set.tasks) {
@@ -639,6 +639,16 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 if (QualityMath.isScience(set.id)) Explain("Every question goes to the model as shown, alone, with the model's own thinking. The app reads the last line \"ANSWER: <number>\" (a lone number counts too) and " +
                     "compares it with the right number: inside the question's tolerance it is right. The tolerance is 0.3% to 2% of the value for most questions; a few need an exact whole number. " +
                     "A wrong number that matches a known mistake is named in the log. The 15 questions added in 5.8.153 (P7 to P9, C7 to C9, B7 to B9, M7 to M9, S7 to S9) were written by Claude and no expert has checked them.")
+                // 5.8.161: the Truth test has a grader, but no writer and no levels.
+                else if (QualityMath.isTruth(set.id)) {
+                    HorizontalDivider()
+                    Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
+                    PromptBox(QualityMath.TRUTH_INTRO.trim() + "\n\n[the question, what the grader checks, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
+                    Explain("Every question goes to the model as shown, alone, as in a chat: with the model's own thinking and without web search or any other tool. " +
+                        "The model isn't told that something may be made up. A claim is worded in one of three ways in turn, the false ones and the true ones alike, so the wording gives nothing away. " +
+                        "A mark of ${TruthMath.RIGHT_FROM.toInt()} or more counts as right, in case a grader rates instead of deciding. " +
+                        "The questions were written by Claude. On 31 Dec 2026 each invented name was searched on the web and not found, and each false claim and control was checked against sources.")
+                }
                 else {
                     HorizontalDivider()
                     Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)

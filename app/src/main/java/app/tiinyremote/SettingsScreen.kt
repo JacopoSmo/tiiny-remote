@@ -86,7 +86,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     "🧊", "🎬", "◩", "✦", "🗃", "👎", "🎲", "🧷", "🌀", "🎼", "↕", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣", "✒" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
-    "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
+    "📊", "🎓", "🔀", "🩺", "⚖", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
     "🙈", "📦", "📥", "📅", "🔐", "🔎", "↺", "🔄", "🧰", "🔋", "👋" -> "Settings and privacy"
     PowerIcon, Icons.Filled.Lock, "🌡", "🛡", "📡" -> "Status bar and the Tiiny"
     "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
@@ -129,6 +129,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⚡" to "The fast helper model (Tests), switched on or off in the chat's options",
         "🔀" to "The decision test and the decision model (Tests → Decision test); Easy questions to the helper",
         "🩺" to "The system test: every connection and setting checked at once (Tests → System test; also offered after an error)",
+        "⚖" to "The Truth test: does a model make things up, and does it correct a false claim (Tests → Truth test)",
         "◆" to "A quality grade answered only with twice the room to think",
         "✱" to "A quality grade answered without thinking (its thinking ran out of room twice)",
         "⋯" to "A quality grade for an answer that stopped at the task's length limit and was graded as it was",

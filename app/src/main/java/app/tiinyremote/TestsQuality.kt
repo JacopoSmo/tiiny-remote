@@ -42,6 +42,7 @@ fun Tests.taskSet(id: String): QualitySet = statSets().firstOrNull { it.id == id
     ?: QualityMath.REFERENCE_1_SET.takeIf { id == QualityMath.REFERENCE_1 }
     ?: QualityMath.QUICK_1_SET.takeIf { id == QualityMath.QUICK_1 }
     ?: QualityMath.SCIENCE_SET.takeIf { id == QualityMath.SCIENCE }
+    ?: QualityMath.TRUTH_SET.takeIf { id == QualityMath.TRUTH }
     ?: QualitySet(id, "an earlier Quality set", 0L, "", emptyList())
 
 fun Tests.chosenTaskSet(): QualitySet = (prefs.getString("quality_set", QualityMath.REFERENCE) ?: QualityMath.REFERENCE)
@@ -73,7 +74,7 @@ internal fun beforeSet(now: QualitySet?, stored: QualitySet?, history: List<Qual
     val ids = setOf(QualityMath.QUICK, QualityMath.REFERENCE, QualityMath.QUICK_1, QualityMath.REFERENCE_1, now?.id)
     val set = stored?.takeIf { b -> b.id !in ids && history.any { it.set == b.id } } ?: run {
         // (The Science questions are no Quality set written before: 5.8.142.)
-        val recs = history.filter { it.set !in ids && !QualityMath.isScience(it.set) }
+        val recs = history.filter { it.set !in ids && !QualityMath.isApart(it.set) } // nor the Truth test's (5.8.161)
         // The newest set by its own time (its id), not the set of the newest result (5.8.83): a late result of an
         // even older set would have shown that one.
         val id = recs.map { it.set }.distinct().maxWithOrNull(compareBy<String>({ it.removePrefix("fresh").toLongOrNull() ?: 0L }, { it })) ?: return null
@@ -937,7 +938,7 @@ internal fun Tests.ownScoresAtTask(models: List<ModelInfo>, setId: String, taskI
  * answer by the second best at that task (else the best model after it). Tasks not in the map: the set's grader.
  */
 fun Tests.taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pair<ModelInfo, ModelInfo?>> {
-    if (set.id == QualityMath.REFERENCE || set.id == QualityMath.QUICK || QualityMath.isScience(set.id)) return emptyMap()
+    if (set.id == QualityMath.REFERENCE || set.id == QualityMath.QUICK || QualityMath.isApart(set.id)) return emptyMap()
     val chats = testable(models)
     return set.tasks.filter { it.check.isBlank() && it.by.isNotBlank() }.mapNotNull { t ->
         val author = chats.firstOrNull { it.testKey == t.by } ?: return@mapNotNull null

@@ -65,6 +65,10 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
                 val place = newest.values.sortedDescending().indexOf(q.average) + 1
                 add(set.title.substringBefore(" (") to "${ModelStatsMath.n1(q.average)}/10 (${ModelStatsMath.date(q.at)}) · place $place of ${newest.size}")
             }
+            // The Truth test (5.8.161): right of counted, newest result.
+            TruthMath.rows(quality.filter { mine(it.model) }).maxByOrNull { it.at }?.let { r ->
+                add("Truth test" to "${r.right} right of ${r.counted} counted (${ModelStatsMath.date(r.at)})")
+            }
             // Decisions: right answers, and the place among the installed models tested.
             decisions.filter { mine(it.id) }.maxByOrNull { it.at }?.let { d ->
                 val best = decisions.filter { installed(it.id) }.groupBy { it.id.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.let { r -> if (r.asked > 0) r.right.toDouble() / r.asked else 0.0 } }
