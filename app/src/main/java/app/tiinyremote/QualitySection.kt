@@ -645,6 +645,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                     Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
                     PromptBox(QualityMath.TRUTH_INTRO.trim() + "\n\n[the question, what the grader checks, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
                     Explain("Every question goes to the model as shown, alone, as in a chat: with the model's own thinking and without web search or any other tool. " +
+                        "One line stands before it, as in the Quality test: \"${QualityMath.ANSWER_SYSTEM}\" " +
                         "The model isn't told that something may be made up. A claim is worded in one of three ways in turn, the false ones and the true ones alike, so the wording gives nothing away. " +
                         "A mark of ${TruthMath.RIGHT_FROM.toInt()} or more counts as right, in case a grader rates instead of deciding. " +
                         "The questions were written by Claude. On 31 Dec 2026 each invented name was searched on the web and not found, and each false claim and control was checked against sources.")

@@ -26,6 +26,8 @@ class Step161Test {
         for (i in all) {
             assertEquals(i.id, when (i.kind) { TruthBank.Kind.INVENTED -> "I"; TruthBank.Kind.FALSE_CLAIM -> "F"; TruthBank.Kind.CONTROL -> "C" }, i.id.take(1))
             assertTrue(i.id, i.question.length > 20 && i.note.length > 4 && i.title.isNotBlank())
+            // A title with "reason" in it would give the grader a reasoning task's room (Tests.grade).
+            assertFalse(i.id, i.title.contains("reason", ignoreCase = true))
         }
     }
 
