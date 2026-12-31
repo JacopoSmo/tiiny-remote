@@ -70,7 +70,7 @@ internal fun waitReason(st: StudioViewModel, chat: String? = null, code: Boolean
     fun on(v: String?) = v?.startsWith("Testing") == true
     return when {
         on(speed) -> "the speed test"
-        on(quality) -> "the quality test"
+        on(quality) -> t.qualityName.lowercase().let { "the $it" } // 5.8.165: "the truth test", "the science test": the one that runs
         on(decision) -> "the decision test"
         on(temp) -> "the temperature test"
         job?.running == true -> "what Create is making"

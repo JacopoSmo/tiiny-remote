@@ -1,6 +1,8 @@
 package app.tiinyremote
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 5.8.165: the Science and Truth tests under their own names and with time figures of their own. */
@@ -30,9 +32,9 @@ class Step165Test {
         assertEquals("grade", TestTime.gradeKind(QualityMath.REFERENCE))
         assertEquals("grade", TestTime.gradeKind(""))
         // Every kind has a first figure (TestTime.quality reads it with getValue).
-        for (k in listOf("science", "truth", "quality", "reference", "quick", "grade", "truthgrade")) assert(TestTime.SEED.containsKey(k)) { k }
+        for (k in listOf("science", "truth", "quality", "reference", "quick", "grade", "truthgrade")) assertTrue(k, TestTime.SEED.containsKey(k))
         // A figure kept under one kind isn't read under another: "truthgrade|X" doesn't begin "grade|".
-        assert(!"truthgrade|X".startsWith("grade|"))
+        assertFalse("truthgrade|X".startsWith("grade|"))
         assertEquals("2.9.63", NasAgent.NEWEST)
     }
 }

@@ -15,6 +15,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Science test: its status and log lines say "Science test" and no longer "Quality test", on the phone and on the NAS (agent 2.9.63; an older agent still writes "Quality test" in its own lines).
 - "Runs on" changed in the Truth or Science part: the log's line names that part and says the choice is shared, for example "Truth test: runs on the NAS agent from now on, with the Quality and Science tests". It named the Quality test whichever part it was changed in.
 - An unfinished Truth or Science test asked again on the phone while the NAS is busy: the line says "The truth test waits…" or "The science test waits…", no longer "The quality test waits…".
+- While a Truth or Science test runs on the phone: a message waiting in Chat or Code says it waits for "the truth test" or "the science test", and the Stop button in the Quality part names the test that runs. Both said "the quality test".
 - Estimates: the Science test has a time figure of its own. Until now a model's seconds per Science question and per Quality set task went into one average, and both "About…" estimates read it.
 - Estimates: marking Truth answers has a time figure of its own, apart from grading Quality tasks. Figures mixed before can't be taken apart; the Quality ones right themselves over the next runs, as newer runs count more.
 
