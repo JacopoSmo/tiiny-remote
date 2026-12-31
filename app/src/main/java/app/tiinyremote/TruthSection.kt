@@ -78,7 +78,6 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
             MarksKey("✓" to "has a Truth result", "?" to "not yet", "☑" to "chosen", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         }
     }
-    StaleNote(s, t, "quality")
     val took = remember(chosen, judge?.id, quality) {
         if (models.isEmpty()) "" else TestTime.quality(ctx, set.id, models.map { it.testKey to it.loadsIn }, set.tasks.size, set.tasks.size, judge?.testKey).said()
     }

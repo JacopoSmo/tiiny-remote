@@ -329,7 +329,8 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
     /** What was measured for a model: quality per set (latest), speeds (medians). */
     fun measured(id: String): List<String> {
         val key = keyOf(id)
-        val q = quality.filter { it.model == key && !it.average.isNaN() && !QualityMath.isTruth(it.set) }.groupBy { it.set } // the Truth test decides nothing here (5.8.161).mapNotNull { (setId, l) ->
+        // (Not the Truth test's results: they decide nothing here, 5.8.161.)
+        val q = quality.filter { it.model == key && !it.average.isNaN() && !QualityMath.isTruth(it.set) }.groupBy { it.set }.mapNotNull { (setId, l) ->
             val r = l.maxBy { it.at }
             val name = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science questions" else "Quality set" }
             "$name ${SpeedMath.f(r.average)} of 10 (" + (if (r.judge == CHECKED_BY) "checked by the app" else if (r.judge == key) "graded by itself" else "graded by ${r.judge}") + ")"
