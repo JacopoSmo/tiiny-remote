@@ -39,7 +39,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
     val t = st.tests
     val ctx = LocalContext.current
     val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
-    val quality by t.quality.collectAsState()
+    val quality by t.truth.collectAsState() // 5.9.0: this test's own line
     val history by t.qualityHistory.collectAsState()
     var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.truthSet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
@@ -56,7 +56,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
     val graders = remember(s.models, history, chosen) { t.truthGraders(models, s.models) }
     val judge = graders?.first
     val judge2 = graders?.second
-    RunsOnChoice("quality", "Quality test", nasReady)
+    RunsOnChoice("quality", "Truth test", nasReady, shared = "the Quality and Science tests")
     Box {
         var pick by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the Truth test, up to $TRUTH_MOST"), enabled = !testing || nas) {
@@ -114,7 +114,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
         }
     }
     quality?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "truth"); QueueLink() }
     }
     // A Truth run stopped part-way, or with answers or marks missing: asked on from here.
     val incomplete by t.incomplete.collectAsState()

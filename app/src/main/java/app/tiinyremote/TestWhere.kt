@@ -28,14 +28,22 @@ object TestWhere {
     }
 }
 
+/**
+ * The log's line for a changed "Runs on". [shared] (5.9.0): the other tests the choice goes for too ("the Quality and
+ * Science tests"): the Quality, Science and Truth tests share one, and the line named the Quality test whichever part
+ * it was changed in.
+ */
+internal fun runsOnSaid(title: String, nas: Boolean, shared: String = ""): String =
+    "$title: runs on " + (if (nas) "the NAS agent" else "this phone") + " from now on" + (if (shared.isBlank()) "" else ", with $shared") + " (chosen by you)"
+
 /** "Runs on: NAS agent / This phone" for the test [kind]; nothing without a set-up agent (the phone it is). */
 @Composable
-internal fun RunsOnChoice(kind: String, title: String, ready: Boolean) {
+internal fun RunsOnChoice(kind: String, title: String, ready: Boolean, shared: String = "") {
     if (!ready) return
     SettingDropdown("Runs on", listOf("nas" to "NAS agent", "phone" to "This phone"), if (TestWhere.nas(kind, true)) "nas" else "phone") {
         if (it != (if (TestWhere.nas(kind, true)) "nas" else "phone")) {
             TestWhere.set(kind, it)
-            ApiLog.add("$title: runs on " + (if (it == "nas") "the NAS agent" else "this phone") + " from now on (chosen by you)", "Test")
+            ApiLog.add(runsOnSaid(title, it == "nas", shared), "Test")
         }
     }
 }

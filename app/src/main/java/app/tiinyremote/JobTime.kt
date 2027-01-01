@@ -12,6 +12,9 @@ object JobTime {
     /** First guesses, seconds per unit, until a job of the kind has finished. */
     private val GUESS = mapOf(
         "speed" to 150.0, "quality" to 45.0, "quality-checked" to 15.0, "chat" to 300.0,
+        // 5.9.0: averages of their own. truth: the first run (31 Dec 2026, 40 questions in 18,248 s with marking),
+        // less the 74 minutes of second tries that a run no longer makes. science: TestTime's first figure.
+        "truth" to 345.0, "science" to 151.0,
         "image" to 60.0, "video" to 120.0, "music" to 3.0, "speech" to 2.0,
     )
 
@@ -22,7 +25,11 @@ object JobTime {
             val tasks = spec.optJSONArray("tasks")
             val n = tasks?.length() ?: 1
             val checked = tasks != null && (0 until n).all { tasks.optJSONObject(it)?.has("check") == true }
-            (if (checked) "quality-checked" else "quality") to ((spec.optJSONArray("models")?.length() ?: 1) * n).toDouble()
+            // 5.9.0: a Truth job counted as "quality" and a Science job (its answers are checked by the app) as
+            // "quality-checked", so their long answers went into the Quality sets' and the Quick check's averages.
+            val set = spec.optString("set")
+            (if (QualityMath.isTruth(set)) "truth" else if (QualityMath.isScience(set)) "science" else if (checked) "quality-checked" else "quality") to
+                ((spec.optJSONArray("models")?.length() ?: 1) * n).toDouble()
         }
         "temperature", "decision", "memory", "reuse" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
         // One unit: one model's one direction (its four translations and their grading).
@@ -141,6 +148,8 @@ object JobTime {
         return when {
             j.kind == "speed" -> "speed|$n"
             j.kind == "quality" && j.title.startsWith("Quick check") -> "quality-checked|${n * 3}"
+            j.kind == "quality" && j.title.startsWith("Truth") -> "truth|${n * TruthBank.ITEMS.size}"
+            j.kind == "quality" && j.title.startsWith("Science") -> null // how many questions isn't in the title: no estimate rather than the Quality sets'
             j.kind == "quality" -> "quality|${n * 8}"
             else -> null
         }

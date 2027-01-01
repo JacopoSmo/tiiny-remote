@@ -399,7 +399,7 @@ fun Tests.keepQuality(
     }
     // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
     val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
-    val list = (recs + earlier).take(200)
+    val list = QualityMath.kept(recs + earlier, 200) // 5.9.0: a model's newest result per set stays, whatever came since
     // Asked again: which models got answers they lacked, for the first line (the log shows only that one).
     val newly = if (before == null) emptyList() else news(raw).map { it.model }.distinct()
     // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
@@ -528,7 +528,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     // Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
     val secs = ((System.nanoTime() - t0) / 1e9).toLong()
     // What grading one answer takes this grader (5.8.88), under the name its records carry, as the NAS notes it.
-    TestTime.note(app, "grade", (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
+    TestTime.note(app, qualityGradeKind, (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
     val empty = first.withoutThinking().isBlank()
     ApiLog.add(
         "$qualityName: grading $title: ${Tools.fmtDuration(secs.toLong())}, ${(done.reasoning.length + first.length) / 1000}k characters" +
@@ -557,7 +557,10 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
  * grades each task's answers blind. The models loaded before are loaded back at the end.
  */
 fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null, judge2: ModelInfo? = null, only: QualitySet? = null, redo: Set<String> = emptySet()) {
-    if (_quality.value?.startsWith("Testing") == true || (models.isEmpty() && (again == null || judge2 == null))) return
+    // The set it runs (one asked again keeps its set), found as below; its test's own line (5.9.0).
+    val setId = again?.raw?.set ?: only?.id ?: chosenTaskSet().id
+    val line = lineOf(setId)
+    if (line.value?.startsWith("Testing") == true || (models.isEmpty() && (again == null || judge2 == null))) return
     // When it began: answers to a task renewed meanwhile were to its old version (keepQuality leaves them out).
     val startedAt = System.currentTimeMillis()
     rememberIds(models + judge + listOfNotNull(judge2))
@@ -566,10 +569,10 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
         return
     }
     qualityStop = false
-    // 5.8.164: a Truth run's lines say "Truth test" (also one asked again from a kept Truth test).
-    qualityName = QualityMath.testName(only?.id ?: again?.raw?.set.orEmpty())
+    // A Truth run's lines say "Truth test" (5.8.164), a Science run's "Science test" (5.9.0): by the set it runs.
+    qualityName = QualityMath.testName(setId); qualityGradeKind = TestTime.gradeKind(setId)
     NpuGate.testing = true
-    _quality.value = "Testing…"
+    line.value = "Testing…"
     Background.set(app, "quality", "$qualityName · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
     scope.launch {
         // What the test has so far (5.8.31), kept when it is stopped or fails: every finished answer and grade. Before,
@@ -580,7 +583,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             val raw = withContext(Dispatchers.IO) {
                 val c = client().also { qualityClient = it }
                 val before = Tools.runningIds(c)
-                fun show(msg: String) { _quality.value = "Testing: $msg…" }
+                fun show(msg: String) { line.value = "Testing: $msg…" }
                 val p = Progress({ msg, _ -> show(msg) }, { qualityStop })
                 // Asked again: the answers that came are kept, only the missing ones are asked (and graded).
                 val given = again?.raw?.answers?.filter { it.text.isNotBlank() }.orEmpty()
@@ -799,14 +802,14 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     try {
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) Tools.stop(c, id)
-                        Tools.loadBack(c, before - now, qualityName) { _quality.value = "Testing: $it…" }
+                        Tools.loadBack(c, before - now, qualityName) { line.value = "Testing: $it…" }
                     } catch (e: Exception) {
                         ApiLog.add("$qualityName: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }
                 }
             }
             val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L, started = startedAt, redo = if (again == null) redo else emptySet())
-            _quality.value = out
+            line.value = out
             ApiLog.add("$qualityName: " + out.replace("\n", " | "), "Test")
             Notifier.done(app, "$qualityName finished", out)
         } catch (e: Exception) {
@@ -822,7 +825,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             }
             val n = kept?.answers?.count { it.text.isNotBlank() } ?: 0
             val g = kept?.verdicts?.size ?: 0
-            _quality.value = when {
+            line.value = when {
                 out != null -> "$head. Kept: ${count(n, "answer")} and ${count(g, "grade")}; the rest can be asked from the note below.\n$out"
                 again != null -> "$head. The earlier results stay as they were."
                 else -> "$head. Nothing was finished yet, so nothing is kept."

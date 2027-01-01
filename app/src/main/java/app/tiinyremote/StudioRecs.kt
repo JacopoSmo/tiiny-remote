@@ -61,7 +61,13 @@ internal fun StudioViewModel.alsoKept(models: List<ModelInfo>): List<String> =
 
 /** The models measured on this Tiiny (speed or quality), by their short names: looked up on the web first. */
 internal fun StudioViewModel.measuredNames(): Set<String> =
-    (tests.speedHistory.value.flatMap { listOf(it.big, it.small) } + tests.qualityHistory.value.map { it.model }).toSet()
+    (tests.speedHistory.value.flatMap { listOf(it.big, it.small) } + forReview(tests.qualityHistory.value).map { it.model }).toSet()
+
+/**
+ * The results the review is told of ([Measured.summary] leaves the Truth test's out): only those make a model
+ * "measured" for it and a test "newer" than it (5.9.0: a Truth result did both, though the review never sees it).
+ */
+internal fun forReview(quality: List<QualityRecord>): List<QualityRecord> = quality.filter { !QualityMath.isTruth(it.set) }
 
 /**
  * The Store reviewed by the most capable chat model on the Tiiny (loaded for it, others put back afterwards), in
@@ -69,7 +75,7 @@ internal fun StudioViewModel.measuredNames(): Set<String> =
  */
 /** The newest test result's time: the review looks at the functions the tests rank again when one is newer than it. */
 internal fun StudioViewModel.newestTest(): Long =
-    listOfNotNull(tests.speedHistory.value.maxOfOrNull { it.at }, tests.qualityHistory.value.maxOfOrNull { it.at }).maxOrNull() ?: 0L
+    listOfNotNull(tests.speedHistory.value.maxOfOrNull { it.at }, forReview(tests.qualityHistory.value).maxOfOrNull { it.at }).maxOrNull() ?: 0L
 
 /** "Nothing new since the last review": said instead of a review that would ask nothing. */
 internal const val RECS_NOTHING_NEW = "Nothing is new since the last review (no Store model, test result or mark of yours): the picks stand."

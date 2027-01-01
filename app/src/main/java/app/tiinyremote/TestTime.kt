@@ -10,8 +10,8 @@ import org.json.JSONObject
  * said to take 2 h 46 min and took 6 h 1 min and 6 h 29 min (NAS, 20 and 21 Dec 2026); the Reference of 8 models took
  * 40 minutes with one eight and 2 h 19 min with another (14 Dec).
  *
- * The units: one task answered ("quick", "reference", "quality": the seconds a record already carries), one answer
- * graded ("grade", by grader), one model through the test, loading included ("decision", "temperature", "memory"),
+ * The units: one task answered ("quick", "reference", "quality", "science", "truth": the seconds a record already
+ * carries), one answer graded ("grade", for the Truth test "truthgrade", by grader), one model through the test, loading included ("decision", "temperature", "memory"),
  * one run of a pair ("speed"). The times are kept apart from the results, so clearing a statistic keeps them.
  */
 object TestTime {
@@ -27,6 +27,9 @@ object TestTime {
     internal val SEED = mapOf(
         "quick" to 36.0, "reference" to 43.0, "quality" to 151.0, "grade" to 46.0,
         "truth" to 30.0, // 5.8.161: a guess (a short answer after some thinking), until the first runs are measured
+        // 5.9.0: figures of their own. science: the first figure it had until now (the Quality sets'), until a run
+        // is measured. truthgrade: the first Truth run (31 Dec 2026, NAS): 40 answers marked in about 26 minutes.
+        "science" to 151.0, "truthgrade" to 40.0,
         "decision" to 60.0, "temperature" to 211.0, "memory" to 90.0, "reuse" to 90.0,
         // The Translate test: one translation of one to three sentences, and one direction's marks. From the first runs
         // (22 Dec 2026, phone): 24 translations in 56 s, 6 directions graded in 90 s. 5.8.96 guessed 8 s and 25 s.
@@ -117,8 +120,14 @@ object TestTime {
     fun qualityKind(set: String): String = when (set) {
         QualityMath.QUICK -> "quick"
         QualityMath.REFERENCE, QualityMath.REFERENCE_1 -> "reference"
-        else -> if (QualityMath.isTruth(set)) "truth" else "quality"
+        else -> if (QualityMath.isTruth(set)) "truth" else if (QualityMath.isScience(set)) "science" else "quality"
     }
+
+    /**
+     * The kind a grader's time is kept under, by the set (5.9.0): marking a Truth answer right or wrong against a note
+     * is other work than grading a Quality task, and the two shared one figure per grader.
+     */
+    fun gradeKind(set: String): String = if (QualityMath.isTruth(set)) "truthgrade" else "grade"
 
     /**
      * A quality test: each of [models] (the names its records carry, with each one's loading time in seconds or null)
@@ -127,7 +136,7 @@ object TestTime {
     fun quality(ctx: Context, set: String, models: List<Pair<String, Int?>>, tasks: Int, graded: Int, grader: String?): Estimate {
         val kind = qualityKind(set)
         val loads = models.sumOf { it.second?.toDouble() ?: LOAD_S }
-        val grading = if (grader == null || graded <= 0) 0.0 else (per(ctx, "grade", grader) ?: SEED.getValue("grade")) * graded * models.size
+        val grading = if (grader == null || graded <= 0) 0.0 else gradeKind(set).let { g -> per(ctx, g, grader) ?: SEED.getValue(g) } * graded * models.size
         return reckon(all(ctx, kind), models.map { it.first }, tasks.toDouble(), SEED.getValue(kind), loads + grading)
     }
 

@@ -39,7 +39,7 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
     val t = st.tests
     val ctx = LocalContext.current
     val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
-    val quality by t.quality.collectAsState()
+    val quality by t.science.collectAsState() // 5.9.0: this test's own line
     val history by t.qualityHistory.collectAsState()
     var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.scienceSet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
@@ -55,7 +55,7 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
     val plan = remember(history, chosen, quality, s.models) { t.sciencePlan(models) }
     val waiting = remember(history, chosen, quality, s.models) { t.scienceWaiting(models).size }
     val asked = plan.part.size + plan.full.size
-    RunsOnChoice("quality", "Quality test", nasReady)
+    RunsOnChoice("quality", "Science test", nasReady, shared = "the Quality and Truth tests")
     Box {
         var pick by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the Science test, up to $SCIENCE_MOST"), enabled = !testing || nas) {
@@ -111,7 +111,7 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
         }
     }
     quality?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "science"); QueueLink() }
     }
     // A Science run stopped part-way: asked on from here (the Quality test's own kept runs stand in its part).
     val incomplete by t.incomplete.collectAsState()

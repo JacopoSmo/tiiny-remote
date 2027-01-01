@@ -68,6 +68,14 @@ internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
 internal fun count(n: Long, word: String) = "$n $word" + if (n != 1L) "s" else ""
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
+/**
+ * The log's line for one table cleared. 5.9.0: the Science and Truth statistics are named as their own; the line
+ * said "Quality statistics: Science cleared by you".
+ */
+internal fun clearedSaid(setId: String, title: String, gone: Int): String =
+    if (QualityMath.isApart(setId)) "$title statistics: cleared by you (${count(gone, "result")}; the other tests' results stay)"
+    else "Quality statistics: $title cleared by you (${count(gone, "result")}; the other tables stay)"
+
 internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science" else if (QualityMath.isTruth(setId)) "Truth" else "Quality set" }
 
 /**
@@ -118,7 +126,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, whenToRun, title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else if (flow === _translate) "translate" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else if (flow === _translate) "translate" else if (flow === _science) "science" else if (flow === _truth) "truth" else "quality", it.id)
                     }
                     said()
                 } catch (e: Exception) {
@@ -271,7 +279,7 @@ class Tests(
             redo.isNotEmpty() -> count(models.size, "model") + ", " + count(set.tasks.size, "open question")
             else -> count(models.size, "model")
         }
-        onNas(_quality, "quality", title, qSpec(models, judge, set, again?.raw, judge2 = judge2), night,
+        onNas(lineOf(set.id), "quality", title, qSpec(models, judge, set, again?.raw, judge2 = judge2), night,
             onSent = { id ->
                 if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply()
                 if (again == null && redo.isNotEmpty()) prefs.edit().putString("quality_redo_$id", redo.joinToString(",")).apply()
@@ -284,12 +292,14 @@ class Tests(
     // ---------- what's waiting on the NAS for the speed, quality and fresh-set lines ----------
 
     private val _pending = MutableStateFlow<Map<String, String>>(emptyMap())
-    /** Line ("speed", "quality", "fresh") → the NAS job its "Added to tonight's queue" message is about. */
+    /** Line ("speed", "quality", "science", "truth", "fresh") → the NAS job its "Added to tonight's queue" message is about. */
     val pending: StateFlow<Map<String, String>> = _pending.asStateFlow()
 
     private fun flowOf(line: String) = when (line) {
         "speed" -> _speed
         "quality" -> _quality
+        "science" -> _science
+        "truth" -> _truth
         "decision" -> _decision
         "temperature" -> _temperature
         "memory" -> _memory
@@ -366,7 +376,7 @@ class Tests(
     private fun lastFrom(o: JSONObject) = LastQuality(QualityMath.raw(o.getJSONObject("raw")), o.optLong("at"), o.optString("by", "phone"))
 
     /**
-     * The recent quality tests still missing answers or grades (newest first, at most 5), each to ask again on its own,
+     * The recent quality tests still missing answers or grades (newest first, at most 5 per test), each to ask again on its own,
      * for the models you mark. A later test doesn't push an incomplete one out (before, only the last test was kept).
      */
     internal val _incomplete = MutableStateFlow(loadIncomplete())
@@ -396,7 +406,7 @@ class Tests(
             val tasks = taskSet(lq.raw.set).tasks
             val (a, g) = QualityMath.missing(lq.raw, tasks)
             a.isNotEmpty() || g.isNotEmpty() || QualityMath.selfGraded(lq.raw, tasks)
-        }.take(5)
+        }.let { QualityMath.mostPerTest(it, 5) { lq -> lq.raw.set } } // 5.9.0: five per test, not five in all
         _incomplete.value = keep
         prefs.edit().putString("quality_incomplete", JSONArray(keep.map { lastJson(it) }).toString()).remove("quality_last").apply()
     }
@@ -462,10 +472,24 @@ class Tests(
     /** The quality test's progress, then its result. */
     val quality: StateFlow<String?> = _quality.asStateFlow()
 
+    // 5.9.0: the Science and Truth tests have lines of their own. The three shared one, so a run of one showed under
+    // all three parts, and of two jobs queued for the night only the later one kept its line.
+    internal val _science = MutableStateFlow<String?>(null)
+    /** The Science test's progress, then its result. */
+    val science: StateFlow<String?> = _science.asStateFlow()
+    internal val _truth = MutableStateFlow<String?>(null)
+    /** The Truth test's progress, then its result. */
+    val truth: StateFlow<String?> = _truth.asStateFlow()
+
+    /** The line of the test that [setId] belongs to. */
+    internal fun lineOf(setId: String): MutableStateFlow<String?> = when (QualityMath.lineName(setId)) { "truth" -> _truth; "science" -> _science; else -> _quality }
+
     @Volatile
     internal var qualityStop = false
     /** What the test running on the phone is called in its status and log lines ([QualityMath.testName]; one runs at a time). */
     @Volatile internal var qualityName = "Quality test"
+    /** The kind the running test's grading time is kept under ([TestTime.gradeKind]). */
+    @Volatile internal var qualityGradeKind = "grade"
     @Volatile
     internal var qualityClient: DeviceClient? = null
 
@@ -507,7 +531,7 @@ class Tests(
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
         setIncomplete(_incomplete.value.filter { it.raw.set != setId })
-        ApiLog.add("Quality statistics: $title cleared by you (${count(gone, "result")}; the other tables stay)", "Test")
+        ApiLog.add(clearedSaid(setId, title, gone), "Test")
         // The recommendations follow the results that are left, at once (else at the next round of the tests by themselves).
         recsNow(knownModels)
     }
@@ -823,11 +847,11 @@ class Tests(
     }
 
     /** A NAS quality test's grading times (agent 2.9.31, "grade_took": grader → [seconds, answers graded]). */
-    internal fun noteGrading(o: JSONObject?) {
+    internal fun noteGrading(o: JSONObject?, set: String = "") {
         o ?: return
         for (g in o.keys()) o.optJSONArray(g)?.let { a ->
             val n = a.optInt(1)
-            if (n > 0) TestTime.note(app, "grade", g, a.optDouble(0) / n)
+            if (n > 0) TestTime.note(app, TestTime.gradeKind(set), g, a.optDouble(0) / n)
         }
     }
 

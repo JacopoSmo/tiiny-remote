@@ -10,6 +10,23 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.9.0 (with NAS agent 2.10.0)
+
+- Science test: its status and log lines say "Science test" and no longer "Quality test", on the phone and on the NAS (agent 2.10.0; an older agent still writes "Quality test" in its own lines).
+- "Runs on" changed in the Truth or Science part: the log's line names that part and says the choice is shared, for example "Truth test: runs on the NAS agent from now on, with the Quality and Science tests". It named the Quality test whichever part it was changed in.
+- An unfinished Truth or Science test asked again on the phone while the NAS is busy: the line says "The truth test waits…" or "The science test waits…", no longer "The quality test waits…".
+- The Quality, Science and Truth tests each have a status line of their own. They shared one, so a run of one showed its progress, its result and a Stop button under all three parts. Now each part shows only its own test. The Tiiny still runs one test at a time: starting a second one says the Tiiny is busy or, when the first runs on the NAS and the second goes there too, it waits there behind it, as with the other tests.
+- Each of the three has its own place for "Added to tonight's queue". With two of them queued for one night, only the later one kept its line, and the earlier one's result never showed there (it was kept all the same).
+- While a Truth or Science test runs: a message waiting in Chat or Code says it waits for "the truth test" or "the science test". It said "the quality test".
+- Results kept: a model's newest result of each set now stays, whatever came since. The newest 200 results of the Quality, Science and Truth tests together were kept, so a Truth result of hours could fall out behind newer Quick checks. The limit of 200 now goes for the older results only.
+- Clearing the Science or Truth statistics: the log says "Science statistics: cleared by you", no longer "Quality statistics: Science cleared by you".
+- The copy at the top of the Quality test's part ("Quality tests, newest first") leaves the Science and Truth results out. The newest 20 of all three were copied, each as a mark of 10.
+- "Check for gaps": its time no longer reckons with an average that Truth and Science jobs on the NAS had gone into. Those jobs have averages of their own.
+- Tests still to finish: up to five are kept per test (Quality, Science, Truth). The three shared five, so an unfinished Truth or Science test could be pushed out by newer Quality ones, and its answers could no longer be asked again.
+- The review of Recommended models: a Truth result no longer counts as a test for it. It made a model "measured on your Tiiny" and made the review look at the functions again, though the review is never told Truth results.
+- Estimates: the Science test has a time figure of its own. Until now a model's seconds per Science question and per Quality set task went into one average, and both "About…" estimates read it.
+- Estimates: marking Truth answers has a time figure of its own, apart from grading Quality tasks. Figures mixed before can't be taken apart; the Quality ones right themselves over the next runs, as newer runs count more.
+
 ## What's new in 5.8.164 (with NAS agent 2.9.62)
 
 - Recommended models: a pick with a Truth test result shows it under its reason, for example "⚖ Truth test: told 8 of 14 invented things as real (32 of 40 right)". The 👍 window of a model lists it with what else was measured. It is shown for information and changes no pick by itself.

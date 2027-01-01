@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.62
+# Tiiny Remote NAS agent 2.10.0
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,14 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.62#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.10.0#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.62 changes (with app 5.8.164): a Truth test's lines in the log begin "Truth test:" and no longer "Quality test:" (the app sends the name with the job; only that one name is taken).
+What 2.10.0 changes (with app 5.9.0): a Science test's lines in the log begin "Science test:" in the same way. The agent takes these two names and no other.
+
+What 2.9.62 changed (with app 5.8.164): a Truth test's lines in the log begin "Truth test:" and no longer "Quality test:" (the app sends the name with the job; only that one name is taken).
 
 What 2.9.61 changed (with app 5.8.163): a quality job may ask for one try ("one_try", sent by the app's Truth test). When a model's thinking then uses up its room, the try with twice the room is left out and the model is asked once without thinking. Every other job keeps its three tries.
 
