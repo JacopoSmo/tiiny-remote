@@ -72,6 +72,6 @@ class Step127Test {
         assertTrue("the request on port 5555 failed" in failed)
         assertFalse("192.168" in failed)
         assertTrue("gave no answer" in AskedOnce.notAsked(true, null))
-        assertEquals("2.10.0", NasAgent.NEWEST)
+        assertEquals("2.10.1", NasAgent.NEWEST)
     }
 }

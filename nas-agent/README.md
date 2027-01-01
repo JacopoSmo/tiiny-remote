@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.10.0
+# Tiiny Remote NAS agent 2.10.1
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,17 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.10.0#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.10.1#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.10.0 changes (with app 5.9.0): a Science test's lines in the log begin "Science test:" in the same way. The agent takes these two names and no other.
+What 2.10.1 changes (with app 5.9.1): a page that repeats certain words many thousand times no longer holds the agent up (the
+check for hidden instructions took 13 s for 60 kB, and far longer for more). A web page's `<header>` and `<form>` are read,
+as in the app: pages wrapped in one form can come back empty without them. The review's lookups are logged with the
+length of what was asked, never its words. The check also knows "don't tell the user" in German.
+
+What 2.10.0 changed (with app 5.9.0): a Science test's lines in the log begin "Science test:" in the same way. The agent takes these two names and no other.
 
 What 2.9.62 changed (with app 5.8.164): a Truth test's lines in the log begin "Truth test:" and no longer "Quality test:" (the app sends the name with the job; only that one name is taken).
 

@@ -952,6 +952,11 @@ object Recs {
         else -> "No tool $name."
     }
 
+    /** The log's line for one lookup of a review: which it was and how long what it asked for is, never the words (5.9.1). */
+    internal fun lookupSaid(round: String, used: Int, name: String, asked: String, carriedOut: Boolean, most: Int): String =
+        "Recommendation review, round $round: " + if (carriedOut) "lookup $used: $name, ${asked.length} characters"
+        else "$name asked for past the limit of $most lookups: not carried out"
+
     /**
      * One round: the model thinks, looks things up as it decides (up to [LOOKUPS], when [settings] allow searching),
      * then answers with its JSON; no list after thinking: asked once more without thinking.
@@ -965,6 +970,7 @@ object Recs {
             .put(JSONObject().put("role", "user").put("content", user))
         val most = if (settings == null) 0 else LOOKUPS
         var used = 0
+        var told = false
         var think = true
         var thought = 0
         var lastShown = 0L
@@ -1008,13 +1014,18 @@ object Recs {
                     val a = runCatching { JSONObject(call.args.toString().ifBlank { "{}" }) }.getOrDefault(JSONObject())
                     val what = a.optString("query").ifBlank { a.optString("url") }.ifBlank { a.optString("id") }
                     p.update("${model.name}, round $which: looking up ${what.take(60)}", null)
-                    val res = if (used < most) runCatching { lookup(settings!!, call.name, a, names) }.getOrElse { "That didn't work: ${it.message}" }
+                    // Past the limit the call isn't carried out, isn't counted and is said as such (5.9.1, as on the NAS).
+                    val can = used < most
+                    val res = if (can) runCatching { lookup(settings!!, call.name, a, names) }.getOrElse { "That didn't work: ${it.message}" }
                     else "No more lookups in this round: answer now."
-                    used++
-                    ApiLog.add("Recommendation review, round $which: lookup $used: ${call.name} ${what.take(90)}", "Models")
+                    if (can) used++
+                    ApiLog.add(lookupSaid(which, used, call.name, what, can, most), "Models")
                     msgs.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", res))
                 }
-                if (used >= most) msgs.put(JSONObject().put("role", "user").put("content", "That was the last lookup. Now answer with the JSON only."))
+                if (used >= most && !told) {
+                    told = true
+                    msgs.put(JSONObject().put("role", "user").put("content", "That was the last lookup. Now answer with the JSON only."))
+                }
                 return@repeat
             }
             ApiLog.add(

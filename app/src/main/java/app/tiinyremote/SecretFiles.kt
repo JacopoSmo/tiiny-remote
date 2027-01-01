@@ -13,7 +13,8 @@ object SecretFiles {
             "(api[_-]?key|secret|token|passw(or)?d)[\"']?\\s*[:=]\\s*[\"'][^\"'\\s]{8,}[\"']|" +
             // A setting line (.env, YAML, INI, WireGuard's PrivateKey = …) with an unquoted value; not code that reads one
             // (password = input.value: a value with brackets, or one that goes on, doesn't count).
-            "(?m)^\\s*(export\\s+)?[\\w.-]*(key|token|secret|passw(or)?d)\\s*[:=]\\s*[^\\s\"'#()\\[\\]{}]{8,}\\s*$",
+            // Only blanks before it, no line ends (5.9.1): with thousands of empty lines each began a search to the last of them.
+            "(?m)^[ \\t]*(export[ \\t]+)?[\\w.-]*(key|token|secret|passw(or)?d)\\s*[:=]\\s*[^\\s\"'#()\\[\\]{}]{8,}\\s*$",
     )
 
     /** A name that's for secrets (.env, keys, credentials): not served to a previewed page, not pushed (5.8.22). */
