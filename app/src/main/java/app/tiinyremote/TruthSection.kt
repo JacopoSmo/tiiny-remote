@@ -80,6 +80,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
             MarksKey("✓" to "has a Truth result", "?" to "not yet", "☑" to "chosen", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         }
     }
+    StaleNote(s, t, "truth")
     val took = remember(chosen, judge?.id, quality) {
         if (models.isEmpty()) "" else TestTime.quality(ctx, set.id, models.map { it.testKey to it.loadsIn }, set.tasks.size, set.tasks.size, judge?.testKey).said()
     }
@@ -146,7 +147,7 @@ internal fun TruthResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         TruthMath.said(r) +
                             (if (r.open.isEmpty()) "" else " · open: " + if (r.open.size > 12) "${r.open.size} questions" else r.open.joinToString(", ")) +
                             (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") +
-                            (if (r.judge.isBlank()) "" else " · marked by ${r.judge}") + " · " + dayTime(r.at, java.util.Locale.ENGLISH),
+                            (if (r.judge.isBlank()) "" else " · marked by ${r.judge}") + " · " + dayTime(r.at),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (r.noThink.isNotEmpty()) Text("✱ Without thinking: " + TruthMath.noThinkSaid(r), style = MaterialTheme.typography.bodySmall)

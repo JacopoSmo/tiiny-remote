@@ -1468,7 +1468,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // 🔁 Another model: the model sees the chat only up to that question (not the first answer, nor what came after);
         // the chat itself gets only the new answer, at its end, saying which question it answers.
         var history = if (contextUpTo != null) base.take(contextUpTo) + askedMsg else base + askedMsg
-        val byWhom = answerBy?.let { b -> "$b, to: “${text.trim().replace(Regex("\\s+"), " ").take(60)}${if (text.trim().length > 60) "…" else ""}”" }
+        val byWhom = answerBy?.let { b -> "$b, to: \"${text.trim().replace(Regex("\\s+"), " ").take(60)}${if (text.trim().length > 60) "…" else ""}\"" }
         upd(id) { (if (contextUpTo != null) base else history) + ChatMsg("assistant", "", by = byWhom) }
         saveChat(id)
         _editUndo.update { it - id } // a message went: the edit's Undo is over

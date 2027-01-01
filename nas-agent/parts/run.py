@@ -317,14 +317,14 @@ def morning(app):
             return {"done": "✓", "stopped": "■"}.get(j.get("status"), "✗")
         lines = [f"{sign(j)} {j.get('title') or j.get('kind')}: {j.get('summary', '')}" for j in done]
         if pending:
-            lines.append(f"{len(pending)} job(s) didn't fit in the night: they wait for the next one.")
+            lines.append(f"{many(len(pending), 'job')} didn't fit in the night: waiting for the next one.")
         add_run({"id": uuid.uuid4().hex[:12], "automation_id": "night-shift", "app": app, "name": "Night shift",
                  "at": int(time.time() * 1000), "ok": all(j.get("status") in ("done", "stopped") for j in done), "text": "\n".join(lines),
                  "where": "nas", "model": "", "steps": []})
         # The push says how many (2.9.6): a job's title and summary can tell what you asked or read, and a public ntfy
         # topic can be read by anyone who guesses it. The whole report is in Automate → Results.
         ok_n = sum(1 for j in done if j.get("status") == "done")
-        notify("Night shift", f"{ok_n} of {len(done)} job(s) done" + (f", {len(pending)} wait for the next night" if pending else "") +
+        notify("Night shift", f"{ok_n} of {many(len(done), 'job')} done" + (f", {len(pending)} waiting for the next night" if pending else "") +
                ". Tiiny Remote → Automate → Results has the report.")
     # Nothing finished (the only job removed, or all of them still waiting): no push and no "Nothing was done" result
     # in Automate (2.9.12); the log line below says it.
@@ -332,7 +332,7 @@ def morning(app):
         nights = load(NIGHT_F, {})
         nights.pop(app, None)
         save(NIGHT_F, nights)
-    log(f"Night shift of the {app} app ended: {len(done)} job(s) finished" + (f", {len(pending)} wait for the next night" if pending else "")
+    log(f"Night shift of the {app} app ended: {many(len(done), 'job')} finished" + (f", {len(pending)} waiting for the next night" if pending else "")
         + ("" if done else "; nothing to report, so no notice"))
 
 

@@ -53,6 +53,9 @@ object ScienceMath {
         )
     }
 
+    /** "45 right of 50 counted". */
+    fun rightSaid(r: Row): String = "${r.right} right of ${ScienceBank.ITEMS.size - r.open.size} counted"
+
     /** Every model's newest result, the most right first; among equals the quicker, then by name. */
     fun rows(history: List<QualityRecord>): List<Row> = history.filter { QualityMath.isScience(it.set) && !it.average.isNaN() }
         .groupBy { it.model }.values.map { l -> row(l.maxBy { it.at }) }

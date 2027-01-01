@@ -84,7 +84,9 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val decisionLog by t.decisionHistory.collectAsState()
         val incomplete by t.incomplete.collectAsState()
         val fmt = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
-        Fold("decision", "Decision test", decisionLog.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
+        // "Running…" in the heading of every test while it runs (5.9.1: only four of them said it).
+        val decisionRun by t.decision.collectAsState()
+        Fold("decision", "Decision test", if (isRunning(decisionRun)) RUNNING else decisionLog.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
             .firstOrNull()?.let { "Best: ${it.name}, ${it.right}/${it.asked} · last ${fmt.format(java.util.Date(decisionLog.maxOf { r -> r.at }))}" }
             ?: "Nothing tested yet", open = false, openNow = focus == "decision") {
             DecisionSection(s, vm, st)
@@ -93,15 +95,16 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val mem by t.memory.collectAsState()
         val memLog by t.memHistory.collectAsState()
         Fold("memory", "Memory test", when {
-            mem?.startsWith("Testing") == true -> "Running…"
+            isRunning(mem) -> RUNNING
             memLog.isNotEmpty() -> memLog.map { it.id }.distinct().size.let { "${count(it, "model")} measured" } + " · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
             else -> "Nothing measured yet"
         }, open = false, openNow = focus == "memory") {
             MemorySection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        val qualityRun by t.quality.collectAsState()
         Fold("quality", "Quality test", listOfNotNull(
-            qualityLog.filter { !QualityMath.isApart(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
+            if (isRunning(qualityRun)) RUNNING else qualityLog.filter { !QualityMath.isApart(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
             incomplete.count { !QualityMath.isApart(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
         ).joinToString(" · "), openNow = focus == "quality") {
             QualitySection(s, st)
@@ -110,7 +113,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val reuse by t.reuse.collectAsState()
         val reuseLog by t.reuseHistory.collectAsState()
         Fold("reuse", "Reuse check", when {
-            reuse?.startsWith("Testing") == true -> "Running…"
+            isRunning(reuse) -> RUNNING
             reuseLog.isNotEmpty() -> reuseLog.map { it.id }.distinct().size.let { "${count(it, "model")} checked" } + " · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
             else -> "Nothing checked yet"
         }, open = false, openNow = focus == "reuse") {
@@ -119,14 +122,17 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         // 5.8.153: the Science test as a part of its own (A to Z: after Reuse check).
         val scienceRows = remember(qualityLog) { ScienceMath.rows(qualityLog) }
-        Fold("science", "Science test", when {
-            scienceRows.isEmpty() -> "Nothing tested yet"
-            else -> ScienceMath.best(scienceRows).orEmpty() + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}"
-        }, open = false, openNow = focus == "science") {
+        val scienceRun by t.science.collectAsState()
+        Fold("science", "Science test", listOfNotNull(
+            if (isRunning(scienceRun)) RUNNING else if (scienceRows.isEmpty()) "Nothing tested yet"
+            else ScienceMath.best(scienceRows).orEmpty() + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}",
+            incomplete.count { QualityMath.isScience(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
+        ).joinToString(" · "), open = false, openNow = focus == "science") {
             ScienceSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("speed", "Speed test", speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
+        val speedRun by t.speed.collectAsState()
+        Fold("speed", "Speed test", if (isRunning(speedRun)) RUNNING else speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
             openNow = focus == "speed") {
             SpeedSection(s, vm, st)
         }
@@ -139,7 +145,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val temp by t.temperature.collectAsState()
         val tempLog by t.tempHistory.collectAsState()
         Fold("temperature", "Temperature test", when {
-            temp?.startsWith("Testing") == true -> "Running…"
+            isRunning(temp) -> RUNNING
             tempLog.isNotEmpty() -> "last ${fmt.format(java.util.Date(tempLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
         }, open = false, openNow = focus == "temperature") {
@@ -159,7 +165,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val translate by t.translate.collectAsState()
         val translateLog by t.translateHistory.collectAsState()
         Fold("translate", "Translate test", when {
-            translate?.startsWith("Testing") == true -> "Running…"
+            isRunning(translate) -> RUNNING
             translateLog.isNotEmpty() -> TranslateTest.table(translateLog).firstOrNull()?.let { "Best: ${it.name}, ${TranslateTest.f(it.mark)}/10 · " }.orEmpty() +
                 "last ${fmt.format(java.util.Date(translateLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
@@ -169,14 +175,20 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         // 5.8.161: the Truth test (A to Z: after Translate test).
         val truthRows = remember(qualityLog) { TruthMath.rows(qualityLog) }
+        val truthRun by t.truth.collectAsState()
         Fold("truth", "Truth test", listOfNotNull(
-            if (truthRows.isEmpty()) "Nothing tested yet" else TruthMath.best(truthRows).orEmpty() + " · last ${fmt.format(java.util.Date(truthRows.maxOf { it.at }))}",
+            if (isRunning(truthRun)) RUNNING else if (truthRows.isEmpty()) "Nothing tested yet" else TruthMath.best(truthRows).orEmpty() + " · last ${fmt.format(java.util.Date(truthRows.maxOf { it.at }))}",
             incomplete.count { QualityMath.isTruth(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
         ).joinToString(" · "), open = false, openNow = focus == "truth") {
             TruthSection(s, st)
         }
     }
 }
+
+private const val RUNNING = "Running…"
+
+/** A test's status line says that it is at work, on the phone or on the NAS ("Testing: …", "Testing on the NAS…"). */
+internal fun isRunning(line: String?): Boolean = line?.startsWith("Testing") == true
 
 /** The Tests page's parts a Start tile can open. */
 internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "science", "speed", "system", "temperature", "timings", "translate", "truth")
@@ -192,7 +204,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("Which model for what?") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
-                Text("Two kinds of chat models", style = MaterialTheme.typography.titleMedium)
+                Text("Two kinds of chat models", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Dense: uses all its parameters for every word (a \"27B\" model: 27 billion). Usually more careful on " +
                         "hard reasoning, but slower to write.",
@@ -204,7 +216,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "thorough on long, tricky reasoning. Marked \"MoE\" in Models, with a filter of its own.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("How to use them", style = MaterialTheme.typography.titleMedium)
+                Text("How to use them", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "• Everyday chat, web search, summaries, quick drafts: a MoE model.\n" +
                         "• Hard problems, careful writing, analysis you want double-checked: a dense model.\n" +
@@ -215,7 +227,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "📊 Statistics here shows what your own tests measured.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("What the speed test measures", style = MaterialTheme.typography.titleMedium)
+                Text("What the speed test measures", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "1. How fast each model writes alone. This decides who reads web pages. It barely changes " +
                         "between runs (a few percent), and the speeds are remembered.\n\n" +
@@ -235,7 +247,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "— until tested again.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("Web pages: the 25% rule", style = MaterialTheme.typography.titleMedium)
+                Text("Web pages: the 25% rule", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Before answering, the helper shortens each web page it found to the parts that matter, and the " +
                         "chat model reads only those. It does this only when the helper writes at least 25% faster than " +
@@ -251,7 +263,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "When details matter, use the chat model alone (helper None) or pair the helper with an A3B model.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("Test runs", style = MaterialTheme.typography.titleMedium)
+                Text("Test runs", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Run the test once for each chat model you pair with the helper. With 3–5 runs the results are " +
                         "averaged, the spread is shown, and the rules apply to the average, so one lucky or unlucky run " +
@@ -260,14 +272,14 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "measurement. 📊 Statistics keeps the newest 400 results, to compare pairs and models over time.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("What it sends, word for word", style = MaterialTheme.typography.titleMedium)
-                Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.titleSmall)
+                Text("What it sends, word for word", style = MaterialTheme.typography.titleSmall)
+                Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.labelLarge)
                 PromptBox(SpeedTexts.STORY)
-                Text("Writing code: the main model alone (speculative decoding guesses code better than prose, so it's often faster)", style = MaterialTheme.typography.titleSmall)
+                Text("Writing code: the main model alone (speculative decoding guesses code better than prose, so it's often faster)", style = MaterialTheme.typography.labelLarge)
                 PromptBox(SpeedTexts.CODE)
-                Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.titleSmall)
+                Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.labelLarge)
                 PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
-                Text("Repeated start: the chat above ${SpeedTexts.PREFIX_NOTES} times as a long reference (about ${"%,d".format(java.util.Locale.UK, Math.round(SpeedTexts.PREFIX_TEXT.length / 400.0) * 100)} tokens), asked twice (the first time also says how fast a long prompt is read), then a new question", style = MaterialTheme.typography.titleSmall)
+                Text("Repeated start: the chat above ${SpeedTexts.PREFIX_NOTES} times as a long reference (about ${"%,d".format(java.util.Locale.UK, Math.round(SpeedTexts.PREFIX_TEXT.length / 400.0) * 100)} tokens), asked twice (the first time also says how fast a long prompt is read), then a new question", style = MaterialTheme.typography.labelLarge)
                 PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
                 Explain("Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
                         "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.")

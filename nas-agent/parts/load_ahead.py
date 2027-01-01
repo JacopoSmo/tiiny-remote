@@ -164,7 +164,7 @@ def move_specs():
         if moved:
             save(JOBS_F, lst)
     if moved:
-        log(f"Jobs: {moved} spec(s) moved to their own files")
+        log(f"Jobs: {many(moved, 'job spec')} moved out of the list into files")
 
 
 def stop_job(jid, now, answer=False):

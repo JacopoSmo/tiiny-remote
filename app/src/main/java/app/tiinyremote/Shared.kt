@@ -62,7 +62,7 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
     val images = known.orEmpty()
     val docs = if (known == null) emptyList() else inc.uris - images.toSet()
     val what = listOfNotNull(
-        inc.text?.let { "text: “${it.replace(Regex("\\s+"), " ").take(80)}${if (it.length > 80) "…" else ""}”" },
+        inc.text?.let { "text: \"${it.replace(Regex("\\s+"), " ").take(80)}${if (it.length > 80) "…" else ""}\"" },
         images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" + if (it > MultiImage.MAX) " (the first ${MultiImage.MAX} go)" else "" },
         docs.size.takeIf { it > 0 }?.let { if (it == 1) "1 document" else "$it documents (the first goes)" },
     ).joinToString(" · ")

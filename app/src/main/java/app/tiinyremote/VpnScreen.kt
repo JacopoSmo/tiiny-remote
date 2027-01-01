@@ -196,7 +196,7 @@ private fun WireGuardPart(s: UiState, vm: MainViewModel) {
         Explain((if (s.vpn.other) "A VPN is on that the app doesn't take for WireGuard. " else "") +
             "The app knows WireGuard by its tunnel's address, learnt when it switched the tunnel on away from home and the Tiiny answered through it. " +
             "After a new WireGuard profile, forget it; the app learns the new one the next time that happens.")
-        DangerButton("Forget the learnt address", onClick = { vm.forgetWireGuard("you asked") }, twice = true, symbol = "⌫",
+        DangerButton("Forget the learnt address", onClick = { vm.forgetWireGuard("you asked") }, twice = true, symbol = "⊘",
             note = "Forget which VPN address is WireGuard's; learnt again when the app next switches the VPN on away from home. Tap twice")
     }
     // By name (5.8.140), as Tailscale's two: just WireGuard, and no change-over to the secondary.

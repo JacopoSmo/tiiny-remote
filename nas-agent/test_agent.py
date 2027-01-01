@@ -1188,7 +1188,7 @@ class NightShift(unittest.TestCase):
         with mock.patch.object(agent, "notify") as pushed:
             agent.morning("normal")
         pushed.assert_called_once()
-        self.assertIn("2 of 2 job(s) done", pushed.call_args[0][1])
+        self.assertIn("2 of 2 jobs done", pushed.call_args[0][1])
         runs = agent.load(agent.RUNS_F, [])
         self.assertEqual(runs[0]["name"], "Night shift")
         self.assertEqual(runs[0]["text"].count("✓"), 2)
@@ -1210,7 +1210,7 @@ class NightShift(unittest.TestCase):
         self.assertTrue(agent.retry_job(bad["id"]))
         with mock.patch.object(agent, "night_open", return_value=False), mock.patch.object(agent, "notify") as pushed:
             agent.morning("normal")
-        self.assertIn("1 of 1 job(s) done, 1 wait for the next night", pushed.call_args[0][1])
+        self.assertIn("1 of 1 job done, 1 waiting for the next night", pushed.call_args[0][1])
         self.assertNotIn("✗", agent.load(agent.RUNS_F, [])[0]["text"])
 
     def test_a_job_taken_out_while_running_is_not_reported(self):

@@ -607,7 +607,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val n = undoRounds().size
         undoDir(p).listFiles()?.forEach { it.deleteRecursively() }
         roundDir = null
-        ApiLog.add("Code: $n kept round(s) of $p forgotten by you (↶ Undo has nothing to go back to until the next Build)", "Code")
+        ApiLog.add("Code: ${count(n, "kept round")} of $p forgotten by you (↶ Undo has nothing to go back to until the next Build)", "Code")
         _note.value = "The kept rounds are forgotten; the project's files are as they were."
     }
 
@@ -1673,7 +1673,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             mine == null -> "Deleted here; all of it is GitHub's."
             theirs == null -> "Deleted on GitHub; all of it is this project's."
             lines.none { it.first != ' ' } -> "Both are the same."
-            else -> "${lines.count { it.first == '-' }} line(s) only here, ${lines.count { it.first == '+' }} only on GitHub."
+            else -> "${count(lines.count { it.first == '-' }, "line")} only here, ${lines.count { it.first == '+' }} only on GitHub."
         })
         ""
     }

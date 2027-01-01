@@ -347,7 +347,7 @@ internal fun dialogueParts(script: String): Pair<List<String>, List<String>> {
  */
 fun Tools.dialogue(c: DeviceClient, store: ResultStore, model: String, script: String, language: String, p: Progress): ResultEntry {
     val (lines, names) = dialogueParts(script)
-    if (lines.isEmpty()) throw MediaException("Write the dialogue: one line per turn, like “Anna: Hello!”.")
+    if (lines.isEmpty()) throw MediaException("Write the dialogue: one line per turn, like \"Anna: Hello!\".")
     val parts = ArrayList<String>()
     val cur = StringBuilder()
     for (l in lines) {

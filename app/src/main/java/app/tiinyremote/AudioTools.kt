@@ -284,7 +284,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         saved != null -> Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(saved.name, style = MaterialTheme.typography.titleSmall)
-                Hint("“${saved.text.take(160)}”")
+                Hint("\"${saved.text.take(160)}\"")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val f = st.voiceFile(saved.id)
                     val playing = Player.playing == f.name
@@ -321,7 +321,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                         clipName = ""
                         choose("saved:${v.id}")
                     },
-                ) { BtnLabel("Save voice", symbol = "💾", note = "Keep this voice, to pick it again later") }
+                ) { BtnLabel("Save voice", symbol = "✓", note = "Keep this voice, to pick it again later") }
                 if (clip != null && clipText.isBlank()) Hint("Type (or auto-transcribe) what's said, then save.")
             }
         }

@@ -304,7 +304,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             val how = listOfNotNull(
                                 active.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
                                     .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
-                                query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
+                                query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \"$it\"" },
                                 typeSel.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
                                 "Sort: ${(SORTS.firstOrNull { it.first == sort } ?: SORTS[0]).second} ${if (descending) "↓" else "↑"}",
                                 if (favs.isNotEmpty()) "★ first" else null,
@@ -466,7 +466,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (m.fullName.isNotBlank() && m.fullName != m.name) {
-                    Text("Shown in this app as “${m.name}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text("Shown in this app as \"${m.name}\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
                 Text("About this model", style = MaterialTheme.typography.titleSmall)
                 Text(m.desc.replace("**", "").ifBlank { "The Tiiny has no description for this model." }, style = MaterialTheme.typography.bodyMedium)

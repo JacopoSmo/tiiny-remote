@@ -315,7 +315,7 @@ class Handler(BaseHTTPRequestHandler):
                 return str(t.get("url") or "").strip(), str(t.get("url_alt") or "").strip()
             if pair(cfg) != pair(before):
                 ALT_ACTIVE.discard(app)
-        log(f"Config received from the {app} app: {len(cfg.get('automations', []))} automation(s), "
+        log(f"Config received from the {app} app: {many(len(cfg.get('automations', [])), 'automation')}, "
             f"time zone {cfg.get('time_zone') or 'not sent'}")
         self.reply(200, {"ok": True})
 

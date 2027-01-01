@@ -215,6 +215,7 @@ internal fun ReuseSection(s: UiState, st: StudioViewModel) {
             Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "checked on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded") }
         }
     }
+    StaleNote(s, t, "reuse")
     Text(
         if (chosen.isEmpty()) "Pick the models to check. Each is loaded in turn; your models are loaded back at the end."
         else (if (nas) "On the NAS: each" else "Each") + " model is loaded in turn; your models are loaded back at the end. " +
@@ -315,16 +316,16 @@ internal fun ReuseInfo(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("What the reuse check does") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text("Why", style = MaterialTheme.typography.titleMedium)
+                Text("Why", style = MaterialTheme.typography.titleSmall)
                 Text("Every question in a long chat sends the whole chat again, and a project sends its files again. A model reads " +
                     "that before it writes a word. Where the Tiiny keeps what it read for the same beginning, only the new part " +
                     "is read, and the answer starts sooner.", style = MaterialTheme.typography.bodyMedium)
-                Text("What each model is asked", style = MaterialTheme.typography.titleMedium)
+                Text("What each model is asked", style = MaterialTheme.typography.titleSmall)
                 Text("Two short questions after the same notes of about 20,000 characters, without thinking:", style = MaterialTheme.typography.bodyMedium)
                 Text("\"${ReuseTest.Q1}\"\n\"${ReuseTest.Q2}\"", style = MaterialTheme.typography.bodySmall)
                 Text("The first request reads everything: a stamp before the notes makes sure nothing of it was read before. The " +
                     "second begins the same; the Tiiny itself counts how many of its prompt tokens it reused.", style = MaterialTheme.typography.bodyMedium)
-                Text("What the result says", style = MaterialTheme.typography.titleMedium)
+                Text("What the result says", style = MaterialTheme.typography.titleSmall)
                 Text("A high share with a clearly shorter second request: long chats and projects stay quick with this model. A low " +
                     "share: every question pays for the whole text again. The Temperature test measures the same for its split " +
                     "requests; this check does it alone, in two requests.", style = MaterialTheme.typography.bodyMedium)

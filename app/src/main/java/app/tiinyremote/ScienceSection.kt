@@ -141,10 +141,10 @@ internal fun ScienceResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 for (r in rows) {
                     Text(r.model, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "${r.right} right of ${total - r.open.size} counted" +
+                        ScienceMath.rightSaid(r) +
                             (if (r.wrong.isEmpty()) "" else " · wrong: ${r.wrong.joinToString(", ")}") +
                             (if (r.open.isEmpty()) "" else " · open: " + if (r.open.size > 12) "${r.open.size} questions" else r.open.joinToString(", ")) +
-                            (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") + " · " + dayTime(r.at, java.util.Locale.ENGLISH),
+                            (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") + " · " + dayTime(r.at),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

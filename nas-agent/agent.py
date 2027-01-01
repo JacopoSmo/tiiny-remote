@@ -130,6 +130,11 @@ RUNNING = set()  # "app:automation id" running right now
 CTX = threading.local()  # which app's setup the current thread works with (CTX.app); CTX.tokens while a run counts
 
 
+def many(n, word):
+    """"1 job", "3 jobs" (2.10.1: the log and the night's push said "job(s)")."""
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def count_tokens(o):
     """Adds a chat answer's tokens (prompt and answer, as the Tiiny counted them) to the run under way (2.9.2: the
     token budget in Automate)."""

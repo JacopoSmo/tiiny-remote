@@ -65,7 +65,7 @@ class ModelLogsTest {
 
     @Test fun aFullPageIsNotCalledAll() {
         assertEquals("the newest 200 model sessions looked at", ModelLogs.shown(200))
-        assertEquals("37 model session(s)", ModelLogs.shown(37))
+        assertEquals("37 model sessions", ModelLogs.shown(37))
     }
 
     @Test fun aSwitchedOffControlsColourIsRecognised() {

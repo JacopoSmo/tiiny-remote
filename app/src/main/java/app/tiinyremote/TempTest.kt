@@ -538,7 +538,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
         TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
         if (undo.isNotEmpty()) TextButton(onClick = {
             for (id in undo) if (Sampling.own(id) == Sampling.LONG) Sampling.set(id, null)
-            ApiLog.add("Temperature settings taken back for ${undo.size} model(s): the model card's values again", "Test")
+            ApiLog.add("Temperature settings taken back for ${count(undo.size, "model")}: the model card's values again", "Test")
             undo = emptyList()
             applied++
             scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx.applicationContext) } }
@@ -661,12 +661,12 @@ internal fun TempInfo(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("What the temperature test does") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text("Why", style = MaterialTheme.typography.titleMedium)
+                Text("Why", style = MaterialTheme.typography.titleSmall)
                 Text("Temperature is how freely a model picks its next word. A little looser helps while it thinks (it tries more " +
                     "ways); tighter helps for the answer (it sticks to what it found). One request can carry only one " +
                     "temperature, so having both takes two requests: think, stop, then answer. The test finds out whether your " +
                     "Tiiny can do that for a model, and what it costs in time.", style = MaterialTheme.typography.bodyMedium)
-                Text("What each model is asked", style = MaterialTheme.typography.titleMedium)
+                Text("What each model is asked", style = MaterialTheme.typography.titleSmall)
                 Text("One small sum with one right answer:", style = MaterialTheme.typography.bodyMedium)
                 Text("\"${TempTest.QUESTION}\" (Right: 19.52.)", style = MaterialTheme.typography.bodySmall)
                 Text("Twice: once by itself, and once after about 20,000 characters of harmless notes (what a long chat costs to " +
@@ -681,11 +681,11 @@ internal fun TempInfo(onClose: () -> Unit) {
                 )) Text("• $l", style = MaterialTheme.typography.bodySmall)
                 Text("The temperatures are the model's own Sampling values (Models → ⓘ → Sampling), else the long-task profile " +
                     "(${Sampling.num(Sampling.LONG.think)} thinking, ${Sampling.num(Sampling.LONG.answer)} answer).", style = MaterialTheme.typography.bodyMedium)
-                Text("What it says", style = MaterialTheme.typography.titleMedium)
+                Text("What it says", style = MaterialTheme.typography.titleSmall)
                 Text("Whether the Tiiny stops at the end of the thinking when asked; whether it continues a started answer without " +
                     "thinking again; how many prompt tokens the second request reused; and the seconds each way took. \"The split " +
                     "works\" needs both yes. One sum says little about quality: the two yes and the times are what counts.", style = MaterialTheme.typography.bodyMedium)
-                Text("Kept per model and TiinyOS service version", style = MaterialTheme.typography.titleMedium)
+                Text("Kept per model and TiinyOS service version", style = MaterialTheme.typography.titleSmall)
                 Text("Whether the split works depends on the Tiiny's software, so a result is kept with the TiinyOS service version it was " +
                     "measured on. After a TiinyOS update the statistics mark it \"to test again\".", style = MaterialTheme.typography.bodyMedium)
             }

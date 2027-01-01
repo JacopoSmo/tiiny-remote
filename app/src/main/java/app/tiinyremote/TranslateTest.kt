@@ -589,12 +589,12 @@ internal fun TranslateInfo(langs: List<String>, onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("What the Translate test does") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text("Why", style = MaterialTheme.typography.titleMedium)
+                Text("Why", style = MaterialTheme.typography.titleSmall)
                 Text("Every chat model translates somehow. This finds the ones that do it well on your Tiiny, in the languages you " +
                     "use, so \"Translates\" in Models means something.", style = MaterialTheme.typography.bodyMedium)
-                Text("The levels", style = MaterialTheme.typography.titleMedium)
+                Text("The levels", style = MaterialTheme.typography.titleSmall)
                 for ((n, note) in TranslateTexts.LEVEL_NOTES.withIndex()) Text("${n + 1}. $note", style = MaterialTheme.typography.bodyMedium)
-                Text("How it runs", style = MaterialTheme.typography.titleMedium)
+                Text("How it runs", style = MaterialTheme.typography.titleSmall)
                 Text("Each model is loaded in turn and translates every text of a language into each other chosen language, with the " +
                     "Translate page's own prompt, without thinking. Then the grader is loaded and marks each direction's " +
                     "translations against the key: what must be right. Each model runs alone on the Tiiny, with a fixed seed, so a second run gives the same translations.", style = MaterialTheme.typography.bodyMedium)
@@ -602,14 +602,14 @@ internal fun TranslateInfo(langs: List<String>, onClose: () -> Unit) {
                     "they don't count in the table. A text a model gave no translation for counts 0.", style = MaterialTheme.typography.bodyMedium)
                 Text("Literary prose has a passage in ${TranslateTexts.PROSE.size} of the ${TranslateTexts.LANGUAGES.size} languages so far: " +
                     TranslateTexts.PROSE.keys.sorted().joinToString(", ") + ". Each is taken letter for letter from the edition named with it; one marked unreviewed was typed from a page or has no named edition.", style = MaterialTheme.typography.bodyMedium)
-                Text("Limits", style = MaterialTheme.typography.titleMedium)
+                Text("Limits", style = MaterialTheme.typography.titleSmall)
                 Text("The texts are short and fixed, written for the app; a model that learnt them by heart isn't likely, but the marks " +
                     "are a model's opinion of another model, not a translator's verdict.", style = MaterialTheme.typography.bodyMedium)
                 Text("Unreviewed (~): the idiom and hard-case texts of that language weren't confirmed by a speaker or a second " +
                     "source. Their marks count, and the table says which directions they are.", style = MaterialTheme.typography.bodyMedium)
-                Text("The texts of your languages", style = MaterialTheme.typography.titleMedium)
+                Text("The texts of your languages", style = MaterialTheme.typography.titleSmall)
                 for (l in langs) {
-                    Text(l, style = MaterialTheme.typography.titleSmall)
+                    Text(l, style = MaterialTheme.typography.labelLarge)
                     for ((n, x) in TranslateTexts.TEXTS.getValue(l).withIndex()) {
                         Text("${TranslateTexts.LEVELS[n]}${if (x.reviewed) "" else " (unreviewed)"}: ${x.text}", style = MaterialTheme.typography.bodyMedium)
                         Text("Must get right: ${x.key}" + if (x.source.isBlank()) "" else " Source: ${x.source}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

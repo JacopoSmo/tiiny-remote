@@ -298,8 +298,8 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
                 Text("Its question", style = MaterialTheme.typography.titleSmall)
                 PromptBox(Recs.userPrompt("Store (asked in 4 rounds: chat and text, images, voice and reading, music · 3D · video · search; each round gets its tasks and only the models of those kinds, one line each: id · type · size · NPU share · download size · context · abilities · date · description)", measured, budget = "NPU budget: <what the kept-loaded picks take together, and how much is left for a main model with 1 point to spare>"))
                 Text("Then, from the web", style = MaterialTheme.typography.titleSmall)
-                PromptBox(Recs.RESEARCH_HEAD + "\n<per model: the results entered as data and the benchmark table rows (with numbers) of its Hugging Face model card, or of the card of the model it was made from; if none, sentences naming it with a benchmark and a number from benchmark sites only (Artificial Analysis, LMArena, LiveBench…); else \u201cno benchmark numbers found\u201d.>")
-                PromptBox(Recs.COMPARE_HEAD + "\n<per task, one search for its first two benchmarks and its three likeliest candidates, e.g. \u201cOmniDocBench OCRBench GLM-OCR Unlimited-OCR PP-OCRv6-Medium\u201d; from leaderboards and papers only, the sentences that name a candidate and hold a number>")
+                PromptBox(Recs.RESEARCH_HEAD + "\n<per model: the results entered as data and the benchmark table rows (with numbers) of its Hugging Face model card, or of the card of the model it was made from; if none, sentences naming it with a benchmark and a number from benchmark sites only (Artificial Analysis, LMArena, LiveBench…); else \"no benchmark numbers found\".>")
+                PromptBox(Recs.COMPARE_HEAD + "\n<per task, one search for its first two benchmarks and its three likeliest candidates, e.g. \"OmniDocBench OCRBench GLM-OCR Unlimited-OCR PP-OCRv6-Medium\"; from leaderboards and papers only, the sentences that name a candidate and hold a number>")
                 Explain("Before each round the app (or the NAS, at night) looks up its candidates on the web: the current picks, the " +
                         "models measured here, then the newest, up to 14 chat models and 8 of each other kind. Per task it searches for " +
                         "leaderboards and papers that compare several of them. The model thinks it over and looks things up itself where " +
@@ -338,16 +338,17 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
     /** What was measured for a model: quality per set (latest), speeds (medians). */
     fun measured(id: String): List<String> {
         val key = keyOf(id)
-        // (The Truth test's result has a line of its own, below.)
-        val q = quality.filter { it.model == key && !it.average.isNaN() && !QualityMath.isTruth(it.set) }.groupBy { it.set }.mapNotNull { (setId, l) ->
+        // (The Science and Truth tests' results have lines of their own, below: right of counted, no grade.)
+        val q = quality.filter { it.model == key && !it.average.isNaN() && !QualityMath.isApart(it.set) }.groupBy { it.set }.mapNotNull { (setId, l) ->
             val r = l.maxBy { it.at }
-            val name = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science questions" else "Quality set" }
+            val name = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
             "$name ${SpeedMath.f(r.average)} of 10 (" + (if (r.judge == CHECKED_BY) "checked by the app" else if (r.judge == key) "graded by itself" else "graded by ${r.judge}") + ")"
         }
         val writes = speed.flatMap { r -> listOfNotNull(r.bigRate.takeIf { r.big == key && !it.isNaN() }, r.smallRate.takeIf { r.small == key && !it.isNaN() }) }
         val code = speed.filter { it.big == key && !it.bigCodeRate.isNaN() }.map { it.bigCodeRate }
         val job = speed.flatMap { r -> listOfNotNull(r.smallJob.takeIf { r.small == key && !it.isNaN() }, r.bigJob.takeIf { r.big == key && !it.isNaN() }) }
         return q + listOfNotNull(
+            ScienceMath.rows(quality.filter { it.model == key }).firstOrNull()?.let { "Science test: ${ScienceMath.rightSaid(it)}" },
             // 5.8.164: the Truth test's newest result that still counts.
             truthNow[key]?.let { TruthMath.warning(TruthMath.row(it)).removePrefix("⚖ ") },
             writes.takeIf { it.isNotEmpty() }?.let { "writes ${SpeedMath.f(SpeedMath.median(it))} tok/s" },
@@ -375,13 +376,13 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     Text(task.label + (if (picks.size > 1) " · pick ${i + 1} of ${picks.size}$role" else ""), style = MaterialTheme.typography.titleSmall)
                     Text("What it's for: ${task.what}." + if (task.kept) " Kept loaded in the background beside the main models, so a small NPU share counts most, then quality and speed; a useless one is skipped however small, and one needing 1–2% more wins if clearly better or faster." else if (task.key in setOf("chat", "chatfast")) " Quality first, speed a close second: of two of comparable quality, the faster one is the second pick." else " Normal use, one model at a time: quality counts most, then speed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Why: \u201c${r.why}\u201d — " + if (r.tested) "this Tiiny's own tests." else if (Recs.isBuiltIn(set)) "${set.by}, ${set.asOf}." else "${set.by}'s review, ${set.asOf}.",
+                        "Why: \"${r.why}\" — " + if (r.tested) "this Tiiny's own tests." else if (Recs.isBuiltIn(set)) "${set.by}, ${set.asOf}." else "${set.by}'s review, ${set.asOf}.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     // The other pick(s) for the same task, with their numbers, to compare.
                     for (o in picks.filter { it.id != id }) {
                         Text(
-                            "Also picked: ${nameOf(o.id)} (\u201c${o.why}\u201d)" + measured(o.id).takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = ": ").orEmpty() + ".",
+                            "Also picked: ${nameOf(o.id)} (\"${o.why}\")" + measured(o.id).takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = ": ").orEmpty() + ".",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

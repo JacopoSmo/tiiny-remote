@@ -133,7 +133,7 @@ object WsProbe {
                     seen += if (withValues && m.first) greeting(m.second) else describe(m.first, m.second)
                 }
                 true to ("connected; " + if (seen.isEmpty()) "nothing sent by itself in ${waitMs / 1000} s (it may wait for a request)"
-                else "${seen.size} message(s): " + seen.distinct().joinToString(" | "))
+                else count(seen.size, "message") + ": " + seen.distinct().joinToString(" | "))
             }
         } catch (e: Exception) {
             false to "couldn't connect (${e.javaClass.simpleName})"

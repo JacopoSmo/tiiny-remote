@@ -256,7 +256,7 @@ internal fun StoreList(
             ShareListButton {
                 val how = listOfNotNull(
                     types.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
-                    query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
+                    query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \"$it\"" },
                     FILTERS.filter { it.first in filters }.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
                         .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
                     "Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ${if (descending) "↓" else "↑"}",

@@ -1049,7 +1049,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onC
                 Explain("A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
                         "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.")
                 TextButton(onClick = { runCatching { uri.openUri("https://github.com/settings/personal-access-tokens/new") }.onFailure { otherAppFailed(it) } }) { BtnLabel("Make a token", symbol = SIGN_WEB, note = "Opens GitHub's page for a new fine-grained token") }
-                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = SIGN_SAVE, note = "Keep it encrypted on this phone") }
+                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = "✓", note = "Keep it encrypted on this phone") }
                 HorizontalDivider()
                 if (project != null) {
                     Text("This project: $project", style = MaterialTheme.typography.titleSmall)

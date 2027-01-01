@@ -215,7 +215,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     if (ask.isEmpty()) return@let
                     prefs.edit().putString("auto_night_day", today).apply()
                     sendRenewed(part, ask, models, judge, "night", now)
-                    ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} ${queuedSaid()} for ${ask.size} models", "Test")
+                    ApiLog.add("Quality set: ${count(part.tasks.size, "renewed task")} (${part.tasks.joinToString(", ") { it.title }}) ${queuedSaid()} for ${ask.size} models", "Test")
                     return@launch
                 }
                 // Then what a kept test is missing (answers, or grades by a second grader). One whose grader is gone
@@ -636,7 +636,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             val redo = tasks.filter { t -> lost.any { it.task == t.id } }
                             answers.removeAll(lost.toSet())
                             if (faults == 1) {
-                                ApiLog.add("$qualityName: the Tiiny's NPU reported a fault while ${m.name} answered: ${redo.size} answer(s) lost to it aren't counted and are asked once more", "Test", isProblem = true)
+                                ApiLog.add("$qualityName: the Tiiny's NPU reported a fault while ${m.name} answered: ${count(redo.size, "answer")} lost to it, not counted and asked once more", "Test", isProblem = true)
                                 try {
                                     onlyLoaded(c, listOf(m), ::show, p)
                                     for (t in redo) if (t !in queue.subList(pos, queue.size)) queue += t

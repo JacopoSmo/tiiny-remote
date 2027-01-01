@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -550,13 +549,13 @@ private fun AgentInfo(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("Agents and processes") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                SignText("$SIGN_AGENT Agent: a goal and tools", fontWeight = FontWeight.Bold)
+                SignText("$SIGN_AGENT Agent: a goal and tools", style = MaterialTheme.typography.titleSmall)
                 Text("You give a goal; the model decides itself what to search, which pages to read, what to look up, step by step, until it has an answer (or reaches the step limit). Good for research. Slower, and a smaller model can lose its way: a chat model of 20B or more works best.")
-                SignText("$SIGN_PROCESS Process: fixed steps", fontWeight = FontWeight.Bold)
+                SignText("$SIGN_PROCESS Process: fixed steps", style = MaterialTheme.typography.titleSmall)
                 Text("Always the same: get something (news, calendar, email), the model works on it, you get the result. Predictable and quick: the right choice for daily summaries.")
-                Text("Where it runs", fontWeight = FontWeight.Bold)
+                Text("Where it runs", style = MaterialTheme.typography.titleSmall)
                 Text("• On the phone: nothing to set up. It runs when the phone is on and can reach the Tiiny (home or VPN).\n• On the NAS: a small Docker service runs it around the clock, even with the phone off. Set it up once: Connectors → NAS agent → Set up NAS, step by step.")
-                Text("Safety", fontWeight = FontWeight.Bold)
+                Text("Safety", style = MaterialTheme.typography.titleSmall)
                 Text("Agents only open links from their own search results, treat page and email text as data (not orders), and once they've read your calendar or email they don't go online again in that run.")
             }
         },

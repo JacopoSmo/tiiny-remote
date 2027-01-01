@@ -355,20 +355,20 @@ internal fun DecisionInfo(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("What the decision test asks") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text("What it is for", style = MaterialTheme.typography.titleMedium)
+                Text("What it is for", style = MaterialTheme.typography.titleSmall)
                 Text("With Thinking on Auto, a small model reads each message first and says how deeply the chat model should " +
                     "think about it: Low, Medium or High. The test finds the model that says it best and fastest.", style = MaterialTheme.typography.bodyMedium)
-                Text("How a model is asked", style = MaterialTheme.typography.titleMedium)
+                Text("How a model is asked", style = MaterialTheme.typography.titleSmall)
                 Text("A classification model (d3) gets the message and the three options, and gives each a share; unsure (its first " +
                     "choice under 60%), the deeper of its first two counts. A chat model gets the message as quoted material with " +
                     "\"Rate this message; do not answer it\" and must reply with one word. A reply without Low, Medium or High in it " +
                     "counts as \"answered instead of rating\": wrong. Thinking on Auto asks in exactly the same way.", style = MaterialTheme.typography.bodyMedium)
-                Text("The ${DecisionTest.QUESTIONS.size} questions and the depth each should get", style = MaterialTheme.typography.titleMedium)
+                Text("The ${DecisionTest.QUESTIONS.size} questions and the depth each should get", style = MaterialTheme.typography.titleSmall)
                 for (level in DecisionTest.LEVELS) {
                     Text(level.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge)
                     for ((q, want) in DecisionTest.QUESTIONS) if (want == level) Text("• " + q.replace("\n", " "), style = MaterialTheme.typography.bodySmall)
                 }
-                Text("The ranking", style = MaterialTheme.typography.titleMedium)
+                Text("The ranking", style = MaterialTheme.typography.titleSmall)
                 Text("First the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU: the decision " +
                     "model stays loaded). Then the share of right answers, then the median time per question, then the smaller " +
                     "share of the NPU. For a classification model the statistics also show how many of the easy questions it would " +

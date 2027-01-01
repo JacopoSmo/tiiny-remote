@@ -79,8 +79,9 @@ object TranslatorList {
     fun options(models: List<GraderList.Row>, direction: Map<String, Double>, overall: Map<String, Double>, way: String?): List<Pair<String, String>> {
         fun mark(r: GraderList.Row) = direction[r.id] ?: overall[r.id]
         fun label(r: GraderList.Row) = (if (r.running) "● " else "○ ") + r.name + when {
-            direction[r.id] != null -> " · ${n1(direction.getValue(r.id))}"
-            overall[r.id] != null -> " · ${n1(overall.getValue(r.id))}" + if (way != null) " over all directions" else ""
+            // After [MENU_TAIL], as in the grader menus (5.9.1): a long name is cut, its mark never is.
+            direction[r.id] != null -> "$MENU_TAIL · ${n1(direction.getValue(r.id))}"
+            overall[r.id] != null -> "$MENU_TAIL · ${n1(overall.getValue(r.id))}" + if (way != null) " over all directions" else ""
             else -> ""
         }
         val top = models.filter { mark(it) != null }.sortedWith(compareByDescending<GraderList.Row> { mark(it) }.thenBy { it.name.lowercase() })
