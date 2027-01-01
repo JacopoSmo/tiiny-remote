@@ -161,7 +161,7 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
     val model = chosen ?: order.firstOrNull()
     if (model == null) {
         val any = models.any { it.isSpeech }
-        onDone(TranslateSpeak.Said(why = if (!any) "Not said aloud: no Read aloud model is installed (Models → Store, e.g. MOSS-TTS-Nano)."
+        onDone(TranslateSpeak.Said(why = if (!any) "Not said aloud: no Read aloud model is installed (Models → Store, e.g. ${Recs.voiceExample()})."
             else "Not said aloud: none of your Read aloud models is known to speak $to" + (if (tried.isEmpty()) "." else " (tried now: ${tried.joinToString(", ") { it.substringAfterLast('/') }}).")))
         return
     }

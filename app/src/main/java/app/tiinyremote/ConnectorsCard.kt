@@ -311,7 +311,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 open = !conn.nasReady,
             ) {
             Explain("A small service in Docker on your NAS runs automations marked \"on the NAS\" even when your phone is off. " +
-                    "Set it up from nas-agent/ in the Tiiny Remote repository on GitHub, then enter its address and token here. " +
+                    "Set up NAS below leads through it step by step; then enter its address and token here. " +
                     "The app sends it the NAS automations, the Tiiny's address and key, the email details, the calendar links and the ntfy address and token. " +
                     "It also gets the settings it works by: search, night shift, alerts, load ahead and each model's sampling.")
             OutlinedTextField(nasUrl, { nasUrl = it }, label = { Text("Address, e.g. http://192.168.3.10:8765") }, singleLine = true, modifier = Modifier.fillMaxWidth())

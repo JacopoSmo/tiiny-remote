@@ -97,7 +97,7 @@ data class AppSettings(
     val keepPicks: Map<String, String> = emptyMap(),
     /** The screen the app opens on: "last" (where you left it) or a section's number. */
     val startScreen: String = "last",
-    /** The sidebar's top part, in your order (section numbers, comma-separated); Activity, Models and Settings stay below. */
+    /** The sidebar's top part, in your order (section numbers, comma-separated); Activity, Models, Settings, Tests and VPN stay below. */
     val navOrder: String = "",
     /** Display → Style: "wallpaper" (Android's colours from the wallpaper) or a designed look "a", "b", "c", "sunset", "pine" (Look.kt). */
     val style: String = "wallpaper",

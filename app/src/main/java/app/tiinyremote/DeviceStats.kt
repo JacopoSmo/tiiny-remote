@@ -379,7 +379,7 @@ object TiinyInfo {
         return listOfNotNull(
             v("tiiny_os")?.let { "TiinyOS" to it },
             (v("version") ?: current)?.let { "TiinyOS service" to it },
-            newer?.let { "Update" to "${it.version} available: download and install it in Settings → Tiiny, or from the TiinyOS app on your PC" },
+            newer?.let { "Update" to "${it.version} available. ${OsUpdate.WHERE}" },
             newer?.notes?.takeIf { it.isNotEmpty() }?.let { "In this update" to it },
             listOfNotNull(v("device_model_name"), v("device_model_version")).joinToString(" ").ifBlank { null }?.let { "Model" to it },
             v("dnpu")?.let { "NPU" to it },

@@ -47,7 +47,7 @@ object Recs {
         RecTask("tools", "Uses tools (Automate)", "automations and agents: choosing the right tool, its arguments right, none where none fits", bench = "BFCL, tau-bench, Terminal-Bench"),
         RecTask("longdoc", "Long documents", "finding and keeping facts across a long text or a long conversation; reads on quickly when the Tiiny keeps what it read", bench = "LongBench, Michelangelo, NoCha"),
         RecTask("decide", "Decide how to think", "picks the thinking depth for a question (Thinking on Auto) and sends easy ones to the helper: right and quick, and small enough to stay loaded", kept = true),
-        RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true, bench = "IFEval, MMLU-Pro, GPQA Diamond, hallucination (AA-Omniscience), output speed"),
+        RecTask("helper", "Fast helper (Tests)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true, bench = "IFEval, MMLU-Pro, GPQA Diamond, hallucination (AA-Omniscience), output speed"),
         RecTask("image", "Create images", "text-to-image quality, text in images", bench = "Artificial Analysis text-to-image Elo, LMArena text-to-image, GenEval, DPG-Bench"),
         RecTask("edit", "Edit images", "changing an image with words", bench = "Artificial Analysis image editing Elo, LMArena image edit, GEdit-Bench, ImgEdit"),
         RecTask("pe_t2i", "Prompts for Qwen-Image", "rewriting image prompts for Qwen-Image (prompt enhancer)"),
@@ -387,6 +387,9 @@ object Recs {
     }
 
     fun forTasks(tasks: List<String>): List<Rec> = _set.value.recs.filter { it.task in tasks }.sortedBy { tasks.indexOf(it.task) }
+
+    /** The Read aloud model named where none is installed (5.9.1: some places named one model, some another): the set's first pick. */
+    fun voiceExample(): String = first("speech")?.id?.substringAfterLast('/') ?: "OmniVoice"
 
     /** The recommended model for one task (the first), or null. */
     fun first(task: String): Rec? = _set.value.recs.firstOrNull { it.task == task }

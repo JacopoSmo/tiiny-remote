@@ -322,7 +322,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                 "$name: ${fmtTokens(v.first)} in ${count(v.second, "run")}",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Explain("Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.")
+            Explain("Prompts and answers, as the Tiiny counted them.")
         }
     }
     if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
@@ -494,8 +494,7 @@ private fun AutomationEditor(
                         Switch(checked = a.mayUnload, onCheckedChange = { a = a.copy(mayUnload = it) })
                     }
                     Explain(
-                        "Off: if its model doesn't fit beside the loaded ones, this ${a.kind} fails and says so. On: it unloads what is in the way, and loads it back when it's done; not while an answer is being written or something is being made (that run then fails and says so)." +
-                            if (a.where == "nas") " On the NAS this needs NAS agent 2.9.17 or newer; until then it runs as if off." else ""
+                        "Off: if its model doesn't fit beside the loaded ones, this ${a.kind} fails and says so. On: it unloads what is in the way, and loads it back when it's done; not while an answer is being written or something is being made (that run then fails and says so).",
                     )
                 }
                 // 4. Task
@@ -556,7 +555,7 @@ private fun AgentInfo(onClose: () -> Unit) {
                 SignText("$SIGN_PROCESS Process: fixed steps", fontWeight = FontWeight.Bold)
                 Text("Always the same: get something (news, calendar, email), the model works on it, you get the result. Predictable and quick: the right choice for daily summaries.")
                 Text("Where it runs", fontWeight = FontWeight.Bold)
-                Text("• On the phone: nothing to set up. It runs when the phone is on and can reach the Tiiny (home or VPN).\n• On the NAS: a small Docker service runs it around the clock, even with the phone off. A bit of setup once (nas-agent/ on GitHub).")
+                Text("• On the phone: nothing to set up. It runs when the phone is on and can reach the Tiiny (home or VPN).\n• On the NAS: a small Docker service runs it around the clock, even with the phone off. Set it up once: Connectors → NAS agent → Set up NAS, step by step.")
                 Text("Safety", fontWeight = FontWeight.Bold)
                 Text("Agents only open links from their own search results, treat page and email text as data (not orders), and once they've read your calendar or email they don't go online again in that run.")
             }

@@ -334,7 +334,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "share when loaded; fits = at most ${DecisionTest.NPU_LIMIT.toInt()}%, as a decision model stays loaded beside " +
                         "the chat model. Easy to helper (classification models): how many of the easy questions (a third of them) it would send to " +
                         "the helper; (+n) harder ones it would send too, the mistake that counts. Missed questions: of each model's latest test, " +
-                        "noted since 5.8.103 (on the NAS from agent 2.9.41). Ranked: fitting first, then right " +
+                        "noted since 5.8.103. Ranked: fitting first, then right " +
                         "answers, time and size.")
             }
         },

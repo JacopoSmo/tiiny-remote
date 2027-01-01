@@ -171,7 +171,7 @@ fun StudioViewModel.readLiveSwitched(on: Boolean, models: List<ModelInfo>) {
     if (!on) { liveRead?.stop?.set(true); return }
     val id = modelFor("speech", models) { it.isSpeech }
     val m = models.firstOrNull { it.id == id }
-    if (m == null) { note("No Read aloud model is installed (Models → Store, e.g. OmniVoice): answers can't be read aloud yet."); return }
+    if (m == null) { note("No Read aloud model is installed (Models → Store, e.g. ${Recs.voiceExample()}): answers can't be read aloud yet."); return }
     if (m.running) return
     viewModelScope.launch(Dispatchers.IO) {
         val ok = runCatching { loadFirst(client(), settingsStore.load(), m, "reading answers aloud") }.getOrDefault(false)
@@ -283,7 +283,7 @@ internal fun StudioViewModel.readAsWritten(id: String, models: List<ModelInfo>, 
             val why = later
             val rest = if (why != null && !stopped() && appErrorOf(text) == null) text.substring(minOf(taken, text.length)) else ""
             viewModelScope.launch(Dispatchers.Main) {
-                if (noModel && text.isNotBlank()) readNotes[ReadAloud.key(id, text)] = "Not read aloud: no Read aloud model is installed (Models → Store, e.g. OmniVoice)."
+                if (noModel && text.isNotBlank()) readNotes[ReadAloud.key(id, text)] = "Not read aloud: no Read aloud model is installed (Models → Store, e.g. ${Recs.voiceExample()})."
                 liveRead = null
                 _liveReading.value = null
                 _liveReadSaid.value = ""

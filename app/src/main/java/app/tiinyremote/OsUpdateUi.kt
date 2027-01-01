@@ -131,7 +131,7 @@ internal fun OsUpdateCard(s: UiState) {
             BtnLabel("Cancel", symbol = "✕", note = "Stop the download. Once the Tiiny installs, it has to finish")
         }
     }
-    Explain("Three steps, each by your tap; nothing here happens by itself. Download: the Tiiny fetches and checks the version; that can be cancelled. Install: the Tiiny stops its models and installs it, which can take a good while and can't be stopped; it may be out of reach meanwhile. Restart to finish: the Tiiny restarts once, and the new TiinyOS runs. This follows the Tiiny's own update service; the TiinyOS app on your PC does the same.")
+    Explain("Three steps, each by your tap; nothing here happens by itself. Download: the Tiiny fetches and checks the version; that can be cancelled. Install: the Tiiny stops its models and installs it, which can take a good while and can't be stopped; it may be out of reach meanwhile. Restart to finish: the Tiiny restarts once, and the new TiinyOS runs. This follows the Tiiny's own update service; the TiinyOS app on your computer does the same.")
 
     if (ask.isNotEmpty()) {
         val install = ask == "install"

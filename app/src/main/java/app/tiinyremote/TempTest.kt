@@ -45,7 +45,7 @@ import org.json.JSONObject
  * much of the conversation it reuses instead of reading again, and what the split adds in seconds.
  *
  * 5.8.28: several models in turn (each loaded for it; any number from 5.8.122: the limit of 12 had no reason but
- * the time, about ten minutes a model, which the page says), on the phone, on the NAS (agent 2.9.9, which sends
+ * the time, which the page says), on the phone, on the NAS (agent 2.9.9, which sends
  * the measurements back; the report is written here from them, the same way) or tonight; the results kept per
  * model and TiinyOS service version (📊 Statistics).
  */
@@ -438,7 +438,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val tested = remember(history, osNow) { history.filter { it.os == osNow }.map { it.id }.distinct().filter { TempRecord.through(history, it, osNow) }.toSet() }
     Explain("A looser temperature while a model thinks and a tighter one for its answer helps on long tasks. One request carries " +
         "one temperature; the real split takes two. This asks one small sum three ways, after a short and a long conversation, and a longer task with several steps, " +
-        "and says whether your Tiiny can do the split and what it costs in seconds. A few minutes a model; each is loaded for it.")
+        "and says whether your Tiiny can do the split and what it costs in seconds. Each model is loaded for it; the line below says about how long it takes.")
     StaleNote(s, t, "temperature")
     var picked by remember(candidates.map { it.id }) {
         mutableStateOf(t.temperatureSet().filter { id -> candidates.any { it.id == id } }
@@ -510,7 +510,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             // On the NAS the phone needn't see the Tiiny (as for the other tests): the agent asks it.
             enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
             modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."))
-                .hint("Asks a sum three ways, twice, then a longer task, and times them; a few minutes a model"),
+                .hint("Asks a sum three ways, twice, then a longer task, and times them"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }

@@ -163,7 +163,7 @@ object Tools {
      *  5. [stay], the models the job itself needs for a later step or has just used (Translate's translating, reading
      *     and listening models): only when all of the above isn't enough.
      *
-     * [never] aren't unloaded at all (Chat options → Keep the chat model loaded). Taken in that order until [need]
+     * [never] aren't unloaded at all (Chat options → Keep chat model). Taken in that order until [need]
      * percent of the NPU is free; then any that aren't needed after all stay loaded (the smallest first), so the
      * decision model never goes while the helper stays. Empty: nothing to free, or even all of them aren't enough.
      */

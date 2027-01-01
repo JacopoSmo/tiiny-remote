@@ -184,7 +184,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         // The third step (5.8.61): Off first (as it was before), then Automatic and the installed speaking models.
         SettingDropdown("Speaking model", listOf(TranslateSpeak.OFF to "Off") + menu(s.models.filter { it.isSpeech }), speaker) { speaker = it; st.setSetting("translate.speaker", it) }
         if (speaker != TranslateSpeak.OFF && s.models.none { it.isSpeech && it.id !in s.unavailable })
-            Text("For speaking, install a Read aloud model, e.g. MOSS-TTS-Nano (Models → Store). Until then the translation is shown, not said.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text("For speaking, install a Read aloud model, e.g. ${Recs.voiceExample()} (Models → Store). Until then the translation is shown, not said.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Explain("Speaking model: the translation is said aloud after it appears (up to 3,000 characters), in the voice saved in Create → Voice where the model takes it, " +
             "else in the model's own (also when the model refuses the saved voice; a line says so). Off: not said by itself. Automatic: a loaded Read aloud model, else the recommended small one. " +
             "A model that doesn't speak the language says nothing, and a line under the translation says so. Automatic then tries your next Read aloud model, and remembers which model doesn't speak which language. 🗣 Say aloud under a translation says it whenever you like, with the model chosen here (Off: as Automatic).")

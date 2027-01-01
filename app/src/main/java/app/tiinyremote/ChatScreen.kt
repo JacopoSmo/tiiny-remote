@@ -97,7 +97,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     fun setDepth(d: String) { depth = d; st.setSetting("chat.depth", d) }
     fun setMode(m: String) { chatMode = m; st.setSetting("chat.mode", m) }
     fun toggleSuggest() { suggest = !suggest; st.setSetting("chat.suggest", if (suggest) "1" else "0") }
-    // 📌 Keep the chat model loaded (5.8.45; on to start with): what Chat makes doesn't unload the chat model.
+    // 📌 Keep chat model (5.8.45; on to start with): what Chat makes doesn't unload the chat model.
     var keepModel by remember { mutableStateOf(st.keepChatModel()) }
     fun toggleKeepModel() { keepModel = !keepModel; st.setSetting("chat.keepmodel", if (keepModel) "1" else "0") }
     val noRoom by st.noRoomAsk.collectAsState()

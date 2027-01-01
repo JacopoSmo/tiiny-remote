@@ -128,7 +128,7 @@ object Alerts {
     /** Who watches, for Settings. */
     fun whoWatches(agent: Boolean): String =
         if (agent) "The NAS agent watches, also with the app closed, and tells you by ntfy. It reads every 15 s while the NPU works and every minute otherwise, so an alert can come up to a minute after its time. If the agent doesn't answer for 3 minutes, this phone watches until it does."
-        else "This phone watches: heat while the app is open and every 5 minutes with Stay connected, the NPU's load only while the app is open. With the NAS agent (2.9.20 or newer) and ntfy set up, the agent watches instead, also with the app closed."
+        else "This phone watches: heat while the app is open and every 5 minutes with Stay connected, the NPU's load only while the app is open. With the NAS agent and ntfy set up, the agent watches instead, also with the app closed."
 
     private var state = AlertMath.State()
     private var readAt = 0L

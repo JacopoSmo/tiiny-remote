@@ -96,7 +96,7 @@ internal fun TempsGuide(c: Connectors, onClose: () -> Unit) {
             "below still work; the NAS starts reading once it's back."
         t == null -> "This needs NAS agent 2.1 or newer: update it first (Set up NAS, step 5), then open this again."
         t.state == "ready" && t.temps.isNotEmpty() ->
-            "✓ Set up: the NAS reads ${t.temps.size} sensors on the Tiiny (every 15 seconds while the NPU works with agent 2.9.20, every 20 before; once a minute when it idles). Hottest now: " +
+            "✓ Set up: the NAS reads ${t.temps.size} sensors on the Tiiny (every 15 seconds while the NPU works, once a minute when it idles). Hottest now: " +
                 "${t.temps.first().first.replace('_', ' ')}, ${Math.round(t.temps.first().second)} °C. They show in the status panel " +
                 "(tap the status bar at the top)."
         t.state == "error" && t.why.isNotBlank() -> "Not set up yet. Right now: ${t.why}"
@@ -272,14 +272,14 @@ internal val NAS_STEPS = listOf(
     "4. Check it: the log says \"Tiiny Remote NAS agent … on port 8765\", the status comes back in {…}. The last line shows the NAS's address (192.168.…):" to
         "sudo docker logs tiiny-agent\ncurl -sk -H \"Authorization: Bearer \$TOKEN\" https://localhost:8765/status\nhostname -I",
     "5. Here in the app: address http://<NAS address>:8765 and the token, Save, Test. Later, to update the agent: the " +
-        "setup file names a fixed version (since 2.9.5), so this sets it to ${NasAgent.NEWEST}, the one this app expects, and starts it:" to
+        "setup file names a fixed version, so this sets it to ${NasAgent.NEWEST}, the one this app expects, and starts it:" to
         "cd ~/tiiny-agent && sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*\$#tiiny-remote-agent:${NasAgent.NEWEST}#' docker-compose.yml && " +
         "sudo docker compose pull && sudo docker compose up -d",
     "Built it on the NAS (the \"build:\" line above instead of the image)? Then update it by building it again:" to
         "cd ~/tiiny-agent && sudo docker compose up -d --build",
     "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
         "running containers stay):" to "sudo docker image prune -f",
-    "7. Optional, for an agent set up before 5.8.21: tighter Docker settings (no special rights, a process limit). It adds " +
+    "7. Optional, for an agent set up long ago: tighter Docker settings (no special rights, a process limit). It adds " +
         "them once, shows the file without the token and starts the agent again:" to
         "cd ~/tiiny-agent && (grep -q cap_drop docker-compose.yml || sed -i 's/^    restart: unless-stopped$/    restart: unless-stopped\\n" +
         "    init: true\\n    cap_drop: [ALL]\\n    security_opt: [\"no-new-privileges:true\"]\\n    pids_limit: 256/' docker-compose.yml) && " +
@@ -287,7 +287,7 @@ internal val NAS_STEPS = listOf(
     "Lost the token? The NAS still has it: the first line shows it from the setup file, the second from the running agent " +
         "(they should be the same). After 🔑 New key the agent uses its own, shown by the third line:" to
         "grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml\nsudo docker exec tiiny-agent printenv AGENT_TOKEN\nsudo docker exec tiiny-agent cat /data/token",
-    "A token was seen? A new one in the setup file replaces the agent's, also one from 🔑 New key (agent 2.9.1); then " +
+    "A token was seen? A new one in the setup file replaces the agent's, also one from 🔑 New key; then " +
         "enter it here and Test:" to
         "cd ~/tiiny-agent && NEW=$(openssl rand -hex 24) && sed -i \"s#AGENT_TOKEN: .*#AGENT_TOKEN: \\\"\$NEW\\\"#\" docker-compose.yml && sudo docker compose up -d && echo \$NEW",
 )

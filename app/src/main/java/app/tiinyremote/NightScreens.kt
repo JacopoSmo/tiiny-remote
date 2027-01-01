@@ -111,7 +111,7 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
     )
     if (cur.nightShift) {
         if (!nas) Text(
-            "It needs the NAS agent (2.0 or newer): Automate → Connectors → NAS agent.",
+            "It needs the NAS agent: Automate → Connectors → NAS agent.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -204,7 +204,7 @@ internal fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(j.about.ifBlank { "What it will do wasn't kept for this job: it was sent before app 5.3.7 and agent 2.5.3." })
+                Text(j.about.ifBlank { "What it will do wasn't kept for this job." })
             }
         },
         confirmButton = {},

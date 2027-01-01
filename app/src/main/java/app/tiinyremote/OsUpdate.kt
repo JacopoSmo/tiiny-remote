@@ -24,7 +24,7 @@ object OsUpdate {
     const val STATUS = "/services/hardware-upgrade/status"
     const val VERSIONS = "/upgrade/api/v2/versions"
     const val NOTES_MOST = 600
-    const val WHERE = "Download and install it in Settings → Tiiny, or from the TiinyOS app on your PC."
+    const val WHERE = "Download and install it in Settings → Tiiny, or from the TiinyOS app on your computer."
     private const val DAY_MS = 24 * 3_600_000L
     private val NOTE_KEY = Regex("note|desc|change|content|summary|detail|text|what", RegexOption.IGNORE_CASE)
 

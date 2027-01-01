@@ -326,7 +326,7 @@ fun AppRoot(vm: MainViewModel) {
     var newProject by remember { mutableStateOf(false) }
     val saving by st.saving.collectAsState()
     var renaming by remember { mutableStateOf<ChatInfo?>(null) }
-    // Start on top, the middle part in your order (Sidebar settings); Activity, Models and Settings always below.
+    // Start on top, the middle part in your order (Sidebar settings); Activity, Models, Settings, Tests and VPN always below (NAV_BOTTOM).
     val sections = listOf(navEntry(9)) + topOrder(s.settings.navOrder).map { i -> navEntry(i) } + NAV_BOTTOM.map { navEntry(it) }
     var navSettings by remember { mutableStateOf(false) }
     val look by StartLook.look.collectAsState()
@@ -362,7 +362,7 @@ fun AppRoot(vm: MainViewModel) {
                                 IconButton(onClick = { navSettings = true }, modifier = Modifier.hint("Sidebar settings: start screen and order")) { Icon(Icons.Filled.Settings, contentDescription = "Sidebar settings: start screen and order") }
                             }
                             for ((label, icon, i) in sections) {
-                                // Start alone on top; using the Tiiny in the middle; looking after it (Activity, Models, Settings) below.
+                                // Start alone on top; using the Tiiny in the middle; looking after it (Activity, Models, Settings, Tests, VPN) below.
                                 if (i == 3) HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 20.dp))
                                 NavigationDrawerItem(
                                     label = { Text(label) },

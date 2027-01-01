@@ -172,7 +172,7 @@ object WorkText {
         if (out.isEmpty()) out.add(Line(
             when {
                 tasks == null -> "The Tiiny didn't say (no answer to its status)."
-                model.busy -> "The Tiiny reports it busy, but doesn't say for whom. It may be Tiiny's own apps on your PC (TiinyOS), or a request that has just ended."
+                model.busy -> "The Tiiny reports it busy, but doesn't say for whom. It may be Tiiny's own apps on your computer (TiinyOS), or a request that has just ended."
                 else -> "Nothing right now: it's loaded and waiting."
             }
         ))

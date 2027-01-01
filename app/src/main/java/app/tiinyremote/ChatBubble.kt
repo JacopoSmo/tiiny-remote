@@ -341,7 +341,7 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
 }
 
 /**
- * 📌 Keep the chat model loaded (5.8.45): what the chat was asked to make didn't fit beside the chat model, so it
+ * 📌 Keep chat model (5.8.45): what the chat was asked to make didn't fit beside the chat model, so it
  * wasn't made. Said here whatever the model writes; "Make it anyway" makes it with Create's choice, the chat model
  * unloaded for it and loaded back afterwards.
  */

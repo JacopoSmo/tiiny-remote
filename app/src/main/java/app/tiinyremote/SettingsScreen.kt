@@ -240,7 +240,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⚙" to "Keep it loaded (Tests → Decision test); settings of a part",
         // The welcome tour's and What's new's topics, one sign each (5.8.22: all in one row stacked into a tall column).
         "🎨" to "Tour: your look (Settings → Display)",
-        "🎯" to "Tour: Always ready (Settings → In the background)",
+        "🎯" to "Tour: Always ready (Settings → Always ready)",
         "🐙" to "GitHub (Code): copy a repository, ⇓ Pull, ⤴ Push",
         "📍" to "Tour: where to find it",
         "📶" to "Tour: Stay connected and In the background (Settings). Try over Tailscale: ask the Tiiny once at its Tailscale address (VPN → Tailscale)",
@@ -811,7 +811,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
-                    Explain("From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40 (agent 2.9.5). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.")
+                    Explain("From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40. A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.")
                 }
                 Switch(checked = nightOn, onCheckedChange = { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() })
             }
@@ -1047,7 +1047,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutLink("Report a problem or suggest an idea") { open("$REPO/issues") }
                 AboutLink("Licence: MIT (free to use, change and share; no warranty)") { open("$REPO/blob/main/LICENSE") }
                 AboutHead("Your data")
-                AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your WireGuard tunnel. Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
+                AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your VPN (WireGuard; the Tiiny also over Tailscale). Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
                     "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia); news comes from Google News and Bing News unless you chose Only SearXNG. The pages the model opens are fetched by the phone.\n" +
                     "• Calendar links are fetched from your calendar provider by the NAS agent and by the System test. The recommendation review reads model pages on Hugging Face. A project previewed in Code loads from, and connects to, only the sites you allowed.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +

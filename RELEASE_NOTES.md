@@ -1,13 +1,15 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
-## Tiiny Remote 5.8 at a glance
-- **Tests that check themselves:** a decision test ranks the models that decide how deeply to think (d3-lite:
-  12 of 12), a system test checks every connection at once, and Gaps can send every open gap now or tonight.
-- **Fairer quality tests:** twice the room to think before an answer without thinking, ties among the writers of
-  the next Quality set all offered, and nothing loads by itself while a test runs.
-- **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
-  and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+## Tiiny Remote 5.9 at a glance
+- **Your own tests decide:** speed, quality, translation, decision, memory, reuse, temperature, Science and Truth,
+  on the phone or overnight on the NAS. Recommended models follows your results, and Gaps keeps them up to date.
+- **Two ways from away:** WireGuard into your home network, or Tailscale to the Tiiny alone. The app switches the one
+  you choose as primary, and falls back to the other.
+- **Code that shows its work:** what each step changed, code in colours, web search for documentation, and Undo for
+  every round.
+- **Careful with the web:** hidden text is left out, queries that look secret aren't sent, and a page that tries to
+  instruct the model is named.
+- Update the NAS agent to **2.10.1** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
 ## What's new in 5.9.0 (with NAS agent 2.10.0)

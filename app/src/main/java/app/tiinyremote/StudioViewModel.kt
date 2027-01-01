@@ -293,7 +293,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * has to swap models. Only one at a time, so a chat can't unload the model a video is rendering with.
      */
     internal val deviceBusy = AtomicBoolean(false)
-    /** Per chat: what couldn't be made beside the chat model (Keep the chat model loaded), for "Make it anyway". */
+    /** Per chat: what couldn't be made beside the chat model (Keep chat model), for "Make it anyway". */
     internal val noRoomAsk = MutableStateFlow<Map<String, NoRoomAsk>>(emptyMap())
     /** "Make more with it?": the creation model kept loaded after a creation in Chat, and what made room for it. */
     internal val makeHold = MutableStateFlow<MakeHold?>(null)
