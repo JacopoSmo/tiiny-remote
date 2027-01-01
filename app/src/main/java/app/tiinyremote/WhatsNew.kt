@@ -29,6 +29,14 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.9.1" to listOf(
+            Item("▤", "The Tiiny's state by its name", "The status panel said \"Tiiny offline\" also while checking, or with a rejected key. Now it and the status bar say which it is."),
+            Item("⚠", "Out of date, in every test", "Memory test, Reuse check, Science and Truth test say at their top which results are older than an update."),
+            Item("🔬", "Science: right of counted", "In a model's 📊 and under 👍 the Science test stands as \"45 right of 50 counted\", no longer as a mark of 10."),
+            Item("📁", "Project files: close the window", "Files added to a chat project go on being read when its window is closed."),
+            Item("🎨", "Status colours you can read", "Green, orange, amber and red have a shade for dark and one for light pages."),
+            Item("🛡", "Long pages checked at once", "A page or file with very long lines could hold up the check for hidden instructions. It no longer does, here and on the NAS (agent 2.10.1)."),
+        ),
         "5.9.0" to listOf(
             Item("🔬", "Science test: its own name", "A Science run is called \"Science test\" in its status and log lines, on the phone and on the NAS."),
             Item("🎓", "Quality, Science, Truth: each its own line", "Each part shows only its own test's progress and result, and keeps its own line for tonight's queue."),

@@ -77,7 +77,8 @@ nothing uses any more: `sudo docker image prune -f`.
 What 2.10.1 changes (with app 5.9.1): a page that repeats certain words many thousand times no longer holds the agent up (the
 check for hidden instructions took 13 s for 60 kB, and far longer for more). A web page's `<header>` and `<form>` are read,
 as in the app: pages wrapped in one form can come back empty without them. The review's lookups are logged with the
-length of what was asked, never its words. The check also knows "don't tell the user" in German.
+length of what was asked, never its words. The check also knows "don't tell the user" in German. The night's push and the log say "1 job" and "3 jobs",
+no longer "job(s)".
 
 What 2.10.0 changed (with app 5.9.0): a Science test's lines in the log begin "Science test:" in the same way. The agent takes these two names and no other.
 
