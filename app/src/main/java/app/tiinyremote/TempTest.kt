@@ -72,7 +72,6 @@ object TempTest {
      * work 61 × 15 = 915; 1,680 − 535 − 915 = 230. None of the steps' own figures holds "230".
      */
     const val RIGHT_2 = "(?<![\\d.,'’])230(?![\\d'’]|[.,]\\d)"
-    fun right2(answer: String) = Regex(RIGHT_2).containsMatchIn(answer)
 
     /** About 20,000 characters of harmless notes before the question: what a long chat costs to read again. */
     fun filler(): String = (1..260).joinToString(" ") { "Note $it: the delivery for stand $it comes on day ${it % 28 + 1} with ${it * 3 % 17 + 2} crates." }

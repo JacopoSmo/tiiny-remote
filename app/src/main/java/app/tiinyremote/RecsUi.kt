@@ -52,7 +52,7 @@ class ModelShop(
     val loadStore: () -> Unit,
 ) {
     fun storeModel(id: String) = store?.firstOrNull { it.id == id }
-    fun sizeOf(id: String) = storeModel(id)?.sizeBytes?.takeIf { it > 0 }?.let { "%.1f GB".format(java.util.Locale.ENGLISH, it / 1e9) }
+    fun sizeOf(id: String) = storeModel(id)?.sizeBytes?.takeIf { it > 0 }?.let { gbOf(it) }
     fun nameOf(id: String) = storeModel(id)?.name ?: id.substringAfterLast('/')
 }
 
@@ -79,7 +79,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
                 why?.let { Text(it) }
                 if (ids.size > 1) for (id in ids) Text("• ${shop.nameOf(id)}" + (shop.sizeOf(id)?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                 Text(
-                    (if (total > 0) "%.1f GB".format(java.util.Locale.ENGLISH, total / 1e9) else "Size not known yet") +
+                    (if (total > 0) gbOf(total) else "Size not known yet") +
                         (if (ids.size == 1) shop.storeModel(ids[0])?.npuUsage?.let { " · ${Math.round(it)}% of the NPU when loaded" } ?: "" else "") +
                         (free?.let { " · free on the Tiiny: ${Math.round(it)} GB" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
@@ -174,8 +174,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 var chapterSaid = ""
                 for (t in RecChapters.sorted(Recs.TASKS.map { it.key }, set.recs.filter { it.tested }.map { it.task }.toSet()) { k -> Recs.TASKS.firstOrNull { it.key == k }?.label ?: k }.mapNotNull { k -> Recs.TASKS.firstOrNull { it.key == k } }) {
                     val recs = set.recs.filter { it.task == t.key }
-                    // A function the built-in set names no model for (Scientific work, 5.8.126) keeps its row and says so.
-                    if (recs.isEmpty() && t.key !in Recs.NO_BUILT_IN) continue
+                    if (recs.isEmpty()) continue
                     val chapter = RecChapters.of(t.key, recs.any { it.tested })
                     if (chapter != chapterSaid) {
                         chapterSaid = chapter
@@ -186,8 +185,6 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         t.label + (if (t.kept) " · kept loaded" else ""), style = MaterialTheme.typography.titleSmall,
                         color = if (t.key in focus) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
-                    if (recs.isEmpty()) Text("No pick yet. ✦ Update with the Tiiny's AI looks for one in the Store; you accept it or not.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (r in recs) {
                         val have = shop?.installed?.contains(r.id) == true
                         val loading = shop?.downloading?.contains(r.id) == true
@@ -403,7 +400,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                 Text(
                     "How it fits: " + listOfNotNull(
                         (m?.npuUsage ?: store?.npuUsage)?.let { "${Math.round(it)}% of the NPU" },
-                        (m?.sizeBytes?.takeIf { it > 0 } ?: store?.sizeBytes?.takeIf { it > 0 })?.let { "%.1f GB".format(java.util.Locale.ROOT, it / 1e9) },
+                        (m?.sizeBytes?.takeIf { it > 0 } ?: store?.sizeBytes?.takeIf { it > 0 })?.let { gbOf(it) },
                         m?.loadsIn?.let { "loads in about $it s" },
                         (m?.versionLabel ?: store?.versionLabel)?.ifBlank { null }?.let { "version $it" },
                     ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⇓ in the list downloads it)." else "",

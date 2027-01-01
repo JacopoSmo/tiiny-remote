@@ -37,7 +37,7 @@ object Recs {
         RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
         RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
         // 5.8.126 (asked for 27 Dec 2026): the model for scientific work. Built-in picks since 5.8.141 (his choice A of
-        // 28 Dec 2026), since 5.8.152 by this app's Science test; the test doesn't rank the row by itself yet.
+        // 28 Dec 2026), since 5.8.152 by this app's Science test, which ranks the row since 5.8.153.
         RecTask("science", "Scientific work", "research-level questions in the natural and life sciences and in medicine: reasoning from evidence, methods, data and statistics; being right comes before speed", bench = "GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench"),
         // 5.8.113: code, translating, describing an image, using tools and long documents are functions of their own
         // (they were "chat" or "chat, fast"); this Tiiny's tests rank each of them (RecRank).
@@ -333,8 +333,6 @@ object Recs {
      * A review keeps the number it began with, so one queued before an update doesn't count as one made after it.
      */
     const val RULES = 2
-    /** Functions the built-in set names no model for: their row says so until a review's proposal is accepted. None since 5.8.141 (Scientific work has picks). */
-    val NO_BUILT_IN = emptySet<String>()
 
     /** What [settle] says when no review is under way (the last reviewer's answer settled it already). */
     const val NO_REVIEW = "No review is under way."
@@ -446,7 +444,7 @@ object Recs {
     private fun storeLines(store: List<StoreModel>): String = store.joinToString("\n") { m ->
         listOfNotNull(
             m.id, m.type, m.params.ifBlank { null }, m.npuUsage?.let { "${Math.round(it)}% NPU" },
-            if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
+            if (m.sizeBytes > 0) gbOf(m.sizeBytes) else null,
             m.contextWindow?.let { "${it / 1024}k ctx" }, m.supported.joinToString(", ").ifBlank { null },
             m.versionLabel.ifBlank { null }, m.desc.replace('\n', ' ').take(220).ifBlank { null },
         ).joinToString(" · ")

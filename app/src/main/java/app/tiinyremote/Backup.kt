@@ -20,7 +20,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Settings → Backup: everything of the app's (settings, chats, the Gallery, voices, Code projects, automations) as one
+ * Settings → Privacy and backup: everything of the app's (settings, chats, the Gallery, voices, Code projects, automations) as one
  * file, encrypted on the phone with a backup password the NAS never sees, kept by the NAS agent (the newest five).
  *
  * The file: "TRB1", the key's salt and rounds, then the zipped data in pieces of 1 MB, each sealed with AES-GCM (its

@@ -521,17 +521,10 @@ object NasAgent {
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
 
-    /** True when [version] is older than [than]; unknown ("") isn't. */
-    fun older(version: String, than: String): Boolean {
-        val v = version.split('.').map { it.toIntOrNull() ?: return false }
-        val n = than.split('.').map { it.toIntOrNull() ?: return false }
-        for (i in 0 until maxOf(v.size, n.size)) {
-            val a = v.getOrElse(i) { 0 }
-            val b = n.getOrElse(i) { 0 }
-            if (a != b) return a < b
-        }
-        return false
-    }
+    private val PLAIN = Regex("\\d+(\\.\\d+)*")
+
+    /** True when [version] is older than [than]; an unknown one ("" or not a plain version) isn't. */
+    fun older(version: String, than: String): Boolean = PLAIN.matches(version) && PLAIN.matches(than) && Versions.compare(version, than) < 0
 
     const val updateHow = "Update it: Automate → Connectors → Set up NAS, step 5."
 

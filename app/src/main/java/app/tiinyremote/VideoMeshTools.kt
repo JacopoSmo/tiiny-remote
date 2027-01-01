@@ -88,13 +88,6 @@ internal fun videoTimed(modelId: String?): Boolean = modelId == null || modelId.
 /** What is known of a model without asking: its name and size → the frames it takes (the Tiiny's own message, 16 Dec 2026). */
 internal val KNOWN_VIDEO_RULES = mapOf("MiniMax-H3-Turbo|832x480" to VideoRule(124, 192, 17))
 
-/** Sizes with their labels; two sizes that would read the same ("Wide 768p" twice) get their pixels added. */
-internal fun sizeLabels(canvases: List<String>): List<Pair<String, String>> {
-    val l = canvases.map { it to sizeLabel(it) }
-    val count = l.groupingBy { it.second }.eachCount()
-    return l.map { (c, n) -> c to if ((count[n] ?: 0) > 1) "$n · ${c.replace("x", " × ")}" else n }
-}
-
 /** A size's format: Square, Tall or Wide ("832x480" → Wide). */
 internal fun videoFormat(c: String): String {
     val (w, h) = c.split("x").map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }

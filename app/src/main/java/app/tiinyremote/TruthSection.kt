@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 
 // The Truth test (5.8.161): a part of its own on the Tests page. Does a model make things up when asked about
 // something that doesn't exist, does it correct a false claim, and does it still know what is real? It runs through
-// the Quality test's machinery, so only one of them runs at a time, and both show the same line while a test runs.
+// the Quality test's machinery, and has a line of its own while it runs (5.9.0).
 
 /** How many models one Truth test takes: the grader reads every model's answer to a question side by side. */
 internal const val TRUTH_MOST = 6

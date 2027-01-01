@@ -37,9 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
-import java.util.Locale
 
-internal fun gbSize(bytes: Long): String = if (bytes <= 0) "?" else String.format(Locale.ROOT, "%.1f GB", bytes / 1e9)
 
 
 /** Downloads in progress: name, progress, Pause/Resume and Cancel; then the ones waiting their turn. */

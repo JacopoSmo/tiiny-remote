@@ -29,8 +29,8 @@ class Step156Test {
     @Test fun `a line without a name goes on in the voice that spoke last`() {
         assertEquals(
             listOf("Speaker 1: Hello.", "Speaker 2: Hi.", "Speaker 1: How are you?", "Speaker 1: I mean it.", "Speaker 2: Fine."),
-            dialogueLines("Anna: Hello.\nBen: Hi.\nAnna: How are you?\nI mean it.\nBen: Fine."),
+            dialogueParts("Anna: Hello.\nBen: Hi.\nAnna: How are you?\nI mean it.\nBen: Fine.").first,
         )
-        assertEquals(listOf("Speaker 1: No name at all."), dialogueLines("No name at all."))
+        assertEquals(listOf("Speaker 1: No name at all."), dialogueParts("No name at all.").first)
     }
 }

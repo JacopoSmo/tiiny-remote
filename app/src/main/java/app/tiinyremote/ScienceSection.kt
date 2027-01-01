@@ -27,8 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // The Science test (5.8.153): a part of its own on the Tests page. Until then it was a choice under the Quality
-// test's Tasks (the pilot of 5.8.142). It still runs through the Quality test's machinery, so only one of the two
-// runs at a time, and both show the same line while a test runs.
+// test's Tasks (the pilot of 5.8.142). It still runs through the Quality test's machinery, and has a line of its own
+// while it runs (5.9.0).
 
 /** How many models one Science test takes: a question can take a thinking model minutes. */
 internal const val SCIENCE_MOST = 6

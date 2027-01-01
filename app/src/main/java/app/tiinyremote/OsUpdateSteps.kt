@@ -103,14 +103,8 @@ object OsUpdateSteps {
         else -> true
     }
 
-    private fun key(v: String): List<Int> = Regex("\\d+").findAll(v).map { it.value.toIntOrNull() ?: 0 }.toList()
-
     /** [version] is older than [than] (0.1.9 before 0.1.61). */
-    fun older(version: String, than: String): Boolean {
-        val a = key(version); val b = key(than)
-        for (i in 0 until maxOf(a.size, b.size)) { val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }; if (x != y) return x < y }
-        return false
-    }
+    fun older(version: String, than: String): Boolean = Versions.compare(version, than) < 0
 
     /** A job in words: its step, and how far it is where the Tiiny says. */
     fun said(j: Job): String {

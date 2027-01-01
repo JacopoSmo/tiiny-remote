@@ -876,18 +876,8 @@ object WhatsNew {
         ),
     )
 
-    private fun parts(v: String) = v.split('.', '-').mapNotNull { it.toIntOrNull() }
-
     /** Whether [a] is newer than [b] ("5.8.4" vs "5.8.3"). */
-    fun newer(a: String, b: String): Boolean {
-        val x = parts(a)
-        val y = parts(b)
-        for (i in 0 until maxOf(x.size, y.size)) {
-            val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0)
-            if (d != 0) return d > 0
-        }
-        return false
-    }
+    fun newer(a: String, b: String): Boolean = Versions.compare(a, b) > 0
 
     /** What's new for someone who used [seen] before and has [now] (each version newer than [seen], up to [now]). */
     fun since(seen: String, now: String): List<Pair<String, List<Item>>> =

@@ -320,13 +320,10 @@ internal fun Tools.transcribeSpeakers(
 }
 
 /**
- * A script's lines as "Speaker n: text". A line without "Name:" goes on in the voice that spoke last (5.8.156; until
- * then it went to the name that had appeared last for the first time: after Anna, Ben, Anna a line without a name was
- * given to Ben).
+ * A script's lines as "Speaker n: text", and the speakers' names (lower case) in the order they first appear. A line
+ * without "Name:" goes on in the voice that spoke last (5.8.156; until then it went to the name that had appeared last
+ * for the first time: after Anna, Ben, Anna a line without a name was given to Ben).
  */
-internal fun dialogueLines(script: String): List<String> = dialogueParts(script).first
-
-/** The lines as [dialogueLines] gives them, and the speakers' names (lower case) in the order they first appear. */
 internal fun dialogueParts(script: String): Pair<List<String>, List<String>> {
     val names = LinkedHashMap<String, Int>()
     var spoke: String? = null

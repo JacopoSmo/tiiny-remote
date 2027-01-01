@@ -157,7 +157,6 @@ class MeasuredTest {
     @Test fun theMemoryTestReckonsOverTheEmptyNpu() {
         val r = image(19354.0)
         assertEquals(27.6, r.realPct, 0.05)   // (19,354 − 5,830) of 49,024 MB
-        assertEquals(0.0, r.loadPct, 1e-9)    // nothing came with the load
         assertEquals("13.2 GB", r.gb(r.workMb))
         assertTrue(r.line().startsWith("Qwen-Image-2.1: 28% of the NPU's memory at most (13.2 GB), 0.0 GB after loading, 13.2 GB at work; it registers 52%"))
         assertEquals(r, MemRecord.from(r.json()))
@@ -779,8 +778,9 @@ class Step101Test {
     }
 
     @Test fun theTemperatureTestHasALongerTask() {
-        assertTrue(TempTest.right2("So last week's profit was\n230 francs")); assertTrue(TempTest.right2("**230**"))
-        assertFalse(TempTest.right2("1,230")); assertFalse(TempTest.right2("230.50")); assertFalse(TempTest.right2("2300"))
+        fun right2(answer: String) = Regex(TempTest.RIGHT_2).containsMatchIn(answer) // as the test asks it, on the phone and on the NAS
+        assertTrue(right2("So last week's profit was\n230 francs")); assertTrue(right2("**230**"))
+        assertFalse(right2("1,230")); assertFalse(right2("230.50")); assertFalse(right2("2300"))
         // 7 chairs and 8 tables: the figures of the task as they are in the app.
         assertEquals(230, 7 * 80 + 8 * 140 - (7 * 25 + 8 * 45) - 61 * 15)
         assertEquals(15, 7 + 8); assertEquals(61, 7 * 3 + 8 * 5)

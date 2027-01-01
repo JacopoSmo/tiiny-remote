@@ -16,8 +16,6 @@ class Step126Test {
         assertTrue("GPQA Diamond" in task.bench && "SciCode" in task.bench)
         assertFalse(task.kept)
         assertTrue("science" in Recs.ROUNDS[0].first)
-        // 5.8.141: Scientific work has built-in picks (Step141Test).
-        assertTrue(Recs.NO_BUILT_IN.isEmpty())
         // 5.8.153: the Science test ranks it (Step153Test).
         assertTrue("science" in RecRank.RANKED)
         assertEquals(RecChapters.AGREE, RecChapters.of("science", tested = false))

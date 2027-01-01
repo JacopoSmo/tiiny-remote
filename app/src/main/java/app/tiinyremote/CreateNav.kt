@@ -287,11 +287,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                     FilterChip(selected = cat == GALLERY_CODE, onClick = { cat = GALLERY_CODE; sub = null }, label = { SignText(choiceLabel("💻", "Code") + " ${projectNames.size}") }, modifier = Modifier.hint("Your Code projects: preview, edit in Code, delete"))
                 }
                 // Your folders (5.8.122), when there is one: All, the folders A to Z with what each holds, then what is in none.
-                if (folders.isNotEmpty() && cat != GALLERY_CODE) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
-                    FilterChip(selected = folder == null, onClick = { folder = null }, label = { SignText(choiceLabel("📁", "All folders")) }, modifier = Modifier.hint("Everything, whichever folder it is in"))
-                    for (f in folders) FilterChip(selected = folder == f, onClick = { folder = f }, label = { Text("$f ${results.count { it.folder == f }}") }, modifier = Modifier.hint("Only what is in this folder"))
-                    FilterChip(selected = folder == GalleryFolders.NONE, onClick = { folder = GalleryFolders.NONE }, label = { Text("No folder ${results.count { it.folder.isBlank() }}") }, modifier = Modifier.hint("Only what is in no folder"))
-                }
+                if (cat != GALLERY_CODE) PickerFolderChips(st, results.map { it.folder }, folder) { folder = it }
                 val c = CATEGORIES.firstOrNull { it.id == cat }
                 if (c != null && c.tools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All") }, modifier = Modifier.hint("Every tool of this kind"))

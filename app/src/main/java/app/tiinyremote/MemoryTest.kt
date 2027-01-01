@@ -297,8 +297,6 @@ data class MemRecord(
     /** What it took at most, over the empty NPU: percent of the NPU's memory (NaN: not read). */
     val realPct: Double get() = if (peakMb.isNaN() || totalMb <= 0) Double.NaN else ((peakMb - baseMb) * 100 / totalMb).coerceAtLeast(0.0)
 
-    /** What loading alone took, percent. */
-    val loadPct: Double get() = if (loadedMb.isNaN() || totalMb <= 0) Double.NaN else ((loadedMb - baseMb) * 100 / totalMb).coerceAtLeast(0.0)
 
     /** Was it at work for the readings (its request went through at least once)? */
     val worked: Boolean get() = !workMb.isNaN()

@@ -111,7 +111,7 @@ object CleanUp {
 
     /** A size for people: "3.4 GB", "120 MB", "0 MB". */
     internal fun size(bytes: Long): String =
-        if (bytes >= 1_000_000_000L) String.format(Locale.ROOT, "%.1f GB", bytes / 1e9) else "${Math.round(bytes / 1e6)} MB"
+        if (bytes >= 1_000_000_000L) gbOf(bytes) else "${Math.round(bytes / 1e6)} MB"
 
     internal fun items(n: Int): String = "$n item" + if (n == 1) "" else "s"
 

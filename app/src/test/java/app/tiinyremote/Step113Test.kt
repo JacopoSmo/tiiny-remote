@@ -19,8 +19,7 @@ class Step113Test {
         assertEquals(setOf("decide", "helper", "ocr", "transcribe", "speechfast", "embed", "rerank"), Recs.TASKS.filter { it.kept }.map { it.key }.toSet())
         // Every function has a pick in the built-in set, GLM-OCR is none, and no pick is a model made to drop its safety training.
         val picks = Recs.basePicks()
-        // (But for Scientific work, which the review names a model for: Recs.NO_BUILT_IN.)
-        for (task in Recs.TASKS) assertEquals(task.key, task.key !in Recs.NO_BUILT_IN, picks[task.key].orEmpty().isNotEmpty())
+        for (task in Recs.TASKS) assertTrue(task.key, picks[task.key].orEmpty().isNotEmpty())
         assertTrue(picks.values.flatten().none { "GLM-OCR" in it || Regex("(?i)abliterat|heretic|uncensor").containsMatchIn(it) })
         assertEquals("Qwen/Qwen4-35B-A3B", picks.getValue("chatfast")[0])
         assertEquals("vllm-sr/d3-lite", picks.getValue("decide")[0])

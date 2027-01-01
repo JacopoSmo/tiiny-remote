@@ -131,7 +131,7 @@ internal fun systemLists(s: AppSettings): String? {
     val b = store.sortedBy { it.id.lowercase() }.map { m ->
         listOfNotNull(
             m.id, m.type.ifBlank { null }, m.params.ifBlank { null }, share(m.npuUsage),
-            if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
+            if (m.sizeBytes > 0) gbOf(m.sizeBytes) else null,
             m.versionLabel.ifBlank { null },
         ).joinToString(" · ")
     }

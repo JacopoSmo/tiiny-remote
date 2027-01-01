@@ -767,7 +767,7 @@ class TiinyApi(private val url: String, private val key: String) {
                 listOfNotNull(
                     m.id, m.type.ifBlank { null }, m.params.ifBlank { null },
                     m.npuUsage?.let { "${Math.round(it)}% NPU" },
-                    if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
+                    if (m.sizeBytes > 0) gbOf(m.sizeBytes) else null,
                     m.contextWindow?.let { "${it / 1024}k context" },
                     if (m.thinks) "thinks" else null,
                     m.supported.takeIf { it.isNotEmpty() }?.joinToString(", "),

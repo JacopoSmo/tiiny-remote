@@ -243,7 +243,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎯" to "Tour: Always ready (Settings → Always ready)",
         "🐙" to "GitHub (Code): copy a repository, ⇓ Pull, ⤴ Push",
         "📍" to "Tour: where to find it",
-        "📶" to "Tour: Stay connected and In the background (Settings). Try over Tailscale: ask the Tiiny once at its Tailscale address (VPN → Tailscale)",
+        "📶" to "Tour: Stay connected and In the background (Settings)",
         "🖥" to "Tour: Display (Settings)",
         "🗂" to "Tour: choose what (Create), filter and search (Gallery), what to translate",
         "🙂" to "Tour: characters (Create → Image)",
