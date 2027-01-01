@@ -1,20 +1,10 @@
 package app.tiinyremote
-import android.app.Application
-import android.content.SharedPreferences
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicBoolean
-import app.tiinyremote.Tests.FailedPair
 import app.tiinyremote.Tests.LastQuality
-import app.tiinyremote.Tests.FreshPart
-import app.tiinyremote.Tests.Renewal
 import app.tiinyremote.Tests.Gaps
 
 // Tests: the switches (tests by themselves on the NAS) and Gaps.

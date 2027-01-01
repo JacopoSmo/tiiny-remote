@@ -3,7 +3,6 @@ package app.tiinyremote
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URL
 
 /** How a running tool reports progress, and how it learns it was cancelled. */
 class Progress(
