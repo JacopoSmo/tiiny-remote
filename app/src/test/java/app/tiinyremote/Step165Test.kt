@@ -33,6 +33,20 @@ class Step165Test {
         assertEquals("quality" to 6.0, JobTime.units("quality", spec("", false)))
     }
 
+    @Test fun `unfinished runs are kept five per test`() {
+        val q = List(7) { "fresh$it" }
+        val l = listOf(QualityMath.TRUTH) + q + listOf(QualityMath.SCIENCE, QualityMath.REFERENCE, QualityMath.TRUTH)
+        // Reference and the Quality sets are one test: the first five of them stay, and the Truth and Science runs all do.
+        assertEquals(listOf(QualityMath.TRUTH) + q.take(5) + listOf(QualityMath.SCIENCE, QualityMath.TRUTH), QualityMath.mostPerTest(l, 5) { it })
+        assertEquals(emptyList<String>(), QualityMath.mostPerTest(emptyList<String>(), 5) { it })
+    }
+
+    @Test fun `a Truth result doesn't count as a test for the review`() {
+        fun rec(set: String, at: Long) = QualityRecord(at, "M$at", "G", 8.0, 10.0, emptyMap(), set = set)
+        val l = listOf(rec(QualityMath.TRUTH, 9), rec(QualityMath.SCIENCE, 5), rec(QualityMath.REFERENCE, 3))
+        assertEquals(listOf(5L, 3L), forReview(l).map { it.at })
+    }
+
     @Test fun `a run asked again waits under its own name`() {
         assertEquals("The truth test", "The " + QualityMath.testName(QualityMath.TRUTH).lowercase())
         assertEquals("The science test", "The " + QualityMath.testName(QualityMath.SCIENCE).lowercase())

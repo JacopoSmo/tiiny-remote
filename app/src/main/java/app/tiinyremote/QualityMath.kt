@@ -660,6 +660,15 @@ object QualityMath {
      */
     fun oneTry(setId: String) = isTruth(setId)
 
+    /**
+     * At most [most] of [l] per test (Quality, Science, Truth), in the order given (5.8.165): the unfinished runs of the
+     * three shared one list of five, so an unfinished Truth run could be pushed out by five newer Quality ones.
+     */
+    fun <T> mostPerTest(l: List<T>, most: Int, set: (T) -> String): List<T> {
+        val seen = HashMap<String, Int>()
+        return l.filter { (seen.merge(testName(set(it)), 1, Int::plus) ?: 1) <= most }
+    }
+
     /** What a run of a set is called in status and log lines: a Truth run is the "Truth test" (5.8.164), a Science run the "Science test" (5.8.165). */
     fun testName(setId: String) = if (isTruth(setId)) "Truth test" else if (isScience(setId)) "Science test" else "Quality test"
 

@@ -19,6 +19,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Clearing the Science or Truth statistics: the log says "Science statistics: cleared by you", no longer "Quality statistics: Science cleared by you".
 - The copy at the top of the Quality test's part ("Quality tests, newest first") leaves the Science and Truth results out. The newest 20 of all three were copied, each as a mark of 10.
 - "Check for gaps": its time no longer reckons with an average that Truth and Science jobs on the NAS had gone into. Those jobs have averages of their own.
+- Tests still to finish: up to five are kept per test (Quality, Science, Truth). The three shared five, so an unfinished Truth or Science test could be pushed out by newer Quality ones, and its answers could no longer be asked again.
+- The review of Recommended models: a Truth result no longer counts as a test for it. It made a model "measured on your Tiiny" and made the review look at the functions again, though the review is never told Truth results.
 - Estimates: the Science test has a time figure of its own. Until now a model's seconds per Science question and per Quality set task went into one average, and both "About…" estimates read it.
 - Estimates: marking Truth answers has a time figure of its own, apart from grading Quality tasks. Figures mixed before can't be taken apart; the Quality ones right themselves over the next runs, as newer runs count more.
 

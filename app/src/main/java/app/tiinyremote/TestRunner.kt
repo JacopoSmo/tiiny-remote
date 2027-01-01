@@ -374,7 +374,7 @@ class Tests(
     private fun lastFrom(o: JSONObject) = LastQuality(QualityMath.raw(o.getJSONObject("raw")), o.optLong("at"), o.optString("by", "phone"))
 
     /**
-     * The recent quality tests still missing answers or grades (newest first, at most 5), each to ask again on its own,
+     * The recent quality tests still missing answers or grades (newest first, at most 5 per test), each to ask again on its own,
      * for the models you mark. A later test doesn't push an incomplete one out (before, only the last test was kept).
      */
     internal val _incomplete = MutableStateFlow(loadIncomplete())
@@ -404,7 +404,7 @@ class Tests(
             val tasks = taskSet(lq.raw.set).tasks
             val (a, g) = QualityMath.missing(lq.raw, tasks)
             a.isNotEmpty() || g.isNotEmpty() || QualityMath.selfGraded(lq.raw, tasks)
-        }.take(5)
+        }.let { QualityMath.mostPerTest(it, 5) { lq -> lq.raw.set } } // 5.8.165: five per test, not five in all
         _incomplete.value = keep
         prefs.edit().putString("quality_incomplete", JSONArray(keep.map { lastJson(it) }).toString()).remove("quality_last").apply()
     }
