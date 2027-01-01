@@ -971,7 +971,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val hasNas = remember(haveTick) { Have.nas(ctx) || AutoStore(ctx).connectors().nasReady } || cur.nightShift
         Row(verticalAlignment = Alignment.CenterVertically) {
             SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a calendar, email, a NAS, WireGuard") }
+            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a calendar, email, a NAS, a VPN") }
         }
         SettingsSections(
             listOfNotNull(

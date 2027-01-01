@@ -255,7 +255,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     when {
                         s.device == DeviceState.CHECKING -> "One moment…"
                         s.device == DeviceState.UNREACHABLE && v.onHome == true -> "Not reached at home: is the Tiiny on? Tap"
-                        s.device == DeviceState.UNREACHABLE && v.active -> "Not reached through WireGuard: tap for the System test"
+                        s.device == DeviceState.UNREACHABLE && (v.active || v.tailscale) -> "Not reached through the VPN: tap for the System test"
                         s.device == DeviceState.UNREACHABLE && v.onHome == false && !s.settings.vpnConfigured -> "Away from home without a VPN: tap"
                         else -> "Tap for details"
                     },

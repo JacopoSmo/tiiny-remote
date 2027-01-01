@@ -87,7 +87,7 @@ fun HaveDialog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("A WireGuard VPN", style = MaterialTheme.typography.bodyLarge)
+                        Text("A VPN (WireGuard or Tailscale)", style = MaterialTheme.typography.bodyLarge)
                         Explain("To use the Tiiny away from home.")
                     }
                     Spacer(Modifier.width(Space.gap))

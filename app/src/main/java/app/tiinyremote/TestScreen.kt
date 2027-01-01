@@ -2,6 +2,7 @@
 
 package app.tiinyremote
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,7 +56,15 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val held by t.held.collectAsState()
         held?.let { h -> WaitingLine("the NAS's job \"${h.behind.take(40)}\"", what = "${h.what} starts", nowText = "Start now", onNow = { t.heldStart() }, onCancel = { t.heldCancel() }) }
         val focus by Nav.focus.collectAsState()
-        LaunchedEffect(focus) { if (focus in TEST_PARTS) { kotlinx.coroutines.delay(400); Nav.focus.value = null } }
+        // It also comes to the top of the page (5.9.1: it opened where it stood, often below the screen's edge).
+        val at = remember { TEST_PARTS.associateWith { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
+        LaunchedEffect(focus) {
+            val part = focus?.takeIf { it in TEST_PARTS } ?: return@LaunchedEffect
+            kotlinx.coroutines.delay(400)
+            // Taller than the screen, from the heading on: the page scrolls until the heading is at its top.
+            runCatching { at.getValue(part).bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f)) }
+            Nav.focus.value = null
+        }
         val speedLog by t.speedHistory.collectAsState()
         val qualityLog by t.qualityHistory.collectAsState()
         val decisionLog by t.decisionHistory.collectAsState()
@@ -65,7 +74,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val decisionRun by t.decision.collectAsState()
         Fold("decision", "Decision test", if (isRunning(decisionRun)) RUNNING else decisionLog.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
             .firstOrNull()?.let { "Best: ${it.name}, ${it.right}/${it.asked} · last ${fmt.format(java.util.Date(decisionLog.maxOf { r -> r.at }))}" }
-            ?: "Nothing tested yet", open = false, openNow = focus == "decision") {
+            ?: "Nothing tested yet", open = false, openNow = focus == "decision", modifier = Modifier.bringIntoViewRequester(at.getValue("decision"))) {
             DecisionSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -75,7 +84,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             isRunning(mem) -> RUNNING
             memLog.isNotEmpty() -> memLog.map { it.id }.distinct().size.let { "${count(it, "model")} measured" } + " · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
             else -> "Nothing measured yet"
-        }, open = false, openNow = focus == "memory") {
+        }, open = false, openNow = focus == "memory", modifier = Modifier.bringIntoViewRequester(at.getValue("memory"))) {
             MemorySection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -83,7 +92,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Fold("quality", "Quality test", listOfNotNull(
             if (isRunning(qualityRun)) RUNNING else qualityLog.filter { !QualityMath.isApart(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
             incomplete.count { !QualityMath.isApart(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
-        ).joinToString(" · "), openNow = focus == "quality") {
+        ).joinToString(" · "), openNow = focus == "quality", modifier = Modifier.bringIntoViewRequester(at.getValue("quality"))) {
             QualitySection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -93,7 +102,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             isRunning(reuse) -> RUNNING
             reuseLog.isNotEmpty() -> reuseLog.map { it.id }.distinct().size.let { "${count(it, "model")} checked" } + " · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
             else -> "Nothing checked yet"
-        }, open = false, openNow = focus == "reuse") {
+        }, open = false, openNow = focus == "reuse", modifier = Modifier.bringIntoViewRequester(at.getValue("reuse"))) {
             ReuseSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -104,18 +113,18 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (isRunning(scienceRun)) RUNNING else if (scienceRows.isEmpty()) "Nothing tested yet"
             else ScienceMath.best(scienceRows).orEmpty() + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}",
             incomplete.count { QualityMath.isScience(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
-        ).joinToString(" · "), open = false, openNow = focus == "science") {
+        ).joinToString(" · "), open = false, openNow = focus == "science", modifier = Modifier.bringIntoViewRequester(at.getValue("science"))) {
             ScienceSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val speedRun by t.speed.collectAsState()
         Fold("speed", "Speed test", if (isRunning(speedRun)) RUNNING else speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
-            openNow = focus == "speed") {
+            openNow = focus == "speed", modifier = Modifier.bringIntoViewRequester(at.getValue("speed"))) {
             SpeedSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val system by t.system.collectAsState()
-        Fold("system", "System test", system.summary(), open = false, openNow = focus == "system") {
+        Fold("system", "System test", system.summary(), open = false, openNow = focus == "system", modifier = Modifier.bringIntoViewRequester(at.getValue("system"))) {
             SystemTestSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -125,7 +134,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             isRunning(temp) -> RUNNING
             tempLog.isNotEmpty() -> "last ${fmt.format(java.util.Date(tempLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
-        }, open = false, openNow = focus == "temperature") {
+        }, open = false, openNow = focus == "temperature", modifier = Modifier.bringIntoViewRequester(at.getValue("temperature"))) {
             TempSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -135,7 +144,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("timings", "Timings", Timings.all().size.let { if (it == 0) "Nothing measured yet" else "$it series kept" }, open = false, openNow = focus == "timings") {
+        Fold("timings", "Timings", Timings.all().size.let { if (it == 0) "Nothing measured yet" else "$it series kept" }, open = false, openNow = focus == "timings", modifier = Modifier.bringIntoViewRequester(at.getValue("timings"))) {
             TimingsSection(st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -146,7 +155,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             translateLog.isNotEmpty() -> TranslateTest.table(translateLog).firstOrNull()?.let { "Best: ${it.name}, ${TranslateTest.f(it.mark)}/10 · " }.orEmpty() +
                 "last ${fmt.format(java.util.Date(translateLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
-        }, open = false, openNow = focus == "translate") {
+        }, open = false, openNow = focus == "translate", modifier = Modifier.bringIntoViewRequester(at.getValue("translate"))) {
             TranslateTestSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -156,7 +165,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Fold("truth", "Truth test", listOfNotNull(
             if (isRunning(truthRun)) RUNNING else if (truthRows.isEmpty()) "Nothing tested yet" else TruthMath.best(truthRows).orEmpty() + " · last ${fmt.format(java.util.Date(truthRows.maxOf { it.at }))}",
             incomplete.count { QualityMath.isTruth(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
-        ).joinToString(" · "), open = false, openNow = focus == "truth") {
+        ).joinToString(" · "), open = false, openNow = focus == "truth", modifier = Modifier.bringIntoViewRequester(at.getValue("truth"))) {
             TruthSection(s, st)
         }
     }

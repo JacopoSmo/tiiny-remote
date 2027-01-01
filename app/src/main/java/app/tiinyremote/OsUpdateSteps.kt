@@ -175,6 +175,13 @@ object OsUpdateSteps {
 
     private fun prefs() = HomeGuard.app?.getSharedPreferences("tiiny_os_update", android.content.Context.MODE_PRIVATE)
 
+    /**
+     * What the buttons work on: the [offer], else a version [downloaded] and checked that is newer than the installed
+     * one (5.9.1: after the download of 0.1.65 the card said "nothing newer is offered", and Install stayed grey).
+     */
+    fun target(offer: String?, downloaded: String?, current: String): String? =
+        offer ?: downloaded?.takeIf { it.isNotBlank() && current.isNotEmpty() && older(current, it) }
+
     /** The version this app saw downloaded and checked on the Tiiny; null: none. */
     fun downloaded(): String? = prefs()?.getString("downloaded", null)
 

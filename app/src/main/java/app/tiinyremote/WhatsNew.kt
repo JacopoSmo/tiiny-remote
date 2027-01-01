@@ -35,6 +35,9 @@ object WhatsNew {
             Item("🔬", "Science: right of counted", "In a model's 📊 and under 👍 the Science test stands as \"45 right of 50 counted\", no longer as a mark of 10."),
             Item("📁", "Project files: close the window", "Files added to a chat project go on being read when its window is closed."),
             Item("🎨", "Status colours you can read", "Green, orange, amber and red have a shade for dark and one for light pages."),
+            Item("⬆", "Install after a download", "After the download of TiinyOS 0.1.65 the card said nothing newer was offered, and Install stayed grey. A downloaded version newer than the installed one can now be installed."),
+            Item("🎓", "A test from Start comes to the top", "A test tile on Start opened its test on the Tests page, but often below the screen's edge. The page now scrolls to it."),
+            Item("🛡", "VPN, not only WireGuard", "The tour and the texts say VPN where Tailscale works too. Unlocking and the NAS still need WireGuard or home."),
             Item("🛡", "Long pages checked at once", "A page or file with very long lines could hold up the check for hidden instructions. It no longer does, here and on the NAS (agent 2.10.1)."),
         ),
         "5.9.0" to listOf(

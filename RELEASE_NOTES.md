@@ -28,6 +28,9 @@ What an audit of the whole app and agent found. Update the NAS agent too: Automa
 - The status panel names the Tiiny's state (checking, not set up, key rejected, locked, offline, an unexpected answer) instead of "Tiiny offline" for all but two. The status bar does the same.
 - The review of Recommended models: a lookup past the limit isn't counted or logged as done.
 - Project files go on being read when the project's window is closed. Closing it dropped those not read yet.
+- TiinyOS update: after a download the Tiiny's status named no offer any more, so the card said "nothing newer is offered" and Install stayed grey (seen 1 Jan 2027 with 0.1.65). A version downloaded and checked that is newer than the installed one can now be installed. The log gets the status answer's names once, to show why the offer went. Whether the Tiiny then installs it is not tried yet.
+- A test tile on Start opens its test on the Tests page and now scrolls to it. It opened where it stood, often out of sight.
+- The tour's second page, "What you have" and the status bar say VPN where Tailscale works as well as WireGuard. Unlocking the Tiiny and everything on the NAS stay with WireGuard or home.
 
 **Texts**
 - Places are named as they are in the app: Set up NAS, Always ready, Privacy and backup, the Unlocking settings, Fast helper.

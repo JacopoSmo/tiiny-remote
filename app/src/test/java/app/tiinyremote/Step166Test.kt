@@ -118,4 +118,14 @@ class Step166Test {
         assertTrue(Recs.voiceExample().isNotBlank())
         assertFalse('/' in Recs.voiceExample())
     }
+
+    @Test fun `a downloaded TiinyOS newer than the installed one can be installed without an offer`() {
+        assertEquals("0.1.65", OsUpdateSteps.target(null, "0.1.65", "0.1.64"))
+        assertEquals("0.1.66", OsUpdateSteps.target("0.1.66", "0.1.65", "0.1.64")) // an offer comes first
+        assertNull(OsUpdateSteps.target(null, "0.1.65", "0.1.65"))                  // installed already
+        assertNull(OsUpdateSteps.target(null, "0.1.65", ""))                        // the installed one isn't known
+        assertNull(OsUpdateSteps.target(null, null, "0.1.64"))
+        val dev = OsUpdateSteps.Device("", setOf("download", "install"), false, false, true, "0.1.64")
+        assertEquals(OsUpdateSteps.OK, OsUpdateSteps.view(OsUpdateSteps.target(null, "0.1.65", "0.1.64"), dev, null, "0.1.65", null).install)
+    }
 }

@@ -254,10 +254,10 @@ and the NAS login for the SSH unlock fallback.
   never contains your content (chat answers, text read from documents, transcripts): only its size.
 - "Done" notifications show only "Tiiny Remote: a job is done" on the lock screen; their text appears once unlocked.
 - Cancelling a download asks first and never deletes an installed model.
-- The Tiiny only speaks plain HTTP, so use the app on your home network or through WireGuard. Inside your home
+- The Tiiny only speaks plain HTTP, so use the app on your home network or through your VPN (WireGuard or Tailscale). Inside your home
   network that means unencrypted: the API key goes with every request, the Tiiny's password goes to it when the app
   unlocks it, and chats and images go as they are. Anyone who can listen on that network could read them; through
-  WireGuard the tunnel encrypts them on the way home. The NAS agent's link is encrypted and pinned either way.
+  the VPN they are encrypted on the way home. The NAS agent's link is encrypted and pinned either way.
 - Unofficial: where Tiiny's developer pages (dev.tiiny.ai) describe a route, the app follows them (loading a model
   with its reason, model logs, what happens when NPU memory is short). The rest (unlocking, the "busy" answers,
   some media routes) comes from community projects and notes, and may change with firmware updates.

@@ -63,7 +63,7 @@ internal fun OsUpdateCard(s: UiState) {
         busy = true; note = ""
         scope.launch {
             try {
-                val version = offer?.version.orEmpty()
+                val version = OsUpdateSteps.target(offer?.version, OsUpdateSteps.downloaded(), dev?.current.orEmpty()).orEmpty()
                 val did = withContext(Dispatchers.IO) {
                     when (what) {
                         "download", "install" -> OsUpdateSteps.start(client, what, version)
@@ -93,7 +93,7 @@ internal fun OsUpdateCard(s: UiState) {
     }
 
     val v = if (!looked) "The Tiiny hasn't answered yet.".let { OsUpdateSteps.View("", it, it, it, cancel = false, busy = false) }
-        else OsUpdateSteps.view(offer?.version, dev, job, OsUpdateSteps.downloaded(), NasNow.running)
+        else OsUpdateSteps.view(OsUpdateSteps.target(offer?.version, OsUpdateSteps.downloaded(), dev?.current.orEmpty()), dev, job, OsUpdateSteps.downloaded(), NasNow.running)
     // An offer the Tiiny has installed meanwhile is no offer: it is asked anew, which takes it away.
     val have = dev?.current.orEmpty()
     val o = offer?.takeIf { have.isEmpty() || OsUpdateSteps.older(have, it.version) }

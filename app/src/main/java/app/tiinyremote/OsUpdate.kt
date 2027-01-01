@@ -89,7 +89,16 @@ object OsUpdate {
         val p = prefs()
         p?.edit()?.putLong("looked", System.currentTimeMillis())?.apply()
         val version = offered(status, have)
-        if (version == null) { offer.value = null; return null }
+        if (version == null) {
+            offer.value = null
+            // Downloaded, and the status names no offer (5.9.1): its answer in names only, once, so the reason can be read.
+            val got = OsUpdateSteps.downloaded()
+            if (p != null && got != null && !have.isNullOrBlank() && OsUpdateSteps.older(have, got) && p.getString("no_offer_told", "") != got) {
+                p.edit().putString("no_offer_told", got).apply()
+                ApiLog.add("TiinyOS $got is downloaded, and the Tiiny's status names no offer any more. Its answer, names only: " + AskedOnce.shape(status).take(800), "Device")
+            }
+            return null
+        }
         val entry = runCatching { entryOf(c.request("GET", VERSIONS, null, 10, log = false).takeIf { it.ok }?.json(), version) }.getOrNull()
         val found = Offer(version, have.orEmpty(), notesOf(entry))
         offer.value = found
