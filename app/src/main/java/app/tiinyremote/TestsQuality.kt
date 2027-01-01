@@ -536,7 +536,7 @@ internal fun Tests.markRenewed(setId: String, ids: Set<String>) {
     }
     prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
     _qualityHistory.value = list
-    ApiLog.add("Quality set: ${count(ids.size, "renewed task")}, gaps until each model has answered again", "Test")
+    ApiLog.add("Quality set: ${count(ids.size, "task")} renewed, open until each model has answered again", "Test")
 }
 
 /**
