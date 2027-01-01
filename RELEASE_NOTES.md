@@ -39,7 +39,7 @@ What an audit of the whole app and agent found. Update the NAS agent too: Automa
 - Status colours in one place, with a shade for dark and one for light pages. Each has a contrast of 4.5:1 or more on every style.
 - Every test's heading says "Running…" while it runs, and Science says how many tests are left to finish.
 - The Science test stands as "N right of M counted" in a model's 📊 and under 👍.
-- Dates on the screen in the phone's language; ⊘ for every Forget, ✓ for every Save; headings of one size in the ⓘ windows; "1 job" and "3 jobs" instead of "job(s)"; the marks in Translate's model menu are never cut.
+- Dates on the screen in the phone's language; ⊘ for Forget the learnt address and ✓ for Save voice and Save the token, as on the other buttons of their kind; headings of one size in the ⓘ windows; "1 job" and "3 jobs" instead of "job(s)"; the marks in Translate's model menu are never cut.
 
 **Gone**
 - "Try over Tailscale": a trial button of 5.8.134. The app reaches the Tiiny over Tailscale by itself since 5.8.136.

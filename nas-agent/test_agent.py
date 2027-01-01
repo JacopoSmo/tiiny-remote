@@ -2162,7 +2162,7 @@ class ReviewLookups(unittest.TestCase):
                 mock.patch.object(agent, "log", said.append):
             t = agent.review_round("j", {"model": "m", "lookups": 2}, "q", [], 0, lambda m: None)
         # 2.10.1: the length of what was asked, never its words.
-        self.assertIn("Chat job, round 1: lookup 1: web_search, 1 characters", said)
+        self.assertIn("Chat job, round 1: lookup 1: web_search, 1 character", said)
         self.assertEqual('{"recs": []}', t)
         self.assertEqual(4, len(n))
         self.assertTrue(all("tools" in b for b in n))            # the prompt begins the same way every time

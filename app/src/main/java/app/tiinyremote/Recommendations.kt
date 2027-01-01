@@ -955,7 +955,7 @@ object Recs {
 
     /** The log's line for one lookup of a review: which it was and how long what it asked for is, never the words (5.9.1). */
     internal fun lookupSaid(round: String, used: Int, name: String, asked: String, carriedOut: Boolean, most: Int): String =
-        "Recommendation review, round $round: " + if (carriedOut) "lookup $used: $name, ${asked.length} characters"
+        "Recommendation review, round $round: " + if (carriedOut) "lookup $used: $name, ${count(asked.length, "character")}"
         else "$name asked for past the limit of $most lookups: not carried out"
 
     /**

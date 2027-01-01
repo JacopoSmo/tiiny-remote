@@ -363,7 +363,7 @@ def review_round(jid, s, prompt, names, n, said):
                     used += 1
                     what = args.get("query") or args.get("url") or args.get("id") or ""
                     # Its length, never its words (2.10.1: they stood here, though no other search is logged with them).
-                    log(f"Chat job, round {n + 1}: lookup {used}: {c['name']}, {len(str(what))} characters")
+                    log(f"Chat job, round {n + 1}: lookup {used}: {c['name']}, {many(len(str(what)), 'character')}")
                 else:
                     log(f"Chat job, round {n + 1}: {c['name']} asked for past the limit of {most} lookups: not carried out")
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": res})
