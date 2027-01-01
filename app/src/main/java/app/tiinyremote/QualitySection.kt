@@ -80,7 +80,10 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     var info by remember { mutableStateOf(false) }
     val testing = quality?.startsWith("Testing") == true
     val history0 by t.qualityHistory.collectAsState()
-    if (history0.isNotEmpty()) CopyAsText(s, "Quality tests (newest first)") { qualityLines(history0) }
+    // 5.8.165: without the Science and Truth results (they have statistics of their own to copy): the newest 20 of
+    // all three were copied here, each as "x/10 (graded by …)".
+    val ownHistory = remember(history0) { history0.filter { !QualityMath.isApart(it.set) } }
+    if (ownHistory.isNotEmpty()) CopyAsText(s, "Quality tests (newest first)") { qualityLines(ownHistory) }
     var graderTick by remember { mutableStateOf(0) }
     val ctx = LocalContext.current
     val nasReady = remember(s.settings) { NightShift.ready(ctx) }

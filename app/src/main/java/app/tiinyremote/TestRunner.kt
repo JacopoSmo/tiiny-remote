@@ -68,6 +68,14 @@ internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
 internal fun count(n: Long, word: String) = "$n $word" + if (n != 1L) "s" else ""
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
+/**
+ * The log's line for one table cleared. 5.8.165: the Science and Truth statistics are named as their own; the line
+ * said "Quality statistics: Science cleared by you".
+ */
+internal fun clearedSaid(setId: String, title: String, gone: Int): String =
+    if (QualityMath.isApart(setId)) "$title statistics: cleared by you (${count(gone, "result")}; the other tests' results stay)"
+    else "Quality statistics: $title cleared by you (${count(gone, "result")}; the other tables stay)"
+
 internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> if (QualityMath.isScience(setId)) "Science" else if (QualityMath.isTruth(setId)) "Truth" else "Quality set" }
 
 /**
@@ -509,7 +517,7 @@ class Tests(
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
         setIncomplete(_incomplete.value.filter { it.raw.set != setId })
-        ApiLog.add("Quality statistics: $title cleared by you (${count(gone, "result")}; the other tables stay)", "Test")
+        ApiLog.add(clearedSaid(setId, title, gone), "Test")
         // The recommendations follow the results that are left, at once (else at the next round of the tests by themselves).
         recsNow(knownModels)
     }

@@ -16,6 +16,23 @@ class Step165Test {
         assertEquals("Speed test: runs on the NAS agent from now on (chosen by you)", runsOnSaid("Speed test", true))
     }
 
+    @Test fun `clearing Science or Truth statistics is said of them`() {
+        assertEquals("Science statistics: cleared by you (3 results; the other tests' results stay)", clearedSaid(QualityMath.SCIENCE, "Science", 3))
+        assertEquals("Truth statistics: cleared by you (1 result; the other tests' results stay)", clearedSaid(QualityMath.TRUTH, "Truth", 1))
+        assertEquals("Quality statistics: Reference cleared by you (8 results; the other tables stay)", clearedSaid(QualityMath.REFERENCE, "Reference", 8))
+    }
+
+    @Test fun `a Truth or Science job on the NAS has an average of its own`() {
+        fun spec(set: String, checked: Boolean) = org.json.JSONObject().put("set", set)
+            .put("models", org.json.JSONArray().put(org.json.JSONObject()).put(org.json.JSONObject()))
+            .put("tasks", org.json.JSONArray().apply { repeat(3) { put(org.json.JSONObject().apply { if (checked) put("check", "x") }) } })
+        assertEquals("truth" to 6.0, JobTime.units("quality", spec(QualityMath.TRUTH, false)))
+        assertEquals("science" to 6.0, JobTime.units("quality", spec(QualityMath.SCIENCE, true)))
+        assertEquals("quality" to 6.0, JobTime.units("quality", spec(QualityMath.REFERENCE, false)))
+        assertEquals("quality-checked" to 6.0, JobTime.units("quality", spec(QualityMath.QUICK, true)))
+        assertEquals("quality" to 6.0, JobTime.units("quality", spec("", false)))
+    }
+
     @Test fun `a run asked again waits under its own name`() {
         assertEquals("The truth test", "The " + QualityMath.testName(QualityMath.TRUTH).lowercase())
         assertEquals("The science test", "The " + QualityMath.testName(QualityMath.SCIENCE).lowercase())
