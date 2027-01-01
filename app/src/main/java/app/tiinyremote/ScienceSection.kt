@@ -79,7 +79,7 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
             MarksKey("✓" to "has a Science result", "?" to "not yet", "☑" to "chosen", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         }
     }
-    StaleNote(s, t, "quality")
+    StaleNote(s, t, "science")
     val took = remember(chosen, plan.partTasks.size, quality) {
         val ask = models.filter { it.id in (if (plan.part.isNotEmpty()) plan.part else plan.full) }
         val n = if (plan.part.isNotEmpty()) plan.partTasks.size else set.tasks.size

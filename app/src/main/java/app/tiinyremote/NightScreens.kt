@@ -304,6 +304,8 @@ internal fun NightQueue(st: StudioViewModel) {
                 ApiLog.add("\"${j.title}\": " + (if (!there) "was out of the NAS queue already" else if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
                 // Sent by Gaps: its gaps are open again (else they'd count as tried and never come back).
                 st.tests.gapsUntry(j.id)
+                // A Science job: its models aren't "at the NAS" any more (5.9.1).
+                st.tests.scienceUntry(j.id)
             } catch (e: Exception) {
                 ApiLog.add("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}", "Automate", isProblem = true)
                 st.note("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}")

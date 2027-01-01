@@ -268,14 +268,14 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                         }
                         if (updatesOpen) UpdatesDialog(s, vm) { updatesOpen = false }
                         // Round button in the "Loaded" colour: loaded models to the top.
-                        val loadedColor = Color(0xFFE65100)
+                        val loadedColor = StatusColours.now.work
                         Surface(
                             onClick = {
                                 loadedFirst = !loadedFirst
                                 prefs.edit().putBoolean("loaded_first", loadedFirst).apply()
                             },
                             shape = CircleShape,
-                            color = if (loadedFirst) loadedColor else Color.Transparent,
+                            color = if (loadedFirst) StatusColours.FILL.work else Color.Transparent,
                             border = BorderStroke(2.dp, loadedColor),
                             modifier = Modifier.size(40.dp),
                         ) {
@@ -587,14 +587,14 @@ internal fun ModelCard(
                                 updating.paused -> "Update paused" + (updating.progress?.let { " at ${Math.round(it)}%" } ?: "")
                                 else -> "Updating " + (updating.progress?.let { "${Math.round(it)}%" } ?: "…")
                             },
-                            style = MaterialTheme.typography.labelLarge, color = Color(0xFFE65100),
+                            style = MaterialTheme.typography.labelLarge, color = StatusColours.now.work,
                         )
-                        updating.progress?.let { LinearProgressIndicator(progress = { (it / 100).toFloat() }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE65100)) }
+                        updating.progress?.let { LinearProgressIndicator(progress = { (it / 100).toFloat() }, modifier = Modifier.fillMaxWidth(), color = StatusColours.now.work) }
                     }
                 } else if (m.needUpdate) {
                     TextButton(
                         onClick = onUpdate,
-                        colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFFE65100).copy(alpha = 0.15f), contentColor = Color(0xFFE65100)),
+                        colors = ButtonDefaults.textButtonColors(containerColor = StatusColours.now.work.copy(alpha = 0.15f), contentColor = StatusColours.now.work),
                     ) { BtnLabel("Update available", symbol = "⟳", note = "Download the newer version of this model") }
                 }
                 val meta = listOfNotNull(
@@ -627,7 +627,7 @@ internal fun ModelCard(
                         else -> "Not loaded"
                     },
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (m.running) Color(0xFFE65100) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (m.running) StatusColours.now.work else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = if (m.busy && m.running) Modifier.clickable { onWork() } else Modifier,
                 )
             }
@@ -641,7 +641,7 @@ internal fun ModelCard(
                     Text(
                         if (favourite) "★" else "☆",
                         style = MaterialTheme.typography.titleLarge,
-                        color = if (favourite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (favourite) StatusColours.now.wait else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {

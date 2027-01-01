@@ -545,7 +545,7 @@ private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, Aut
     Column(
         Modifier.fillMaxWidth()
             .background(
-                (if (r.ok) androidx.compose.ui.graphics.Color(0xFF43A047) else MaterialTheme.colorScheme.error).copy(alpha = 0.15f),
+                (if (r.ok) StatusColours.now.good else MaterialTheme.colorScheme.error).copy(alpha = 0.15f),
                 androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),

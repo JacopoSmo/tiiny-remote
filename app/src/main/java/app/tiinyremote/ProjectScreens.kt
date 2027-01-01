@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -25,16 +24,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Asks for a project's name: a new one ([current] null) or a new name for one. */
 @Composable
@@ -55,51 +50,29 @@ internal fun ProjectNameDialog(current: String?, onDone: (String?) -> Unit) {
  */
 @Composable
 internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (String) -> Unit, onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val tick by st.projectTick.collectAsState()
     val chats by st.chatList.collectAsState()
     val list by st.projectList.collectAsState()
     val p = list.find { it.id == project.id } ?: project
     val docs = remember(tick, p.id) { st.projects.docs(p.id) }
-    var busy by remember { mutableStateOf<String?>(null) }
-    var note by remember { mutableStateOf<String?>(null) }
+    // Reading and adding go on in the view model (5.9.1), so closing this window doesn't drop the files picked.
+    val busy = st.projectReading.collectAsState().value[p.id]
+    val note = st.projectNote.collectAsState().value[p.id]
+    // A note that was shown goes with the window; one that comes after it is closed waits for the next time.
+    androidx.compose.runtime.DisposableEffect(p.id) { onDispose { st.projectSaid(p.id, null) } }
+    val same by st.projectAsked.collectAsState()
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    var same by remember { mutableStateOf<Triple<List<PickedFile>, List<String>, List<String>>?>(null) }
-    fun addAll(files: List<PickedFile>, problems: List<String>) {
-        if (files.isEmpty()) { busy = null; note = problems.joinToString("\n").ifBlank { null }; return }
-        busy = "Adding…"
-        st.addProjectFiles(p.id, files) { more ->
-            busy = null
-            note = (problems + more).joinToString("\n").ifBlank { null }
-        }
-    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            val read = ArrayList<PickedFile>()
-            val problems = ArrayList<String>()
-            for ((i, u) in uris.withIndex()) {
-                busy = "Reading ${i + 1} of ${uris.size}…"
-                try {
-                    read.add(withContext(Dispatchers.IO) { Docs.read(ctx, u) })
-                } catch (e: Exception) {
-                    problems.add(e.message ?: "A file couldn't be read.")
-                }
-            }
-            // A name the project already has: asked before the old copy is replaced (5.8.110; it was replaced silently).
-            val has = withContext(Dispatchers.IO) { st.projects.docs(p.id) }.map { it.name }
-            if (SameName.names(read.map { it.name }, has).isNotEmpty()) { busy = null; same = Triple(read, problems.toList(), has) }
-            else addAll(read, problems)
-        }
+        if (uris.isNotEmpty()) { st.projectSaid(p.id, null); st.readProjectFiles(p.id, uris) }
     }
-    same?.let { (files, problems, has) ->
-        val names = SameName.names(files.map { it.name }, has)
+    // A name the project already has: asked before the old copy is replaced (5.8.110; it was replaced silently).
+    same[p.id]?.let { a ->
+        val names = SameName.names(a.files.map { it.name }, a.has)
         ConfirmDelete(
-            SameName.title(names), SameName.text(names, files.count { it.name !in names }),
-            onDelete = { same = null; addAll(files, problems) },
-            onCancel = { same = null; addAll(files.filter { it.name !in names }, problems) },
+            SameName.title(names), SameName.text(names, a.files.count { it.name !in names }),
+            onDelete = { st.answerProjectFiles(p.id, replace = true) },
+            onCancel = { st.answerProjectFiles(p.id, replace = false) },
             deleteText = "Replace", cancelText = "Keep the old", cancelNote = "The project keeps its file; the new one of that name is skipped",
         )
     }
@@ -143,7 +116,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     OutlinedButton(onClick = {
-                        runCatching { pick.launch(Docs.MIMES) }.onFailure { note = "The phone's file picker didn't open: ${it.message}" }
+                        runCatching { pick.launch(Docs.MIMES) }.onFailure { st.projectSaid(p.id, "The phone's file picker didn't open: ${it.message}") }
                     }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Add files", symbol = SIGN_ADD, tag = "Files", note = "Pick files on the phone: the project keeps a copy of their text, your files stay as they are") }
                     busy?.let {
                         Spacer(Modifier.width(Space.gap))

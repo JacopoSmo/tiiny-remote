@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import android.Manifest
@@ -161,7 +160,7 @@ internal fun ModelMenu(
                 text = {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (m.running) Text("● ", color = Color(0xFFE65100), style = MaterialTheme.typography.bodyMedium)
+                            if (m.running) Text("● ", color = StatusColours.now.work, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 m.name,
                                 style = MaterialTheme.typography.bodyLarge,

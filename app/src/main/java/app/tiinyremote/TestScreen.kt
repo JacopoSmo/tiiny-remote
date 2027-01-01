@@ -377,7 +377,27 @@ internal fun StaleNote(s: UiState, t: Tests, kind: String) {
     val decision by t.decisionHistory.collectAsState()
     val temp by t.tempHistory.collectAsState()
     val translate by t.translateHistory.collectAsState()
-    val why = remember(s.models, speed, quality, decision, temp, translate, StateLine.tiinyOs) { t.stale(kind, s.models) }
+    val memory by t.memHistory.collectAsState()
+    val reuse by t.reuseHistory.collectAsState()
+    val why = remember(s.models, speed, quality, decision, temp, translate, memory, reuse, StateLine.tiinyOs) { t.stale(kind, s.models) }
     if (why.isEmpty()) return
     Text("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+}
+
+/** One kept result of the Memory test or the Reuse check: whose, when, and on which TiinyOS service version. */
+internal class StaleRow(val id: String, val at: Long, val os: String)
+
+/**
+ * What is out of date among [rows] (5.9.1: the Memory test and the Reuse check said nothing at their top, as the other
+ * tests do): each installed model's newest result, when the model was updated since ([updatedAt]) or TiinyOS was.
+ */
+internal fun staleKept(rows: List<StaleRow>, models: List<ModelInfo>, osNow: String, updatedAt: (String) -> Long = { ModelFresh.updated(it) }): List<String> {
+    fun names(l: List<String>) = l.sortedBy { it.lowercase() }.let { d -> d.take(4).joinToString(", ") + if (d.size > 4) " and ${d.size - 4} more" else "" }
+    val newest = rows.groupBy { it.id }.mapNotNull { (id, l) -> models.firstOrNull { it.id == id }?.let { it to l.maxBy { r -> r.at } } }
+    val old = newest.filter { (m, r) -> r.at < updatedAt(m.id) }
+    val os = if (osNow.isBlank()) emptyList() else newest.filter { (_, r) -> r.os.isNotBlank() && r.os != osNow }
+    return listOfNotNull(
+        old.takeIf { it.isNotEmpty() }?.let { l -> "Measured before the model was updated: ${names(l.map { it.first.name })}." },
+        os.takeIf { it.isNotEmpty() }?.let { l -> "The TiinyOS service was updated (now $osNow) since these were measured: ${names(l.map { it.first.name })}." },
+    )
 }

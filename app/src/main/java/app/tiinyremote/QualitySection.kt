@@ -705,7 +705,7 @@ internal fun TestedMark(known: Boolean) {
         Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = if (known) "tested" else "not tested yet" },
         contentAlignment = Alignment.Center,
     ) {
-        if (known) Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF43A047), modifier = Modifier.size(18.dp))
-        else Text("?", color = Color(0xFFF9A825), fontWeight = FontWeight.Bold)
+        if (known) Icon(Icons.Filled.Check, contentDescription = null, tint = StatusColours.now.good, modifier = Modifier.size(18.dp))
+        else Text("?", color = StatusColours.now.wait, fontWeight = FontWeight.Bold)
     }
 }

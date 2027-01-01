@@ -442,7 +442,7 @@ fun AppRoot(vm: MainViewModel) {
                                 // Save: green, chats are kept in History; red, incognito (nothing is kept from now on).
                                 IconButton(onClick = { st.setSaving(!saving) }, modifier = Modifier.hint("Keep chats (green) or incognito (red)")) {
                                     Icon(
-                                        SaveIcon, tint = if (saving) Color(0xFF43A047) else MaterialTheme.colorScheme.error,
+                                        SaveIcon, tint = if (saving) StatusColours.now.good else MaterialTheme.colorScheme.error,
                                         contentDescription = if (saving) "Chats are saved (tap for incognito)" else "Incognito: chats aren't saved (tap to save them)",
                                     )
                                 }

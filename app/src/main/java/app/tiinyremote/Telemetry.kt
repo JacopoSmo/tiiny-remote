@@ -266,7 +266,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                             if (faults.isNotEmpty()) FilterChip(
                                 selected = "faults" !in hidden,
                                 onClick = { hidden = if ("faults" in hidden) hidden - "faults" else hidden + "faults"; Telemetry.setHidden(ctx, hidden) },
-                                label = { SignText("⚠ NPU faults", color = FAULT_COLOUR) }, modifier = Modifier.hint("Show a ⚠ on the time scale at each NPU fault; tap one for the values then and the fault's name"),
+                                label = { SignText("⚠ NPU faults", color = StatusColours.now.work) }, modifier = Modifier.hint("Show a ⚠ on the time scale at each NPU fault; tap one for the values then and the fault's name"),
                             )
                             // 🔔 Alarms (5.8.67): the time each lasted, marked on the graph (only when there is one in the time shown).
                             if (d.alarms.isNotEmpty()) FilterChip(
@@ -291,7 +291,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         val at = pick
                         if (at != null) {
                             val stamp = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
-                            if (at.fault != null) SignText(Telemetry.faultLine(at.fault, SCREEN) + if (at.row == null) " · no reading then" else "", style = MaterialTheme.typography.bodySmall, color = FAULT_COLOUR)
+                            if (at.fault != null) SignText(Telemetry.faultLine(at.fault, SCREEN) + if (at.row == null) " · no reading then" else "", style = MaterialTheme.typography.bodySmall, color = StatusColours.now.work)
                             else Text(stamp.format(java.util.Date(at.row?.at ?: at.at)) + if (at.row == null) " · no reading" else "", style = MaterialTheme.typography.bodySmall)
                             at.row?.let { r ->
                                 for (c in shown.filter { it.key !in hidden }) c.of(r).takeIf { !it.isNaN() }?.let { v ->
@@ -363,6 +363,7 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
     val gap = maxOf(15 * 60_000L, hours * 3_600_000L / 100)
     var picked by remember(rows, hours, faults) { mutableStateOf<Long?>(null) }
     val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
+    val faultColour = StatusColours.now.work // ⚠ NPU faults
     Column {
         Row {
             Text(if (left.isEmpty()) "" else "${SpeedMath.f(hi)} $leftUnit", style = MaterialTheme.typography.labelSmall, color = soft, modifier = Modifier.weight(1f))
@@ -440,9 +441,9 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
             for (f in faults) if (f.at in t0..t1) {
                 val x = ((f.at - t0).toFloat() / (t1 - t0).coerceAtLeast(1L)) * size.width
                 val s = 13.dp.toPx()
-                drawLine(FAULT_COLOUR.copy(alpha = 0.7f), Offset(x, 0f), Offset(x, size.height - s), 1.dp.toPx())
+                drawLine(faultColour.copy(alpha = 0.7f), Offset(x, 0f), Offset(x, size.height - s), 1.dp.toPx())
                 val tri = Path().apply { moveTo(x, size.height - s); lineTo(x + s * 0.58f, size.height); lineTo(x - s * 0.58f, size.height); close() }
-                drawPath(tri, FAULT_COLOUR)
+                drawPath(tri, faultColour)
                 drawLine(Color.Black, Offset(x, size.height - s * 0.62f), Offset(x, size.height - s * 0.30f), 1.5.dp.toPx())
                 drawCircle(Color.Black, 0.9.dp.toPx(), Offset(x, size.height - s * 0.14f))
             }
@@ -476,6 +477,3 @@ internal class TelemetryPick(val at: Long, val row: Telemetry.Row?, val fault: T
 
 /** How many alarms are listed under the graph (the rest: Share summary). */
 private const val ALARMS_LISTED = 6
-
-/** The orange of ⚠ NPU faults in the graph. */
-private val FAULT_COLOUR = Color(0xFFFB8C00)

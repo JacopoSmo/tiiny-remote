@@ -995,7 +995,7 @@ internal fun codeColour(kind: CodeColours.Kind, dark: Boolean): androidx.compose
 internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, lang: String = "", modifier: Modifier = Modifier) {
     val width = remember(lines) { (lines.maxOfOrNull { EditDiff.label(it).length } ?: 1) }
     val red = MaterialTheme.colorScheme.error
-    val green = androidx.compose.ui.graphics.Color(0xFF4CAF50)
+    val green = StatusColours.now.good
     androidx.compose.foundation.lazy.LazyColumn(modifier.heightIn(max = 420.dp).then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
         items(lines.size) { i ->
             val l = lines[i]

@@ -111,21 +111,13 @@ import java.util.Locale
 @Composable
 internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onSettings: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val green = Color(0xFF2E7D32)
-    val orange = Color(0xFFE65100)
-    val red = Color(0xFFC62828)
     val anyRunning = s.models.any { it.running }
     // The whole field is coloured: green = online, orange = a model is loaded and running, red = offline or blocked.
-    val (title, color) = when (s.device) {
-        DeviceState.ONLINE -> if (anyRunning) "Tiiny running" to orange else "Tiiny online" to green
-        DeviceState.CHECKING -> "Checking the Tiiny…" to cs.surfaceVariant
-        DeviceState.NOT_CONFIGURED -> "Not set up yet" to cs.surfaceVariant
-        DeviceState.LOCKED -> "Tiiny locked after a restart" to red
-        DeviceState.UNAUTHORIZED -> "API key rejected" to red
-        DeviceState.UNREACHABLE -> "Tiiny offline" to red
-        DeviceState.ERROR -> "Unexpected answer from the Tiiny" to red
-    }
-    val strong = color == green || color == orange || color == red
+    val running = s.device == DeviceState.ONLINE && anyRunning
+    val title = if (running) "Tiiny running" else deviceTitle(s.device)
+    val tone = if (running) Tone.WORK else deviceTone(s.device)
+    val strong = tone != Tone.WAIT // being checked, or not set up yet: no colour
+    val color = if (strong) StatusColours.FILL.of(tone) else cs.surfaceVariant
     Card(
         colors = CardDefaults.cardColors(containerColor = color, contentColor = if (strong) Color.White else cs.onSurface),
         modifier = Modifier.fillMaxWidth(),
@@ -155,7 +147,7 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
                             Text("Unlocking…")
                         }
                     } else {
-                        Button(onClick = onUnlock) { BtnLabel("Unlock now", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after its restart, as set under Settings → Unlocking") }
+                        Button(onClick = onUnlock) { BtnLabel("Unlock now", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after its restart, as set under Settings → Unlocking after a restart") }
                     }
                 DeviceState.NOT_CONFIGURED, DeviceState.UNAUTHORIZED ->
                     Button(onClick = onSettings) { BtnLabel("Open Settings", androidx.compose.material.icons.Icons.Filled.Settings, note = "Opens Settings, to set this right", link = true) }
