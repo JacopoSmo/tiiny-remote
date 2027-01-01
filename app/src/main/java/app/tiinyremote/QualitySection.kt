@@ -243,12 +243,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
     // wide ▶ with 📊 and ⓘ beside it (StartRow), 🌙 Tonight right under it.
     StartRow(start = {
-        // 5.8.165: the test that runs, by its name: the three parts share the line, so it may be a Truth or Science test.
         if (testing) StopAsking(
-            "the " + t.qualityName.lowercase(),
+            "the quality test",
             "The answers and grades finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
             onStop = { t.stopQualityTest(now = true) },
-            text = "Stop the " + t.qualityName.lowercase(),
+            text = "Stop the quality test",
         ) else OutlinedButton(
             onClick = {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }

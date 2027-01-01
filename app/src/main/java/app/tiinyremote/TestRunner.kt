@@ -126,7 +126,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, whenToRun, title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else if (flow === _translate) "translate" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else if (flow === _translate) "translate" else if (flow === _science) "science" else if (flow === _truth) "truth" else "quality", it.id)
                     }
                     said()
                 } catch (e: Exception) {
@@ -279,7 +279,7 @@ class Tests(
             redo.isNotEmpty() -> count(models.size, "model") + ", " + count(set.tasks.size, "open question")
             else -> count(models.size, "model")
         }
-        onNas(_quality, "quality", title, qSpec(models, judge, set, again?.raw, judge2 = judge2), night,
+        onNas(lineOf(set.id), "quality", title, qSpec(models, judge, set, again?.raw, judge2 = judge2), night,
             onSent = { id ->
                 if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply()
                 if (again == null && redo.isNotEmpty()) prefs.edit().putString("quality_redo_$id", redo.joinToString(",")).apply()
@@ -292,12 +292,14 @@ class Tests(
     // ---------- what's waiting on the NAS for the speed, quality and fresh-set lines ----------
 
     private val _pending = MutableStateFlow<Map<String, String>>(emptyMap())
-    /** Line ("speed", "quality", "fresh") → the NAS job its "Added to tonight's queue" message is about. */
+    /** Line ("speed", "quality", "science", "truth", "fresh") → the NAS job its "Added to tonight's queue" message is about. */
     val pending: StateFlow<Map<String, String>> = _pending.asStateFlow()
 
     private fun flowOf(line: String) = when (line) {
         "speed" -> _speed
         "quality" -> _quality
+        "science" -> _science
+        "truth" -> _truth
         "decision" -> _decision
         "temperature" -> _temperature
         "memory" -> _memory
@@ -469,6 +471,18 @@ class Tests(
     internal val _quality = MutableStateFlow<String?>(null)
     /** The quality test's progress, then its result. */
     val quality: StateFlow<String?> = _quality.asStateFlow()
+
+    // 5.8.165: the Science and Truth tests have lines of their own. The three shared one, so a run of one showed under
+    // all three parts, and of two jobs queued for the night only the later one kept its line.
+    internal val _science = MutableStateFlow<String?>(null)
+    /** The Science test's progress, then its result. */
+    val science: StateFlow<String?> = _science.asStateFlow()
+    internal val _truth = MutableStateFlow<String?>(null)
+    /** The Truth test's progress, then its result. */
+    val truth: StateFlow<String?> = _truth.asStateFlow()
+
+    /** The line of the test that [setId] belongs to. */
+    internal fun lineOf(setId: String): MutableStateFlow<String?> = when (QualityMath.lineName(setId)) { "truth" -> _truth; "science" -> _science; else -> _quality }
 
     @Volatile
     internal var qualityStop = false

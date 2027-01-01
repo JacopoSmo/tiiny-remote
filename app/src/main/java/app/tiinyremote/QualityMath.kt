@@ -669,6 +669,27 @@ object QualityMath {
         return l.filter { (seen.merge(testName(set(it)), 1, Int::plus) ?: 1) <= most }
     }
 
+    /**
+     * The results kept, of [all] (newest first): each model's newest result per set, and its newest with a mark where
+     * that is another, stay whatever came since; of the older ones the newest [most] (5.8.165). Until then the newest
+     * [most] of all were kept, over the Quality, Science and Truth tests together, so a Truth result of hours could
+     * fall out behind newer Quick checks.
+     */
+    fun kept(all: List<QualityRecord>, most: Int): List<QualityRecord> {
+        val first = HashSet<Pair<String, String>>()
+        val marked = HashSet<Pair<String, String>>()
+        var older = 0
+        return all.filter { r ->
+            val key = r.set to r.model
+            val a = first.add(key)
+            val b = !r.average.isNaN() && marked.add(key)
+            a || b || older++ < most
+        }
+    }
+
+    /** The status line and queue slot a set's runs use (5.8.165): one each for the Quality, Science and Truth tests. */
+    fun lineName(setId: String) = if (isTruth(setId)) "truth" else if (isScience(setId)) "science" else "quality"
+
     /** What a run of a set is called in status and log lines: a Truth run is the "Truth test" (5.8.164), a Science run the "Science test" (5.8.165). */
     fun testName(setId: String) = if (isTruth(setId)) "Truth test" else if (isScience(setId)) "Science test" else "Quality test"
 

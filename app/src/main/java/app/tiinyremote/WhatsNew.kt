@@ -31,6 +31,8 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.165" to listOf(
             Item("🔬", "Science test: its own name", "A Science run is called \"Science test\" in its status and log lines, on the phone and on the NAS."),
+            Item("🎓", "Quality, Science, Truth: each its own line", "Each part shows only its own test's progress and result, and keeps its own line for tonight's queue."),
+            Item("📊", "Newest results stay", "A model's newest result of each set is kept, whatever came since."),
             Item("⏱", "Estimates: Science and Truth apart", "The Science test and the marking of Truth answers have time figures of their own, apart from the Quality sets'."),
         ),
         "5.8.164" to listOf(

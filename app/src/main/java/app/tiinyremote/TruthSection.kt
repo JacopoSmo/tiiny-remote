@@ -39,7 +39,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
     val t = st.tests
     val ctx = LocalContext.current
     val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
-    val quality by t.quality.collectAsState()
+    val quality by t.truth.collectAsState() // 5.8.165: this test's own line
     val history by t.qualityHistory.collectAsState()
     var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.truthSet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
@@ -114,7 +114,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
         }
     }
     quality?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "truth"); QueueLink() }
     }
     // A Truth run stopped part-way, or with answers or marks missing: asked on from here.
     val incomplete by t.incomplete.collectAsState()

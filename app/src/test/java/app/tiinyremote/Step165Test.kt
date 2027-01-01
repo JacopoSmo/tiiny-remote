@@ -47,6 +47,29 @@ class Step165Test {
         assertEquals(listOf(5L, 3L), forReview(l).map { it.at })
     }
 
+    @Test fun `each of the three tests has a line of its own`() {
+        assertEquals("truth", QualityMath.lineName(QualityMath.TRUTH))
+        assertEquals("science", QualityMath.lineName(QualityMath.SCIENCE))
+        for (s in listOf(QualityMath.REFERENCE, QualityMath.QUICK, "fresh123", "")) assertEquals("quality", QualityMath.lineName(s))
+    }
+
+    @Test fun `a model's newest result per set stays whatever came since`() {
+        fun rec(set: String, model: String, at: Long, avg: Double = 8.0) = QualityRecord(at, model, "G", avg, 10.0, emptyMap(), set = set)
+        // Newest first: five Quick checks of A, then A's only Truth result, then older Quick checks.
+        val quick = (10L downTo 1L).map { rec(QualityMath.QUICK, "A", it) }
+        val l = quick.take(5) + rec(QualityMath.TRUTH, "A", 0) + quick.drop(5)
+        // Room for 3 older ones: the newest Quick check stays beside them, and so does the Truth result.
+        assertEquals(listOf(10L, 9L, 8L, 7L, 0L), QualityMath.kept(l, 3).map { it.at })
+        assertEquals(listOf(10L, 0L), QualityMath.kept(l, 0).map { it.at })
+        // The plain newest 200 would have dropped it.
+        assertFalse(l.take(4).any { it.set == QualityMath.TRUTH })
+        // A newest result without a mark (an unfinished run): the newest with a mark stays too.
+        val m = listOf(rec("fresh1", "B", 3, Double.NaN), rec("fresh1", "B", 2, Double.NaN), rec("fresh1", "B", 1))
+        assertEquals(listOf(3L, 1L), QualityMath.kept(m, 0).map { it.at })
+        // Under the limit nothing goes.
+        assertEquals(l, QualityMath.kept(l, 200))
+    }
+
     @Test fun `a run asked again waits under its own name`() {
         assertEquals("The truth test", "The " + QualityMath.testName(QualityMath.TRUTH).lowercase())
         assertEquals("The science test", "The " + QualityMath.testName(QualityMath.SCIENCE).lowercase())
