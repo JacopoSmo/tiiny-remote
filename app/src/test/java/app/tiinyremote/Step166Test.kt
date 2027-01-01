@@ -110,7 +110,7 @@ class Step166Test {
     @Test fun `sizes and numbers in words`() {
         assertEquals("3.4 GB", gbOf(3_400_000_000L))
         assertEquals("?", gbSize(0L))
-        assertEquals("120 MB", DiskCleanup.size(120_000_000L))
+        assertEquals("120 MB", CleanUp.size(120_000_000L))
         assertEquals("1 model session", ModelLogs.shown(1))
     }
 

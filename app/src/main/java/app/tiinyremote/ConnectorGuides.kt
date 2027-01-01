@@ -229,7 +229,7 @@ internal val NAS_STEPS = listOf(
         "cd ~/tiiny-agent && sudo docker compose up -d --build",
     "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
         "running containers stay):" to "sudo docker image prune -f",
-    "7. Optional, for an agent set up long ago: tighter Docker settings (no special rights, a process limit). It adds " +
+    "7. Optional, for an agent set up before 5.8.21: tighter Docker settings (no special rights, a process limit). It adds " +
         "them once, shows the file without the token and starts the agent again:" to
         "cd ~/tiiny-agent && (grep -q cap_drop docker-compose.yml || sed -i 's/^    restart: unless-stopped$/    restart: unless-stopped\\n" +
         "    init: true\\n    cap_drop: [ALL]\\n    security_opt: [\"no-new-privileges:true\"]\\n    pids_limit: 256/' docker-compose.yml) && " +
