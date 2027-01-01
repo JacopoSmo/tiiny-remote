@@ -65,7 +65,7 @@ internal fun StudioViewModel.measuredNames(): Set<String> =
 
 /**
  * The results the review is told of ([Measured.summary] leaves the Truth test's out): only those make a model
- * "measured" for it and a test "newer" than it (5.8.165: a Truth result did both, though the review never sees it).
+ * "measured" for it and a test "newer" than it (5.9.0: a Truth result did both, though the review never sees it).
  */
 internal fun forReview(quality: List<QualityRecord>): List<QualityRecord> = quality.filter { !QualityMath.isTruth(it.set) }
 

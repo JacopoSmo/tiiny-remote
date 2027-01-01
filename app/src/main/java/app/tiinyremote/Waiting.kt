@@ -73,7 +73,7 @@ internal fun waitReason(st: StudioViewModel, chat: String? = null, code: Boolean
     return when {
         on(speed) -> "the speed test"
         on(quality) -> "the quality test"
-        on(science) -> "the science test" // 5.8.165: each by its own line (a run on the phone or one followed on the NAS)
+        on(science) -> "the science test" // 5.9.0: each by its own line (a run on the phone or one followed on the NAS)
         on(truth) -> "the truth test"
         on(decision) -> "the decision test"
         on(temp) -> "the temperature test"

@@ -399,7 +399,7 @@ fun Tests.keepQuality(
     }
     // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
     val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
-    val list = QualityMath.kept(recs + earlier, 200) // 5.8.165: a model's newest result per set stays, whatever came since
+    val list = QualityMath.kept(recs + earlier, 200) // 5.9.0: a model's newest result per set stays, whatever came since
     // Asked again: which models got answers they lacked, for the first line (the log shows only that one).
     val newly = if (before == null) emptyList() else news(raw).map { it.model }.distinct()
     // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
@@ -557,7 +557,7 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
  * grades each task's answers blind. The models loaded before are loaded back at the end.
  */
 fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null, judge2: ModelInfo? = null, only: QualitySet? = null, redo: Set<String> = emptySet()) {
-    // The set it runs (one asked again keeps its set), found as below; its test's own line (5.8.165).
+    // The set it runs (one asked again keeps its set), found as below; its test's own line (5.9.0).
     val setId = again?.raw?.set ?: only?.id ?: chosenTaskSet().id
     val line = lineOf(setId)
     if (line.value?.startsWith("Testing") == true || (models.isEmpty() && (again == null || judge2 == null))) return
@@ -569,7 +569,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
         return
     }
     qualityStop = false
-    // A Truth run's lines say "Truth test" (5.8.164), a Science run's "Science test" (5.8.165): by the set it runs.
+    // A Truth run's lines say "Truth test" (5.8.164), a Science run's "Science test" (5.9.0): by the set it runs.
     qualityName = QualityMath.testName(setId); qualityGradeKind = TestTime.gradeKind(setId)
     NpuGate.testing = true
     line.value = "Testing…"

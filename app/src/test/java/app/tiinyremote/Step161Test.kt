@@ -73,7 +73,7 @@ class Step161Test {
         assertFalse(QualityMath.isTruth(QualityMath.SCIENCE) || QualityMath.isApart(QualityMath.REFERENCE) || QualityMath.isApart("fresh1766000000000"))
         assertEquals("Truth", setShort(QualityMath.TRUTH))
         assertEquals("truth", TestTime.qualityKind(QualityMath.TRUTH))
-        assertEquals("science", TestTime.qualityKind(QualityMath.SCIENCE))   // 5.8.165: a figure of its own
+        assertEquals("science", TestTime.qualityKind(QualityMath.SCIENCE))   // 5.9.0: a figure of its own
         assertTrue("truth" in TestTime.SEED)
         assertTrue("truth" in TEST_PARTS)
         assertEquals("Test" to null, StartLook.typeOf("truthtest"))

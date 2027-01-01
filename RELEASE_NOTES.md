@@ -10,12 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.165 (with NAS agent 2.9.63)
+## What's new in 5.9.0 (with NAS agent 2.10.0)
 
-- Science test: its status and log lines say "Science test" and no longer "Quality test", on the phone and on the NAS (agent 2.9.63; an older agent still writes "Quality test" in its own lines).
+- Science test: its status and log lines say "Science test" and no longer "Quality test", on the phone and on the NAS (agent 2.10.0; an older agent still writes "Quality test" in its own lines).
 - "Runs on" changed in the Truth or Science part: the log's line names that part and says the choice is shared, for example "Truth test: runs on the NAS agent from now on, with the Quality and Science tests". It named the Quality test whichever part it was changed in.
 - An unfinished Truth or Science test asked again on the phone while the NAS is busy: the line says "The truth test waits…" or "The science test waits…", no longer "The quality test waits…".
-- The Quality, Science and Truth tests each have a status line of their own. They shared one, so a run of one showed its progress, its result and a Stop button under all three parts. Now each part shows only its own test. The Tiiny still runs one test at a time: starting a second one on the phone says it is busy, and one sent to the NAS waits there behind the running one, as with the other tests.
+- The Quality, Science and Truth tests each have a status line of their own. They shared one, so a run of one showed its progress, its result and a Stop button under all three parts. Now each part shows only its own test. The Tiiny still runs one test at a time: starting a second one says the Tiiny is busy or, when the first runs on the NAS and the second goes there too, it waits there behind it, as with the other tests.
 - Each of the three has its own place for "Added to tonight's queue". With two of them queued for one night, only the later one kept its line, and the earlier one's result never showed there (it was kept all the same).
 - While a Truth or Science test runs: a message waiting in Chat or Code says it waits for "the truth test" or "the science test". It said "the quality test".
 - Results kept: a model's newest result of each set now stays, whatever came since. The newest 200 results of the Quality, Science and Truth tests together were kept, so a Truth result of hours could fall out behind newer Quick checks. The limit of 200 now goes for the older results only.

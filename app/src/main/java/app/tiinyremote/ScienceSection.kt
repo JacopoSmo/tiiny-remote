@@ -39,7 +39,7 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
     val t = st.tests
     val ctx = LocalContext.current
     val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
-    val quality by t.science.collectAsState() // 5.8.165: this test's own line
+    val quality by t.science.collectAsState() // 5.9.0: this test's own line
     val history by t.qualityHistory.collectAsState()
     var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.scienceSet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }

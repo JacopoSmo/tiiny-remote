@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 5.8.165: the Science and Truth tests under their own names and with time figures of their own. */
+/** 5.9.0: the Science and Truth tests under their own names and with time figures of their own. */
 class Step165Test {
     @Test fun `Runs on names the part it was changed in and says it is shared`() {
         assertEquals("Truth test: runs on the NAS agent from now on, with the Quality and Science tests (chosen by you)",
@@ -70,6 +70,19 @@ class Step165Test {
         assertEquals(l, QualityMath.kept(l, 200))
     }
 
+    @Test fun `5 9 0 and 2 10 0 count as newer than what came before`() {
+        // Number by number, not letter by letter: "2.10.0" is newer than "2.9.62", "5.9.0" than "5.8.164".
+        assertTrue(NasAgent.older("2.9.62", "2.10.0"))
+        assertFalse(NasAgent.older("2.10.0", "2.9.62"))
+        assertFalse(NasAgent.outdated("2.10.0"))
+        assertTrue(NasAgent.older("2.9.40", NasAgent.NEWEST))
+        assertTrue(AppUpdate.newer("5.9.0", "5.8.164"))
+        assertTrue(AppUpdate.newer("5.9.0", "5.8.155"))
+        assertFalse(AppUpdate.newer("5.8.164", "5.9.0"))
+        assertTrue(WhatsNew.newer("5.9.0", "5.8.164"))
+        assertFalse(WhatsNew.newer("5.8.164", "5.9.0"))
+    }
+
     @Test fun `a run asked again waits under its own name`() {
         assertEquals("The truth test", "The " + QualityMath.testName(QualityMath.TRUTH).lowercase())
         assertEquals("The science test", "The " + QualityMath.testName(QualityMath.SCIENCE).lowercase())
@@ -89,6 +102,6 @@ class Step165Test {
         for (k in listOf("science", "truth", "quality", "reference", "quick", "grade", "truthgrade")) assertTrue(k, TestTime.SEED.containsKey(k))
         // A figure kept under one kind isn't read under another: "truthgrade|X" doesn't begin "grade|".
         assertFalse("truthgrade|X".startsWith("grade|"))
-        assertEquals("2.9.63", NasAgent.NEWEST)
+        assertEquals("2.10.0", NasAgent.NEWEST)
     }
 }

@@ -356,7 +356,7 @@ class QualityTest(unittest.TestCase):
         # 2.9.62: the job says what it is called; only "Truth test" is taken, anything else stays "Quality test".
         self.assertEqual(agent.says({"says": "Truth test"}), "Truth test")
         self.assertEqual(agent.says({}), "Quality test")
-        self.assertEqual(agent.says({"says": "Science test"}), "Science test")  # 2.9.63
+        self.assertEqual(agent.says({"says": "Science test"}), "Science test")  # 2.10.0
         self.assertEqual(agent.says({"says": ["Truth test"]}), "Quality test")
         self.assertEqual(agent.says({"says": "Anything else: with a colon"}), "Quality test")
         setup_app()
@@ -674,7 +674,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.9.63")
+        self.assertEqual(agent.VERSION, "2.10.0")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words

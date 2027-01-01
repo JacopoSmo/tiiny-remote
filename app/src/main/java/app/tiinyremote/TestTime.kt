@@ -27,7 +27,7 @@ object TestTime {
     internal val SEED = mapOf(
         "quick" to 36.0, "reference" to 43.0, "quality" to 151.0, "grade" to 46.0,
         "truth" to 30.0, // 5.8.161: a guess (a short answer after some thinking), until the first runs are measured
-        // 5.8.165: figures of their own. science: the first figure it had until now (the Quality sets'), until a run
+        // 5.9.0: figures of their own. science: the first figure it had until now (the Quality sets'), until a run
         // is measured. truthgrade: the first Truth run (31 Dec 2026, NAS): 40 answers marked in about 26 minutes.
         "science" to 151.0, "truthgrade" to 40.0,
         "decision" to 60.0, "temperature" to 211.0, "memory" to 90.0, "reuse" to 90.0,
@@ -124,7 +124,7 @@ object TestTime {
     }
 
     /**
-     * The kind a grader's time is kept under, by the set (5.8.165): marking a Truth answer right or wrong against a note
+     * The kind a grader's time is kept under, by the set (5.9.0): marking a Truth answer right or wrong against a note
      * is other work than grading a Quality task, and the two shared one figure per grader.
      */
     fun gradeKind(set: String): String = if (QualityMath.isTruth(set)) "truthgrade" else "grade"

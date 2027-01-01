@@ -69,7 +69,7 @@ internal fun count(n: Long, word: String) = "$n $word" + if (n != 1L) "s" else "
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
 /**
- * The log's line for one table cleared. 5.8.165: the Science and Truth statistics are named as their own; the line
+ * The log's line for one table cleared. 5.9.0: the Science and Truth statistics are named as their own; the line
  * said "Quality statistics: Science cleared by you".
  */
 internal fun clearedSaid(setId: String, title: String, gone: Int): String =
@@ -406,7 +406,7 @@ class Tests(
             val tasks = taskSet(lq.raw.set).tasks
             val (a, g) = QualityMath.missing(lq.raw, tasks)
             a.isNotEmpty() || g.isNotEmpty() || QualityMath.selfGraded(lq.raw, tasks)
-        }.let { QualityMath.mostPerTest(it, 5) { lq -> lq.raw.set } } // 5.8.165: five per test, not five in all
+        }.let { QualityMath.mostPerTest(it, 5) { lq -> lq.raw.set } } // 5.9.0: five per test, not five in all
         _incomplete.value = keep
         prefs.edit().putString("quality_incomplete", JSONArray(keep.map { lastJson(it) }).toString()).remove("quality_last").apply()
     }
@@ -472,7 +472,7 @@ class Tests(
     /** The quality test's progress, then its result. */
     val quality: StateFlow<String?> = _quality.asStateFlow()
 
-    // 5.8.165: the Science and Truth tests have lines of their own. The three shared one, so a run of one showed under
+    // 5.9.0: the Science and Truth tests have lines of their own. The three shared one, so a run of one showed under
     // all three parts, and of two jobs queued for the night only the later one kept its line.
     internal val _science = MutableStateFlow<String?>(null)
     /** The Science test's progress, then its result. */

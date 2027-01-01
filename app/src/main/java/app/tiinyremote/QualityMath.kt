@@ -661,7 +661,7 @@ object QualityMath {
     fun oneTry(setId: String) = isTruth(setId)
 
     /**
-     * At most [most] of [l] per test (Quality, Science, Truth), in the order given (5.8.165): the unfinished runs of the
+     * At most [most] of [l] per test (Quality, Science, Truth), in the order given (5.9.0): the unfinished runs of the
      * three shared one list of five, so an unfinished Truth run could be pushed out by five newer Quality ones.
      */
     fun <T> mostPerTest(l: List<T>, most: Int, set: (T) -> String): List<T> {
@@ -671,7 +671,7 @@ object QualityMath {
 
     /**
      * The results kept, of [all] (newest first): each model's newest result per set, and its newest with a mark where
-     * that is another, stay whatever came since; of the older ones the newest [most] (5.8.165). Until then the newest
+     * that is another, stay whatever came since; of the older ones the newest [most] (5.9.0). Until then the newest
      * [most] of all were kept, over the Quality, Science and Truth tests together, so a Truth result of hours could
      * fall out behind newer Quick checks.
      */
@@ -687,10 +687,10 @@ object QualityMath {
         }
     }
 
-    /** The status line and queue slot a set's runs use (5.8.165): one each for the Quality, Science and Truth tests. */
+    /** The status line and queue slot a set's runs use (5.9.0): one each for the Quality, Science and Truth tests. */
     fun lineName(setId: String) = if (isTruth(setId)) "truth" else if (isScience(setId)) "science" else "quality"
 
-    /** What a run of a set is called in status and log lines: a Truth run is the "Truth test" (5.8.164), a Science run the "Science test" (5.8.165). */
+    /** What a run of a set is called in status and log lines: a Truth run is the "Truth test" (5.8.164), a Science run the "Science test" (5.9.0). */
     fun testName(setId: String) = if (isTruth(setId)) "Truth test" else if (isScience(setId)) "Science test" else "Quality test"
 
     /** The grader's opening words for a set: the Truth test's own, else the Quality test's. */

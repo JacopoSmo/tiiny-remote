@@ -67,10 +67,10 @@ class Step164Test {
     @Test fun `a Truth run is called the Truth test`() {
         assertEquals("Truth test", QualityMath.testName(QualityMath.TRUTH))
         assertEquals("Quality test", QualityMath.testName(QualityMath.REFERENCE))
-        assertEquals("Science test", QualityMath.testName(QualityMath.SCIENCE))   // 5.8.165
+        assertEquals("Science test", QualityMath.testName(QualityMath.SCIENCE))   // 5.9.0
         assertEquals("test", WorkText.goOf(Work.Running("m", "Science test: answering Q1", 0)))
         assertEquals("Quality test", QualityMath.testName(""))
         assertEquals("test", WorkText.goOf(Work.Running("m", "Truth test: answering I1 · Treaty of Wallisellen", 0)))
-        assertEquals("2.9.63", NasAgent.NEWEST)
+        assertEquals("2.10.0", NasAgent.NEWEST)
     }
 }
