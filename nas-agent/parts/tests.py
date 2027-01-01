@@ -463,7 +463,7 @@ def quality_job(j, say):
                 answers.remove(x)
             if faults == 1:
                 log(f"{says(s)}: the Tiiny's NPU reported a fault ({f.get('code') or 'no name'}) while {m['name']} answered: "
-                    f"{len(again)} answer(s) lost to it aren't counted and are asked once more")
+                    f"{many(len(again), 'answer')} lost to it, not counted and asked once more")
                 try:
                     only_loaded(jid, [m["id"]], say)
                     queue.extend(t for t in again if t not in queue[pos[0]:])

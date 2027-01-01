@@ -1,6 +1,6 @@
 # Tiiny Remote 5.9
 
-An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
+An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over your VPN (WireGuard or Tailscale). It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 
 - **Start:** tasks to pick from (Ask anything, Dictate, Translate, Make an image, Write down a recording, Make a music
@@ -18,13 +18,12 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   version, and delete models from the Tiiny.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
-  Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with ↗ Go to job, 5.8.53).
+  Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with → Go to job, 5.8.53).
 - **Truth test (5.8.161):** Tests → Truth test, with a tile on Start, asks 40 mixed questions of three kinds: 14 about
   things that don't exist, 14 with a false claim, and 12 controls about real things and true claims. Each model answers
   alone, without web search; then the best model by quality marks every answer right or wrong against a note that says
   what is true (its own answers by the second best). 📊 Statistics shows right of counted, each kind apart, and what was
-  wrong with the grader's reason. It runs through the Quality test's machinery on the phone or the NAS, needs no new
-  NAS agent. In Recommended models a pick shows its Truth result, and for Chat, careful the test breaks a tie between
+  wrong with the grader's reason. It runs through the Quality test's machinery, on the phone or the NAS. In Recommended models a pick shows its Truth result, and for Chat, careful the test breaks a tie between
   models level in quality (5.8.164: at least 4 more right of 40). A switch in Test automations runs it by itself (5.8.163): one
   model without a result a night, each tried once per version. A model whose thinking uses up its room is asked once
   more without thinking (✱), with no try at twice the room in between (NAS agent 2.9.61).
@@ -55,11 +54,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   **reuse check** measures how much of a long prompt the Tiiny doesn't read again when the next request begins the same. A **Translate test** finds the models that really translate well: each translates short fixed texts of four rising levels, and a passage of literary prose in each language, in every direction between up to five of the 19 languages, a grader marks them (its own go to the best other model), and the best three carry "Translates" in Models. **Timings** keeps how long loading, reading, chat answers and images take per model: estimates rest on it, and a clearly slow run is noted. The
   **memory test** measures what a model really takes of the NPU's memory (alone on the NPU: loaded, at work, after; the Tiiny reports no memory for an empty NPU), and the app reckons with it where it is more than the model registers and the model was at work. The
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
-  costs time on your Tiiny (a small sum after a short and a long conversation, and a longer task with several steps), for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
+  costs time on your Tiiny (a small sum after a short and a long conversation, and a longer task with several steps), for any number of models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 12 models answer the same tasks (a stop keeps the answers and grades finished so far; a missing answer has no grade and is offered again), graded blind by the best
   model by quality so far (its own answers by the second best, also afterwards for an older test). Tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
   floor: 14 checked tasks, no grader; the image task only for models that see images), Reference (those 14 and 4 graded; fixed, comparable over months; renewed once in
-  5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; any chat model on the Tiiny can be chosen to write the whole next set or break ties (5.8.128; the top 3 before); the translation task goes by the Translate test (5.8.129); the writer sees the last results per task, and the best other model checks its tasks before they are used; both come from the hardest test with results for at least two models, and a result from before a model's update doesn't count). Switches let the NAS run them by itself:
+  5.8.27) and Quality (harder: 4 written by the best model plus 13 the app makes; renewed once a month with the night shift, or when too easy; any chat model on the Tiiny can be chosen to write the whole next set or break ties (5.8.128; the top 3 before); the translation task goes by the Translate test (5.8.129); the writer sees the last results per task, and the best other model checks its tasks before they are used; both come from the hardest test with results for at least two models, and a result from before a model's update doesn't count). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models (in every kind of test), another grader, speed pairs with "—" columns, the kept tests' missing
   answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room, Translate results without a prose mark) when nothing is new. **New models** sends a model without a result to the Memory test, the Reuse check, the Translate test and the Speed test (with your helper), all into tonight's queue at once. The Reference keeps its grader, so its results compare over months. The Tests page's
@@ -72,7 +71,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   about how long it takes, learnt from the jobs that finished; ✕ asks before taking one out. While a test runs on the
   NAS, the next one can be chosen and put in tonight's queue. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
   it, Automatic loads it into free room.
-- **Recommendations follow your tests:** for 32 functions; where your own Quality, Speed, Translate and Decision tests
+- **Recommendations follow your tests:** for 33 functions; where your own Quality, Speed, Translate and Decision tests
   clearly beat the set's pick, the tested model stands first (🏆, with its figures). 👍 Good and 👎 Not good under a
   result are your own marks, counted per model.
 - **Recommended models:** 👍 in every model menu and beside each model, a table with why, and ✦ a review by the
@@ -99,7 +98,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
   Code in colours by what its parts are (5.8.160; in Chat's answers too since 5.8.162), 👁 Changes beside every step that changed a file, and ⤶ Wrap for long lines (on at first since 5.8.162).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.10.0; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.10.1; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -134,18 +133,18 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   disk (broken downloads, files from installing models, unused agent and update files); you tick the kinds and it
   removes them after asking. Not while a download or a job runs. The requests were learnt from
   [tiiny-control-panel](https://github.com/0xStian/tiiny-control-panel) (MIT).
-  NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel, as is an NPU that
+- **Faults, telemetry and alerts:** NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel, as is an NPU that
   is restarting or being checked; Activity →
   **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
   Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week in one graph, as the NAS
   agent read them once a minute, every 15 seconds while the NPU is busy (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
-  Long pages (Chat, Code, the log, Translate, results, Automate, the models) have ⤒ and ⤓ at the bottom right: one
-  press moves one message, entry or result, two quick presses go to the top or the end.
   **Alerts** (Settings → In the background): heat above a mark, and the NPU above or below a mark for a set time
   (work started, work ended), your own work left out unless you want it. The NAS agent (2.9.20) watches and tells by
   ntfy, also with the app closed, and Telemetry marks each alert; without it the phone watches while the app is open.
   If the agent hasn't answered for 3 minutes, the phone tells the alerts until it does (heat with the app open or
   Stay connected on, the NPU's load with the app open), and the log says so.
+- **Long pages** (Chat, Code, the log, Translate, results, Automate, the models) have ⤒ and ⤓ at the bottom right: one
+  press moves one message, entry or result, two quick presses go to the top or the end.
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
 - **VPN:** automatic switching of the primary VPN (on away from home, off at home, within seconds of the Wi-Fi coming or going), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
@@ -185,7 +184,7 @@ Tiiny); a failing check stops the release. Work in progress is checked on the `w
 nothing released).
 
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
-newest `TiinyRemote-5.8.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
+newest `TiinyRemote-5.9.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
 
 Upgrading from 2.0.35 or older: uninstall the old app first (the signing key changed in 2.0.36).
 
@@ -255,10 +254,10 @@ and the NAS login for the SSH unlock fallback.
   never contains your content (chat answers, text read from documents, transcripts): only its size.
 - "Done" notifications show only "Tiiny Remote: a job is done" on the lock screen; their text appears once unlocked.
 - Cancelling a download asks first and never deletes an installed model.
-- The Tiiny only speaks plain HTTP, so use the app on your home network or through WireGuard. Inside your home
+- The Tiiny only speaks plain HTTP, so use the app on your home network or through your VPN (WireGuard or Tailscale). Inside your home
   network that means unencrypted: the API key goes with every request, the Tiiny's password goes to it when the app
   unlocks it, and chats and images go as they are. Anyone who can listen on that network could read them; through
-  WireGuard the tunnel encrypts them on the way home. The NAS agent's link is encrypted and pinned either way.
+  the VPN they are encrypted on the way home. The NAS agent's link is encrypted and pinned either way.
 - Unofficial: where Tiiny's developer pages (dev.tiiny.ai) describe a route, the app follows them (loading a model
   with its reason, model logs, what happens when NPU memory is short). The rest (unlocking, the "busy" answers,
   some media routes) comes from community projects and notes, and may change with firmware updates.

@@ -27,8 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // The Science test (5.8.153): a part of its own on the Tests page. Until then it was a choice under the Quality
-// test's Tasks (the pilot of 5.8.142). It still runs through the Quality test's machinery, so only one of the two
-// runs at a time, and both show the same line while a test runs.
+// test's Tasks (the pilot of 5.8.142). It still runs through the Quality test's machinery, and has a line of its own
+// while it runs (5.9.0).
 
 /** How many models one Science test takes: a question can take a thinking model minutes. */
 internal const val SCIENCE_MOST = 6
@@ -79,7 +79,7 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
             MarksKey("✓" to "has a Science result", "?" to "not yet", "☑" to "chosen", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         }
     }
-    StaleNote(s, t, "quality")
+    StaleNote(s, t, "science")
     val took = remember(chosen, plan.partTasks.size, quality) {
         val ask = models.filter { it.id in (if (plan.part.isNotEmpty()) plan.part else plan.full) }
         val n = if (plan.part.isNotEmpty()) plan.partTasks.size else set.tasks.size
@@ -141,10 +141,10 @@ internal fun ScienceResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 for (r in rows) {
                     Text(r.model, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "${r.right} right of ${total - r.open.size} counted" +
+                        ScienceMath.rightSaid(r) +
                             (if (r.wrong.isEmpty()) "" else " · wrong: ${r.wrong.joinToString(", ")}") +
                             (if (r.open.isEmpty()) "" else " · open: " + if (r.open.size > 12) "${r.open.size} questions" else r.open.joinToString(", ")) +
-                            (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") + " · " + dayTime(r.at, java.util.Locale.ENGLISH),
+                            (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") + " · " + dayTime(r.at),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

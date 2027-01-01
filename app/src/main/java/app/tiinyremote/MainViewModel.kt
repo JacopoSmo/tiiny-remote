@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -990,7 +989,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             toast("Always ready: $what switched off")
             // In the log too (5.8.86): on 21 Dec d3-lite stayed out after 15:50 and the log didn't say why.
-            ApiLog.add("Always ready: $what switched off, as you unloaded ${model.name} (switch it on again in Settings → In the background → Always ready)", "Models")
+            ApiLog.add("Always ready: $what switched off, as you unloaded ${model.name} (switch it on again in Settings → Always ready)", "Models")
         }
         viewModelScope.launch {
             setWorking(model.id, true)

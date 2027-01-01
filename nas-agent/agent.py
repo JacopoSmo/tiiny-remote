@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.10.0"
+VERSION = "2.10.1"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -128,6 +128,11 @@ LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)
 RUNNING = set()  # "app:automation id" running right now
 CTX = threading.local()  # which app's setup the current thread works with (CTX.app); CTX.tokens while a run counts
+
+
+def many(n, word):
+    """"1 job", "3 jobs" (2.10.1: the log and the night's push said "job(s)")."""
+    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 def count_tokens(o):

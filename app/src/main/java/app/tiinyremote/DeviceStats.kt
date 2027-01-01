@@ -219,14 +219,13 @@ object Stats {
                 val reason = npu?.optJSONObject("reason") ?: npu?.optJSONObject("failure")
                 // Besides a reason, a status that itself says error or failure counts as a fault.
                 val bad = npu?.optString("status").orEmpty().lowercase().let { "error" in it || "fail" in it || "fault" in it }
-                val issue = (if (reason == null && bad) npu?.optString("status_message")?.takeIf { it.isNotBlank() && it != "null" } ?: "NPU status: ${npu?.optString("status")}" else null) ?: reason?.let { r ->
+                /** The fault in words; its time in [loc]: English for the log, the phone's language on the screen (5.9.1). */
+                fun issueIn(loc: java.util.Locale): String? = (if (reason == null && bad) npu?.optString("status_message")?.takeIf { it.isNotBlank() && it != "null" } ?: "NPU status: ${npu?.optString("status")}" else null) ?: reason?.let { r ->
                     val msg = r.optString("message").takeIf { it.isNotBlank() && it != "null" } ?: r.optString("code")
-                    val at = npu?.num("started_at")?.let { t ->
-                        java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(java.time.ZoneId.systemDefault())
-                            .format(java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, java.util.Locale.ENGLISH)) // "21 Nov 08:18"
-                    }
+                    val at = npu?.num("started_at")?.let { t -> dayTime((t * 1000).toLong(), loc) } // "21 Nov 08:18"
                     msg.takeIf { it.isNotBlank() && it != "null" }?.let { m -> if (at != null) "$m (on $at; the NPU restarted then)" else m }
                 }
+                val issue = issueIn(java.util.Locale.ENGLISH)
                 if (issue != null && issue != lastIssue) {
                     lastIssue = issue
                     // TiinyOS keeps the last fault in its status until it restarts: one already there when the app
@@ -256,7 +255,7 @@ object Stats {
                     lastState = state
                 }
                 s = s.copy(
-                    npuIssue = issue,
+                    npuIssue = issueIn(SCREEN),
                     npuState = state,
                     npuFaultNew = newFault,
                     npuIssueOld = issue != null && lastIssueOld,
@@ -379,7 +378,7 @@ object TiinyInfo {
         return listOfNotNull(
             v("tiiny_os")?.let { "TiinyOS" to it },
             (v("version") ?: current)?.let { "TiinyOS service" to it },
-            newer?.let { "Update" to "${it.version} available: download and install it in Settings → Tiiny, or from the TiinyOS app on your PC" },
+            newer?.let { "Update" to "${it.version} available. ${OsUpdate.WHERE}" },
             newer?.notes?.takeIf { it.isNotEmpty() }?.let { "In this update" to it },
             listOfNotNull(v("device_model_name"), v("device_model_version")).joinToString(" ").ifBlank { null }?.let { "Model" to it },
             v("dnpu")?.let { "NPU" to it },

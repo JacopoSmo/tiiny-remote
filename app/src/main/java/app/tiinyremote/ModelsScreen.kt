@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -22,7 +21,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Info
@@ -48,7 +46,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -268,14 +265,14 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                         }
                         if (updatesOpen) UpdatesDialog(s, vm) { updatesOpen = false }
                         // Round button in the "Loaded" colour: loaded models to the top.
-                        val loadedColor = Color(0xFFE65100)
+                        val loadedColor = StatusColours.now.work
                         Surface(
                             onClick = {
                                 loadedFirst = !loadedFirst
                                 prefs.edit().putBoolean("loaded_first", loadedFirst).apply()
                             },
                             shape = CircleShape,
-                            color = if (loadedFirst) loadedColor else Color.Transparent,
+                            color = if (loadedFirst) StatusColours.FILL.work else Color.Transparent,
                             border = BorderStroke(2.dp, loadedColor),
                             modifier = Modifier.size(40.dp),
                         ) {
@@ -304,7 +301,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             val how = listOfNotNull(
                                 active.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
                                     .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
-                                query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
+                                query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \"$it\"" },
                                 typeSel.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
                                 "Sort: ${(SORTS.firstOrNull { it.first == sort } ?: SORTS[0]).second} ${if (descending) "↓" else "↑"}",
                                 if (favs.isNotEmpty()) "★ first" else null,
@@ -466,7 +463,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (m.fullName.isNotBlank() && m.fullName != m.name) {
-                    Text("Shown in this app as “${m.name}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text("Shown in this app as \"${m.name}\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
                 Text("About this model", style = MaterialTheme.typography.titleSmall)
                 Text(m.desc.replace("**", "").ifBlank { "The Tiiny has no description for this model." }, style = MaterialTheme.typography.bodyMedium)
@@ -587,14 +584,14 @@ internal fun ModelCard(
                                 updating.paused -> "Update paused" + (updating.progress?.let { " at ${Math.round(it)}%" } ?: "")
                                 else -> "Updating " + (updating.progress?.let { "${Math.round(it)}%" } ?: "…")
                             },
-                            style = MaterialTheme.typography.labelLarge, color = Color(0xFFE65100),
+                            style = MaterialTheme.typography.labelLarge, color = StatusColours.now.work,
                         )
-                        updating.progress?.let { LinearProgressIndicator(progress = { (it / 100).toFloat() }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE65100)) }
+                        updating.progress?.let { LinearProgressIndicator(progress = { (it / 100).toFloat() }, modifier = Modifier.fillMaxWidth(), color = StatusColours.now.work) }
                     }
                 } else if (m.needUpdate) {
                     TextButton(
                         onClick = onUpdate,
-                        colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFFE65100).copy(alpha = 0.15f), contentColor = Color(0xFFE65100)),
+                        colors = ButtonDefaults.textButtonColors(containerColor = StatusColours.now.work.copy(alpha = 0.15f), contentColor = StatusColours.now.work),
                     ) { BtnLabel("Update available", symbol = "⟳", note = "Download the newer version of this model") }
                 }
                 val meta = listOfNotNull(
@@ -627,7 +624,7 @@ internal fun ModelCard(
                         else -> "Not loaded"
                     },
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (m.running) Color(0xFFE65100) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (m.running) StatusColours.now.work else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = if (m.busy && m.running) Modifier.clickable { onWork() } else Modifier,
                 )
             }
@@ -641,7 +638,7 @@ internal fun ModelCard(
                     Text(
                         if (favourite) "★" else "☆",
                         style = MaterialTheme.typography.titleLarge,
-                        color = if (favourite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (favourite) StatusColours.now.wait else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {

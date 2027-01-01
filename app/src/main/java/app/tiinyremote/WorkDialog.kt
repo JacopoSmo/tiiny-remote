@@ -1,7 +1,6 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -172,7 +170,7 @@ object WorkText {
         if (out.isEmpty()) out.add(Line(
             when {
                 tasks == null -> "The Tiiny didn't say (no answer to its status)."
-                model.busy -> "The Tiiny reports it busy, but doesn't say for whom. It may be Tiiny's own apps on your PC (TiinyOS), or a request that has just ended."
+                model.busy -> "The Tiiny reports it busy, but doesn't say for whom. It may be Tiiny's own apps on your computer (TiinyOS), or a request that has just ended."
                 else -> "Nothing right now: it's loaded and waiting."
             }
         ))

@@ -61,7 +61,7 @@ class PickRoomTest {
     }
 
     @Test fun neverMeansNever() {
-        // Chat options → Keep the chat model loaded: it doesn't go, whatever is needed.
+        // Chat options → Keep chat model: it doesn't go, whatever is needed.
         assertEquals(listOf(helper), Tools.roomOrder(loaded, 20.0, roles, never = setOf(daisy)))
         assertEquals(emptyList<String>(), Tools.roomOrder(loaded, 45.0, roles, never = setOf(daisy)))
     }

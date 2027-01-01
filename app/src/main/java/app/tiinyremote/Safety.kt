@@ -71,7 +71,9 @@ object Safety {
                 "list_files|read_file|write_file|append_file|copy_file|edit_file|delete_file|read_calendar|read_email)\\b|<tool_call>|\"tool_calls\"|\\bfunction_call\\b",
             RegexOption.IGNORE_CASE,
         ),
-        "it tries to send secrets somewhere" to Regex("\\b(?:curl|wget)\\b[^\\n]*(?:key|token|secret|password|credential)", RegexOption.IGNORE_CASE),
+        // At most 200 characters ahead (5.9.1): it went to the end of the line, so a file of one long line that only
+        // repeats "curl" took a minute and more (200 kB: 74 s), and a whole attached file is looked through.
+        "it tries to send secrets somewhere" to Regex("\\b(?:curl|wget)\\b[^\\n]{0,200}?(?:key|token|secret|password|credential)", RegexOption.IGNORE_CASE),
         INVISIBLE to Regex("[\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\x{E0000}-\\x{E007F}]"),
     )
 

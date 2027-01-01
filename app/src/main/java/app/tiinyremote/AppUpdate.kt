@@ -50,17 +50,8 @@ object AppUpdate {
         ""
     }
 
-    /** Whether version `a` is newer than `b`, number by number (3.2.10 > 3.2.9; 3.2.0-exp.13 > 3.2.0-exp.12). */
-    fun newer(a: String, b: String): Boolean {
-        val x = Regex("\\d+").findAll(a).map { it.value.toLong() }.toList()
-        val y = Regex("\\d+").findAll(b).map { it.value.toLong() }.toList()
-        for (i in 0 until maxOf(x.size, y.size)) {
-            val p = x.getOrElse(i) { 0 }
-            val q = y.getOrElse(i) { 0 }
-            if (p != q) return p > q
-        }
-        return false
-    }
+    /** Whether version `a` is newer than `b` (3.2.10 > 3.2.9; 3.2.0-exp.13 > 3.2.0-exp.12). */
+    fun newer(a: String, b: String): Boolean = Versions.compare(a, b) > 0
 
     private fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -105,7 +96,7 @@ object AppUpdate {
         // said as "couldn't check" (5.8.112), where it said "is the newest".
         if (feedSilent(tags) { mine(ctx, it) }) throw IllegalStateException(FEED_SILENT)
         // The highest version of this channel (a beta and its later "v" twin have the same number).
-        val tag = tags.filter { mine(ctx, it) }.maxWithOrNull { a, b -> if (newer(versionOf(a), versionOf(b))) 1 else if (newer(versionOf(b), versionOf(a))) -1 else 0 } ?: return null
+        val tag = tags.filter { mine(ctx, it) }.maxWithOrNull { a, b -> Versions.compare(versionOf(a), versionOf(b)) } ?: return null
         val version = versionOf(tag)
         val apk = (if (exp) "TiinyRemoteExp-" else "TiinyRemote-") + version + ".apk"
         return AppRelease(version, "https://github.com/$REPO/releases/download/$tag/$apk")
@@ -137,7 +128,6 @@ object AppUpdate {
     fun check(ctx: Context): AppRelease? {
         val r = latest(ctx)?.takeIf { newer(it.version, installed(ctx)) }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putLong("checked", System.currentTimeMillis())
             .putString("available", r?.version ?: "")
             .apply()
         return r

@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 
 /**
  * 📊 A model's statistics (Models, beside ✎ Rename): how it did, from what the app has kept. ⓘ says what the model is;
@@ -64,6 +63,10 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
                 val newest = inSet.groupBy { it.model.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.average }
                 val place = newest.values.sortedDescending().indexOf(q.average) + 1
                 add(set.title.substringBefore(" (") to "${ModelStatsMath.n1(q.average)}/10 (${ModelStatsMath.date(q.at)}) · place $place of ${newest.size}")
+            }
+            // The Science test: right of counted too (5.9.1: it stood as a grade of 10 with a place).
+            ScienceMath.rows(quality.filter { mine(it.model) }).maxByOrNull { it.at }?.let { r ->
+                add("Science test" to "${ScienceMath.rightSaid(r)} (${ModelStatsMath.date(r.at)})")
             }
             // The Truth test (5.8.161): right of counted, newest result.
             TruthMath.rows(quality.filter { mine(it.model) }).maxByOrNull { it.at }?.let { r ->

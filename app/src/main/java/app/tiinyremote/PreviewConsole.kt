@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -142,7 +141,7 @@ fun ColumnScope.PreviewConsole(lines: SnapshotStateList<ConsoleLine>, dropped: I
                 itemsIndexed(lines) { _, l ->
                     Text(
                         ConsoleMath.asText(l, ownHost), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
-                        color = when (l.level) { "error" -> MaterialTheme.colorScheme.error; "warning" -> Color(0xFFF9A825); else -> MaterialTheme.colorScheme.onSurface },
+                        color = when (l.level) { "error" -> MaterialTheme.colorScheme.error; "warning" -> StatusColours.now.wait; else -> MaterialTheme.colorScheme.onSurface },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     )
                 }

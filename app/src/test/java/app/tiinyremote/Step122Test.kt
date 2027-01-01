@@ -79,15 +79,15 @@ class Step122Test {
         )
         assertEquals(listOf(
             MENU_HEADING to "By your Translate test, best first (English → Czech)",
-            "v/Arete" to "● Arete · 10.0",
-            "v/Sage" to "○ Sage · 8.7 over all directions",
-            "v/Daisy" to "○ Daisy · 8.5",
+            "v/Arete" to "● Arete$MENU_TAIL · 10.0",
+            "v/Sage" to "○ Sage$MENU_TAIL · 8.7 over all directions",
+            "v/Daisy" to "○ Daisy$MENU_TAIL · 8.5",
             MENU_HEADING to GraderList.UNTESTED,
             "v/gemma" to "○ gemma",
             "v/Qwen" to "○ Qwen",
         ), o)
         // No direction chosen: the overall marks, without the words.
-        assertEquals("○ Sage · 8.7", TranslatorList.options(listOf(row("Sage")), emptyMap(), mapOf("v/Sage" to 8.7), null)[1].second)
+        assertEquals("○ Sage$MENU_TAIL · 8.7", TranslatorList.options(listOf(row("Sage")), emptyMap(), mapOf("v/Sage" to 8.7), null)[1].second)
         // No result at all: A to Z, no headings.
         assertEquals(listOf("v/gemma", "v/Qwen"), TranslatorList.options(listOf(row("Qwen"), row("gemma")), emptyMap(), emptyMap(), "a → b").map { it.first })
         // Speech: a wait for a first piece that ran out marks the model (said in the log's line).

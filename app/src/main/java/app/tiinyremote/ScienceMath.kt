@@ -12,6 +12,31 @@ object ScienceMath {
     /** A model sent to the NAS waits this long for its result before it can be sent again. */
     const val SENT_MS = 24 * 3600_000L
 
+    /**
+     * The marks with the job [jobId]'s models (their test names) on them (5.9.1: each job's are kept under its id, so
+     * taking it out of the queue can take them back). [sent]: test name → when; [jobs]: job → its test names. Marks
+     * older than [SENT_MS] do nothing any more and go, and with them the jobs none of whose models is marked.
+     */
+    fun marked(sent: org.json.JSONObject, jobs: org.json.JSONObject, jobId: String, names: List<String>, now: Long): Pair<org.json.JSONObject, org.json.JSONObject> {
+        for (k in sent.keys().asSequence().toList()) if (now - sent.optLong(k) > SENT_MS) sent.remove(k)
+        for (n in names) sent.put(n, now)
+        for (j in jobs.keys().asSequence().toList()) if (namesOf(jobs, j).none { sent.has(it) }) jobs.remove(j)
+        jobs.put(jobId, org.json.JSONArray(names))
+        return sent to jobs
+    }
+
+    /** The marks without the job [jobId]'s: null when it has none. A model another job asks too keeps its mark. */
+    fun unmarked(sent: org.json.JSONObject, jobs: org.json.JSONObject, jobId: String): Pair<org.json.JSONObject, org.json.JSONObject>? {
+        val mine = namesOf(jobs, jobId).ifEmpty { return null }
+        jobs.remove(jobId)
+        val others = jobs.keys().asSequence().flatMap { namesOf(jobs, it).asSequence() }.toSet()
+        for (n in mine) if (n !in others) sent.remove(n)
+        return sent to jobs
+    }
+
+    private fun namesOf(jobs: org.json.JSONObject, id: String): List<String> =
+        jobs.optJSONArray(id)?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
+
     private val ids get() = ScienceBank.ITEMS.map { it.taskId }
 
     /** The questions (task ids) the newest result [last] has no mark for; all of them without a result. */
@@ -27,6 +52,9 @@ object ScienceMath {
             ScienceBank.ITEMS.map { it.id }.filter { id -> marked.none { it.first == id } }, r.at, r.secs, marked.any { it.first in ScienceBank.ADDED },
         )
     }
+
+    /** "45 right of 50 counted". */
+    fun rightSaid(r: Row): String = "${r.right} right of ${ScienceBank.ITEMS.size - r.open.size} counted"
 
     /** Every model's newest result, the most right first; among equals the quicker, then by name. */
     fun rows(history: List<QualityRecord>): List<Row> = history.filter { QualityMath.isScience(it.set) && !it.average.isNaN() }

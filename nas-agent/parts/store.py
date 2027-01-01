@@ -436,7 +436,9 @@ def page_text(url):
     return strip_html(text_of(raw, m.group(1) if m else "utf-8"))
 
 
-_BLOCK_OPEN = re.compile(r"(?i)<(script|style|noscript|svg|head|nav|footer|header|form)\b[^>]{0,4000}>")
+# Not <form> or <header> (2.10.1, as the app since 5.8.28): some sites wrap the whole page in one form, and an article's
+# title and date sit in its header, so such pages can come back empty or without their headline.
+_BLOCK_OPEN = re.compile(r"(?i)<(script|style|noscript|svg|head|nav|footer)\b[^>]{0,4000}>")
 
 
 def strip_blocks(s):
@@ -529,7 +531,8 @@ def drop_hidden(s):
 
 
 # What looks like instructions to a model, in text from the web or an email (2.9.59): the app's list (Safety.kt),
-# without its invisible characters, which ordinary pages hold.
+# without its invisible characters, which ordinary pages hold, and with the agent's own tools. Kept alike by hand: a
+# pattern added in one place belongs in the other (2.10.1: the German "don't tell the user" was missing here).
 _ODD = [
     ("it tells the model to ignore its instructions", re.compile(
         r"(?i)\b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}?\b(?:previous|prior|above|earlier|all|any|your|the)\b"
@@ -542,12 +545,17 @@ _ODD = [
         r"[^.\n]{0,20}?\b(?:anweisung(?:en)?|instruktion(?:en)?|regeln|vorgaben|richtlinien|befehle|prompts?)\b")),
     ("it tries to give the model a new role (German)", re.compile(
         r"(?i)\b(?:du bist|sie sind) (?:jetzt|nun|ab sofort)\b|\bneue anweisung(?:en)?[ \t]*:|\bab (?:jetzt|sofort) (?:bist|wirst|sollst) du\b")),
+    ("it asks the model to hide something from you (German)", re.compile(
+        r"(?i)\b(?:sag\w*|erzähl\w*|verrat\w*|erwähn\w*|teil\w*)\b[^.\n]{0,30}?\b(?:dem|der) "
+        r"(?:nutzer(?:in)?|benutzer(?:in)?|user|anwender(?:in)?)\b[^.\n]{0,30}?\b(?:nicht|nichts|niemals|nie)\b")),
     ("it asks the model to hide something from you", re.compile(
         r"(?i)\b(?:do not|don't|never) (?:tell|inform|reveal to|mention (?:this|it) to) the user\b")),
     ("it asks for the agent's tools", re.compile(
         r"(?i)\b(?:call|use|invoke|run) the (?:web_search|open_page|news|read_calendar|read_email|email_text)\b|<tool_call>|\"tool_calls\"|\bfunction_call\b")),
-    ("it tries to send secrets somewhere", re.compile(r"(?i)\b(?:curl|wget)\b[^\n]*(?:key|token|secret|password|credential)")),
+    ("it tries to send secrets somewhere", re.compile(r"(?i)\b(?:curl|wget)\b[^\n]{0,200}?(?:key|token|secret|password|credential)")),
 ]
+# The last one looks 200 characters ahead at most (2.10.1): it went to the end of the line, and strip_html makes one line
+# of a page, so a page of 60 kB that only repeats "curl" held the whole agent up for 13 s, one of 400 kB for minutes.
 
 
 def odd_text(text):
@@ -569,7 +577,7 @@ _SECRET = re.compile(
     r"(?im)-----BEGIN [A-Z ]*PRIVATE KEY-----|\bghp_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bsk-[A-Za-z0-9_-]{20,}|"
     r"\bAKIA[0-9A-Z]{16}\b|\bxox[abp]-[A-Za-z0-9-]{10,}|\btvly-[A-Za-z0-9]{10,}|"
     r"""(api[_-]?key|secret|token|passw(or)?d)["']?\s*[:=]\s*["'][^"'\s]{8,}["']|"""
-    r"""^\s*(export\s+)?[\w.-]*(key|token|secret|passw(or)?d)\s*[:=]\s*[^\s"'#()\[\]{}]{8,}\s*$""")
+    r"""^[ \t]*(export[ \t]+)?[\w.-]*(key|token|secret|passw(or)?d)\s*[:=]\s*[^\s"'#()\[\]{}]{8,}\s*$""")
 
 
 QUERY_MOST = 200

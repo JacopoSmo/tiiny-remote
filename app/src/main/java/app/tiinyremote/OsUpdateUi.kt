@@ -63,7 +63,7 @@ internal fun OsUpdateCard(s: UiState) {
         busy = true; note = ""
         scope.launch {
             try {
-                val version = offer?.version.orEmpty()
+                val version = OsUpdateSteps.target(offer?.version, OsUpdateSteps.downloaded(), dev?.current.orEmpty()).orEmpty()
                 val did = withContext(Dispatchers.IO) {
                     when (what) {
                         "download", "install" -> OsUpdateSteps.start(client, what, version)
@@ -93,7 +93,7 @@ internal fun OsUpdateCard(s: UiState) {
     }
 
     val v = if (!looked) "The Tiiny hasn't answered yet.".let { OsUpdateSteps.View("", it, it, it, cancel = false, busy = false) }
-        else OsUpdateSteps.view(offer?.version, dev, job, OsUpdateSteps.downloaded(), NasNow.running)
+        else OsUpdateSteps.view(OsUpdateSteps.target(offer?.version, OsUpdateSteps.downloaded(), dev?.current.orEmpty()), dev, job, OsUpdateSteps.downloaded(), NasNow.running)
     // An offer the Tiiny has installed meanwhile is no offer: it is asked anew, which takes it away.
     val have = dev?.current.orEmpty()
     val o = offer?.takeIf { have.isEmpty() || OsUpdateSteps.older(have, it.version) }
@@ -131,7 +131,7 @@ internal fun OsUpdateCard(s: UiState) {
             BtnLabel("Cancel", symbol = "✕", note = "Stop the download. Once the Tiiny installs, it has to finish")
         }
     }
-    Explain("Three steps, each by your tap; nothing here happens by itself. Download: the Tiiny fetches and checks the version; that can be cancelled. Install: the Tiiny stops its models and installs it, which can take a good while and can't be stopped; it may be out of reach meanwhile. Restart to finish: the Tiiny restarts once, and the new TiinyOS runs. This follows the Tiiny's own update service; the TiinyOS app on your PC does the same.")
+    Explain("Three steps, each by your tap; nothing here happens by itself. Download: the Tiiny fetches and checks the version; that can be cancelled. Install: the Tiiny stops its models and installs it, which can take a good while and can't be stopped; it may be out of reach meanwhile. Restart to finish: the Tiiny restarts once, and the new TiinyOS runs. This follows the Tiiny's own update service; the TiinyOS app on your computer does the same.")
 
     if (ask.isNotEmpty()) {
         val install = ask == "install"

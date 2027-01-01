@@ -61,9 +61,9 @@ private fun modelColor(n: Int): Color = MODEL_COLORS[n % MODEL_COLORS.size]
 @Composable
 fun loadColor(v: Double?): Color = when {
     v == null -> MaterialTheme.colorScheme.onSurfaceVariant
-    v >= 76 -> Color(0xFFE53935)
-    v >= 51 -> Color(0xFFFB8C00)
-    else -> Color(0xFF43A047)
+    v >= 76 -> StatusColours.now.bad
+    v >= 51 -> StatusColours.now.work
+    else -> StatusColours.now.good
 }
 
 /**
@@ -89,11 +89,8 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
     val online = s.device == DeviceState.ONLINE
     val loaded = s.models.count { it.running }
     // Light green while the Tiiny is online, amber while it's being checked, light red when it isn't reachable.
-    val hue = when (s.device) {
-        DeviceState.ONLINE -> Color(0xFF43A047)
-        DeviceState.CHECKING -> Color(0xFFFFA000)
-        else -> Color(0xFFE53935)
-    }
+    val tones = StatusColours.now
+    val hue = tones.of(deviceTone(s.device))
     var barHeight by remember { mutableStateOf(0) }
     // A new NPU fault: the status bar pulses red until it's tapped (the fault itself stays in the panel).
     val seen by vm.faultSeen.collectAsState()
@@ -107,7 +104,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             label = "fault",
         ).value
     } else 0f
-    val back = if (fault != null) Color(0xFFE53935).copy(alpha = pulse) else hue.copy(alpha = 0.22f)
+    val back = if (fault != null) tones.bad.copy(alpha = pulse) else hue.copy(alpha = 0.22f)
     Box(Modifier.fillMaxWidth()) {
         // Settings → Display → Status bar "Quiet": one thin line between hairlines (a dot, the state, the model, a
         // slim NPU bar) instead of the coloured block; a tap opens the same panel.
@@ -124,14 +121,9 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.gap),
             ) {
-                Box(Modifier.size(7.dp).background(if (fault != null) Color(0xFFE53935).copy(alpha = 0.25f + pulse) else hue, androidx.compose.foundation.shape.CircleShape))
+                Box(Modifier.size(7.dp).background(if (fault != null) tones.bad.copy(alpha = 0.25f + pulse) else hue, androidx.compose.foundation.shape.CircleShape))
                 Text(
-                    when (s.device) {
-                        DeviceState.ONLINE -> "Online"
-                        DeviceState.LOCKED -> "Locked"
-                        DeviceState.CHECKING -> "Checking"
-                        else -> "Offline"
-                    },
+                    deviceWord(s.device),
                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
                 )
                 val (main, _) = chatRoles(s, studio)
@@ -219,12 +211,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        when (s.device) {
-                            DeviceState.ONLINE -> "Online"
-                            DeviceState.LOCKED -> "Locked"
-                            DeviceState.CHECKING -> "Checking"
-                            else -> "Offline"
-                        },
+                        deviceWord(s.device),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = hue,
@@ -268,7 +255,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     when {
                         s.device == DeviceState.CHECKING -> "One moment…"
                         s.device == DeviceState.UNREACHABLE && v.onHome == true -> "Not reached at home: is the Tiiny on? Tap"
-                        s.device == DeviceState.UNREACHABLE && v.active -> "Not reached through WireGuard: tap for the System test"
+                        s.device == DeviceState.UNREACHABLE && (v.active || v.tailscale) -> "Not reached through the VPN: tap for the System test"
                         s.device == DeviceState.UNREACHABLE && v.onHome == false && !s.settings.vpnConfigured -> "Away from home without a VPN: tap"
                         else -> "Tap for details"
                     },
@@ -290,7 +277,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     Text(
                         "🌡 " + fmt(t, "°C"),
                         style = MaterialTheme.typography.labelMedium,
-                        color = heatColour(t) ?: MaterialTheme.colorScheme.onSurface,
+                        color = heatColour(t, StatusColours.now) ?: MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -376,10 +363,10 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
         val loadedN = running.size
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                (if (on) "Tiiny online" else if (s.device == DeviceState.LOCKED) "Tiiny locked" else "Tiiny offline") +
+                deviceTitle(s.device) +
                     if (s.vpnSetUp) " · VPN " + (if (s.vpn.active) "on" else if (s.vpn.tailscale) "on (Tailscale)" else if (s.vpn.other) "off (another VPN is on)" else "off") else "",
                 style = MaterialTheme.typography.titleSmall,
-                color = if (on) Color(0xFF2E7D32) else Color(0xFFC62828),
+                color = StatusColours.now.of(deviceTone(s.device)),
                 modifier = Modifier.weight(1f),
             )
             if (on) Text("${count(loadedN, "model")} loaded", style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -457,7 +444,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                             (if (labels.isNotEmpty()) "  ·  " else "") + tag("working"),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFE65100),
+                                            color = StatusColours.now.work,
                                             maxLines = 1,
                                         )
                                     }
@@ -465,7 +452,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(fmt(m.npuUsage, "%", 1), style = MaterialTheme.typography.labelMedium)
                                     // What it registers, and under it what it really takes (counted in the total and the bar).
-                                    RealShare.note(m.id, m.npuUsage)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFFE65100), maxLines = 1) }
+                                    RealShare.note(m.id, m.npuUsage)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = StatusColours.now.work, maxLines = 1) }
                                 }
                                 TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working, modifier = Modifier.whyOff(off((m.id in s.working) to WhyOff.WORKING))) { BtnLabel("Unload", symbol = "■", note = "Take this model off the NPU; it stays installed") }
                             }
@@ -488,7 +475,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                             helper != null -> "Helper active: ${helper.name.substringAfterLast('/')} names chats, suggests follow-ups, condenses long chats (and web pages when it's at least 25% faster)."
                             chosen.isNotBlank() && running.any { it.id == chosen } -> "Helper loaded, but no other chat model: it works as the main model."
                             chosen.isNotBlank() -> "Helper not active: ${s.models.firstOrNull { it.id == chosen }?.name?.substringAfterLast('/') ?: "it"} isn't loaded, so the chat model does everything."
-                            running.count { it.isChat } > 1 -> "Two chat models loaded, but no helper chosen (Tests → Fast helper model)."
+                            running.count { it.isChat } > 1 -> "Two chat models loaded, but no helper chosen (Tests → Speed test → Fast helper model)."
                             else -> null
                         }
                         if (helperLine != null) Text(helperLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -516,11 +503,11 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         Row {
                             Stat("CPU RAM", st?.ramUsedGb?.let { u -> st?.ramTotalGb?.let { t -> "${gbText(u)} / ${gbText(t)} GB" } } ?: fmt(st?.memPct, "%"), Modifier.weight(1f))
                             // Beside it, the Tiiny's storage: what's free of all (under 20 GB free in red, as in Models and the Store: 5.8.112).
-                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), heat = if (df < 20) Color(0xFFE53935) else null)
+                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), heat = if (df < 20) StatusColours.now.bad else null)
                             else Spacer(Modifier.weight(1f))
                         }
                         if (st?.npuTempC != null || st?.npuPowerW != null) Row {
-                            if (st?.npuTempC != null) Stat("Hottest sensor", fmt(st.npuTempC, " °C"), Modifier.weight(1f), heat = heatColour(st.npuTempC))
+                            if (st?.npuTempC != null) Stat("Hottest sensor", fmt(st.npuTempC, " °C"), Modifier.weight(1f), heat = heatColour(st.npuTempC, StatusColours.now))
                             else Spacer(Modifier.weight(1f))
                             if (st?.npuPowerW != null) Stat("NPU power", fmt(st.npuPowerW, " W", 1), Modifier.weight(1f))
                             else Spacer(Modifier.weight(1f))
@@ -535,7 +522,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                     Text(
                                         fmt(t, " °C", 1),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = heatColour(t) ?: MaterialTheme.colorScheme.onSurface,
+                                        color = heatColour(t, StatusColours.now) ?: MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -576,9 +563,9 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
  * above 80 and no orange): orange from 70 °C, red from [SpeedRecord.HOT_C] (80 °C, where the tests count a run as
  * "hot"). Null: no colour of its own. The heat alert keeps your own limit.
  */
-fun heatColour(t: Double): Color? = when {
-    t >= SpeedRecord.HOT_C -> Color(0xFFE53935)
-    t >= 70 -> Color(0xFFFB8C00)
+fun heatColour(t: Double, tones: StatusTones): Color? = when {
+    t >= SpeedRecord.HOT_C -> tones.bad
+    t >= 70 -> tones.work
     else -> null
 }
 

@@ -6,9 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
@@ -16,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,14 +26,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +40,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import android.content.Context
 import java.util.Locale
 
 // The quality test: models, tasks and grader, the tests still to finish, the switches, statistics.
@@ -94,9 +87,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
     val set = t.taskSet(setId)
     // The Quick check (5.8.28: chosen here to run it again by hand) needs no grader: the app checks every answer.
-    // The Science questions likewise (5.8.142).
-    val science = QualityMath.isScience(setId)
-    val quick = setId == QualityMath.QUICK || science
+    val quick = setId == QualityMath.QUICK
     // The same grader as the tests by themselves: the Reference's kept one, else the best model by quality so far.
     // For the Quick check a model stands in (the request needs one named; it grades nothing).
     val judge = remember(s.models, history0, setId, graderTick, chosen) {
@@ -136,7 +127,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // Which tasks: the Reference (fixed, comparable over months) or the current Quality set the best model wrote.
     SettingDropdown(
         "Tasks",
-        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE && it.id != QualityMath.QUICK && !QualityMath.isScience(it.id)) " · by ${it.by}" else "") },
+        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE && it.id != QualityMath.QUICK) " · by ${it.by}" else "") },
         setId,
     ) { setId = it; t.chooseTaskSet(it) }
     // The Reference keeps its grader, so its results compare over months; it can be changed here.
@@ -149,7 +140,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     val fresh by t.fresh.collectAsState()
     val writing = freshMaking(fresh) // 5.8.144: while the second model checks, too
-    if (!science && QualityMath.tooEasy(latestInSet)) Text(
+    if (QualityMath.tooEasy(latestInSet)) Text(
         "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
@@ -220,9 +211,6 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val ownGraders = remember(set.id, s.models, history, judge?.id) { judge != null && t.taskGraders(set, s.models).values.any { it.first.id != judge.id } }
     Text(
         when {
-            science && chosen.isEmpty() -> "Choose the models to ask. Each answers ${set.tasks.size} science questions (physics, chemistry, life sciences, medicine and pharmacy, statistics) with one right number each; the app checks them. No grader, and no calculator: the model reckons by itself."
-            science -> (if (nas) "On the NAS: " else "") + "Each model answers ${set.tasks.size} science questions with one right number each; the app checks them (no grader). A wrong number counts against a model, and so does an answer that reaches the length limit without a result; no answer, or one without a readable \"ANSWER:\" line, counts as not answered. " +
-                took + "; a thinking model can take minutes a question, so this is one for 🌙 Tonight. Your models are loaded back at the end."
             quick && chosen.isEmpty() -> "Choose the models to check. Each answers the ${set.tasks.size} tasks with one right answer; the app checks them. No grader."
             quick -> (if (nas) "On the NAS: " else "") + "Each model answers the ${set.tasks.size} tasks with one right answer; the app checks them (no grader). " +
                 took + "; it keeps going in the background, and your models are loaded back at the end."
@@ -253,12 +241,12 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
                 if (judge != null) {
                     val judge2 = if (quick) null else t.secondGrader(s.models, judge, models)
-                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (science) "The science test" else if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
+                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
                 }
             },
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
-        ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (science) "Science test" else if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
+        ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
         // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
@@ -401,7 +389,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         Quad(QualityMath.REFERENCE, "Reference", "The ${QualityMath.TASKS.size} fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
-        Quad("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \u201c—\u201d columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models, and Translate results without a prose mark. Each gap is tried once. ${gapCount} open.", true),
+        Quad("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \"—\" columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models, and Translate results without a prose mark. Each gap is tried once. ${gapCount} open.", true),
         Quad("newmodels", "New models", "A model without a result gets the Memory test, the Reuse check, the Translate test (the Tests page's languages) and the Speed test (paired with your helper). All open jobs go into tonight's queue at once. Each model is tried once per version. $newSaid", true),
         // 5.8.28: the decision and the temperature test by themselves too.
         Quad("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night. $decisionOpen to test.", true),
@@ -535,7 +523,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         DangerButton("Clear this table", onClick = { st.tests.clearQualitySet(set.id, set.title) }, twice = true,
                             note = "Delete the kept results of ${set.title} only; the other tables stay. Tap twice")
                     }
-                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && !QualityMath.isScience(set.id) && QualityMath.tooEasy(latest)) Text(
+                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) Text(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Tests page.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
@@ -655,7 +643,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                         "The model isn't told that something may be made up. A claim is worded in one of three ways in turn, the false ones and the true ones alike, so the wording gives nothing away. " +
                         "A mark of ${TruthMath.RIGHT_FROM.toInt()} or more counts as right, in case a grader rates instead of deciding. " +
                         "When a model's thinking uses up its room, it is asked once more without thinking, and that answer is marked ✱ and counts by its mark. " +
-                        "Unlike the Quality test, there is no try with twice the room in between: in the first run those tries took over an hour and gave nothing better. On the NAS this needs agent 2.9.61; an older one still makes that try. " +
+                        "Unlike the Quality test, there is no try with twice the room in between: in the first run those tries took over an hour and gave nothing better. " +
                         "When the grader is the only model tested, the second best marks alone. " +
                         "The questions were written by Claude. On 31 Dec 2026 each invented name was searched on the web and not found, and each false claim and control was checked against sources.")
                 }
@@ -673,7 +661,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                             "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
                             "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
                             "writes 4 harder graded tasks. The app adds 13 harder ones with one right answer it makes itself, so their answers are right by construction (the best among the strong). " +
-                            "Since 5.8.102 they include choosing a tool, no tool fits, staying on task and not in the text; since 5.8.104 an image it draws. A new Quality set replaces the one before: when " +
+                            "They include choosing a tool, no tool fits, staying on task, not in the text, and an image it draws. A new Quality set replaces the one before: when " +
                             "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
                             "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
                 }
@@ -705,7 +693,7 @@ internal fun TestedMark(known: Boolean) {
         Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = if (known) "tested" else "not tested yet" },
         contentAlignment = Alignment.Center,
     ) {
-        if (known) Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF43A047), modifier = Modifier.size(18.dp))
-        else Text("?", color = Color(0xFFF9A825), fontWeight = FontWeight.Bold)
+        if (known) Icon(Icons.Filled.Check, contentDescription = null, tint = StatusColours.now.good, modifier = Modifier.size(18.dp))
+        else Text("?", color = StatusColours.now.wait, fontWeight = FontWeight.Bold)
     }
 }

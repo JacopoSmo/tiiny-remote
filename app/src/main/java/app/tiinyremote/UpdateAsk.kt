@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -24,16 +23,14 @@ object UpdateWords {
     const val COST = "The Tiiny removes the installed version first, then downloads the new one. Until that is done the model can't be used. " +
         "A loaded model is stopped, and what it is working on ends."
 
-    fun gb(bytes: Long) = "%.1f GB".format(java.util.Locale.ENGLISH, bytes / 1e9)
-
     /** One model's line: its versions, what the new one needs and what is free, as the Tiiny says them. */
     fun line(c: TiinyApi.UpdateCheck?, why: String?): String = when {
         c == null -> "The Tiiny didn't say whether there is room" + (why?.let { " ($it)" } ?: "") + ". It checks again when the update starts, and leaves the model as it is if it can't go ahead."
         !c.needUpdate -> "The Tiiny has no newer version of it right now."
         else -> listOfNotNull(
             if (c.local.isNotBlank() && c.cloud.isNotBlank()) "Version ${c.local} → ${c.cloud}" else null,
-            c.required?.let { "needs ${gb(it)}" },
-            c.available?.let { "free on the Tiiny: ${gb(it)}" },
+            c.required?.let { "needs ${gbOf(it)}" },
+            c.available?.let { "free on the Tiiny: ${gbOf(it)}" },
         ).joinToString(" · ").ifBlank { "A newer version is out." }
     }
 
@@ -86,7 +83,7 @@ internal fun UpdateAsk(vm: MainViewModel, models: List<ModelInfo>, onClose: () -
                 }
                 if (known != null && models.size == 1 && noRoom) Text(UpdateWords.NO_ROOM, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 if (go.size > 1 && need > 0) Text(
-                    "Together they need ${UpdateWords.gb(need)}" + (free?.let { "; free on the Tiiny: ${UpdateWords.gb(it)}" } ?: "") + ". " +
+                    "Together they need ${gbOf(need)}" + (free?.let { "; free on the Tiiny: ${gbOf(it)}" } ?: "") + ". " +
                         "The Tiiny checks each one again as it starts, and leaves a model as it is when there is no room for it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (free != null && need > free) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

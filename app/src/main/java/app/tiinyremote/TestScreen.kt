@@ -2,29 +2,13 @@
 
 package app.tiinyremote
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.DropdownMenuItem
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,13 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import android.content.Context
 import java.util.Locale
 
 /*
@@ -78,71 +56,85 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val held by t.held.collectAsState()
         held?.let { h -> WaitingLine("the NAS's job \"${h.behind.take(40)}\"", what = "${h.what} starts", nowText = "Start now", onNow = { t.heldStart() }, onCancel = { t.heldCancel() }) }
         val focus by Nav.focus.collectAsState()
-        LaunchedEffect(focus) { if (focus in TEST_PARTS) { kotlinx.coroutines.delay(400); Nav.focus.value = null } }
+        // It also comes to the top of the page (5.9.1: it opened where it stood, often below the screen's edge).
+        val at = remember { TEST_PARTS.associateWith { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
+        LaunchedEffect(focus) {
+            val part = focus?.takeIf { it in TEST_PARTS } ?: return@LaunchedEffect
+            kotlinx.coroutines.delay(400)
+            // Taller than the screen, from the heading on: the page scrolls until the heading is at its top.
+            runCatching { at.getValue(part).bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f)) }
+            Nav.focus.value = null
+        }
         val speedLog by t.speedHistory.collectAsState()
         val qualityLog by t.qualityHistory.collectAsState()
         val decisionLog by t.decisionHistory.collectAsState()
         val incomplete by t.incomplete.collectAsState()
         val fmt = java.text.SimpleDateFormat(DAY_TIME, SCREEN)
-        Fold("decision", "Decision test", decisionLog.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
+        // "Running…" in the heading of every test while it runs (5.9.1: only four of them said it).
+        val decisionRun by t.decision.collectAsState()
+        Fold("decision", "Decision test", if (isRunning(decisionRun)) RUNNING else decisionLog.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
             .firstOrNull()?.let { "Best: ${it.name}, ${it.right}/${it.asked} · last ${fmt.format(java.util.Date(decisionLog.maxOf { r -> r.at }))}" }
-            ?: "Nothing tested yet", open = false, openNow = focus == "decision") {
+            ?: "Nothing tested yet", open = false, openNow = focus == "decision", modifier = Modifier.bringIntoViewRequester(at.getValue("decision"))) {
             DecisionSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val mem by t.memory.collectAsState()
         val memLog by t.memHistory.collectAsState()
         Fold("memory", "Memory test", when {
-            mem?.startsWith("Testing") == true -> "Running…"
+            isRunning(mem) -> RUNNING
             memLog.isNotEmpty() -> memLog.map { it.id }.distinct().size.let { "${count(it, "model")} measured" } + " · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
             else -> "Nothing measured yet"
-        }, open = false, openNow = focus == "memory") {
+        }, open = false, openNow = focus == "memory", modifier = Modifier.bringIntoViewRequester(at.getValue("memory"))) {
             MemorySection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        val qualityRun by t.quality.collectAsState()
         Fold("quality", "Quality test", listOfNotNull(
-            qualityLog.filter { !QualityMath.isApart(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
+            if (isRunning(qualityRun)) RUNNING else qualityLog.filter { !QualityMath.isApart(it.set) }.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
             incomplete.count { !QualityMath.isApart(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
-        ).joinToString(" · "), openNow = focus == "quality") {
+        ).joinToString(" · "), openNow = focus == "quality", modifier = Modifier.bringIntoViewRequester(at.getValue("quality"))) {
             QualitySection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val reuse by t.reuse.collectAsState()
         val reuseLog by t.reuseHistory.collectAsState()
         Fold("reuse", "Reuse check", when {
-            reuse?.startsWith("Testing") == true -> "Running…"
+            isRunning(reuse) -> RUNNING
             reuseLog.isNotEmpty() -> reuseLog.map { it.id }.distinct().size.let { "${count(it, "model")} checked" } + " · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
             else -> "Nothing checked yet"
-        }, open = false, openNow = focus == "reuse") {
+        }, open = false, openNow = focus == "reuse", modifier = Modifier.bringIntoViewRequester(at.getValue("reuse"))) {
             ReuseSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         // 5.8.153: the Science test as a part of its own (A to Z: after Reuse check).
         val scienceRows = remember(qualityLog) { ScienceMath.rows(qualityLog) }
-        Fold("science", "Science test", when {
-            scienceRows.isEmpty() -> "Nothing tested yet"
-            else -> ScienceMath.best(scienceRows).orEmpty() + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}"
-        }, open = false, openNow = focus == "science") {
+        val scienceRun by t.science.collectAsState()
+        Fold("science", "Science test", listOfNotNull(
+            if (isRunning(scienceRun)) RUNNING else if (scienceRows.isEmpty()) "Nothing tested yet"
+            else ScienceMath.best(scienceRows).orEmpty() + " · last ${fmt.format(java.util.Date(scienceRows.maxOf { it.at }))}",
+            incomplete.count { QualityMath.isScience(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
+        ).joinToString(" · "), open = false, openNow = focus == "science", modifier = Modifier.bringIntoViewRequester(at.getValue("science"))) {
             ScienceSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("speed", "Speed test", speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
-            openNow = focus == "speed") {
+        val speedRun by t.speed.collectAsState()
+        Fold("speed", "Speed test", if (isRunning(speedRun)) RUNNING else speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
+            openNow = focus == "speed", modifier = Modifier.bringIntoViewRequester(at.getValue("speed"))) {
             SpeedSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val system by t.system.collectAsState()
-        Fold("system", "System test", system.summary(), open = false, openNow = focus == "system") {
+        Fold("system", "System test", system.summary(), open = false, openNow = focus == "system", modifier = Modifier.bringIntoViewRequester(at.getValue("system"))) {
             SystemTestSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val temp by t.temperature.collectAsState()
         val tempLog by t.tempHistory.collectAsState()
         Fold("temperature", "Temperature test", when {
-            temp?.startsWith("Testing") == true -> "Running…"
+            isRunning(temp) -> RUNNING
             tempLog.isNotEmpty() -> "last ${fmt.format(java.util.Date(tempLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
-        }, open = false, openNow = focus == "temperature") {
+        }, open = false, openNow = focus == "temperature", modifier = Modifier.bringIntoViewRequester(at.getValue("temperature"))) {
             TempSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -152,31 +144,37 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("timings", "Timings", Timings.all().size.let { if (it == 0) "Nothing measured yet" else "$it series kept" }, open = false, openNow = focus == "timings") {
+        Fold("timings", "Timings", Timings.all().size.let { if (it == 0) "Nothing measured yet" else "$it series kept" }, open = false, openNow = focus == "timings", modifier = Modifier.bringIntoViewRequester(at.getValue("timings"))) {
             TimingsSection(st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val translate by t.translate.collectAsState()
         val translateLog by t.translateHistory.collectAsState()
         Fold("translate", "Translate test", when {
-            translate?.startsWith("Testing") == true -> "Running…"
+            isRunning(translate) -> RUNNING
             translateLog.isNotEmpty() -> TranslateTest.table(translateLog).firstOrNull()?.let { "Best: ${it.name}, ${TranslateTest.f(it.mark)}/10 · " }.orEmpty() +
                 "last ${fmt.format(java.util.Date(translateLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
-        }, open = false, openNow = focus == "translate") {
+        }, open = false, openNow = focus == "translate", modifier = Modifier.bringIntoViewRequester(at.getValue("translate"))) {
             TranslateTestSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         // 5.8.161: the Truth test (A to Z: after Translate test).
         val truthRows = remember(qualityLog) { TruthMath.rows(qualityLog) }
+        val truthRun by t.truth.collectAsState()
         Fold("truth", "Truth test", listOfNotNull(
-            if (truthRows.isEmpty()) "Nothing tested yet" else TruthMath.best(truthRows).orEmpty() + " · last ${fmt.format(java.util.Date(truthRows.maxOf { it.at }))}",
+            if (isRunning(truthRun)) RUNNING else if (truthRows.isEmpty()) "Nothing tested yet" else TruthMath.best(truthRows).orEmpty() + " · last ${fmt.format(java.util.Date(truthRows.maxOf { it.at }))}",
             incomplete.count { QualityMath.isTruth(it.raw.set) }.takeIf { it > 0 }?.let { "$it to finish" },
-        ).joinToString(" · "), open = false, openNow = focus == "truth") {
+        ).joinToString(" · "), open = false, openNow = focus == "truth", modifier = Modifier.bringIntoViewRequester(at.getValue("truth"))) {
             TruthSection(s, st)
         }
     }
 }
+
+private const val RUNNING = "Running…"
+
+/** A test's status line says that it is at work, on the phone or on the NAS ("Testing: …", "Testing on the NAS…"). */
+internal fun isRunning(line: String?): Boolean = line?.startsWith("Testing") == true
 
 /** The Tests page's parts a Start tile can open. */
 internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "science", "speed", "system", "temperature", "timings", "translate", "truth")
@@ -192,7 +190,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("Which model for what?") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
-                Text("Two kinds of chat models", style = MaterialTheme.typography.titleMedium)
+                Text("Two kinds of chat models", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Dense: uses all its parameters for every word (a \"27B\" model: 27 billion). Usually more careful on " +
                         "hard reasoning, but slower to write.",
@@ -204,7 +202,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "thorough on long, tricky reasoning. Marked \"MoE\" in Models, with a filter of its own.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("How to use them", style = MaterialTheme.typography.titleMedium)
+                Text("How to use them", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "• Everyday chat, web search, summaries, quick drafts: a MoE model.\n" +
                         "• Hard problems, careful writing, analysis you want double-checked: a dense model.\n" +
@@ -215,7 +213,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "📊 Statistics here shows what your own tests measured.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("What the speed test measures", style = MaterialTheme.typography.titleMedium)
+                Text("What the speed test measures", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "1. How fast each model writes alone. This decides who reads web pages. It barely changes " +
                         "between runs (a few percent), and the speeds are remembered.\n\n" +
@@ -235,7 +233,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "— until tested again.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("Web pages: the 25% rule", style = MaterialTheme.typography.titleMedium)
+                Text("Web pages: the 25% rule", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Before answering, the helper shortens each web page it found to the parts that matter, and the " +
                         "chat model reads only those. It does this only when the helper writes at least 25% faster than " +
@@ -251,7 +249,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "When details matter, use the chat model alone (helper None) or pair the helper with an A3B model.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("Test runs", style = MaterialTheme.typography.titleMedium)
+                Text("Test runs", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Run the test once for each chat model you pair with the helper. With 3–5 runs the results are " +
                         "averaged, the spread is shown, and the rules apply to the average, so one lucky or unlucky run " +
@@ -260,14 +258,14 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "measurement. 📊 Statistics keeps the newest 400 results, to compare pairs and models over time.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("What it sends, word for word", style = MaterialTheme.typography.titleMedium)
-                Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.titleSmall)
+                Text("What it sends, word for word", style = MaterialTheme.typography.titleSmall)
+                Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.labelLarge)
                 PromptBox(SpeedTexts.STORY)
-                Text("Writing code: the main model alone (speculative decoding guesses code better than prose, so it's often faster)", style = MaterialTheme.typography.titleSmall)
+                Text("Writing code: the main model alone (speculative decoding guesses code better than prose, so it's often faster)", style = MaterialTheme.typography.labelLarge)
                 PromptBox(SpeedTexts.CODE)
-                Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.titleSmall)
+                Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.labelLarge)
                 PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
-                Text("Repeated start: the chat above ${SpeedTexts.PREFIX_NOTES} times as a long reference (about ${"%,d".format(java.util.Locale.UK, Math.round(SpeedTexts.PREFIX_TEXT.length / 400.0) * 100)} tokens), asked twice (the first time also says how fast a long prompt is read), then a new question", style = MaterialTheme.typography.titleSmall)
+                Text("Repeated start: the chat above ${SpeedTexts.PREFIX_NOTES} times as a long reference (about ${"%,d".format(java.util.Locale.UK, Math.round(SpeedTexts.PREFIX_TEXT.length / 400.0) * 100)} tokens), asked twice (the first time also says how fast a long prompt is read), then a new question", style = MaterialTheme.typography.labelLarge)
                 PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
                 Explain("Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
                         "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.")
@@ -377,7 +375,27 @@ internal fun StaleNote(s: UiState, t: Tests, kind: String) {
     val decision by t.decisionHistory.collectAsState()
     val temp by t.tempHistory.collectAsState()
     val translate by t.translateHistory.collectAsState()
-    val why = remember(s.models, speed, quality, decision, temp, translate, StateLine.tiinyOs) { t.stale(kind, s.models) }
+    val memory by t.memHistory.collectAsState()
+    val reuse by t.reuseHistory.collectAsState()
+    val why = remember(s.models, speed, quality, decision, temp, translate, memory, reuse, StateLine.tiinyOs) { t.stale(kind, s.models) }
     if (why.isEmpty()) return
     Text("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+}
+
+/** One kept result of the Memory test or the Reuse check: whose, when, and on which TiinyOS service version. */
+internal class StaleRow(val id: String, val at: Long, val os: String)
+
+/**
+ * What is out of date among [rows] (5.9.1: the Memory test and the Reuse check said nothing at their top, as the other
+ * tests do): each installed model's newest result, when the model was updated since ([updatedAt]) or TiinyOS was.
+ */
+internal fun staleKept(rows: List<StaleRow>, models: List<ModelInfo>, osNow: String, updatedAt: (String) -> Long = { ModelFresh.updated(it) }): List<String> {
+    fun names(l: List<String>) = l.sortedBy { it.lowercase() }.let { d -> d.take(4).joinToString(", ") + if (d.size > 4) " and ${d.size - 4} more" else "" }
+    val newest = rows.groupBy { it.id }.mapNotNull { (id, l) -> models.firstOrNull { it.id == id }?.let { it to l.maxBy { r -> r.at } } }
+    val old = newest.filter { (m, r) -> r.at < updatedAt(m.id) }
+    val os = if (osNow.isBlank()) emptyList() else newest.filter { (_, r) -> r.os.isNotBlank() && r.os != osNow }
+    return listOfNotNull(
+        old.takeIf { it.isNotEmpty() }?.let { l -> "Measured before the model was updated: ${names(l.map { it.first.name })}." },
+        os.takeIf { it.isNotEmpty() }?.let { l -> "The TiinyOS service was updated (now $osNow) since these were measured: ${names(l.map { it.first.name })}." },
+    )
 }

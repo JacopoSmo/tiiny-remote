@@ -100,6 +100,71 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _projectList.value = projects.list()
     }
 
+    /** What is being read for a project just now ("Reading 2 of 5…"), by project; shown in its window, whenever it is open. */
+    private val _projectReading = MutableStateFlow<Map<String, String>>(emptyMap())
+    val projectReading: StateFlow<Map<String, String>> = _projectReading.asStateFlow()
+
+    /** Files read for a project and not added yet, as some names are there already: its window asks which stay. By project. */
+    class ProjectFilesAsked(val files: List<PickedFile>, val problems: List<String>, val has: List<String>)
+    private val _projectAsked = MutableStateFlow<Map<String, ProjectFilesAsked>>(emptyMap())
+    val projectAsked: StateFlow<Map<String, ProjectFilesAsked>> = _projectAsked.asStateFlow()
+
+    /** What adding files to a project ran into (a file that couldn't be read, one too many), by project. */
+    private val _projectNote = MutableStateFlow<Map<String, String>>(emptyMap())
+    val projectNote: StateFlow<Map<String, String>> = _projectNote.asStateFlow()
+
+    fun projectSaid(pid: String, note: String?) = _projectNote.update { if (note.isNullOrBlank()) it - pid else it + (pid to note) }
+
+    /**
+     * Reads the files picked for a project and adds them (5.9.1: here, so it goes on when the project's window is
+     * closed; it ran in the window and was dropped with it, without a word). A name the project already has is asked
+     * about before the old copy is replaced.
+     */
+    fun readProjectFiles(pid: String, uris: List<android.net.Uri>) {
+        if (uris.isEmpty() || pid in _projectReading.value) return
+        viewModelScope.launch {
+            val read = ArrayList<PickedFile>()
+            val problems = ArrayList<String>()
+            try {
+                for ((i, u) in uris.withIndex()) {
+                    _projectReading.update { it + (pid to "Reading ${i + 1} of ${uris.size}…") }
+                    try {
+                        read.add(withContext(Dispatchers.IO) { Docs.read(getApplication(), u) })
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        problems.add(e.message ?: "A file couldn't be read.")
+                    }
+                }
+                val has = withContext(Dispatchers.IO) { projects.docs(pid) }.map { it.name }
+                if (SameName.names(read.map { it.name }, has).isNotEmpty()) {
+                    _projectAsked.update { it + (pid to ProjectFilesAsked(read, problems, has)) }
+                    return@launch
+                }
+            } finally {
+                _projectReading.update { it - pid }
+            }
+            putProjectFiles(pid, read, problems)
+        }
+    }
+
+    /** The answer to [projectAsked]: with the new ones in the old ones' place, or without them. */
+    fun answerProjectFiles(pid: String, replace: Boolean) {
+        val a = _projectAsked.value[pid] ?: return
+        _projectAsked.update { it - pid }
+        val names = SameName.names(a.files.map { it.name }, a.has)
+        putProjectFiles(pid, if (replace) a.files else a.files.filter { it.name !in names }, a.problems)
+    }
+
+    private fun putProjectFiles(pid: String, files: List<PickedFile>, problems: List<String>) {
+        if (_projectList.value.none { it.id == pid }) return // deleted while its files were read
+        if (files.isEmpty()) { projectSaid(pid, problems.joinToString("\n")); return }
+        _projectReading.update { it + (pid to "Adding…") }
+        addProjectFiles(pid, files) { more ->
+            _projectReading.update { it - pid }
+            projectSaid(pid, (problems + more).joinToString("\n"))
+        }
+    }
+
     /** Adds files to a project (on a background thread); [done] gets what couldn't go in. */
     fun addProjectFiles(pid: String, files: List<PickedFile>, done: (List<String>) -> Unit) {
         viewModelScope.launch {
@@ -228,7 +293,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * has to swap models. Only one at a time, so a chat can't unload the model a video is rendering with.
      */
     internal val deviceBusy = AtomicBoolean(false)
-    /** Per chat: what couldn't be made beside the chat model (Keep the chat model loaded), for "Make it anyway". */
+    /** Per chat: what couldn't be made beside the chat model (Keep chat model), for "Make it anyway". */
     internal val noRoomAsk = MutableStateFlow<Map<String, NoRoomAsk>>(emptyMap())
     /** "Make more with it?": the creation model kept loaded after a creation in Chat, and what made room for it. */
     internal val makeHold = MutableStateFlow<MakeHold?>(null)
@@ -1403,7 +1468,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // 🔁 Another model: the model sees the chat only up to that question (not the first answer, nor what came after);
         // the chat itself gets only the new answer, at its end, saying which question it answers.
         var history = if (contextUpTo != null) base.take(contextUpTo) + askedMsg else base + askedMsg
-        val byWhom = answerBy?.let { b -> "$b, to: “${text.trim().replace(Regex("\\s+"), " ").take(60)}${if (text.trim().length > 60) "…" else ""}”" }
+        val byWhom = answerBy?.let { b -> "$b, to: \"${text.trim().replace(Regex("\\s+"), " ").take(60)}${if (text.trim().length > 60) "…" else ""}\"" }
         upd(id) { (if (contextUpTo != null) base else history) + ChatMsg("assistant", "", by = byWhom) }
         saveChat(id)
         _editUndo.update { it - id } // a message went: the edit's Undo is over

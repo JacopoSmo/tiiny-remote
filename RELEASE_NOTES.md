@@ -1,14 +1,52 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
-## Tiiny Remote 5.8 at a glance
-- **Tests that check themselves:** a decision test ranks the models that decide how deeply to think (d3-lite:
-  12 of 12), a system test checks every connection at once, and Gaps can send every open gap now or tonight.
-- **Fairer quality tests:** twice the room to think before an answer without thinking, ties among the writers of
-  the next Quality set all offered, and nothing loads by itself while a test runs.
-- **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
-  and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.44** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+## Tiiny Remote 5.9 at a glance
+- **Your own tests decide:** speed, quality, translation, decision, memory, reuse, temperature, Science and Truth,
+  on the phone or overnight on the NAS. Recommended models follows your results, and Gaps keeps them up to date.
+- **Two ways from away:** WireGuard into your home network, or Tailscale to the Tiiny alone. The app switches the one
+  you choose as primary, and falls back to the other.
+- **Code that shows its work:** what each step changed, code in colours, web search for documentation, and Undo for
+  every round.
+- **Careful with the web:** hidden text is left out, queries that look secret aren't sent, and a page that tries to
+  instruct the model is named.
+- Update the NAS agent to **2.10.1** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.9.1 (with NAS agent 2.10.1)
+
+What an audit of the whole app and agent found. Update the NAS agent too: Automate → Connectors → Set up NAS, step 5.
+
+**Security and privacy**
+- The check for hidden instructions in web pages, emails and files: one of its patterns took ever longer with the length of a line (measured on a computer: 13 seconds for 60,000 characters). It is bounded now, in the app and in the agent. The look for keys and passwords in a file had the same fault with thousands of empty lines: put right in both.
+- The review of Recommended models wrote the words it searched for into the log, on the phone and on the NAS. Now only the tool and the length stand there.
+- The agent finds the German form of "don't tell the user" in a page too, as the app does.
+- The agent reads what a web page has in its header and its forms. It left both out, so a page that stands in one form as a whole could come back empty (the app stopped this in 5.8.28).
+
+**Put right**
+- Science test: questions sent to the NAS are marked as sent only once the NAS has the job, and the marks go when you take the job out of the queue. Until now the models weren't asked again for 24 hours, though nothing ran.
+- ⚠ Out of date stands in every test that needs it: the Science part showed the Quality test's, and Memory, Reuse and Truth showed none.
+- The status panel names the Tiiny's state (checking, not set up, key rejected, locked, offline, an unexpected answer) instead of "Tiiny offline" for all but two. The status bar does the same.
+- The review of Recommended models: a lookup past the limit isn't counted or logged as done.
+- Project files go on being read when the project's window is closed. Closing it dropped those not read yet.
+- TiinyOS update: after a download the Tiiny's status named no offer any more, so the card said "nothing newer is offered" and Install stayed grey (seen 1 Jan 2027 with 0.1.65). A version downloaded and checked that is newer than the installed one can now be installed. The log gets the status answer's names once, to show why the offer went. Whether the Tiiny then installs it is not tried yet.
+- A test tile on Start opens its test on the Tests page and now scrolls to it. It opened where it stood, often out of sight.
+- The tour's second page, "What you have" and the status bar say VPN where Tailscale works as well as WireGuard. Unlocking the Tiiny and everything on the NAS stay with WireGuard or home.
+
+**Texts**
+- Places are named as they are in the app: Set up NAS, Always ready, Privacy and backup, the Unlocking settings, Fast helper.
+- Said as it is now: Scientific work is ranked by the Science test; models without safety training are candidates; the time of the Temperature test; Tailscale beside WireGuard; a TiinyOS update from the phone.
+- The messages for a missing Read aloud model name the one recommended now. They named two different ones.
+- Old version numbers in the help texts are gone where nothing depends on them. They stay where they explain a result that was made before a change.
+
+**Alike everywhere**
+- Status colours in one place, with a shade for dark and one for light pages. Each has a contrast of 4.5:1 or more on every style.
+- Every test's heading says "Running…" while it runs, and Science says how many tests are left to finish.
+- The Science test stands as "N right of M counted" in a model's 📊 and under 👍.
+- Dates on the screen in the phone's language; ⊘ for Forget the learnt address and ✓ for Save voice and Save the token, as on the other buttons of their kind; headings of one size in the ⓘ windows; "1 job" and "3 jobs" instead of "job(s)"; the marks in Translate's model menu are never cut.
+
+**Gone**
+- "Try over Tailscale": a trial button of 5.8.134. The app reaches the Tiiny over Tailscale by itself since 5.8.136.
+- Code nothing used any more, and four ways to compare versions became one.
 
 ## What's new in 5.9.0 (with NAS agent 2.10.0)
 

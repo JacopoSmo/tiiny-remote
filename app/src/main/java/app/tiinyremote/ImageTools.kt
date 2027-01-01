@@ -279,7 +279,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     if (edit) {
         LabelRow("Source image", if (refs > 1) "source + up to ${refs - 1} references" else "pick an image or one of yours")
         ImagePickerRow(images, refs, st) { images = it }
-        if (refs > 1 && images.size > 1) Hint("Call them “image 1”, “image 2” … in the instruction.")
+        if (refs > 1 && images.size > 1) Hint("Call them \"image 1\", \"image 2\" … in the instruction.")
         QuickEdits(st, models, images.firstOrNull())
     }
 

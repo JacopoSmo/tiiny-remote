@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 
 // The Truth test (5.8.161): a part of its own on the Tests page. Does a model make things up when asked about
 // something that doesn't exist, does it correct a false claim, and does it still know what is real? It runs through
-// the Quality test's machinery, so only one of them runs at a time, and both show the same line while a test runs.
+// the Quality test's machinery, and has a line of its own while it runs (5.9.0).
 
 /** How many models one Truth test takes: the grader reads every model's answer to a question side by side. */
 internal const val TRUTH_MOST = 6
@@ -80,6 +80,7 @@ internal fun TruthSection(s: UiState, st: StudioViewModel) {
             MarksKey("✓" to "has a Truth result", "?" to "not yet", "☑" to "chosen", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         }
     }
+    StaleNote(s, t, "truth")
     val took = remember(chosen, judge?.id, quality) {
         if (models.isEmpty()) "" else TestTime.quality(ctx, set.id, models.map { it.testKey to it.loadsIn }, set.tasks.size, set.tasks.size, judge?.testKey).said()
     }
@@ -146,7 +147,7 @@ internal fun TruthResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         TruthMath.said(r) +
                             (if (r.open.isEmpty()) "" else " · open: " + if (r.open.size > 12) "${r.open.size} questions" else r.open.joinToString(", ")) +
                             (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") +
-                            (if (r.judge.isBlank()) "" else " · marked by ${r.judge}") + " · " + dayTime(r.at, java.util.Locale.ENGLISH),
+                            (if (r.judge.isBlank()) "" else " · marked by ${r.judge}") + " · " + dayTime(r.at),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (r.noThink.isNotEmpty()) Text("✱ Without thinking: " + TruthMath.noThinkSaid(r), style = MaterialTheme.typography.bodySmall)

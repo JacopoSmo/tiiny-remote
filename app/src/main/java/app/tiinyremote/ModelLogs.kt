@@ -91,7 +91,7 @@ object ModelLogs {
 
     private const val PAGE = 200
     /** How many sessions the look covered: one page of [PAGE], which may not be all the Tiiny keeps. */
-    fun shown(n: Int) = if (n >= PAGE) "the newest $PAGE model sessions looked at" else "$n model session(s)"
+    fun shown(n: Int) = if (n >= PAGE) "the newest $PAGE model sessions looked at" else count(n, "model session")
 
     private fun items(o: JSONObject?): List<JSONObject> = o?.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
 
@@ -114,7 +114,7 @@ object ModelLogs {
                         if (!said.add(sid)) continue
                         val lines = items(get(c, "/sessions/" + URLEncoder.encode(sid, "UTF-8") + "/entries?order=desc&limit=12")).reversed().map { entryLine(it) }
                         ApiLog.add("The Tiiny's model log, " + sessionLine(o) + "." + evicted(s(o, "stop_reason"), id.substringAfterLast('/')) +
-                            (if (lines.isEmpty()) " No lines came with it." else " Its last ${lines.size} line(s):\n" + lines.joinToString("\n")), "Models", isProblem = true)
+                            (if (lines.isEmpty()) " No lines came with it." else " Its last ${count(lines.size, "line")}:\n" + lines.joinToString("\n")), "Models", isProblem = true)
                     }
                     if (due.isNotEmpty() || newest.none { s(it, "ended_at").isBlank() }) break
                     Thread.sleep(4000)

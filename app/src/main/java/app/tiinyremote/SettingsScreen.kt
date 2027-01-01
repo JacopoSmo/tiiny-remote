@@ -9,15 +9,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
@@ -53,7 +50,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -73,7 +69,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Locale
 
 // The Settings page, its pictogram legend and the About dialog.
 
@@ -113,10 +108,10 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.Share to "Share",
         "⧉" to "Copy",
         Icons.AutoMirrored.Filled.Send to "Send",
-        Icons.Filled.Search to "Search (🔍): this chat and History, Code, Automate, the log; ↑ ↓ through the matches; ✕ or Back closes it",
+        Icons.Filled.Search to "Search (🔍): this chat and History, Code, Automate, the Gallery, the Models page's lists, the log; ↑ ↓ through the matches; ✕ or Back closes it",
         Icons.Filled.MoreVert to "More actions (Code: the project's)",
         Icons.Filled.Info to "About this, what it can do; a model learnt to take 1 image: 🖼 Allow 3 images again",
-        PowerIcon to "Power off the Tiiny; in the sidebar: shut the app down; ⏻ Close in its dialog: unloading the models, or keeping them loaded",
+        PowerIcon to "Power off the Tiiny; in the sidebar: shut the app down; ⏻ Close in its window: unloading the models, or keeping them loaded",
         Icons.Filled.Refresh to "Try again, check again, reload, reset to the original",
         Icons.Filled.Lock to "Unlock the Tiiny",
         Icons.Filled.Settings to "Open Settings; on Start: Start settings (order, learning from use, colours)",
@@ -124,7 +119,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔌" to "Test a connection (email, NAS agent)",
         Icons.Filled.Delete to "Delete",
         "📈" to "Telemetry: the Tiiny's heat and load over time, read by the NAS agent (Activity)",
-        "📊" to "Statistics: decision, speed and quality tests with chat speeds and waits (Tests), load ahead (Settings), the Tiiny's own request counts (Activity), a model's own statistics (Models, beside ✎)",
+        "📊" to "Statistics: every test's results, chat speeds and waits (Tests), load ahead (Settings), the Tiiny's own request counts (Activity), a model's own statistics (Models, beside ✎)",
         "🎓" to "Tests: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Tests), switched on or off in the chat's options",
         "🔀" to "The decision test and the decision model (Tests → Decision test); Easy questions to the helper",
@@ -150,7 +145,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔓" to "Open an encrypted chat (after unlocking)",
         "🧷" to "Create: the seed is kept, so the same settings give the same result. Deleting a chat: Keep all, so what it made stays in the Gallery",
         "🌀" to "Create: a new seed each time",
-        "🔍" to "Search (Chat options), Find a project (Code), Look for what can go from the Tiiny's disk (Models, Disk clean-up)",
+        "🔍" to "Search (the lists named at the magnifying glass), Test search (Settings), Find a project (Code), Look for what can go from the Tiiny's disk (Models, Disk clean-up)",
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "🗣" to "Said aloud: Read aloud under an answer in Chat, Read answers aloud in the chat's options, Translate's Speaking model (the line under a translation that wasn't said), Create → Voice",
@@ -236,14 +231,14 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🏷" to "Suggest tags (Create → Song); Classification",
         "👂" to "Auto-transcribe a voice recording (Create → Voice); Transcribe",
         "🎙" to "A voice you saved (Create → Voice)",
-        "📄" to "File(s): attach (Chat, Code), read or translate (Create, Translate), a new file (Code), a document on Start",
+        "📄" to "Files: attach (Chat, Code), read or translate (Create, Translate), a new file (Code), a document on Start",
         "⚙" to "Keep it loaded (Tests → Decision test); settings of a part",
         // The welcome tour's and What's new's topics, one sign each (5.8.22: all in one row stacked into a tall column).
         "🎨" to "Tour: your look (Settings → Display)",
-        "🎯" to "Tour: Always ready (Settings → In the background)",
+        "🎯" to "Tour: Always ready (Settings → Always ready)",
         "🐙" to "GitHub (Code): copy a repository, ⇓ Pull, ⤴ Push",
         "📍" to "Tour: where to find it",
-        "📶" to "Tour: Stay connected and In the background (Settings). Try over Tailscale: ask the Tiiny once at its Tailscale address (VPN → Tailscale)",
+        "📶" to "Tour: Stay connected and In the background (Settings)",
         "🖥" to "Tour: Display (Settings)",
         "🗂" to "Tour: choose what (Create), filter and search (Gallery), what to translate",
         "🙂" to "Tour: characters (Create → Image)",
@@ -811,7 +806,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
-                    Explain("From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40 (agent 2.9.5). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.")
+                    Explain("From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40. A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.")
                 }
                 Switch(checked = nightOn, onCheckedChange = { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() })
             }
@@ -976,7 +971,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val hasNas = remember(haveTick) { Have.nas(ctx) || AutoStore(ctx).connectors().nasReady } || cur.nightShift
         Row(verticalAlignment = Alignment.CenterVertically) {
             SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a calendar, email, a NAS, WireGuard") }
+            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a calendar, email, a NAS, a VPN") }
         }
         SettingsSections(
             listOfNotNull(
@@ -1047,7 +1042,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutLink("Report a problem or suggest an idea") { open("$REPO/issues") }
                 AboutLink("Licence: MIT (free to use, change and share; no warranty)") { open("$REPO/blob/main/LICENSE") }
                 AboutHead("Your data")
-                AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your WireGuard tunnel. Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
+                AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your VPN (WireGuard; the Tiiny also over Tailscale). Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
                     "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia); news comes from Google News and Bing News unless you chose Only SearXNG. The pages the model opens are fetched by the phone.\n" +
                     "• Calendar links are fetched from your calendar provider by the NAS agent and by the System test. The recommendation review reads model pages on Hugging Face. A project previewed in Code loads from, and connects to, only the sites you allowed.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +

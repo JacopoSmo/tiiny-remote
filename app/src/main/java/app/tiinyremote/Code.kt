@@ -995,7 +995,7 @@ internal fun codeColour(kind: CodeColours.Kind, dark: Boolean): androidx.compose
 internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, lang: String = "", modifier: Modifier = Modifier) {
     val width = remember(lines) { (lines.maxOfOrNull { EditDiff.label(it).length } ?: 1) }
     val red = MaterialTheme.colorScheme.error
-    val green = androidx.compose.ui.graphics.Color(0xFF4CAF50)
+    val green = StatusColours.now.good
     androidx.compose.foundation.lazy.LazyColumn(modifier.heightIn(max = 420.dp).then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
         items(lines.size) { i ->
             val l = lines[i]
@@ -1049,7 +1049,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onC
                 Explain("A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
                         "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.")
                 TextButton(onClick = { runCatching { uri.openUri("https://github.com/settings/personal-access-tokens/new") }.onFailure { otherAppFailed(it) } }) { BtnLabel("Make a token", symbol = SIGN_WEB, note = "Opens GitHub's page for a new fine-grained token") }
-                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = SIGN_SAVE, note = "Keep it encrypted on this phone") }
+                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = "✓", note = "Keep it encrypted on this phone") }
                 HorizontalDivider()
                 if (project != null) {
                     Text("This project: $project", style = MaterialTheme.typography.titleSmall)

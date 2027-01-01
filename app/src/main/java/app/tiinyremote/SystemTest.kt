@@ -131,7 +131,7 @@ internal fun systemLists(s: AppSettings): String? {
     val b = store.sortedBy { it.id.lowercase() }.map { m ->
         listOfNotNull(
             m.id, m.type.ifBlank { null }, m.params.ifBlank { null }, share(m.npuUsage),
-            if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
+            if (m.sizeBytes > 0) gbOf(m.sizeBytes) else null,
             m.versionLabel.ifBlank { null },
         ).joinToString(" · ")
     }
@@ -200,7 +200,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                             ?.json()?.optJSONObject("data")?.takeIf { it.optBoolean("update_available") }?.optString("available_version")
                     }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" }
                     when {
-                        r.ok && os != null && newer != null -> SysCheck("TiinyOS service", "new", "$os; $newer is available", "Install it from the TiinyOS app on your computer")
+                        r.ok && os != null && newer != null -> SysCheck("TiinyOS service", "new", "$os; $newer is available", OsUpdate.WHERE)
                         r.ok && os != null -> SysCheck("TiinyOS service", "ok", os)
                         r.ok -> SysCheck("TiinyOS service", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
                         r.code == 404 -> SysCheck("TiinyOS service", "ok", "older than 0.1.60 (some live features need an update)")

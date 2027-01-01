@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -35,14 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
-import java.util.Locale
 
-internal fun gbSize(bytes: Long): String = if (bytes <= 0) "?" else String.format(Locale.ROOT, "%.1f GB", bytes / 1e9)
 
-private val ORANGE = Color(0xFFE65100)
 
 /** Downloads in progress: name, progress, Pause/Resume and Cancel; then the ones waiting their turn. */
 @Composable
@@ -90,7 +85,7 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                     }
                     LinearProgressIndicator(
                         progress = { ((d.progress ?: 0.0) / 100).toFloat().coerceIn(0f, 1f) },
-                        color = if (d.failed) MaterialTheme.colorScheme.error else if (d.paused) MaterialTheme.colorScheme.outline else ORANGE,
+                        color = if (d.failed) MaterialTheme.colorScheme.error else if (d.paused) MaterialTheme.colorScheme.outline else StatusColours.now.work,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
                     Row {
@@ -258,7 +253,7 @@ internal fun StoreList(
             ShareListButton {
                 val how = listOfNotNull(
                     types.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
-                    query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
+                    query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \"$it\"" },
                     FILTERS.filter { it.first in filters }.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
                         .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
                     "Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ${if (descending) "↓" else "↑"}",
@@ -338,7 +333,7 @@ internal fun StoreList(
                                 else -> "Not on your Tiiny"
                             },
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (have != null || m.id in downloading || m.id in waiting) ORANGE else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (have != null || m.id in downloading || m.id in waiting) StatusColours.now.work else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Column(

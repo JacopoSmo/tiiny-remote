@@ -15,3 +15,9 @@ internal fun dayTime(at: Long, loc: Locale = SCREEN): String = java.text.SimpleD
 
 /** One decimal, with a point whatever the phone's language; "—" for no value. */
 internal fun n1(v: Double): String = if (v.isNaN()) "—" else String.format(Locale.ROOT, "%.1f", v)
+
+/** Bytes as "3.4 GB" (5.9.1: one place; seven wrote it out themselves). */
+internal fun gbOf(bytes: Long): String = n1(bytes / 1e9) + " GB"
+
+/** A model's size in words, "?" where it isn't known. */
+internal fun gbSize(bytes: Long): String = if (bytes <= 0) "?" else gbOf(bytes)

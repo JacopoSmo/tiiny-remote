@@ -1,30 +1,13 @@
 package app.tiinyremote
 import android.app.Application
-import android.content.Context
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
-import app.tiinyremote.StudioViewModel.Undo
-import app.tiinyremote.StudioViewModel.ToChat
-import app.tiinyremote.StudioViewModel.ChatSpeed
 
 // StudioViewModel: saved voices and the voice for "speak".
 
@@ -118,7 +101,7 @@ internal fun StudioViewModel.modelFor(tool: String, models: List<ModelInfo>, fit
 }
 
 /**
- * Chat options → Keep the chat model loaded (5.8.45; on unless switched off): a creation in Chat doesn't unload the
+ * Chat options → Keep chat model (5.8.45; on unless switched off): a creation in Chat doesn't unload the
  * chat model. Before, Chat took the model chosen in Create and unloaded the chat model for it, which then loaded
  * again and read the whole conversation anew.
  */
@@ -417,7 +400,7 @@ internal fun StudioViewModel.runTool(
 
 internal fun StudioViewModel.runToolNow(
     id: String, c: DeviceClient, name: String, args: JSONObject, models: List<ModelInfo>, p: Progress,
-    /** The model answering in this chat: it stays loaded while "Keep the chat model loaded" is on. */
+    /** The model answering in this chat: it stays loaded while "Keep chat model" is on. */
     chatModel: String? = null,
     /** "Make it anyway": the chat model may make room. */
     anyway: Boolean = false,
@@ -435,7 +418,7 @@ internal fun StudioViewModel.runToolNow(
     if (name == "edit_image" && lastImage(id) == null) {
         return null to "There's no image in the conversation to edit. Ask the user to attach one."
     }
-    // Keep the chat model loaded (5.8.45): the chat model and a chosen voice that is loaded stay; the helper and the
+    // Keep chat model (5.8.45): the chat model and a chosen voice that is loaded stay; the helper and the
     // decision model make room first, then the always-ready models, all loaded back afterwards.
     val keep = !anyway && chatModel != null && keepChatModel()
     val protect = if (!keep) null else setOfNotNull(chatModel, pick("speech")?.takeIf { v -> models.any { it.id == v && it.running } })
@@ -449,9 +432,9 @@ internal fun StudioViewModel.runToolNow(
             (if (second) ", also after the app unloaded the other models and tried once more" else "") + ". The Tiiny's reason: $why. " +
             "Tell the user exactly this, and that the button \"Make it anyway\" under your answer makes it with ${usual.substringAfterLast('/')} " +
             "(the chat model is unloaded for it and loaded back afterwards). Do NOT call this tool again in this answer, and don't guess at other causes."
-        ApiLog.add("Chat: the $what wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep the chat model loaded). \"Make it anyway\" under the answer makes it with ${usual.substringAfterLast('/')}", "Chat")
-        return null to "Not made: no model for this fits beside the chat model ($chat), which the user keeps loaded (Chat options → Keep the chat " +
-            "model loaded). Tell the user exactly this, and that the button \"Make it anyway\" under your answer makes it with " +
+        ApiLog.add("Chat: the $what wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep chat model). \"Make it anyway\" under the answer makes it with ${usual.substringAfterLast('/')}", "Chat")
+        return null to "Not made: no model for this fits beside the chat model ($chat), which the user keeps loaded (Chat options → Keep chat " +
+            "model). Tell the user exactly this, and that the button \"Make it anyway\" under your answer makes it with " +
             "${usual.substringAfterLast('/')} (the chat model is unloaded for it and loaded back afterwards), or that they can switch that option off. Don't try again yourself."
     }
     val model = when {
@@ -526,7 +509,7 @@ internal fun StudioViewModel.runToolNow(
             if (unloaded.isNotEmpty()) runCatching { Tools.loadBack(c, unloaded, "After ${short(model)}") }
             throw e
         }
-        if (protect != null && model != usual) ApiLog.add("Chat: ${short(model)} makes the $what beside ${short(chatModel.orEmpty())} (Keep the chat model loaded); Create's choice is ${short(usual)}", "Chat")
+        if (protect != null && model != usual) ApiLog.add("Chat: ${short(model)} makes the $what beside ${short(chatModel.orEmpty())} (Keep chat model); Create's choice is ${short(usual)}", "Chat")
         if (protect == null) {
             // Not beside a chat model ("Make it anyway", or the switch is off): as before, everything back at once.
             // Put back also after ■ Stop (5.8.83): by a client and a progress of their own, which a stop doesn't end.

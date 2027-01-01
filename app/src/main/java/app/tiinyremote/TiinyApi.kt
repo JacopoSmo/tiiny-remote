@@ -568,7 +568,7 @@ class TiinyApi(private val url: String, private val key: String) {
                 TiinyException.Kind.UNREACHABLE,
                 if (busy) "The Tiiny is busy and didn't answer in time; it's still connected."
                 else "Can't reach the Tiiny at $base (${e.message ?: e.javaClass.simpleName}). " +
-                    "Check the address, and that you're on your home Wi-Fi or WireGuard.",
+                    "Check the address, and that you're on your home Wi-Fi or your VPN (WireGuard or Tailscale).",
                 busy,
             )
         } finally {
@@ -767,7 +767,7 @@ class TiinyApi(private val url: String, private val key: String) {
                 listOfNotNull(
                     m.id, m.type.ifBlank { null }, m.params.ifBlank { null },
                     m.npuUsage?.let { "${Math.round(it)}% NPU" },
-                    if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
+                    if (m.sizeBytes > 0) gbOf(m.sizeBytes) else null,
                     m.contextWindow?.let { "${it / 1024}k context" },
                     if (m.thinks) "thinks" else null,
                     m.supported.takeIf { it.isNotEmpty() }?.joinToString(", "),

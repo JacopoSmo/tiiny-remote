@@ -33,8 +33,9 @@ class TelemetryFaultsTest {
     }
 
     @Test fun heatHasOneScale() {
-        assertEquals(null, heatColour(69.9))
-        assertTrue(heatColour(70.0) != null && heatColour(70.0) != heatColour(80.0))
-        assertEquals(heatColour(80.0), heatColour(95.0))
+        val c = StatusColours.DARK
+        assertEquals(null, heatColour(69.9, c))
+        assertTrue(heatColour(70.0, c) != null && heatColour(70.0, c) != heatColour(80.0, c))
+        assertEquals(heatColour(80.0, c), heatColour(95.0, c))
     }
 }

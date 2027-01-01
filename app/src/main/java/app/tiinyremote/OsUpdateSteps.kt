@@ -103,14 +103,8 @@ object OsUpdateSteps {
         else -> true
     }
 
-    private fun key(v: String): List<Int> = Regex("\\d+").findAll(v).map { it.value.toIntOrNull() ?: 0 }.toList()
-
     /** [version] is older than [than] (0.1.9 before 0.1.61). */
-    fun older(version: String, than: String): Boolean {
-        val a = key(version); val b = key(than)
-        for (i in 0 until maxOf(a.size, b.size)) { val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }; if (x != y) return x < y }
-        return false
-    }
+    fun older(version: String, than: String): Boolean = Versions.compare(version, than) < 0
 
     /** A job in words: its step, and how far it is where the Tiiny says. */
     fun said(j: Job): String {
@@ -180,6 +174,13 @@ object OsUpdateSteps {
     }
 
     private fun prefs() = HomeGuard.app?.getSharedPreferences("tiiny_os_update", android.content.Context.MODE_PRIVATE)
+
+    /**
+     * What the buttons work on: the [offer], else a version [downloaded] and checked that is newer than the installed
+     * one (5.9.1: after the download of 0.1.65 the card said "nothing newer is offered", and Install stayed grey).
+     */
+    fun target(offer: String?, downloaded: String?, current: String): String? =
+        offer ?: downloaded?.takeIf { it.isNotBlank() && current.isNotEmpty() && older(current, it) }
 
     /** The version this app saw downloaded and checked on the Tiiny; null: none. */
     fun downloaded(): String? = prefs()?.getString("downloaded", null)

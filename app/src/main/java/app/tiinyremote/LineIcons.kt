@@ -54,7 +54,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
         "🔐" to amber, "🔓" to amber, "⊘" to red, "✉" to blue, "⚙" to slate, "⏳" to amber, "👋" to amber, "❓" to red, "🔎" to blue,
         "✍" to brown, "🙂" to amber, "🎯" to red, "📶" to green, "📬" to blue, "📍" to red, "🎙" to slate, "🖌" to orange,
         "🎞" to slate, "🌐" to blue, "🌡" to red, "🔔" to amber, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
-        "🗑" to red, "🧹" to brown, "📟" to slate, "📡" to teal, "📜" to brown, "🎤" to slate, "🕘" to blue, "💾" to blue, "🌙" to amber, "🔍" to blue,
+        "🗑" to red, "🧹" to brown, "📟" to slate, "📡" to teal, "📜" to brown, "🎤" to slate, "🕘" to blue, "🌙" to amber, "🔍" to blue,
         "👤" to slate, "🔊" to blue, "🔇" to slate, "🎛" to teal, "📌" to red, "♻" to green, "✅" to green, "📚" to brown, "🏠" to orange, "🔘" to blue, "📂" to amber, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "✗" to red, "⏻" to slate, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green, "🔑" to amber, "☑" to green, "🔋" to green, "👆" to teal, "↗" to blue, "🔬" to teal, "🪙" to amber, "🐞" to red, "🧰" to brown, "🎚" to teal, "↕" to blue,
     )
 }
@@ -149,7 +149,6 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "📜" to "M7 4h11v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2h11v2a3 3 0 0 0 3 3M7 4a2 2 0 0 0-2 2v10M10 8h5M10 11.5h5",
         "🎤" to "M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3",
         "🕘" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
-        "💾" to "M4 4h13l3 3v13H4zM8 4v5h7V4M8 20v-6h8v6",
         "🌙" to "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
         "🔍" to "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5",
         "👤" to "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c.5-4.5 3.5-7 8-7s7.5 2.5 8 7",

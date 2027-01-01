@@ -29,6 +29,17 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.9.1" to listOf(
+            Item("▤", "The Tiiny's state by its name", "The status panel said \"Tiiny offline\" also while checking, or with a rejected key. Now it and the status bar say which it is."),
+            Item("⚠", "Out of date, in every test", "Memory test, Reuse check, Science and Truth test say at their top which results are older than an update."),
+            Item("🔬", "Science: right of counted", "In a model's 📊 and under 👍 the Science test stands as \"45 right of 50 counted\", no longer as a mark of 10."),
+            Item("📁", "Project files: close the window", "Files added to a chat project go on being read when its window is closed."),
+            Item("🎨", "Status colours you can read", "Green, orange, amber and red have a shade for dark and one for light pages."),
+            Item("⬆", "Install after a download", "After the download of TiinyOS 0.1.65 the card said nothing newer was offered, and Install stayed grey. A downloaded version newer than the installed one can now be installed."),
+            Item("🎓", "A test from Start comes to the top", "A test tile on Start opened its test on the Tests page, but often below the screen's edge. The page now scrolls to it."),
+            Item("🛡", "VPN, not only WireGuard", "The tour and the texts say VPN where Tailscale works too. Unlocking and the NAS still need WireGuard or home."),
+            Item("🛡", "Long pages checked at once", "A page or file with very long lines could hold up the check for hidden instructions. It no longer does, here and on the NAS (agent 2.10.1)."),
+        ),
         "5.9.0" to listOf(
             Item("🔬", "Science test: its own name", "A Science run is called \"Science test\" in its status and log lines, on the phone and on the NAS."),
             Item("🎓", "Quality, Science, Truth: each its own line", "Each part shows only its own test's progress and result, and keeps its own line for tonight's queue."),
@@ -876,18 +887,8 @@ object WhatsNew {
         ),
     )
 
-    private fun parts(v: String) = v.split('.', '-').mapNotNull { it.toIntOrNull() }
-
     /** Whether [a] is newer than [b] ("5.8.4" vs "5.8.3"). */
-    fun newer(a: String, b: String): Boolean {
-        val x = parts(a)
-        val y = parts(b)
-        for (i in 0 until maxOf(x.size, y.size)) {
-            val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0)
-            if (d != 0) return d > 0
-        }
-        return false
-    }
+    fun newer(a: String, b: String): Boolean = Versions.compare(a, b) > 0
 
     /** What's new for someone who used [seen] before and has [now] (each version newer than [seen], up to [now]). */
     fun since(seen: String, now: String): List<Pair<String, List<Item>>> =

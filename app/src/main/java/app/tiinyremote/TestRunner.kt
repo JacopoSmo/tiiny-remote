@@ -194,6 +194,7 @@ class Tests(
                     val j = list.firstOrNull { it.id == job.id } ?: run {
                         // What the app kept for this job's result goes with it (5.8.84: it stayed in the settings for good).
                         prefs.edit().remove("speed_req_${job.id}").remove("quality_again_${job.id}").remove("quality_redo_${job.id}").apply()
+                        scienceUntry(job.id)
                         throw MediaException("$title: taken out of the queue on the NAS, so there is no result.")
                     }
                     if (j.active) {
@@ -268,7 +269,7 @@ class Tests(
      * there any more). [redo]: its tasks are answered for results that exist already; the answers are merged into each
      * model's newest result of the set, whose other grades stay.
      */
-    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null, judge2: ModelInfo? = null, only: QualitySet? = null, redo: Set<String> = emptySet(), sent: () -> Unit = {}) {
+    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null, judge2: ModelInfo? = null, only: QualitySet? = null, redo: Set<String> = emptySet(), sent: (jobId: String) -> Unit = {}) {
         // No model to ask: only the grader's own answers graded by the second grader (from the answers kept).
         if (models.isEmpty() && (again == null || judge2 == null)) return
         rememberIds(models + judge + listOfNotNull(judge2))
@@ -283,7 +284,7 @@ class Tests(
             onSent = { id ->
                 if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply()
                 if (again == null && redo.isNotEmpty()) prefs.edit().putString("quality_redo_$id", redo.joinToString(",")).apply()
-                sent()
+                sent(id)
             }) {
             qualityTest(models, judge, again, judge2, only, redo)
         }
@@ -934,6 +935,15 @@ class Tests(
                 .filter { (set, _) -> set == QualityMath.REFERENCE || set == QualityMath.QUICK || set == _sets.value.firstOrNull()?.id }
                 .mapNotNull { (set, key) -> chats.firstOrNull { it.testKey == key }?.takeIf { changed("$set:$key", it.versionLabel) }?.name }
                 .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
+            // 5.9.1: of their own (the Science part showed the Quality test's models, the Truth part nothing). A result of an
+            // older version counts as none there, so those models are asked every question again.
+            "science", "truth" -> (if (kind == "truth") QualityMath.TRUTH else QualityMath.SCIENCE).let { set ->
+                _qualityHistory.value.filter { it.set == set }.map { it.model }.distinct()
+                    .mapNotNull { key -> chats.firstOrNull { it.testKey == key }?.takeIf { changed("$set:$key", it.versionLabel) }?.name }
+                    .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
+            }
+            "memory" -> out += staleKept(_memHistory.value.map { StaleRow(it.id, it.at, it.os) }, models, osNow)
+            "reuse" -> out += staleKept(_reuseHistory.value.map { StaleRow(it.id, it.at, it.os) }, models, osNow)
             "translate" -> translateOld(models).let { old -> models.filter { it.id in old }.map { it.name } }
                 .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}. Until then they have no place in the table and no \"Translates\"." }
             "decision" -> _decisionHistory.value.map { it.id }.distinct()
@@ -949,7 +959,7 @@ class Tests(
                 }
             }
         }
-        if (kind != "temperature" && kind != "translate") {
+        if (kind in setOf("speed", "quality", "decision")) {
             val was = json("test_os").optString(kind)
             if (was.isNotBlank() && osNow.isNotBlank() && was != osNow) out += "The TiinyOS service was updated ($was → $osNow) since this test last ran."
         }

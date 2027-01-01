@@ -1,17 +1,8 @@
 package app.tiinyremote
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
-import app.tiinyremote.Tools.LoopWatch
 import app.tiinyremote.Tools.VoiceCaps
-import app.tiinyremote.Tools.SongInfo
-import app.tiinyremote.Tools.SongOut
-import app.tiinyremote.Tools.Question
-import app.tiinyremote.Tools.VideoInfo
-import app.tiinyremote.Tools.Artifact
-import app.tiinyremote.Tools.MeshCaps
-import app.tiinyremote.Tools.MeshOptions
 
 // Tools: voices and speech.
 
@@ -320,13 +311,10 @@ internal fun Tools.transcribeSpeakers(
 }
 
 /**
- * A script's lines as "Speaker n: text". A line without "Name:" goes on in the voice that spoke last (5.8.156; until
- * then it went to the name that had appeared last for the first time: after Anna, Ben, Anna a line without a name was
- * given to Ben).
+ * A script's lines as "Speaker n: text", and the speakers' names (lower case) in the order they first appear. A line
+ * without "Name:" goes on in the voice that spoke last (5.8.156; until then it went to the name that had appeared last
+ * for the first time: after Anna, Ben, Anna a line without a name was given to Ben).
  */
-internal fun dialogueLines(script: String): List<String> = dialogueParts(script).first
-
-/** The lines as [dialogueLines] gives them, and the speakers' names (lower case) in the order they first appear. */
 internal fun dialogueParts(script: String): Pair<List<String>, List<String>> {
     val names = LinkedHashMap<String, Int>()
     var spoke: String? = null
@@ -347,7 +335,7 @@ internal fun dialogueParts(script: String): Pair<List<String>, List<String>> {
  */
 fun Tools.dialogue(c: DeviceClient, store: ResultStore, model: String, script: String, language: String, p: Progress): ResultEntry {
     val (lines, names) = dialogueParts(script)
-    if (lines.isEmpty()) throw MediaException("Write the dialogue: one line per turn, like “Anna: Hello!”.")
+    if (lines.isEmpty()) throw MediaException("Write the dialogue: one line per turn, like \"Anna: Hello!\".")
     val parts = ArrayList<String>()
     val cur = StringBuilder()
     for (l in lines) {

@@ -1,20 +1,10 @@
 package app.tiinyremote
-import android.app.Application
-import android.content.SharedPreferences
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicBoolean
-import app.tiinyremote.Tests.FailedPair
 import app.tiinyremote.Tests.LastQuality
-import app.tiinyremote.Tests.FreshPart
-import app.tiinyremote.Tests.Renewal
 import app.tiinyremote.Tests.Gaps
 
 // Tests: the switches (tests by themselves on the NAS) and Gaps.
@@ -195,11 +185,12 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             }
             // 5.8.153: the Science test by itself. First the models with open questions (those alone), else one model
             // without a result: all its questions take hours.
-            if (autoOn("science")) scienceAuto(models)?.let { (title, spec, redo) ->
-                val job = NightShift.submit(app, "quality", "night", title, spec)
-                if (redo.isNotEmpty()) prefs.edit().putString("quality_redo_${job.id}", redo.joinToString(",")).apply()
+            if (autoOn("science")) scienceAuto(models)?.let { s ->
+                val job = NightShift.submit(app, "quality", "night", s.title, s.spec)
+                if (s.redo.isNotEmpty()) prefs.edit().putString("quality_redo_${job.id}", s.redo.joinToString(",")).apply()
                 prefs.edit().putString("auto_night_day", today).apply()
-                ApiLog.add("Science test: $title ${queuedSaid()} (checked by the app)", "Test")
+                scienceSent(job.id, s.ask)
+                ApiLog.add("Science test: ${s.title} ${queuedSaid()} (checked by the app)", "Test")
                 return@launch
             }
             if (queueOwn()) return@launch
@@ -214,7 +205,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     if (ask.isEmpty()) return@let
                     prefs.edit().putString("auto_night_day", today).apply()
                     sendRenewed(part, ask, models, judge, "night", now)
-                    ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} ${queuedSaid()} for ${ask.size} models", "Test")
+                    ApiLog.add("Quality set: ${count(part.tasks.size, "renewed task")} (${part.tasks.joinToString(", ") { it.title }}) ${queuedSaid()} for ${ask.size} models", "Test")
                     return@launch
                 }
                 // Then what a kept test is missing (answers, or grades by a second grader). One whose grader is gone
@@ -411,7 +402,8 @@ fun Tests.keepQuality(
     for (r in recs) TestTime.note(app, TestTime.qualityKind(r.set), r.model, r.secs)
     prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
     _qualityHistory.value = list
-    noteOs("quality")
+    // The Science and Truth tests leave the Quality test's mark alone (5.9.1: a Truth run took "TiinyOS was updated" off it).
+    if (!QualityMath.isApart(raw.set)) noteOs("quality")
     noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
     // The Truth test (5.8.161): right and wrong, by kind, instead of an average of 10; and who marked.
     val truth = QualityMath.isTruth(raw.set)
@@ -634,7 +626,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             val redo = tasks.filter { t -> lost.any { it.task == t.id } }
                             answers.removeAll(lost.toSet())
                             if (faults == 1) {
-                                ApiLog.add("$qualityName: the Tiiny's NPU reported a fault while ${m.name} answered: ${redo.size} answer(s) lost to it aren't counted and are asked once more", "Test", isProblem = true)
+                                ApiLog.add("$qualityName: the Tiiny's NPU reported a fault while ${m.name} answered: ${count(redo.size, "answer")} lost to it, not counted and asked once more", "Test", isProblem = true)
                                 try {
                                     onlyLoaded(c, listOf(m), ::show, p)
                                     for (t in redo) if (t !in queue.subList(pos, queue.size)) queue += t

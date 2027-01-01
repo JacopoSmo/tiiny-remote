@@ -37,7 +37,7 @@ object Recs {
         RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
         RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
         // 5.8.126 (asked for 27 Dec 2026): the model for scientific work. Built-in picks since 5.8.141 (his choice A of
-        // 28 Dec 2026), since 5.8.152 by this app's Science test; the test doesn't rank the row by itself yet.
+        // 28 Dec 2026), since 5.8.152 by this app's Science test, which ranks the row since 5.8.153.
         RecTask("science", "Scientific work", "research-level questions in the natural and life sciences and in medicine: reasoning from evidence, methods, data and statistics; being right comes before speed", bench = "GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench"),
         // 5.8.113: code, translating, describing an image, using tools and long documents are functions of their own
         // (they were "chat" or "chat, fast"); this Tiiny's tests rank each of them (RecRank).
@@ -47,7 +47,7 @@ object Recs {
         RecTask("tools", "Uses tools (Automate)", "automations and agents: choosing the right tool, its arguments right, none where none fits", bench = "BFCL, tau-bench, Terminal-Bench"),
         RecTask("longdoc", "Long documents", "finding and keeping facts across a long text or a long conversation; reads on quickly when the Tiiny keeps what it read", bench = "LongBench, Michelangelo, NoCha"),
         RecTask("decide", "Decide how to think", "picks the thinking depth for a question (Thinking on Auto) and sends easy ones to the helper: right and quick, and small enough to stay loaded", kept = true),
-        RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true, bench = "IFEval, MMLU-Pro, GPQA Diamond, hallucination (AA-Omniscience), output speed"),
+        RecTask("helper", "Fast helper (Tests)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true, bench = "IFEval, MMLU-Pro, GPQA Diamond, hallucination (AA-Omniscience), output speed"),
         RecTask("image", "Create images", "text-to-image quality, text in images", bench = "Artificial Analysis text-to-image Elo, LMArena text-to-image, GenEval, DPG-Bench"),
         RecTask("edit", "Edit images", "changing an image with words", bench = "Artificial Analysis image editing Elo, LMArena image edit, GEdit-Bench, ImgEdit"),
         RecTask("pe_t2i", "Prompts for Qwen-Image", "rewriting image prompts for Qwen-Image (prompt enhancer)"),
@@ -333,8 +333,6 @@ object Recs {
      * A review keeps the number it began with, so one queued before an update doesn't count as one made after it.
      */
     const val RULES = 2
-    /** Functions the built-in set names no model for: their row says so until a review's proposal is accepted. None since 5.8.141 (Scientific work has picks). */
-    val NO_BUILT_IN = emptySet<String>()
 
     /** What [settle] says when no review is under way (the last reviewer's answer settled it already). */
     const val NO_REVIEW = "No review is under way."
@@ -387,6 +385,9 @@ object Recs {
     }
 
     fun forTasks(tasks: List<String>): List<Rec> = _set.value.recs.filter { it.task in tasks }.sortedBy { tasks.indexOf(it.task) }
+
+    /** The Read aloud model named where none is installed (5.9.1: some places named one model, some another): the set's first pick. */
+    fun voiceExample(): String = first("speech")?.id?.substringAfterLast('/') ?: "OmniVoice"
 
     /** The recommended model for one task (the first), or null. */
     fun first(task: String): Rec? = _set.value.recs.firstOrNull { it.task == task }
@@ -443,7 +444,7 @@ object Recs {
     private fun storeLines(store: List<StoreModel>): String = store.joinToString("\n") { m ->
         listOfNotNull(
             m.id, m.type, m.params.ifBlank { null }, m.npuUsage?.let { "${Math.round(it)}% NPU" },
-            if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
+            if (m.sizeBytes > 0) gbOf(m.sizeBytes) else null,
             m.contextWindow?.let { "${it / 1024}k ctx" }, m.supported.joinToString(", ").ifBlank { null },
             m.versionLabel.ifBlank { null }, m.desc.replace('\n', ' ').take(220).ifBlank { null },
         ).joinToString(" · ")
@@ -952,6 +953,11 @@ object Recs {
         else -> "No tool $name."
     }
 
+    /** The log's line for one lookup of a review: which it was and how long what it asked for is, never the words (5.9.1). */
+    internal fun lookupSaid(round: String, used: Int, name: String, asked: String, carriedOut: Boolean, most: Int): String =
+        "Recommendation review, round $round: " + if (carriedOut) "lookup $used: $name, ${count(asked.length, "character")}"
+        else "$name asked for past the limit of $most lookups: not carried out"
+
     /**
      * One round: the model thinks, looks things up as it decides (up to [LOOKUPS], when [settings] allow searching),
      * then answers with its JSON; no list after thinking: asked once more without thinking.
@@ -965,6 +971,7 @@ object Recs {
             .put(JSONObject().put("role", "user").put("content", user))
         val most = if (settings == null) 0 else LOOKUPS
         var used = 0
+        var told = false
         var think = true
         var thought = 0
         var lastShown = 0L
@@ -1008,13 +1015,18 @@ object Recs {
                     val a = runCatching { JSONObject(call.args.toString().ifBlank { "{}" }) }.getOrDefault(JSONObject())
                     val what = a.optString("query").ifBlank { a.optString("url") }.ifBlank { a.optString("id") }
                     p.update("${model.name}, round $which: looking up ${what.take(60)}", null)
-                    val res = if (used < most) runCatching { lookup(settings!!, call.name, a, names) }.getOrElse { "That didn't work: ${it.message}" }
+                    // Past the limit the call isn't carried out, isn't counted and is said as such (5.9.1, as on the NAS).
+                    val can = used < most
+                    val res = if (can) runCatching { lookup(settings!!, call.name, a, names) }.getOrElse { "That didn't work: ${it.message}" }
                     else "No more lookups in this round: answer now."
-                    used++
-                    ApiLog.add("Recommendation review, round $which: lookup $used: ${call.name} ${what.take(90)}", "Models")
+                    if (can) used++
+                    ApiLog.add(lookupSaid(which, used, call.name, what, can, most), "Models")
                     msgs.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", res))
                 }
-                if (used >= most) msgs.put(JSONObject().put("role", "user").put("content", "That was the last lookup. Now answer with the JSON only."))
+                if (used >= most && !told) {
+                    told = true
+                    msgs.put(JSONObject().put("role", "user").put("content", "That was the last lookup. Now answer with the JSON only."))
+                }
                 return@repeat
             }
             ApiLog.add(

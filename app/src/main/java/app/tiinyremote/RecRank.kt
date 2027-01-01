@@ -1,28 +1,9 @@
 package app.tiinyremote
 
 /**
- * Tests win (5.8.113, decided 23 Dec 2026): for the functions this Tiiny's own tests can rank, the recommended model
- * follows the newest results instead of the built-in set. The rules, as decided:
- *
- * 1. A tested model replaces the built-in pick only if the built-in pick was tested too and lost. An untested
- *    built-in pick stays: nothing here says it is worse.
- * 2. A tie band: within [BAND] marks (or [SPEED_BAND] of the speed) the built-in pick stays. Small differences are
- *    noise, and a pick that changes with every test helps nobody.
- * 3. One model for neighbouring functions where it is as good: the pick of "Chat, careful" also serves tools, long
- *    documents, describing and translating when it is within the band of the best there (and "Chat, fast" serves
- *    code), so fewer models have to be loaded.
- * 4. A result from an older version of its model doesn't count (the caller leaves those out).
- * 5. A floor for what is kept loaded: the decision model must fit beside a chat model and be right in at least
- *    [DECIDE_FLOOR] of its questions; the helper must reach [HELPER_FLOOR] in the hardest test and fit in [HELPER_NPU].
- * 6. Models made to drop their safety training are no picks, as in the built-in set and the review (you can still
- *    choose them by hand everywhere).
- *
- * Pure: what was measured comes in as [Tested], the picks go out as [Rec]s marked [Rec.tested].
- */
-/**
  * The chapters of the Recommended models window (5.8.122): where a function's picks are from. First what this
  * Tiiny's tests chose, then what the set chose where tests could rank but agree or haven't measured, then the
- * functions no test ranks. Within a chapter the functions keep their order.
+ * functions no test ranks. Within a chapter the functions stand A to Z ([sorted]).
  */
 object RecChapters {
     const val TESTS = "By your tests"
@@ -45,6 +26,25 @@ object RecChapters {
         tasks.sortedWith(compareBy<String> { ALL.indexOf(of(it, it in tested)) }.thenBy { label(it).lowercase() })
 }
 
+/**
+ * Tests win (5.8.113, decided 23 Dec 2026): for the functions this Tiiny's own tests can rank, the recommended model
+ * follows the newest results instead of the built-in set. The rules, as decided:
+ *
+ * 1. A tested model replaces the built-in pick only if the built-in pick was tested too and lost. An untested
+ *    built-in pick stays: nothing here says it is worse.
+ * 2. A tie band: within [BAND] marks (or [SPEED_BAND] of the speed) the built-in pick stays. Small differences are
+ *    noise, and a pick that changes with every test helps nobody.
+ * 3. One model for neighbouring functions where it is as good: the pick of "Chat, careful" also serves tools, long
+ *    documents, describing and translating when it is within the band of the best there (and "Chat, fast" serves
+ *    code), so fewer models have to be loaded.
+ * 4. A result from an older version of its model doesn't count (the caller leaves those out).
+ * 5. A floor for what is kept loaded: the decision model must fit beside a chat model and be right in at least
+ *    [DECIDE_FLOOR] of its questions; the helper must reach [HELPER_FLOOR] in the hardest test and fit in [HELPER_NPU].
+ * 6. Every tested model counts, also one made to drop its safety training (5.8.114, 5.8.126); the built-in set names
+ *    none of those.
+ *
+ * Pure: what was measured comes in as [Tested], the picks go out as [Rec]s marked [Rec.tested].
+ */
 object RecRank {
     const val BAND = 0.3
     /** Marks are averages: 9.8 − 9.5 comes out a hair over 0.3, and exactly the band is still within it. */

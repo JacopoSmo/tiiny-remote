@@ -1,68 +1,18 @@
 package app.tiinyremote
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.filled.Share
-import android.Manifest
-import android.app.Application
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 // The set-up guides of Automate → Connectors.
 /**
@@ -96,7 +46,7 @@ internal fun TempsGuide(c: Connectors, onClose: () -> Unit) {
             "below still work; the NAS starts reading once it's back."
         t == null -> "This needs NAS agent 2.1 or newer: update it first (Set up NAS, step 5), then open this again."
         t.state == "ready" && t.temps.isNotEmpty() ->
-            "✓ Set up: the NAS reads ${t.temps.size} sensors on the Tiiny (every 15 seconds while the NPU works with agent 2.9.20, every 20 before; once a minute when it idles). Hottest now: " +
+            "✓ Set up: the NAS reads ${t.temps.size} sensors on the Tiiny (every 15 seconds while the NPU works, once a minute when it idles). Hottest now: " +
                 "${t.temps.first().first.replace('_', ' ')}, ${Math.round(t.temps.first().second)} °C. They show in the status panel " +
                 "(tap the status bar at the top)."
         t.state == "error" && t.why.isNotBlank() -> "Not set up yet. Right now: ${t.why}"
@@ -272,7 +222,7 @@ internal val NAS_STEPS = listOf(
     "4. Check it: the log says \"Tiiny Remote NAS agent … on port 8765\", the status comes back in {…}. The last line shows the NAS's address (192.168.…):" to
         "sudo docker logs tiiny-agent\ncurl -sk -H \"Authorization: Bearer \$TOKEN\" https://localhost:8765/status\nhostname -I",
     "5. Here in the app: address http://<NAS address>:8765 and the token, Save, Test. Later, to update the agent: the " +
-        "setup file names a fixed version (since 2.9.5), so this sets it to ${NasAgent.NEWEST}, the one this app expects, and starts it:" to
+        "setup file names a fixed version, so this sets it to ${NasAgent.NEWEST}, the one this app expects, and starts it:" to
         "cd ~/tiiny-agent && sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*\$#tiiny-remote-agent:${NasAgent.NEWEST}#' docker-compose.yml && " +
         "sudo docker compose pull && sudo docker compose up -d",
     "Built it on the NAS (the \"build:\" line above instead of the image)? Then update it by building it again:" to
@@ -287,7 +237,7 @@ internal val NAS_STEPS = listOf(
     "Lost the token? The NAS still has it: the first line shows it from the setup file, the second from the running agent " +
         "(they should be the same). After 🔑 New key the agent uses its own, shown by the third line:" to
         "grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml\nsudo docker exec tiiny-agent printenv AGENT_TOKEN\nsudo docker exec tiiny-agent cat /data/token",
-    "A token was seen? A new one in the setup file replaces the agent's, also one from 🔑 New key (agent 2.9.1); then " +
+    "A token was seen? A new one in the setup file replaces the agent's, also one from 🔑 New key; then " +
         "enter it here and Test:" to
         "cd ~/tiiny-agent && NEW=$(openssl rand -hex 24) && sed -i \"s#AGENT_TOKEN: .*#AGENT_TOKEN: \\\"\$NEW\\\"#\" docker-compose.yml && sudo docker compose up -d && echo \$NEW",
 )

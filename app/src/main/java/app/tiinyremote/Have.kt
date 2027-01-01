@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 
 /**
  * What you have (asked once after the welcome tour; Settings → What you have): a NAS for the NAS agent, a WireGuard
@@ -88,7 +87,7 @@ fun HaveDialog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("A WireGuard VPN", style = MaterialTheme.typography.bodyLarge)
+                        Text("A VPN (WireGuard or Tailscale)", style = MaterialTheme.typography.bodyLarge)
                         Explain("To use the Tiiny away from home.")
                     }
                     Spacer(Modifier.width(Space.gap))

@@ -297,8 +297,6 @@ data class MemRecord(
     /** What it took at most, over the empty NPU: percent of the NPU's memory (NaN: not read). */
     val realPct: Double get() = if (peakMb.isNaN() || totalMb <= 0) Double.NaN else ((peakMb - baseMb) * 100 / totalMb).coerceAtLeast(0.0)
 
-    /** What loading alone took, percent. */
-    val loadPct: Double get() = if (loadedMb.isNaN() || totalMb <= 0) Double.NaN else ((loadedMb - baseMb) * 100 / totalMb).coerceAtLeast(0.0)
 
     /** Was it at work for the readings (its request went through at least once)? */
     val worked: Boolean get() = !workMb.isNaN()
@@ -449,6 +447,7 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
             }
         }
     }
+    StaleNote(s, t, "memory")
     Text(
         if (chosen.isEmpty()) "Pick the models to measure. Everything is unloaded for it; your models are loaded back at the end."
         else (if (nas) "On the NAS: " else "") + "Everything is unloaded for it; your models are loaded back at the end. " +
@@ -552,11 +551,11 @@ internal fun MemInfo(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("What the memory test does") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text("Why", style = MaterialTheme.typography.titleMedium)
+                Text("Why", style = MaterialTheme.typography.titleSmall)
                 Text("Each model registers a share of the NPU when it is installed, and the Tiiny checks by that share whether a model " +
                     "fits. Some models take more than they register once they work. Then the NPU overfills though the shares add " +
                     "up to less than 100%: an image fails, or a load is accepted and dropped.", style = MaterialTheme.typography.bodyMedium)
-                Text("What happens to each model", style = MaterialTheme.typography.titleMedium)
+                Text("What happens to each model", style = MaterialTheme.typography.titleSmall)
                 Text("1. Every model is unloaded. The Tiiny reports no memory for an empty NPU, so the start counts as nothing: " +
                     "the figure is everything on the NPU with only this model loaded. The app reckons with it when the model was at work; " +
                     "a model that was only loaded keeps its registered share.\n2. The model is loaded and the memory is read.\n" +
@@ -564,11 +563,11 @@ internal fun MemInfo(onClose: () -> Unit) {
                     "memory is read every two seconds meanwhile; the highest reading counts.\n4. The memory is read once more, " +
                     "and the model is unloaded.", style = MaterialTheme.typography.bodyMedium)
                 Text("At the end the models loaded before are loaded back.", style = MaterialTheme.typography.bodyMedium)
-                Text("Loaded only", style = MaterialTheme.typography.titleMedium)
+                Text("Loaded only", style = MaterialTheme.typography.titleSmall)
                 Text("Transcription takes a sound file, and a song, a video or a 3D model takes minutes at its smallest. Those models " +
                     "are measured loaded only, and so is a model whose request the Tiiny refuses. Video, 3D and music models are " +
                     "left out unless you tick them one by one.", style = MaterialTheme.typography.bodyMedium)
-                Text("What the app does with it", style = MaterialTheme.typography.titleMedium)
+                Text("What the app does with it", style = MaterialTheme.typography.titleSmall)
                 Text("Where a model took clearly more than it registers, the app reckons with what it took: when it makes room, and in " +
                     "the NPU's total. The model's card shows the figure. Ordinary use adds to it: while a model alone is at work, " +
                     "the app notes how far the memory rises.", style = MaterialTheme.typography.bodyMedium)

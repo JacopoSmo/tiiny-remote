@@ -429,7 +429,7 @@ def run_check(app, push=False):
         save(CHECK_F, all_)
     bump("check", app)
     bad = [i for i in r["items"] if not i["ok"]]
-    log(f"Night check ({app}): " + (f"{len(bad)} problem(s): " + ", ".join(i["name"] for i in bad) if bad else "all fine"))
+    log(f"Night check ({app}): " + (f"{many(len(bad), 'problem')}: " + ", ".join(i["name"] for i in bad) if bad else "all fine"))
     if push and len(bad) == 1 and bad[0]["name"] == "Tiiny" and bad[0]["detail"] == LOCKED_TEXT:
         CTX.app = app
         notify("Tiiny locked after a restart", "The Tiiny is locked after a restart. Tiiny Remote unlocks it when it's next open at home.")

@@ -41,7 +41,7 @@ class Step131Test {
 
     @Test fun `what is said names both versions and where to install`() {
         val said = OsUpdate.said(OsUpdate.Offer("0.1.65", "0.1.64", ""))
-        assertEquals("TiinyOS 0.1.65 is offered (your Tiiny has 0.1.64). Download and install it in Settings → Tiiny, or from the TiinyOS app on your PC.", said)
+        assertEquals("TiinyOS 0.1.65 is offered (your Tiiny has 0.1.64). Download and install it in Settings → Tiiny, or from the TiinyOS app on your computer.", said)
         assertFalse("has" in OsUpdate.said(OsUpdate.Offer("0.1.65", "", "")))
     }
 

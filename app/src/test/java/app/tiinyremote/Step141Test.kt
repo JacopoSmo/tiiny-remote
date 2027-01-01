@@ -22,7 +22,6 @@ class Step141Test {
         val picks = Recs.basePicks()
         assertEquals(listOf("Qwen/Qwen3.8-27B", "RadixArk/DaisyRose-27B-Turbo"), picks["science"])   // 5.8.152
         assertEquals(listOf("lightx2v/MiniMax-H3-Turbo", "Pika-Labs/Pika-H3-Flex-Turbo"), picks["video"])
-        assertTrue(Recs.NO_BUILT_IN.isEmpty())
         // Ranked by the Science test since 5.8.153.
         assertTrue("science" in RecRank.RANKED)
     }

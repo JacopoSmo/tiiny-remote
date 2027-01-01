@@ -1,12 +1,7 @@
 package app.tiinyremote
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -134,9 +129,9 @@ internal suspend fun MainViewModel.readDownloads() {
         val finished = gone.filter { id -> val cancelled = cancelledDownloads.remove(id); id in installed && !cancelled }
         if (finished.isEmpty()) return
         val names = finished.map { id -> _state.value.store?.firstOrNull { it.id == id }?.name ?: id.substringAfterLast('/') }
-        // A new chat model: the quick check gives a first impression in a minute or two (Tests → Tasks: Quick check).
+        // A new chat model: the quick check gives a first impression in a minute or two (Tests → Quality test → Tasks: Quick check).
         val chat = finished.filter { id -> _state.value.models.firstOrNull { it.id == id }?.isChat == true }
-        toast("Downloaded: ${names.joinToString(", ")}" + if (chat.isNotEmpty()) ". First impression: Tests → Tasks: Quick check" else "")
+        toast("Downloaded: ${names.joinToString(", ")}" + if (chat.isNotEmpty()) ". First impression: Tests → Quality test → Tasks: Quick check" else "")
         Notifier.done(getApplication(), "Download finished", names.joinToString(", "))
         ApiLog.add("Download finished: ${finished.joinToString(", ")}", "Models")
     }

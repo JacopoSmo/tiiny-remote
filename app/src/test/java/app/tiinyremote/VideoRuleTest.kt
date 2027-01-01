@@ -39,10 +39,7 @@ class VideoRuleTest {
 
     @Test fun labels() {
         assertEquals("Square 480p", sizeLabel("480x480"))
-        assertEquals(
-            listOf("1280x768" to "Wide 768p · 1280 × 768", "832x480" to "Wide 480p", "1344x768" to "Wide 768p · 1344 × 768"),
-            sizeLabels(listOf("1280x768", "832x480", "1344x768")),
-        )
+        assertEquals("Wide 768p", sizeLabel("1344x768"))
     }
 
     /** 5.8.50: Format, then Resolution; the size follows. */

@@ -74,7 +74,7 @@ class Step165Test {
         // Number by number, not letter by letter: "2.10.0" is newer than "2.9.62", "5.9.0" than "5.8.164".
         assertTrue(NasAgent.older("2.9.62", "2.10.0"))
         assertFalse(NasAgent.older("2.10.0", "2.9.62"))
-        assertFalse(NasAgent.outdated("2.10.0"))
+        assertFalse(NasAgent.outdated("2.10.1"))
         assertTrue(NasAgent.older("2.9.40", NasAgent.NEWEST))
         assertTrue(AppUpdate.newer("5.9.0", "5.8.164"))
         assertTrue(AppUpdate.newer("5.9.0", "5.8.155"))
@@ -102,6 +102,6 @@ class Step165Test {
         for (k in listOf("science", "truth", "quality", "reference", "quick", "grade", "truthgrade")) assertTrue(k, TestTime.SEED.containsKey(k))
         // A figure kept under one kind isn't read under another: "truthgrade|X" doesn't begin "grade|".
         assertFalse("truthgrade|X".startsWith("grade|"))
-        assertEquals("2.10.0", NasAgent.NEWEST)
+        assertEquals("2.10.1", NasAgent.NEWEST)
     }
 }

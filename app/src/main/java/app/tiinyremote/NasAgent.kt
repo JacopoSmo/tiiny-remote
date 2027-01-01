@@ -1,32 +1,13 @@
 package app.tiinyremote
 
-import android.Manifest
-import android.content.ContentUris
 import android.content.Context
-import android.content.pm.PackageManager
-import android.provider.CalendarContract
-import androidx.core.content.ContextCompat
-import androidx.work.Constraints
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 // The NAS agent's client: the encrypted link, jobs, backups, temperatures.
 /**
@@ -516,22 +497,15 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.10.0"
+    const val NEWEST = "2.10.1"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
 
-    /** True when [version] is older than [than]; unknown ("") isn't. */
-    fun older(version: String, than: String): Boolean {
-        val v = version.split('.').map { it.toIntOrNull() ?: return false }
-        val n = than.split('.').map { it.toIntOrNull() ?: return false }
-        for (i in 0 until maxOf(v.size, n.size)) {
-            val a = v.getOrElse(i) { 0 }
-            val b = n.getOrElse(i) { 0 }
-            if (a != b) return a < b
-        }
-        return false
-    }
+    private val PLAIN = Regex("\\d+(\\.\\d+)*")
+
+    /** True when [version] is older than [than]; an unknown one ("" or not a plain version) isn't. */
+    fun older(version: String, than: String): Boolean = PLAIN.matches(version) && PLAIN.matches(than) && Versions.compare(version, than) < 0
 
     const val updateHow = "Update it: Automate → Connectors → Set up NAS, step 5."
 

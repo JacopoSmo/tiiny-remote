@@ -2,24 +2,12 @@
 
 package app.tiinyremote
 
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.DropdownMenuItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,18 +15,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import android.content.Context
-import java.util.Locale
 
 // The night shift: its settings, the queue on the NAS, a job's details, Load ahead.
 
@@ -111,7 +94,7 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
     )
     if (cur.nightShift) {
         if (!nas) Text(
-            "It needs the NAS agent (2.0 or newer): Automate → Connectors → NAS agent.",
+            "It needs the NAS agent: Automate → Connectors → NAS agent.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -204,7 +187,7 @@ internal fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(j.about.ifBlank { "What it will do wasn't kept for this job: it was sent before app 5.3.7 and agent 2.5.3." })
+                Text(j.about.ifBlank { "What it will do wasn't kept for this job." })
             }
         },
         confirmButton = {},
@@ -304,6 +287,8 @@ internal fun NightQueue(st: StudioViewModel) {
                 ApiLog.add("\"${j.title}\": " + (if (!there) "was out of the NAS queue already" else if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
                 // Sent by Gaps: its gaps are open again (else they'd count as tried and never come back).
                 st.tests.gapsUntry(j.id)
+                // A Science job: its models aren't "at the NAS" any more (5.9.1).
+                st.tests.scienceUntry(j.id)
             } catch (e: Exception) {
                 ApiLog.add("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}", "Automate", isProblem = true)
                 st.note("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}")

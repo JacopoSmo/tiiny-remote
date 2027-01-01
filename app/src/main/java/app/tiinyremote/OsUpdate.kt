@@ -24,7 +24,7 @@ object OsUpdate {
     const val STATUS = "/services/hardware-upgrade/status"
     const val VERSIONS = "/upgrade/api/v2/versions"
     const val NOTES_MOST = 600
-    const val WHERE = "Download and install it in Settings → Tiiny, or from the TiinyOS app on your PC."
+    const val WHERE = "Download and install it in Settings → Tiiny, or from the TiinyOS app on your computer."
     private const val DAY_MS = 24 * 3_600_000L
     private val NOTE_KEY = Regex("note|desc|change|content|summary|detail|text|what", RegexOption.IGNORE_CASE)
 
@@ -89,7 +89,16 @@ object OsUpdate {
         val p = prefs()
         p?.edit()?.putLong("looked", System.currentTimeMillis())?.apply()
         val version = offered(status, have)
-        if (version == null) { offer.value = null; return null }
+        if (version == null) {
+            offer.value = null
+            // Downloaded, and the status names no offer (5.9.1): its answer in names only, once, so the reason can be read.
+            val got = OsUpdateSteps.downloaded()
+            if (p != null && got != null && !have.isNullOrBlank() && OsUpdateSteps.older(have, got) && p.getString("no_offer_told", "") != got) {
+                p.edit().putString("no_offer_told", got).apply()
+                ApiLog.add("TiinyOS $got is downloaded, and the Tiiny's status names no offer any more. Its answer, names only: " + AskedOnce.shape(status).take(800), "Device")
+            }
+            return null
+        }
         val entry = runCatching { entryOf(c.request("GET", VERSIONS, null, 10, log = false).takeIf { it.ok }?.json(), version) }.getOrNull()
         val found = Offer(version, have.orEmpty(), notesOf(entry))
         offer.value = found

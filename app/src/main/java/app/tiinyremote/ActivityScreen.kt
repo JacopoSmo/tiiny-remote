@@ -4,7 +4,6 @@ package app.tiinyremote
 
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.combinedClickable
@@ -155,7 +154,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null, note = "The faults the Tiiny's NPU reported, newest first") }
                     TextButton(onClick = { showTelemetry = true }) { BtnLabel("Telemetry", symbol = "📈", note = "The Tiiny's heat and load over the last hour, day or week, as the NAS agent read them") }
                     OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking, modifier = Modifier.whyOff(off(s.unlocking to "Unlocking already…"))) {
-                        BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after a restart, as set under Settings → Unlocking")
+                        BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after a restart, as set under Settings → Unlocking after a restart")
                     }
                     }
                 }
