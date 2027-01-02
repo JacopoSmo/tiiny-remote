@@ -229,21 +229,21 @@ def _run_job(j):
             save(os.path.join(job_dir(jid), "result.json"), result)
         except OSError as e:
             status, summary = "failed", f"The result couldn't be saved on the NAS: {e}"
-        # One line, with the job's name; a stop reads as a stop, not as a failure.
+        # One line, with the job's number and kind; a stop reads as a stop, not as a failure.
         took = int(time.time() - started)
-        name = j.get("title") or j.get("kind") or jid
+        name = job_words(jid, j)
         TAKEN.pop(jid, None)
         if status == "stopped" and JOB_STOP.get(jid) == "delete":
             # Taken out of the queue (✕, 2.9.42): its files go with it, so nothing "is kept".
-            log(f"\"{name}\": taken out of the queue by you after {took} s; what it had so far is deleted with it")
+            log(f"{name}: taken out of the queue by you after {took} s; what it had so far is deleted with it")
         elif status == "stopped":
-            log(f"\"{name}\": stopped by you after {took} s" + (f"; {kept_words(j.get('kind'), result)}" if kept_words(j.get("kind"), result) else ""))
+            log(f"{name}: stopped by you after {took} s" + (f"; {kept_words(j.get('kind'), result)}" if kept_words(j.get("kind"), result) else ""))
         else:
-            log(f"Job {jid} (\"{name}\"): {status} ({took} s): {summary[:200]}")
+            log(f"{name}: {status} ({took} s): {summary[:200]}")
         if before is not None:
             if job_waits():
                 hand_on(before)
-                log(f"\"{name}\": its models aren't loaded back now; the next job starts at once and they come back after it")
+                log(f"{name}: its models aren't loaded back now; the next job starts at once and they come back after it")
             else:
                 load_back(before, lambda m: job_update(jid, progress=m))
     finally:

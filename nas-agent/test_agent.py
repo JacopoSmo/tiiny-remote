@@ -597,6 +597,17 @@ class KeptAsItComes(unittest.TestCase):
         if lines is not None:
             self.assertEqual(len([l for l in lines if j.get("title", "quality") in l or True]) >= 1, True)
 
+    def test_the_log_holds_no_words_of_a_job(self):
+        """2.10.2: a job's title begins with the words of a question or of an image's description."""
+        setup_app()
+        said = []
+        with mock.patch.object(agent, "log", said.append), mock.patch.object(agent, "chat_streamed_retry", side_effect=RuntimeError("HTTP 500")), \
+                mock.patch.object(agent, "make_room"):
+            j = agent.new_job({"kind": "chat", "when": "now", "spec": {"model": "Q/Big", "prompt": "Zanzibar?"}, "title": "Question: Zanzibar"})
+            agent.run_job(j)
+        self.assertTrue(any(f"Job {j['id']} (chat): failed" in x for x in said), said)
+        self.assertEqual([x for x in said if "Zanzibar" in x], [])
+
     def test_the_nights_end_goes_on_where_it_stopped(self):
         setup_app()
         real = agent.grade_task

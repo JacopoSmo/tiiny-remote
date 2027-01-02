@@ -933,9 +933,9 @@ def run(a, app="normal"):
             with LOCK:
                 AUTO_WAITING.pop(aid, None)
         if not got:
-            # What it waited behind, by name (2.9.9), so the result says more than "busy".
+            # What it waited behind (2.9.9), so the result says more than "busy": by its kind, since this goes into the log too (2.10.2).
             cur = next((j for j in jobs_all() if j.get("id") == CURRENT_JOB["id"]), None)
-            behind = f'the job "{cur.get("title") or cur.get("kind")}"' if cur else "another automation"
+            behind = f'a job ({cur.get("kind") or "job"})' if cur else "another automation"
             raise RuntimeError(f"It waited 15 minutes behind {behind}, which kept the Tiiny busy; this run didn't happen.")
         before = None
         try:
