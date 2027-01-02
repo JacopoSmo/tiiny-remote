@@ -31,8 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 class SmallScreenTest {
     @get:Rule val rule = createEmptyComposeRule()
 
+    /** One for all: what is shown next takes the place of what was shown before. */
+    private val activity by lazy { Robolectric.buildActivity(ComponentActivity::class.java).setup().get() }
+
     private fun show(what: @Composable () -> Unit) {
-        Robolectric.buildActivity(ComponentActivity::class.java).setup().get().setContent { AppTheme { what() } }
+        activity.setContent { AppTheme { what() } }
         rule.waitForIdle()
     }
 
@@ -63,7 +66,7 @@ class SmallScreenTest {
     @Test
     fun theDotsOfAGuideKeepTheirWidth() {
         for (steps in (0..11).map { pageGuide(it).second }) {
-            show { GuideOverlay("Page", steps) {} }
+            show { androidx.compose.runtime.key(steps) { GuideOverlay("Page", steps) {} } }
             val dots = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter { it.size.height == 32 && it.size.width <= 14 }
             assertEquals(steps.size, dots.size)
             assertTrue("${steps.size} steps: a dot has ${dots.minOf { it.size.width }}", dots.all { it.size.width >= 8 })
