@@ -131,7 +131,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   is offered, and tells a new version once, with Tiiny's notes if it gives any. By itself it installs nothing. Settings →
   Tiiny has three buttons, each by your tap: Download (can be cancelled), Install and Restart to finish; Install and
   Restart ask first. They use the Tiiny's own update service, as the tiiny-control-panel by 0xstian does (MIT). Download
-  was tried on 1 January 2027; whether Install and Restart finish the update is not confirmed yet.
+  and Install were tried on 1 and 2 January 2027 (0.1.64 to 0.1.65); the restart asked from the app is not tried yet.
+  While it installs and until the restart, the Tiiny answers as a locked one does; the app asks its update service and
+  says Updating or Restart due instead of unlocking, and sends a notification when the restart is due.
 - **Disk clean-up** (Models, beside the free space; TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
   disk (broken downloads, files from installing models, unused agent and update files); you tick the kinds and it
   removes them after asking. Not while a download or a job runs. The requests were learnt from

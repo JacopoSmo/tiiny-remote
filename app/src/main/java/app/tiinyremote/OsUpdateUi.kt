@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun OsUpdateCard(s: UiState) {
     val scope = rememberCoroutineScope()
-    val online = s.device == DeviceState.ONLINE
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val client = remember(s.settings.tiinyUrl, s.settings.apiKey) { DeviceClient(s.settings.tiinyUrl, s.settings.apiKey) }
     val offer by OsUpdate.offer.collectAsState()
     var dev by remember(client) { mutableStateOf<OsUpdateSteps.Device?>(null) }
@@ -72,6 +72,7 @@ internal fun OsUpdateCard(s: UiState) {
                     }
                 }
                 if (what == "restart") restarting = true
+                if (what == "install") OsUpdateSteps.watch(ctx, client)
                 note = "$did."
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -83,7 +84,9 @@ internal fun OsUpdateCard(s: UiState) {
         }
     }
 
-    LaunchedEffect(client, online, offer?.version) { if (online) look() }
+    // Asked whatever state the app sees the Tiiny in (5.9.7: only while it was online, so never while an installed update
+    // waited for its restart, when every other route answers 502); again when that state changes.
+    LaunchedEffect(client, s.device, offer?.version) { if (s.settings.tiinyConfigured) look() }
     // While a job runs or a restart is awaited: asked every 3 seconds. The Tiiny may be away for a long while during an
     // install (up to 45 minutes, says the code this follows); the asking goes on as long as this section is open.
     val watching = job?.active == true || dev?.pending == true || restarting
@@ -110,9 +113,10 @@ internal fun OsUpdateCard(s: UiState) {
     if (looked && v.line.isNotEmpty()) Text(v.line, style = MaterialTheme.typography.bodySmall)
     if (away) Text("The Tiiny doesn't answer right now. During an install and the restart that is expected; the app keeps asking while this section is open.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val can = online && !busy && !away
+    val answers = dev != null
+    val can = answers && !busy && !away
     // Why a button is greyed, said when it is tapped: the first reason that holds.
-    fun why(own: String) = off(!online to WhyOff.TIINY, away to "The Tiiny doesn't answer right now.", busy to "Wait for the Tiiny's answer.", (own != OsUpdateSteps.OK) to own)
+    fun why(own: String) = off((looked && !answers && !away) to (if (s.device == DeviceState.LOCKED) "The Tiiny is locked: unlock it first." else WhyOff.TIINY), away to "The Tiiny doesn't answer right now.", busy to "Wait for the Tiiny's answer.", (own != OsUpdateSteps.OK) to own)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
         // A–Z by their word (Download, Install, Restart to finish); ✕ Cancel last. Always there (5.8.146): greyed with the reason.
         OutlinedButton(onClick = { press("download") }, enabled = can && v.download == OsUpdateSteps.OK,
@@ -131,7 +135,7 @@ internal fun OsUpdateCard(s: UiState) {
             BtnLabel("Cancel", symbol = "✕", note = "Stop the download. Once the Tiiny installs, it has to finish")
         }
     }
-    Explain("Three steps, each by your tap; nothing here happens by itself. Download: the Tiiny fetches and checks the version; that can be cancelled. Install: the Tiiny stops its models and installs it, which can take a good while and can't be stopped; it may be out of reach meanwhile. Restart to finish: the Tiiny restarts once, and the new TiinyOS runs. This follows the Tiiny's own update service; the TiinyOS app on your computer does the same.")
+    Explain("Three steps, each by your tap; nothing here happens by itself. Download: the Tiiny fetches and checks the version; that can be cancelled. Install: the Tiiny stops its models and installs it, which can take a good while and can't be stopped; its services are away meanwhile. Restart to finish: the Tiiny restarts once, and the new TiinyOS runs. Until then its services stay away; a notification says when it is time. This follows the Tiiny's own update service; the TiinyOS app on your computer does the same.")
 
     if (ask.isNotEmpty()) {
         val install = ask == "install"

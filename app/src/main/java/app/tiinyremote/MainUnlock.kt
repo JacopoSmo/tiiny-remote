@@ -150,6 +150,15 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
             back = true
             break
         }
+        if (_state.value.device == DeviceState.RESTART_DUE) break // unlocked; only the restart brings its services back (5.9.7)
+    }
+    val now = _state.value.device
+    if (now.awake) {
+        autoUnlockFails = 0
+        log("The Tiiny is unlocked. ${_state.value.deviceMessage}")
+        _state.update { it.copy(unlocking = false) }
+        if (Background.visible) toast(deviceTitle(now))
+        return
     }
     if (back) autoUnlockFails = 0 else if (automatic) autoUnlockFails++
     // Unlocked by hand, or with the NAS agent's proof: this network counts as home from now on.

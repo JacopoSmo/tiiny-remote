@@ -3,7 +3,14 @@ package app.tiinyremote
 import kotlinx.coroutines.flow.update
 
 // What the screens show: the device's state and the app's.
-enum class DeviceState { NOT_CONFIGURED, CHECKING, ONLINE, LOCKED, UNAUTHORIZED, UNREACHABLE, ERROR }
+/**
+ * [UPDATING], [RESTART_DUE], [STARTING] (5.9.7): the Tiiny answers 502 on its usual routes as a locked one does, but its
+ * update service answers, and that one only runs once the data is unlocked ([OsUpdateSteps.behind502]).
+ */
+enum class DeviceState { NOT_CONFIGURED, CHECKING, ONLINE, LOCKED, UPDATING, RESTART_DUE, STARTING, UNAUTHORIZED, UNREACHABLE, ERROR }
+
+/** Unlocked, with its services away for now: nothing to unlock. */
+internal val DeviceState.awake get() = this == DeviceState.UPDATING || this == DeviceState.RESTART_DUE || this == DeviceState.STARTING
 
 /** A load that needs room: [victims] are the models to unload (chosen by the app; empty: the Tiiny's own suggestion). */
 data class PendingSwap(

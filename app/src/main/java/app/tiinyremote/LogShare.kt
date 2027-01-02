@@ -55,6 +55,9 @@ object StateLine {
         val tiiny = "Tiiny " + when (s.device) {
             DeviceState.ONLINE -> "online, unlocked"
             DeviceState.LOCKED -> "locked"
+            DeviceState.UPDATING -> "unlocked, TiinyOS being updated"
+            DeviceState.RESTART_DUE -> "unlocked, waits for the restart that finishes its update"
+            DeviceState.STARTING -> "unlocked, its services starting"
             else -> "not reached"
         }
         val models = "${running.size} loaded" + (if (npu > 0) ", NPU $npu%" else "") +

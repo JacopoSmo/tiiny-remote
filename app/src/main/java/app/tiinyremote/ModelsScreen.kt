@@ -144,7 +144,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     ) {
         // Online/offline and the loaded models are in the status bar at the top; this card only shows when something needs doing.
         // The VPN lives in the status bar (🛡 while on) and its panel; offline away from home, the card offers it.
-        if (s.device in setOf(DeviceState.LOCKED, DeviceState.NOT_CONFIGURED, DeviceState.UNAUTHORIZED, DeviceState.ERROR) ||
+        if (s.device.awake || s.device in setOf(DeviceState.LOCKED, DeviceState.NOT_CONFIGURED, DeviceState.UNAUTHORIZED, DeviceState.ERROR) ||
             (s.device == DeviceState.UNREACHABLE && (s.deviceMessage.isNotBlank() || (s.vpnSetUp && !s.vpn.anyOn)))
         ) {
             item { StatusCard(s, vm, onUnlock = { vm.unlock() }, onSettings = onOpenSettings) }

@@ -49,6 +49,9 @@ internal fun deviceTitle(d: DeviceState): String = when (d) {
     DeviceState.CHECKING -> "Checking the Tiiny…"
     DeviceState.NOT_CONFIGURED -> "Not set up yet"
     DeviceState.LOCKED -> "Tiiny locked after a restart"
+    DeviceState.UPDATING -> "TiinyOS is being updated"
+    DeviceState.RESTART_DUE -> "TiinyOS installed: restart to finish"
+    DeviceState.STARTING -> "The Tiiny's services are starting"
     DeviceState.UNAUTHORIZED -> "API key rejected"
     DeviceState.UNREACHABLE -> "Tiiny offline"
     DeviceState.ERROR -> "Unexpected answer from the Tiiny"
@@ -60,6 +63,9 @@ internal fun deviceWord(d: DeviceState): String = when (d) {
     DeviceState.CHECKING -> "Checking"
     DeviceState.NOT_CONFIGURED -> "Not set up"
     DeviceState.LOCKED -> "Locked"
+    DeviceState.UPDATING -> "Updating"
+    DeviceState.RESTART_DUE -> "Restart due"
+    DeviceState.STARTING -> "Starting"
     DeviceState.UNAUTHORIZED -> "Key rejected"
     DeviceState.UNREACHABLE -> "Offline"
     DeviceState.ERROR -> "Problem"
@@ -67,7 +73,8 @@ internal fun deviceWord(d: DeviceState): String = when (d) {
 
 internal fun deviceTone(d: DeviceState): Tone = when (d) {
     DeviceState.ONLINE -> Tone.GOOD
-    DeviceState.CHECKING, DeviceState.NOT_CONFIGURED -> Tone.WAIT
+    DeviceState.CHECKING, DeviceState.NOT_CONFIGURED, DeviceState.STARTING -> Tone.WAIT
+    DeviceState.UPDATING, DeviceState.RESTART_DUE -> Tone.WORK
     DeviceState.UNREACHABLE -> Tone.WORST
     else -> Tone.BAD
 }

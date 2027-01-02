@@ -251,6 +251,22 @@ object Notifier {
 
     private const val OS_UPDATE_ID = 7506
 
+    /** A step of the TiinyOS update that waits for you, or failed (5.9.7); in the place of the offer's notice. */
+    fun osStep(ctx: Context, title: String, text: String) {
+        val app = ctx.applicationContext
+        if (!allowed(app)) return
+        val nm = app.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("tiinyos", "TiinyOS updates", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.notify(OS_UPDATE_ID, NotificationCompat.Builder(app, "tiinyos")
+            .setSmallIcon(R.drawable.ic_stat_tiiny)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(app))
+            .build())
+    }
+
     /** An automation's result (or failure): always, on its own channel, private on the lock screen; opens Automate. */
     fun automation(ctx: Context, run: AutoRun) {
         val app = ctx.applicationContext

@@ -127,6 +127,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         }
         // "Open the queue →" (after 🌙 Tonight) scrolls here.
         val nightAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val updateAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         val focus by Nav.focus.collectAsState()
         LaunchedEffect(focus) {
             if (focus == "night") {
@@ -134,6 +135,12 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 // A rect taller than the screen, starting at the heading: the page scrolls until the heading is at the top
                 // (as far as the page goes), so the queue under it shows too.
                 nightAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
+                Nav.focus.value = null
+            }
+            // "Restart to finish" in the status card (5.9.7).
+            if (focus == "tiiny") {
+                kotlinx.coroutines.delay(350)
+                updateAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
                 Nav.focus.value = null
             }
         }
@@ -178,7 +185,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
         }
         val secTiiny: @Composable () -> Unit = {
-            Fold("set_tiiny", "Tiiny", cur.tiinyUrl.ifBlank { "No address yet" } + if (cur.apiKey.isBlank()) " · no API key" else "", open = false) {
+            Fold("set_tiiny", "Tiiny", cur.tiinyUrl.ifBlank { "No address yet" } + if (cur.apiKey.isBlank()) " · no API key" else "", open = false, openNow = focus == "tiiny") {
             // Find the Tiiny on the home Wi-Fi (🔎, left of the address) instead of typing its address.
             val findCtx = LocalContext.current
             val findScope = rememberCoroutineScope()
@@ -263,7 +270,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             // their own and above the update (he, 30 Dec 2026: below its greyed buttons they read as a part of it).
             Text("Power", style = MaterialTheme.typography.labelMedium)
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
-            val tiinyOn = s.device == DeviceState.ONLINE
+            val tiinyOn = s.device == DeviceState.ONLINE || s.device == DeviceState.STARTING // its services hanging: a restart may be what it needs (5.9.7)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A–Z: Power off, Restart.
                 OutlinedButton(
@@ -299,7 +306,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 )
             }
             // 5.8.145: with its three steps by button (Download, Install, Restart to finish). A to Z: Power, TiinyOS update.
-            OsUpdateCard(s)
+            Column(Modifier.bringIntoViewRequester(updateAt), verticalArrangement = Arrangement.spacedBy(Space.gap)) { OsUpdateCard(s) }
 
             // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
             // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).

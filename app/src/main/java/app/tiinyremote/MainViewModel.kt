@@ -88,7 +88,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             while (true) {
                 val s = _state.value
-                if (s.device == DeviceState.LOCKED) OsSeen.askAgain()
+                if (s.device == DeviceState.LOCKED || s.device.awake) OsSeen.askAgain()
                 if (s.device == DeviceState.ONLINE && s.settings.tiinyConfigured) {
                     if (OsSeen.due()) withContext(Dispatchers.IO) { runCatching { OsSeen.ask(DeviceClient(s.settings.tiinyUrl, s.settings.apiKey)) } }
                     val base = TiinyApi.normalize(s.settings.tiinyUrl)
@@ -127,7 +127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Tools.KeepLoaded.ids = keepIds()
             autoHelper()
             val s = _state.value
-            val fast = s.device == DeviceState.LOCKED || s.unlocking || s.working.isNotEmpty() || s.vpn.switching ||
+            val fast = s.device == DeviceState.LOCKED || s.device == DeviceState.UPDATING || s.device == DeviceState.STARTING || s.unlocking || s.working.isNotEmpty() || s.vpn.switching ||
                 s.models.any { it.status == "loading" }
             // With the live models channel open, a change is checked the moment it happens (refreshNow): once a minute is enough.
             val live = s.settings.tiinyConfigured && NpuFeed.models.live(TiinyApi.normalize(s.settings.tiinyUrl))
@@ -201,22 +201,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (e.busy && _state.value.device == DeviceState.ONLINE && System.currentTimeMillis() - lastOnline < 120_000) return
             // Locked or refusing the key is still the Tiiny answering: counted as seen (polling stays brisk).
             if (e.kind != TiinyException.Kind.UNREACHABLE) lastOnline = System.currentTimeMillis()
-            val ds = when (e.kind) {
+            // A 502 means locked, or unlocked with its services away for a TiinyOS update: the update service tells (5.9.7).
+            val behind = if (e.kind != TiinyException.Kind.LOCKED) null
+                else withContext(Dispatchers.IO) { runCatching { OsUpdateSteps.behind502(DeviceClient(st.tiinyUrl, st.apiKey)) }.getOrNull() }
+            val ds = behind?.first ?: when (e.kind) {
                 TiinyException.Kind.LOCKED -> DeviceState.LOCKED
                 TiinyException.Kind.UNAUTHORIZED -> DeviceState.UNAUTHORIZED
                 TiinyException.Kind.UNREACHABLE -> DeviceState.UNREACHABLE
                 TiinyException.Kind.NOT_FOUND, TiinyException.Kind.HTTP -> DeviceState.ERROR
             }
             if (ds == DeviceState.UNREACHABLE && otherAddress(st)) return
-            _state.update { it.copy(device = ds, deviceMessage = e.message ?: "") }
+            if (ds.awake && ds != _state.value.device) ApiLog.add("The Tiiny answers 502 but isn't locked (its update service answers): " + deviceTitle(ds), "Device")
+            _state.update { it.copy(device = ds, deviceMessage = behind?.second ?: e.message ?: "") }
             StatusWidget.push(app, false, "", 0, when (ds) {
                 DeviceState.LOCKED -> "locked"
+                DeviceState.UPDATING -> "being updated"
+                DeviceState.RESTART_DUE -> "waits for a restart"
+                DeviceState.STARTING -> "starting"
                 DeviceState.UNAUTHORIZED -> "refused the key"
                 DeviceState.UNREACHABLE -> "not reached"
                 else -> "answered with an error"
             })
             if (Background.visible) autoVpn(reachable = ds != DeviceState.UNREACHABLE)
             if (ds == DeviceState.LOCKED) maybeAutoUnlock()
+            // Found here too, after the app was closed or when the install was asked from a computer.
+            if (ds == DeviceState.UPDATING) OsUpdateSteps.watch(app, DeviceClient(st.tiinyUrl, st.apiKey))
             connectedNote()
         }
     }
@@ -340,6 +349,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val label = if (!s.settings.stayConnected) null else when (s.device) {
             DeviceState.ONLINE -> "Connected to the Tiiny · " + s.models.count { it.running }.let { if (it == 0) "no model loaded" else "$it loaded" }
             DeviceState.LOCKED -> "Connected · the Tiiny is locked" + if (s.settings.autoUnlock) ", unlocking" else ""
+            DeviceState.UPDATING -> "Connected · TiinyOS is being updated"
+            DeviceState.RESTART_DUE -> "Connected · the Tiiny waits for a restart"
+            DeviceState.STARTING -> "Connected · the Tiiny's services are starting"
             else -> "Connected · the Tiiny can't be reached right now"
         }
         Background.set(app, Background.CONNECTED, label)
@@ -469,7 +481,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 tick++
                 // With the screen off, every 5 minutes is enough; on battery saver every 15 (5.8.21). A locked Tiiny is
                 // still unlocked within a minute.
-                val locked = _state.value.device == DeviceState.LOCKED
+                val locked = _state.value.device.let { it == DeviceState.LOCKED || it.awake }
                 // Not reached for 10 minutes or more (switched off, say): every 5 minutes at most (5.8.21).
                 val gone = _state.value.device == DeviceState.UNREACHABLE && System.currentTimeMillis() - lastSeen() > 10 * 60_000
                 val every = if (locked) 1 else if (Pace.saver(app)) 15 else if (gone || !Pace.screenOn(app)) 5 else 1

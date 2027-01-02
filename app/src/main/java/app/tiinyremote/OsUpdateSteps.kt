@@ -1,5 +1,8 @@
 package app.tiinyremote
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -11,8 +14,12 @@ import org.json.JSONObject
  * then waits for POST /api/v2/device/reboot. This app reaches that service under /upgrade on the Tiiny's usual port.
  * What is proved on a Tiiny (29 Dec 2026, TiinyOS 0.1.64): GET /upgrade/api/v2/device and /upgrade/api/v2/jobs/current
  * answer as that code expects (admission "ready", execution_gate "open", activity "idle", allowed_actions with
- * download, install and reboot; no job: data none). NOT proved: the three POSTs and a job's fields, which can only be
- * seen when Tiiny offers a version. So every answer's shape goes into the log (names and states only, AskedOnce.shape).
+ * download, install and reboot; no job: data none). On 1 and 2 Jan 2027 (0.1.64 to 0.1.65) both jobs ran as asked from
+ * here; the POST's answer names the job in "job_id". Installed after three minutes, the job waited for the restart, and
+ * all that time every route but this service's answered 502, as on a locked Tiiny. This service itself starts only when
+ * the data is unlocked (the Tiiny's journal of that day), so its answer behind a 502 tells the two apart ([behind502]).
+ * NOT proved: that the restart asked from here is taken (the one of 2 Jan came from a computer, by the same request).
+ * Every answer's shape goes into the log (names and states only, AskedOnce.shape).
  */
 object OsUpdateSteps {
     const val DEVICE = "/upgrade/api/v2/device"
@@ -67,13 +74,13 @@ object OsUpdateSteps {
     fun jobOf(answer: JSONObject?): Job? {
         val j = data(answer) ?: return null
         val state = j.word("state").ifEmpty { j.word("status") }.uppercase()
-        if (state.isEmpty() && j.word("id").isEmpty()) return null
+        if (state.isEmpty() && j.word("id").isEmpty() && j.word("job_id").isEmpty()) return null
         val ex = j.optJSONObject("execution")
         val prog = j.optJSONObject("progress")
         val percent = prog?.opt("percent")?.let { (it as? Number)?.toDouble() }?.takeIf { it in 0.0..100.0 }
         val target = j.word("target_version").ifEmpty { j.optJSONObject("target")?.word("version").orEmpty() }.ifEmpty { j.word("version") }
         val error = (j.optJSONObject("error")?.word("message") ?: j.word("error")).replace(Regex("\\s+"), " ").trim().take(200)
-        return Job(j.word("id"), j.word("type").ifEmpty { j.word("kind") }.lowercase(), state, ex?.word("phase").orEmpty().ifEmpty { j.word("phase") }, percent, target, error)
+        return Job(j.word("id").ifEmpty { j.word("job_id") }, j.word("type").ifEmpty { j.word("kind") }.lowercase(), state, ex?.word("phase").orEmpty().ifEmpty { j.word("phase") }, percent, target, error)
     }
 
     /** The Tiiny's readiness in an answer of /device; null: no answer to read. */
@@ -91,7 +98,7 @@ object OsUpdateSteps {
         val pend = d.opt("pending_activation")
         val asked = has((pend as? JSONObject)?.opt("reboot_requests"))
         val activity = d.optJSONObject("activity")?.word("status").orEmpty()
-        return Device(blocked, allowed, has(pend), asked, activity.isEmpty() || activity == "idle", d.optJSONObject("versions")?.word("current").orEmpty())
+        return Device(blocked, allowed, has(pend) || d.optBoolean("reboot_pending"), asked, activity.isEmpty() || activity == "idle", d.optJSONObject("versions")?.word("current").orEmpty())
     }
 
     private fun has(v: Any?): Boolean = when (v) {
@@ -146,7 +153,9 @@ object OsUpdateSteps {
         }
         if (dev.needsRestart || job?.awaitsRestart == true) return "The installed update waits for its restart.".let {
             View("The update is installed. The Tiiny finishes it when it restarts; it doesn't restart by itself.", it, it,
-                if ("reboot" in dev.allowed) OK else "The Tiiny doesn't allow a restart right now.", cancel = false, busy = false)
+                // The job itself says it waits for the restart: asked then whatever the list of actions says (5.9.7). If
+                // the Tiiny refuses, its reason shows.
+                if (job?.awaitsRestart == true || "reboot" in dev.allowed) OK else "The Tiiny doesn't allow a restart right now.", cancel = false, busy = false)
         }
         if (dev.pending && dev.restartAsked) return "The Tiiny is restarting.".let {
             View("The restart to finish the update is asked for: the Tiiny is restarting.", it, it, it, cancel = false, busy = true)
@@ -171,6 +180,69 @@ object OsUpdateSteps {
             install = if (why != OK) why else if (!have) "Download it first." else if (nasJob != null) "The NAS is running a job on the Tiiny ($nasJob): let it finish first." else OK,
             restart = NO_RESTART, cancel = false, busy = false,
         )
+    }
+
+    /**
+     * What a Tiiny that answers 502 is doing, by its update service (5.9.7): null when that one gives no answer, so the
+     * Tiiny is locked. On 2 Jan 2027 an install was taken for "locked": eight unlocks for nothing, and "Restart to
+     * finish" greyed for as long as the Tiiny waited for that restart.
+     */
+    internal fun behind502(dev: Device?, job: Job?): Pair<DeviceState, String>? {
+        if (dev == null) return null
+        val version = job?.target?.takeIf { it.isNotEmpty() }?.let { "TiinyOS $it" } ?: "The new TiinyOS"
+        return when {
+            job?.awaitsRestart == true || dev.needsRestart ->
+                DeviceState.RESTART_DUE to "$version is installed. Its services come back after a restart, and the Tiiny doesn't restart by itself: $FINISH."
+            dev.pending && dev.restartAsked -> DeviceState.UPDATING to "The Tiiny restarts to finish the update."
+            job != null && job.active && job.type != "download" -> DeviceState.UPDATING to said(job) + (if (job.target.isEmpty()) "" else " (${job.target})") + ". Its services are away meanwhile."
+            else -> DeviceState.STARTING to "The Tiiny is unlocked; its services aren't up yet. That usually takes up to 2 minutes."
+        }
+    }
+
+    const val FINISH = "Settings → Tiiny → Restart to finish"
+
+    /** [behind502], asked now; off the main thread. One request when the Tiiny is locked, for its update service is down then. */
+    fun behind502(c: DeviceClient): Pair<DeviceState, String>? {
+        val dev = runCatching { deviceOf(c.request("GET", DEVICE, null, 8, log = false, quiet = true).takeIf { it.ok }?.json()) }.getOrNull() ?: return null
+        val job = lookJob(c)
+        return behind502(dev, job)?.also { (state, _) -> if (state == DeviceState.RESTART_DUE) HomeGuard.app?.let { tell(it, job) } }
+    }
+
+    private val watching = java.util.concurrent.atomic.AtomicBoolean(false)
+    private const val WATCH_MOST_MS = 60 * 60_000L
+
+    /**
+     * While TiinyOS installs: asked every 10 seconds with the app in the background too, until it waits for its restart
+     * (told by a notification, [tell]), ended otherwise, or an hour has passed (5.9.7). One watch at a time.
+     */
+    fun watch(ctx: android.content.Context, c: DeviceClient) {
+        if (!watching.compareAndSet(false, true)) return
+        val app = ctx.applicationContext
+        AppScope.launch {
+            try {
+                Background.set(app, "tiinyos", "The Tiiny installs TiinyOS")
+                val until = System.currentTimeMillis() + WATCH_MOST_MS
+                while (System.currentTimeMillis() < until) {
+                    kotlinx.coroutines.delay(10_000)
+                    val (d, j) = withContext(Dispatchers.IO) { look(c) }
+                    if (d == null && j == null) continue // no answer now: asked again
+                    if (d?.needsRestart == true || j?.awaitsRestart == true) { tell(app, j); break }
+                    if (j == null || !j.active) { if (j?.state == "FAILED") Notifier.osStep(app, "TiinyOS wasn't installed", said(j) + "."); break }
+                }
+            } finally {
+                Background.set(app, "tiinyos", null)
+                watching.set(false)
+            }
+        }
+    }
+
+    /** "Installed: restart to finish", told once per job, and not while the app is on screen: there the status says it. */
+    internal fun tell(ctx: android.content.Context, j: Job?) {
+        val mark = j?.id?.ifEmpty { null } ?: "one" // an install asked from here starts anew ([start])
+        val p = prefs() ?: return
+        if (Background.visible || p.getString("restart_told", "") == mark) return
+        p.edit().putString("restart_told", mark).apply()
+        Notifier.osStep(ctx, "TiinyOS is installed: restart to finish", "The Tiiny waits for a restart, and its services are away until then. $FINISH.")
     }
 
     private fun prefs() = HomeGuard.app?.getSharedPreferences("tiiny_os_update", android.content.Context.MODE_PRIVATE)
@@ -202,12 +274,16 @@ object OsUpdateSteps {
     /** The Tiiny's readiness and its job (the current one, else the one this app started last). Off the main thread. */
     fun look(c: DeviceClient): Pair<Device?, Job?> {
         val dev = runCatching { deviceOf(c.request("GET", DEVICE, null, 8, log = false, quiet = true).takeIf { it.ok }?.json()) }.getOrNull()
+        return dev to lookJob(c)
+    }
+
+    private fun lookJob(c: DeviceClient): Job? {
         var job = runCatching { jobOf(c.request("GET", CURRENT, null, 8, log = false, quiet = true).takeIf { it.ok }?.json()) }.getOrNull()
         val mine = lastJob()
         if (job == null && Regex("[\\w.:-]{1,80}").matches(mine))
             job = runCatching { jobOf(c.request("GET", "$JOBS/${c.quote(mine)}", null, 8, log = false, quiet = true).takeIf { it.ok }?.json()) }.getOrNull()
         note(job)
-        return dev to job
+        return job
     }
 
     /** Download or install [version]: by a tap only. The words for the page; throws with the Tiiny's reason when it says no. */
@@ -216,10 +292,10 @@ object OsUpdateSteps {
         val r = c.request("POST", JOBS, JSONObject().put("type", kind).put("target_version", version), 30, log = false, quiet = true)
         ApiLog.add("TiinyOS update: $kind of $version asked by you, POST $JOBS -> " + shape(r), "Device", isProblem = !r.ok)
         if (!r.ok) throw MediaException(r.error().replace(Regex("\\s+"), " ").take(200).ifEmpty { "HTTP ${r.code}" })
-        val id = data(runCatching { r.json() }.getOrNull())?.word("id").orEmpty()
+        val id = runCatching { jobOf(r.json()) }.getOrNull()?.id.orEmpty()
             .ifEmpty { runCatching { jobOf(c.request("GET", CURRENT, null, 8, log = false, quiet = true).json())?.takeIf { it.type == kind }?.id }.getOrNull().orEmpty() }
         if (id.isEmpty()) throw MediaException("the Tiiny didn't start the $kind")
-        prefs()?.edit()?.putString("job", id)?.apply()
+        prefs()?.edit()?.putString("job", id)?.remove("restart_told")?.apply()
         return if (kind == "download") "The download of TiinyOS $version has started" else "The install of TiinyOS $version has started"
     }
 

@@ -70,6 +70,8 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
                     } else {
                         Button(onClick = onUnlock) { BtnLabel("Unlock now", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after its restart, as set under Settings → Unlocking after a restart") }
                     }
+                DeviceState.RESTART_DUE ->
+                    Button(onClick = { Nav.request.value = "osupdate" }) { BtnLabel("Restart to finish", symbol = "🔄", note = "Opens Settings → Tiiny at the TiinyOS update, where the restart is asked for", link = true) }
                 DeviceState.NOT_CONFIGURED, DeviceState.UNAUTHORIZED ->
                     Button(onClick = onSettings) { BtnLabel("Open Settings", androidx.compose.material.icons.Icons.Filled.Settings, note = "Opens Settings, to set this right", link = true) }
                 else -> {}

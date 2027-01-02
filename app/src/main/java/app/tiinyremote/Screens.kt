@@ -192,6 +192,7 @@ fun AppRoot(vm: MainViewModel) {
             "gallery" -> goTab(6)
             "translate" -> goTab(7)
             "translate_clip" -> { goTab(7); Nav.translateClip.value = true }
+            "osupdate" -> { goTab(4); Nav.focus.value = "tiiny" }
             "nightqueue" -> { goTab(4); Nav.focus.value = "night" }
             "settings" -> goTab(4)
             "alwaysready" -> { goTab(4); Nav.focus.value = "ready" }
