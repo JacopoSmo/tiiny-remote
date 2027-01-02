@@ -59,7 +59,7 @@ class StepThreeTest {
     // Code's preview: a live connection (wss) didn't pass the app's check, so it could go to any site unasked.
     @Test fun aPreviewedPageConnectsLiveOnlyToSitesYouAllowed() {
         assertFalse(previewCsp(emptySet()).contains("wss"))
-        assertTrue(previewCsp(emptySet()).startsWith("connect-src 'self' file: data: blob: http: https:; frame-src"))
+        assertTrue(previewCsp(emptySet()).startsWith("connect-src 'self' data: blob: http: https:; frame-src"))
         val two = previewCsp(setOf("echo.websocket.org", "cdn.jsdelivr.net"))
         assertTrue(two, two.contains("https: wss://cdn.jsdelivr.net:* wss://www.cdn.jsdelivr.net:* wss://echo.websocket.org:* wss://www.echo.websocket.org:*; frame-src"))
         // A stored name that isn't a host can't add to the rule.

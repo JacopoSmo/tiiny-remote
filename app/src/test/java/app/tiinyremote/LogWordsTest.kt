@@ -45,7 +45,7 @@ class LogWordsTest {
     /** The lines themselves: none of these places puts a file's name or a job's title into the log. */
     @Test
     fun theLinesThatSaidNames() {
-        val src = File("src/main/java/app/tiinyremote")
+        val src = File(listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }, "app/tiinyremote")
         val name = Regex("""ApiLog\.(?:add|once)\([^\n]*\$\{(?:file|f|s)\.name\}""")
         for (f in listOf("ImageTools.kt", "ToolsImages.kt", "StudioViewModel.kt", "GalleryImport.kt", "CodeWork.kt"))
             assertEquals(f, null, name.find(File(src, f).readText())?.value)

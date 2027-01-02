@@ -169,7 +169,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun addProjectFiles(pid: String, files: List<PickedFile>, done: (List<String>) -> Unit) {
         viewModelScope.launch {
             val problems = withContext(Dispatchers.IO) { files.mapNotNull { projects.add(pid, it) } }
-            files.forEach { f -> ApiLog.add("Project file added: a file (${f.text.length} characters)", "Chat") }
+            files.forEach { f -> ApiLog.add("Project file added (${f.text.length} characters)", "Chat") }
             _projectTick.update { it + 1 }
             done(problems)
         }

@@ -791,18 +791,15 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                         android.webkit.WebView(c).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
-                            @Suppress("DEPRECATION")
-                            settings.allowFileAccess = true
+                            // No file of the phone's (5.9.4): the project's own come from the address below, answered by the app.
+                            settings.allowFileAccess = false
                             settings.allowContentAccess = false
-                            // Only this project's own files, or the web (libraries from a CDN): no other file of the phone's.
-                            val folder = file.parentFile!!.canonicalPath
                             // This folder's pages come from an address of their own (5.8.44), so what a page saves
                             // in the browser stays with its project: opened as files, all projects shared one store.
                             val root = file.parentFile!!.canonicalFile
                             val own = PreviewOrigin.host(root)
                             // Plain http from an https page: fetched by the app itself below, as before.
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                            fun inside(path: String?) = java.io.File(path ?: "").canonicalPath.let { it == folder || it.startsWith(folder + java.io.File.separator) }
                             webChromeClient = object : android.webkit.WebChromeClient() {
                                 // The page's console (5.8.68): console.log and its kin, and what the browser view
                                 // reports itself (an uncaught exception). Called on the main thread; true: taken here.
@@ -829,8 +826,8 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                                 }
                             }
                             webViewClient = object : android.webkit.WebViewClient() {
-                                // Everything the page loads (images, scripts, frames), not only where it navigates: a file
-                                // of the phone's outside this project is refused, so a page can't show the app's own data.
+                                // Everything the page loads (images, scripts, frames), not only where it navigates: any file
+                                // but this project's own is refused, so a page can't show the app's own data.
                                 override fun shouldInterceptRequest(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
                                     val u = request.url
                                     // The project's own address: answered from its folder, nothing from the network.
@@ -872,26 +869,9 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                                             android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not from the web", emptyMap(), "".byteInputStream())
                                         }
                                     }
-                                    // Not the app's own folders either (.tiiny: the chat, GitHub's record, undo copies), as PreviewServer.
-                                    val outside = u.scheme.equals("file", true) && (!inside(u.path) || (u.path ?: "").split('/').any { it.startsWith(".") } || SecretFiles.secretName(u.path ?: "")) ||
-                                        u.scheme.equals("content", true)
-                                    if (outside) return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream())
-                                    // The project's own pages carry a rule the page can't lift: live connections
-                                    // (WebSockets) only encrypted and only to sites you allowed, frames only from the
-                                    // project. A WebSocket doesn't pass through here, so an unencrypted one could have
-                                    // reached the Tiiny; it only speaks unencrypted, so it's out of reach now.
-                                    val f = java.io.File(u.path ?: "")
-                                    if (u.scheme.equals("file", true) && f.extension.lowercase() in setOf("html", "htm") && f.isFile) {
-                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to previewCsp(SiteConsent.all(c, "preview"))),
-                                            runCatching { CodeSeal.read(f) }.getOrDefault(ByteArray(0)).inputStream())
-                                    }
-                                    // The project's other files (scripts, styles, images): opened here, as they may be
-                                    // sealed (app lock on, 5.8.21).
-                                    if (u.scheme.equals("file", true) && f.isFile) {
-                                        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase())
-                                            ?: when (f.extension.lowercase()) { "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; else -> "application/octet-stream" }
-                                        // With the same rule as the pages (5.8.28): an .svg or .xhtml opened as a page runs script too.
-                                        return runCatching { android.webkit.WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to previewCsp(SiteConsent.all(c, "preview"))), CodeSeal.read(f).inputStream()) }.getOrNull()
+                                    // No file of the phone's under any other address either, the app's own assets included.
+                                    if (u.scheme.equals("file", true) || u.scheme.equals("content", true)) {
+                                        return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream())
                                     }
                                     return null
                                 }
@@ -912,7 +892,6 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                                             true
                                         }
                                         "about" -> false
-                                        "file" -> !inside(u.path)
                                         else -> true
                                     }
                                 }
@@ -947,7 +926,7 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
  */
 internal fun previewCsp(sites: Collection<String>): String {
     val live = sites.map { it.lowercase() }.filter { Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?").matches(it) }.sorted().joinToString("") { " wss://$it:* wss://www.$it:*" } // any port, as a load from the site
-    return "connect-src 'self' file: data: blob: http: https:$live; frame-src 'self' file: blob:; worker-src 'self' file: blob:"
+    return "connect-src 'self' data: blob: http: https:$live; frame-src 'self' blob:; worker-src 'self' blob:"
 }
 
 /**
@@ -1028,7 +1007,9 @@ internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, lang: String =
 private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onClose: () -> Unit) {
     val busy by cv.busy.collectAsState()
     val t = remember(project) { cv.gitTarget() }
-    var token by remember { mutableStateOf(cv.githubToken()) }
+    // Read once (5.9.4): it is opened with the phone's key, which this window did again at every letter typed.
+    var savedToken by remember { mutableStateOf(cv.githubToken()) }
+    var token by remember { mutableStateOf(savedToken) }
     var owner by remember(project) { mutableStateOf(t?.owner ?: "") }
     var repo by remember(project) { mutableStateOf(t?.repo ?: project ?: "") }
     var branch by remember(project) { mutableStateOf(t?.branch ?: "main") }
@@ -1056,7 +1037,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onC
                 Explain("A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
                         "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.")
                 TextButton(onClick = { runCatching { uri.openUri("https://github.com/settings/personal-access-tokens/new") }.onFailure { otherAppFailed(it) } }) { BtnLabel("Make a token", symbol = SIGN_WEB, note = "Opens GitHub's page for a new fine-grained token") }
-                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = "✓", note = "Keep it encrypted on this phone") }
+                if (token.trim() != savedToken) TextButton(onClick = { cv.setGithubToken(token); savedToken = token.trim() }) { BtnLabel("Save the token", symbol = "✓", note = "Keep it encrypted on this phone") }
                 HorizontalDivider()
                 if (project != null) {
                     Text("This project: $project", style = MaterialTheme.typography.titleSmall)

@@ -1046,7 +1046,9 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                     "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia); news comes from Google News and Bing News unless you chose Only SearXNG. The pages the model opens are fetched by the phone.\n" +
                     "• Calendar links are fetched from your calendar provider by the NAS agent and by the System test. The recommendation review reads model pages on Hugging Face. A project previewed in Code loads from, and connects to, only the sites you allowed.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +
-                    "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone; the log hides keys, email addresses and device IDs.\n" +
+                    "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone, apart from the two copies below; the log hides keys, email addresses and device IDs, and names no files.\n" +
+                    "• A backup, when you make one or switch on the weekly one (Settings → Privacy and backup), puts your settings, chats, Gallery, voices, Code projects and automations on your NAS, encrypted on the phone with your backup password.\n" +
+                    "• The Tiiny keeps a copy of every text it answers, by day (chats, incognito ones too, descriptions, read texts, prompts, translations); images, sound and videos it doesn't keep. 🗃 at the top of Chat, Create and the Gallery shows and deletes them.\n" +
                     "• Encrypted links offer the quantum-safe key exchange (ML-KEM) where the other side does; the NAS agent's Test lists each link.")
                 AboutHead("Good to know")
                 AboutBody("• Not made by or affiliated with Tiiny AI. Tiiny and TiinyOS are theirs.\n" +
