@@ -67,7 +67,8 @@ object DocText {
     }
 
     fun open(ctx: Context, uri: Uri): TextSource {
-        var name = "document"
+        // Without a name from the other app: the address's last part where it ends like a file's (Docs.read goes by it too).
+        var name = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { '.' in it } ?: "document"
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0)?.let { name = it }
         }
