@@ -204,11 +204,20 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
     fun toggle(e: ResultEntry) { selected = if (e.id in selected) selected - e.id else selected + e.id }
     // The Answer chip goes with the last NAS answer: it no longer filters then (it left an empty list behind).
     androidx.compose.runtime.LaunchedEffect(results.size) { if ((sub == ANSWER && results.none { it.kind == "answer" }) || (sub == DOCUMENT && results.none { it.kind == DOCUMENT })) sub = null }
+    // In a long text the list holds only the start of (5.9.5), 🔍 looks in its file, off the screen's thread: the search
+    // it was done for, and the results it found there.
+    val inFiles by androidx.compose.runtime.produceState("" to emptySet<String>(), query, results) {
+        if (query.isBlank() || results.none { it.cut }) return@produceState
+        kotlinx.coroutines.delay(150) // while typing, not for every letter
+        value = query to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            results.filter { it.cut && Find.matchesAny(query, it.title, st.store.whole(it), it.model) }.map { it.id }.toSet()
+        }
+    }
     val shown = results
         .filter { e ->
             val t = toolOf(e)
             (cat == null || categoryOf(t).id == cat) && (sub == null || t == sub) && GalleryFolders.shows(folder, e.folder) &&
-                (query.isBlank() || Find.matchesAny(query, e.title, e.text, e.model))
+                (query.isBlank() || Find.matchesAny(query, e.title, e.text, e.model) || (inFiles.first == query && e.id in inFiles.second))
         }
         .sortedBy { if (newest) -it.created else it.created }
     val fmt = when (group) {

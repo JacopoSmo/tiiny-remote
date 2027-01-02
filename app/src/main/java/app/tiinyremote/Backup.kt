@@ -129,6 +129,7 @@ object Backup {
 
     /** Packs and encrypts everything into a file in the app's cache; [step] tells how far it got. */
     fun create(ctx: Context, password: CharArray, step: (String) -> Unit): File {
+        GalleryList.of(File(ctx.filesDir, "results")).settle() // what the Gallery still had to write (5.9.5)
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val base = ByteArray(8).also { SecureRandom().nextBytes(it) }
         val head = MAGIC + java.nio.ByteBuffer.allocate(4).putInt(ROUNDS).array() + salt + base
@@ -155,7 +156,7 @@ object Backup {
             val count = linkedMapOf<String, Pair<Int, Long>>()
             for (top in listOf("files", "shared_prefs")) {
                 val dir = File(root, top)
-                dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                dir.walkTopDown().filter { it.isFile && it.name != GalleryList.BEFORE }.forEach { f ->
                     val rel = f.relativeTo(root).invariantSeparatorsPath
                     val part = if (top == "files") rel.substringAfter('/').substringBefore('/').let { if ('/' in rel.substringAfter('/')) it else "(app files)" } else "settings"
                     step(part)
@@ -236,6 +237,13 @@ object Backup {
     private const val MADE = "made.json"
 
     fun swap(ctx: Context, stage: File) {
+        // Nothing of today's Gallery is written over the restored one (5.9.5: its list is written in the background).
+        val gallery = GalleryList.of(File(ctx.filesDir, "results"))
+        gallery.close(true)
+        try { swapIn(ctx, stage) } catch (e: Exception) { gallery.close(false); throw e }
+    }
+
+    private fun swapIn(ctx: Context, stage: File) {
         val root = data(ctx)
         val secrets = File(stage, "secrets.json").takeIf { it.exists() }?.readText()?.let { Crypto.decrypt(it) }
         for (top in listOf("files", "shared_prefs")) {

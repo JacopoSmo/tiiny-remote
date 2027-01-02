@@ -105,7 +105,7 @@ internal fun AddTextRow(st: StudioViewModel, onText: (String) -> Unit) {
         }
     }
     when (fromGallery) {
-        "text" -> GalleryTextPicker(st, onClose = { fromGallery = null }, onImages = { fromGallery = "image" }) { e -> fromGallery = null; add(e.title, e.text) }
+        "text" -> GalleryTextPicker(st, onClose = { fromGallery = null }, onImages = { fromGallery = "image" }) { e -> fromGallery = null; st.withText(e) { add(e.title, it) } }
         "image" -> GalleryImagePicker(st, onClose = { fromGallery = null }) { name ->
             fromGallery = null
             scope.launch {

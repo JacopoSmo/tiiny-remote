@@ -87,6 +87,7 @@ fun ResultCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!open) return@Column
+            val whole = wholeText(e, st)
             val file = e.mainFile?.let { st.store.file(it) }
             when (e.kind) {
                 "image" -> {
@@ -164,16 +165,16 @@ fun ResultCard(
             if (e.kind in TEXT_KINDS && e.text.isNotBlank()) {
                 SelectionContainer {
                     // A model's description or read text comes in Markdown (bold, lists, code): shown formatted.
-                    val long = e.kind == DOCUMENT && e.text.length > CARD_TEXT
-                    val part = if (long) e.text.take(CARD_TEXT).trimEnd() + "…" else e.text
+                    val long = e.kind == DOCUMENT && e.chars > CARD_TEXT
+                    val part = if (long) e.text.take(CARD_TEXT).trimEnd() + "…" else whole ?: e.text
                     if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(part) else Text(part)
                 }
-                if (e.kind == DOCUMENT && e.text.length > CARD_TEXT) Text("The first ${"%,d".format(java.util.Locale.UK, CARD_TEXT)} of ${"%,d".format(java.util.Locale.UK, e.text.length)} characters: ⛶ Full shows all.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (e.kind == DOCUMENT && e.chars > CARD_TEXT) Text("The first ${"%,d".format(java.util.Locale.UK, CARD_TEXT)} of ${"%,d".format(java.util.Locale.UK, e.chars)} characters: ⛶ Full shows all.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // A to Z, as in the full view (5.8.78: Save, Copy, Send, Share, Delete before).
                 if (e.text.isNotBlank()) {
-                    TextButton(onClick = { toClipboard(e.text) }) { BtnLabel("Copy", symbol = "⧉", note = if (e.kind in TEXT_KINDS) "Copy this text" else "Copy its text (the prompt, the lyrics, what was said); Share sends the file alone") }
+                    TextButton(onClick = { st.withText(e, toClipboard) }) { BtnLabel("Copy", symbol = "⧉", note = if (e.kind in TEXT_KINDS) "Copy this text" else "Copy its text (the prompt, the lyrics, what was said); Share sends the file alone") }
                 }
                 DangerButton("Delete", onClick = { st.delete(e) }, note = "Delete it; Undo at the bottom brings it back") // the Undo bar brings it back
                 // Your own mark (5.8.113), kept per model: the figure for what no test can rank. The chosen one is filled in.
@@ -185,13 +186,13 @@ fun ResultCard(
                     TextButton(onClick = { Ratings.mark(rctx, e.id, e.model, e.kind, -1) }) { BtnLabel(if (mine < 0) "Not good ✓" else "Not good", symbol = "👎", tag = if (mine < 0) "✓" else null, note = "Your mark: this didn't come out well. Counted for its model; tap again to take it back") }
                 }
                 // 🗣 Read aloud (5.9.2): a text result, as an answer in Chat.
-                if (e.kind in READ_KINDS && e.text.isNotBlank()) ReadAloudButton(st, "gallery:" + e.id, e.text)
+                if (e.kind in READ_KINDS && !whole.isNullOrBlank()) ReadAloudButton(st, "gallery:" + e.id, whole)
                 if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save a copy where the phone's own apps find it") }
                 if (st.canSendToChat(e)) TextButton(onClick = { st.sendToChat(e) }) { BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about") }
                 TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send it to another app") }
             }
             // What Read aloud said of this text (cut, another voice, nothing to read), as under an answer in Chat.
-            if (e.kind in READ_KINDS) st.readNotes[ReadAloud.key("gallery:" + e.id, e.text)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (e.kind in READ_KINDS && whole != null) st.readNotes[ReadAloud.key("gallery:" + e.id, whole)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
