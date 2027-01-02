@@ -36,9 +36,12 @@ object ReadAloud {
         return (if (end != null && end > most * 2 / 3) head.take(end + 1) else head).trim() to true
     }
 
-    /** The note under an answer that was read: what was cut, and whose voice it was; blank: nothing to say. */
-    fun note(cut: Boolean, ownVoice: Boolean, name: String): String = listOfNotNull(
-        "Read to here: the first ${"%,d".format(java.util.Locale.UK, MOST)} characters of this answer.".takeIf { cut },
+    /** A text of the Gallery, not an answer of a chat (5.9.4: a Gallery text was spoken of as an answer in Chat). */
+    fun ofGallery(where: String) = where.startsWith("gallery:")
+
+    /** The note under what was read: what was cut, and whose voice it was; blank: nothing to say. [gallery]: a text there. */
+    fun note(cut: Boolean, ownVoice: Boolean, name: String, gallery: Boolean = false): String = listOfNotNull(
+        "Read to here: the first ${"%,d".format(java.util.Locale.UK, MOST)} characters of this ${if (gallery) "text" else "answer"}.".takeIf { cut },
         "In $name's own voice: it doesn't take your saved voice.".takeIf { ownVoice },
     ).joinToString(" ")
 
@@ -52,7 +55,7 @@ internal const val READ_ALOUD_FILE = "read-aloud.wav"
 internal fun StudioViewModel.readAloudFile() = java.io.File(getApplication<android.app.Application>().cacheDir, READ_ALOUD_FILE)
 
 /**
- * Reads [text], an answer of chat [chatId], aloud: by the model the chat's "speak" tool would take (loaded for it if
+ * Reads [text], an answer of chat [chatId] (or a text of the Gallery, [ReadAloudButton]), aloud: by the model the chat's "speak" tool would take (loaded for it if
  * needed, your models put back), heard as it is spoken where the Tiiny's live channel works, else played when done.
  */
 fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelInfo>, rest: String? = null, why: String? = null) {
@@ -80,7 +83,9 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
     Player.stop()
     readNotes.remove(key)
     translateSpeakStop.set(false)
-    helperWish = model to "chat"
+    val gallery = ReadAloud.ofGallery(chatId)
+    val page = if (gallery) "Gallery" else "Chat"
+    helperWish = model to if (gallery) "gallery" else "chat" // where "Go to job" leads
     // The chat's model stays loaded while the voice is let in, as when the chat's own tool speaks.
     helperStay = setOfNotNull(lastModelOf(chatId)?.takeIf { id -> keepChatModel() && models.any { it.id == id && it.running } })
     _reading.value = key
@@ -98,15 +103,15 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
         } catch (x: MediaException) {
             // ■ Stop under the answer is no failure, whichever way it was heard (5.8.121: one was logged as "failed: Stopped").
             if (!translateSpeakStop.get()) throw x
-            ApiLog.add("Chat: reading aloud stopped by you ($name)", "Chat")
+            ApiLog.add("$page: reading aloud stopped by you ($name)", "Chat")
             return@helperRun TranslateSpeak.pack(TranslateSpeak.Said())
         }
-        ApiLog.add("Chat: answer read aloud by $name (${say.length} characters" + (if (cut) ", its start" else "") +
+        ApiLog.add("$page: ${if (gallery) "text" else "answer"} read aloud by $name (${say.length} characters" + (if (cut) ", its start" else "") +
             (if (StreamSpeech.playedLive) ", heard as it was spoken" else "") + (if (ownVoice) ", in its own voice" else "") + ")", "Chat")
         val made = e.mainFile?.let { store.file(it) } ?: throw MediaException("The voice model sent no audio back.")
         made.copyTo(readAloudFile(), overwrite = true)
         made.delete()
-        TranslateSpeak.pack(TranslateSpeak.Said(readAloudFile().name, StreamSpeech.playedLive, note = ReadAloud.note(cut, ownVoice, name)))
+        TranslateSpeak.pack(TranslateSpeak.Said(readAloudFile().name, StreamSpeech.playedLive, note = ReadAloud.note(cut, ownVoice, name, gallery)))
     }) { out ->
         val said = TranslateSpeak.unpack(out)
         listOfNotNull(later, said.note.takeIf { it.isNotBlank() }).takeIf { it.isNotEmpty() }?.let { readNotes[key] = "🗣 " + it.joinToString(" ") }

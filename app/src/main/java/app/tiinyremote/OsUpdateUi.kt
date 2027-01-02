@@ -137,7 +137,7 @@ internal fun OsUpdateCard(s: UiState) {
         val install = ask == "install"
         ScaledAlertDialog(
             onDismissRequest = { ask = "" },
-            title = { Text(if (install) "Install TiinyOS ${offer?.version.orEmpty()}?" else "Restart the Tiiny to finish the update?") },
+            title = { Text(if (install) OsUpdateSteps.installAsk(OsUpdateSteps.target(offer?.version, OsUpdateSteps.downloaded(), dev?.current.orEmpty())) else "Restart the Tiiny to finish the update?") },
             text = {
                 Text(
                     if (install) "The Tiiny stops its models and installs the update. That can take a good while, it can't be stopped once it has begun, and the Tiiny may be out of reach meanwhile. Keep it powered. Afterwards it waits for a restart, which you start here."

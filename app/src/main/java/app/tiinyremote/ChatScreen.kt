@@ -763,7 +763,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 if (hasMessage) doSend()
             }
         }
-        LaunchedEffect(typedNow) { if (!typedNow) waitQueued = false } // the text was cleared: nothing left to wait with
+        LaunchedEffect(typedNow) { if (!typedNow) { waitQueued = false; queued = false } } // the text was cleared: nothing left to wait with (as in Code)
         if (waitQueued) WaitingLine(waitWhy ?: "the answer under way", canNow = !busy, onNow = { waitQueued = false; doSend(now = true) }, onCancel = { waitQueued = false })
         if (queued) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Text(
