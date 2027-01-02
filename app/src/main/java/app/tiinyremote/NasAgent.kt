@@ -254,7 +254,6 @@ object NasAgent {
     // ---- Backups (agent 1.7+), each already encrypted on the phone (Backup.kt).
 
     private const val OLD_AGENT = "Backups need NAS agent 1.7 or newer: update it (Automate → Connectors → Set up NAS, step 5)."
-    private const val OLD_JOBS = "Tests and the night shift on the NAS need NAS agent 2.0 or newer: update it (Automate → Connectors → Set up NAS, step 5)."
 
     fun backups(c: Connectors): List<Backup.Entry> = try {
         Backup.parseList(call(c, "GET", "/backups", log = false) /* a routine read: only refusals go to the log */.second)
@@ -480,7 +479,7 @@ object NasAgent {
         NasJob.from(JSONObject(call(c, "POST", "/jobs", JSONObject().put("kind", kind).put("when", whenToRun).put("title", title)
             .put("about", about).put("spec", spec), 60).second))
     } catch (e: MediaException) {
-        throw if (e.message?.contains("HTTP 404") == true) MediaException(OLD_JOBS) else e
+        throw if (e.message?.contains("HTTP 404") == true) MediaException(NO_JOBS) else e
     }
 
     /** The agent's log lines after [since] (epoch seconds), its time now and its version. */
@@ -506,6 +505,17 @@ object NasAgent {
     fun older(version: String, than: String): Boolean = PLAIN.matches(version) && PLAIN.matches(than) && Versions.compare(version, than) < 0
 
     const val updateHow = "Update it: Automate → Connectors → Set up NAS, step 5."
+
+    /**
+     * The oldest agent that is sent jobs: tests, and what goes into the night queue (5.9.7, his choice of 2 Jan 2027; until
+     * then each kind of job had a lowest version of its own, nine in all). Automations, results waiting on the NAS,
+     * temperatures and alerts go on with older ones.
+     */
+    const val LOWEST = "2.10.0"
+    private const val NO_JOBS = "Tests and the night queue need NAS agent $LOWEST or newer. $updateHow"
+
+    /** Why an agent of [version] gets no jobs; null: it does, or its version isn't known. */
+    fun tooOld(version: String): String? = if (older(version, LOWEST)) "Tests and the night queue need NAS agent $LOWEST or newer; it's $version. $updateHow" else null
 
     /** The line that says how to update an older agent. */
     fun updateLine(version: String) = "NAS agent $version is older than $NEWEST, which this app comes with: update it (Automate → Connectors → Set up NAS, step 5)."

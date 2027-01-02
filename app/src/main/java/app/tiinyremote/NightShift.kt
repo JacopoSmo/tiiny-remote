@@ -41,21 +41,6 @@ object NightShift {
             if (open) "The night shift is on right now, so it starts as soon as the Tiiny is free (not while you use it)." else comes,
             always).filter { it.isNotBlank() }.joinToString(" ")
 
-    /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
-    private fun needs(kind: String, spec: JSONObject): String? = when {
-        kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
-        kind == "temperature" -> "2.9.9"
-        kind == "memory" -> "2.9.31"
-        kind == "reuse" -> "2.9.32"
-        kind == "translate" -> "2.9.38" // the fixed seed (5.8.97)
-        kind == "decision" -> "2.9.48" // the two further sets (5.8.116), their missed ones (5.8.117), the wording trial (5.8.118)
-        // A task with an image (5.8.101): an older agent would ask it without the image, and of models that don't see any.
-        kind == "quality" && spec.optJSONArray("tasks")?.let { a -> (0 until a.length()).any { a.optJSONObject(it)?.has("image") == true } } == true -> "2.9.40"
-        kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
-        kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
-        else -> null
-    }
-
     /**
      * A job as the log names it (5.9.4): its number, as the agent's log has it, and its kind. The title of a question or
      * of something made begins with your words, so it stays on the screen; a test's title is the app's own.
@@ -70,11 +55,8 @@ object NightShift {
     /** Sends a job; blocking. */
     fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob {
         val c = connectors(ctx)
-        // Asked before sending, so a job an older agent can't do isn't queued to fail at night.
-        needs(kind, spec)?.let { min ->
-            val v = NasAgent.version(c)
-            if (v.isNotBlank() && NasAgent.older(v, min)) throw MediaException("This needs NAS agent $min or newer; it's $v. " + NasAgent.updateHow)
-        }
+        // Asked before sending, so a job an older agent can't do (or does differently) isn't queued to fail at night.
+        NasAgent.tooOld(NasAgent.version(c))?.let { throw MediaException(it) }
         val sent = try {
             NasAgent.addJob(c, kind, whenToRun, title, spec, about(kind, spec))
         } catch (e: Exception) {
@@ -195,7 +177,7 @@ object NightShift {
         .put("runs", runs.coerceIn(1, 5))
         .put("texts", JSONObject()
             .put("story", SpeedTexts.STORY).put("code", SpeedTexts.CODE).put("job_system", CONDENSE_SYSTEM).put("job_text", SpeedTexts.JOB_TEXT)
-            // What the summary must keep (5.8.27, agent 2.9.8; older agents ignore it).
+            // What the summary must keep (5.8.27).
             .put("job_facts", JSONArray(SpeedTexts.JOB_FACTS)).put("job_facts_min", SpeedTexts.JOB_FACTS_MIN)
             .put("prefix_text", SpeedTexts.PREFIX_TEXT).put("q1", SpeedTexts.PREFIX_Q1).put("q2", SpeedTexts.PREFIX_Q2))
         .put("pairs", JSONArray(pairs.map { (big, small) -> JSONObject().put("big", m(big)).put("small", m(small)) }))
@@ -236,8 +218,8 @@ object NightShift {
             .put("answer_system", QualityMath.ANSWER_SYSTEM)
             .put("seed", QUALITY_SEED) // agent 2.9.8: the same seed as on the phone, so answers repeat
             .put("grade", JSONObject().put("intro", QualityMath.gradeIntro(set.id)).put("outro", QualityMath.GRADE_OUTRO)) // 5.8.161: the Truth test's own opening words
-        .apply { if (QualityMath.oneTry(set.id)) put("one_try", true) } // 5.8.163: read by agent 2.9.61; an older one keeps its three tries
-        .apply { if (QualityMath.isApart(set.id)) put("says", QualityMath.testName(set.id)) } // agent 2.9.62 begins a Truth run's log lines with it, 2.10.0 a Science run's too
+        .apply { if (QualityMath.oneTry(set.id)) put("one_try", true) } // 5.8.163
+        .apply { if (QualityMath.isApart(set.id)) put("says", QualityMath.testName(set.id)) } // the agent begins a Science or Truth run's log lines with it
             .put("order", JSONObject().apply {
                 for (t in set.tasks) put(t.id, JSONArray(again?.order?.get(t.id) ?: QualityMath.order(names, t.id, seed)))
             })
@@ -246,16 +228,15 @@ object NightShift {
     /** A fresh set of quality tasks, written in the night shift by [judge] (its answer comes back as a chat job's). */
     fun freshSpec(judge: ModelInfo, prompt: String, checker: ModelInfo? = null, before: List<QualityTask> = emptyList()): JSONObject = JSONObject().put("model", judge.id)
         .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", FRESH_TOKENS).put("thinking", "off")
-        // Agent 2.9.40: a second model checks the tasks in the same job (its reply comes back beside the writer's).
-        // Agent 2.9.55: "tail" goes after the writer's reply: the tasks in use before, checked too (an older agent leaves
-        // it out, and they stay unchecked as before).
+        // A second model checks the tasks in the same job (its reply comes back beside the writer's). "tail" goes after
+        // the writer's reply: the tasks in use before, checked too.
         .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("needs", "list").put("tail", QualityMath.checkTail(before)).put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", checkRoom(before)).put("seed", QUALITY_SEED)) }
 
     /** The recommendation review's rounds for [model], one question after the other (agent 2.5.11). */
     fun recsSpec(model: ModelInfo, rs: List<Recs.Round>): JSONObject = JSONObject().put("model", model.id)
         .put("system", Recs.SYSTEM).put("max_tokens", 8000)
         // At night there's time to think it over: with 8000 tokens Qwen3.8-27B thought until the cap in every round
-        // (about 9 minutes each) and never got to its list. Agent 2.5.13; older ones keep 8000.
+        // (about 9 minutes each) and never got to its list.
         .put("think_tokens", RECS_THINK_TOKENS)
         // Lookups the model may make per round, follow-ups included (agent 2.6.4).
         .put("lookups", Recs.LOOKUPS)
@@ -264,7 +245,7 @@ object NightShift {
                 a.put(JSONObject().put("label", r.label).put("prompt", r.prompt).put("research_head", Recs.RESEARCH_HEAD)
                     // Looked up on the web by the agent before the question (2.5.14): Hugging Face ids and names.
                     .put("research", JSONArray(r.research.map { JSONObject().put("id", it.id).put("name", it.name) }))
-                    // Searches for leaderboards that compare several (agent 2.6.3; older ones skip them).
+                    // Searches for leaderboards that compare several (agent 2.6.3).
                     .put("compare", JSONArray(r.compare.map { (q, names) -> JSONObject().put("q", q).put("names", JSONArray(names)) }))
                     .put("compare_head", Recs.COMPARE_HEAD))
             }

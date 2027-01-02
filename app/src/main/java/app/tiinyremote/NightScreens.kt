@@ -244,15 +244,14 @@ internal fun NightQueue(st: StudioViewModel) {
                 st.syncNas()
             }
         }, modifier = Modifier.hint("Send again")) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
-        // A night job waiting: run it now instead of tonight (agent 2.6.9).
+        // A night job waiting: run it now instead of tonight.
         if (j.status == "queued" && j.whenToRun == "night") IconButton(onClick = {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {
                     NasAgent.runJobNow(NightShift.connectors(ctx), j.id)
                     ApiLog.add("${NightShift.inLog(j)} runs now instead of tonight", "Automate")
                 } catch (e: Exception) {
-                    ApiLog.add("Couldn't run ${NightShift.inLog(j)} now: ${e.message}" +
-                        if ("404" in (e.message ?: "")) " (needs NAS agent 2.6.9)" else "", "Automate", isProblem = true)
+                    ApiLog.add("Couldn't run ${NightShift.inLog(j)} now: ${e.message}", "Automate", isProblem = true)
                     st.note("Couldn't run \"${j.title}\" now: ${e.message}")
                 }
                 st.syncNas()

@@ -221,15 +221,13 @@ object TempTest {
             rights = if (asked3 > 0) "${rights[0]}/${rights[1]}/${rights[2]} of $asked3" else "")
     }
 
-    /** What the NAS agent needs to ask exactly as the app does (agent 2.9.9). */
+    /** What the NAS agent needs to ask exactly as the app does. */
     fun spec(models: List<ModelInfo>): JSONObject = JSONObject()
         .put("models", JSONArray(models.map { m ->
             val own = Sampling.own(m.id) ?: Sampling.LONG
             JSONObject().put("id", m.id).put("name", m.name).put("think", own.think).put("answer", own.answer)
         }))
-        .put("question", QUESTION).put("right", RIGHT).put("filler", filler())
-        .put("phases", JSONArray(listOf(SHORT, LONG))).put("handover_head", HANDOVER_HEAD).put("handover_tail", HANDOVER_TAIL)
-        // Agent 2.9.40 asks these, the longer task among them; an older one asks the two conversations above.
+        .put("filler", filler()).put("handover_head", HANDOVER_HEAD).put("handover_tail", HANDOVER_TAIL)
         .put("tasks", JSONArray(TASKS.map { JSONObject().put("name", it.name).put("long", it.long).put("question", it.question).put("right", it.right) }))
 
     /** The NAS agent's measurements into records. */

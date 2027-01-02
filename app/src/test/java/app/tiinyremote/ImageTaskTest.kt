@@ -76,7 +76,6 @@ class ImageTaskTest {
         val spec = TempTest.spec(emptyList())
         assertEquals(3, spec.getJSONArray("tasks").length())
         assertEquals(TempTest.RIGHT_2, spec.getJSONArray("tasks").getJSONObject(2).getString("right"))
-        assertEquals(2, spec.getJSONArray("phases").length())   // what an agent before 2.9.40 asks
         fun run(s: Double, ok: Boolean, thought: Boolean = false) = TempTest.Run(s, ok, reasoning = "because", thought = thought)
         val phases = TempTest.TASKS.mapIndexed { i, t -> TempTest.Phase(t.name, run(10.0, true), run(6.0, false), run(7.0, i != 2), run(5.0, true)) }
         val r = TempTest.build("Q/M", "M", 0.9, 0.7, phases, stopped = false, at = 1L)

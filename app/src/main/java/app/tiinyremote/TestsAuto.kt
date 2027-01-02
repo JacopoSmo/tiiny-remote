@@ -89,7 +89,15 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
     val now = System.currentTimeMillis()
     scope.launch(Dispatchers.IO) {
         try {
-            val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
+            val nas = NightShift.connectors(app)
+            val jobs = NasAgent.jobs(nas, log = false)
+            // An agent too old for jobs (5.9.7): said once per version, and nothing is sent to it.
+            NasAgent.tooOld(NasAgent.version(nas))?.let { why ->
+                if (autoOldSaid != why) ApiLog.add("Tests by themselves: nothing sent. $why", "Test", isProblem = true)
+                autoOldSaid = why
+                if (asked) note(why)
+                return@launch
+            }
             if (autoNasLost) { autoNasLost = false; ApiLog.add("Tests by themselves: the NAS answers again.", "Test") }
             // New models (5.8.111): every open job into tonight's queue at once, before the one-at-a-time rule below.
             if (nightOn && autoOn("newmodels")) sendNewModels(models, jobs.filter { it.active || it.status == "done" }.map { it.kind }.toSet())
