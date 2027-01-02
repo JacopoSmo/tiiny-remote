@@ -49,13 +49,13 @@ class SmallScreenTest {
         val height = rule.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.size.height }
         for ((i, s) in steps.withIndex()) {
             val last = i == steps.lastIndex
-            val next = rule.onNode(hasText(if (last) "Done" else "Next", substring = true) and hasClickAction())
+            val next = rule.onNode(hasText(if (last) "Done" else "Next") and hasClickAction())
             val n = next.fetchSemanticsNode()
             assertTrue("Step ${i + 1}: its button ends at ${bottom(n)} of $height", bottom(n) <= height)
             // The step's title is on the screen, and its text has room to be read (it scrolls).
-            val title = rule.onAllNodes(hasText(s.title)).fetchSemanticsNodes().first()
+            val title = rule.onAllNodes(hasText(s.title), useUnmergedTree = true).fetchSemanticsNodes().first()
             assertTrue("Step ${i + 1}: its title is cut", title.boundsInRoot.height >= title.size.height - 1 && title.positionInRoot.y >= 0)
-            val text = rule.onAllNodes(hasText(s.text.take(30), substring = true)).fetchSemanticsNodes().maxBy { it.size.height }
+            val text = rule.onAllNodes(hasText(s.text.drop(3).take(30), substring = true), useUnmergedTree = true).fetchSemanticsNodes().maxBy { it.size.height }
             val seen = text.boundsInRoot.height
             assertTrue("Step ${i + 1}: $seen of its text's ${text.size.height} can be seen", seen >= minOf(80f, text.size.height.toFloat()))
             if (!last) { next.performClick(); rule.waitForIdle() }
