@@ -295,7 +295,7 @@ internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: (
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Your audio") } },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
+            Column(Modifier.heightIn(max = Most.list).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 PickerFolderChips(st, withAudio.map { it.folder }, folder, setFolder)
                 if (files.isEmpty()) Text(if (withAudio.isNotEmpty()) "No audio in this folder." else if (wavOnly) "No WAV made yet." else "No audio made yet.")
                 for ((e, name) in files) TextButton(onClick = { onPick(name) }, modifier = Modifier.fillMaxWidth().hint("Use this one")) {

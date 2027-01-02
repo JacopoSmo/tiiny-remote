@@ -68,7 +68,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 // The Settings page, its pictogram legend and the About dialog.
 
@@ -493,7 +492,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = finding == null, onClick = { look(false) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
+                IconButton(enabled = finding == null, onClick = { look(false) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", style = MaterialTheme.typography.sign, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -505,7 +504,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = finding == null, onClick = { look(true) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny's second address on my Wi-Fi: one that isn't the first")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny's second address on my Wi-Fi" }) }
+                IconButton(enabled = finding == null, onClick = { look(true) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny's second address on my Wi-Fi: one that isn't the first")) { Text("🔎", style = MaterialTheme.typography.sign, modifier = Modifier.semantics { contentDescription = "Find the Tiiny's second address on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = urlAlt,
                     onValueChange = { urlAlt = it },

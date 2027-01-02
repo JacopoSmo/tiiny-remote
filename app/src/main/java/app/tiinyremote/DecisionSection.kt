@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +82,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         val m = chosenM ?: active
         if (m != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             when {
-                m.id in s.working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                m.id in s.working || m.status == "loading" -> Ring(big = true)
                 m.running -> IconButton(onClick = { vm.unload(m) }, modifier = Modifier.hint("Unload")) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> IconButton(onClick = { vm.load(m) }, modifier = Modifier.hint("Load ${m.name}")) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${m.name}", tint = MaterialTheme.colorScheme.primary)

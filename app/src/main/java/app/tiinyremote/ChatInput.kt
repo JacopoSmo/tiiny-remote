@@ -4,7 +4,6 @@ package app.tiinyremote
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material.icons.filled.Add
@@ -86,7 +85,7 @@ internal fun AttachedLine(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
         // Up to 3 images, each with its ✕.
         for ((i, p) in images.withIndex()) {
-            Image(p.preview.asImageBitmap(), "Attached image ${i + 1}", Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            Image(p.preview.asImageBitmap(), "Attached image ${i + 1}", Modifier.size(40.dp).clip(Corner.item), contentScale = ContentScale.Crop)
             onFull?.let { f ->
                 androidx.compose.material3.FilterChip(
                     selected = p in full, onClick = { f(p) },
@@ -253,7 +252,7 @@ internal fun GalleryImagePicker(
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
-                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 480.dp),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = Most.window),
                     horizontalArrangement = Arrangement.spacedBy(Space.gap),
                     verticalArrangement = Arrangement.spacedBy(Space.gap),
                 ) {
@@ -263,8 +262,8 @@ internal fun GalleryImagePicker(
                         val on = name in chosen
                         fun toggle() { chosen = if (on) chosen - name else if (chosen.size < most) chosen + name else chosen }
                         Box(
-                            Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp))
-                                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
+                            Modifier.aspectRatio(1f).clip(Corner.item)
+                                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, Corner.item) else Modifier)
                                 .combinedClickable(
                                     onClick = { if (chosen.isEmpty()) onPick(name) else toggle() },
                                     onLongClick = if (onPickMany != null && most > 1) { { toggle() } } else null,
@@ -274,7 +273,7 @@ internal fun GalleryImagePicker(
                             if (on) Text("✓ ${chosen.indexOf(name) + 1}", style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp))
+                                    .background(MaterialTheme.colorScheme.primary, Corner.item).padding(horizontal = 4.dp))
                         }
                     }
                 }

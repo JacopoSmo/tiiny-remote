@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,7 +35,6 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
@@ -426,7 +424,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onDismissRequest = { anotherFor = null },
                 title = { ClosableTitle({ anotherFor = null }) { Text("🔁 Ask another model") } },
                 text = {
-                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.heightIn(max = Most.list).verticalScroll(rememberScrollState())) {
                         Text("The same question, with the chat up to it; the answer comes at the end, named. ● loaded; others load first.", style = MaterialTheme.typography.bodySmall)
                         if (others.isEmpty()) Text("No other chat model on the Tiiny" + if (q.image != null) " that sees images." else ".", style = MaterialTheme.typography.bodySmall)
                         for (o in others.sortedWith(compareByDescending<ModelInfo> { it.running }.thenBy { it.name.lowercase() })) WideMenuItem(
@@ -798,7 +796,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val helperLine = if (helperLoads) "Helper: loading ${helperModel?.name}…" else helperWaits
         helperLine?.let { what ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                if (helperLoads) { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp); Spacer(Modifier.width(Space.gap)) }
+                if (helperLoads) { Ring(); Spacer(Modifier.width(Space.gap)) }
                 Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -885,7 +883,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 input.isBlank() && image.isEmpty() && files.isEmpty() ->
                     DictateButton(enabled = helperBusy == null, models = s.models, st = st) { said -> input = (input + " " + said).trim() }
                 sendWhenLoaded != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Ring()
                     Spacer(Modifier.width(Space.gap))
                     Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
                 }

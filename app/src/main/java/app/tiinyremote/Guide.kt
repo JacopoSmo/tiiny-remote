@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** One step of a guide: what it's about, where on the screen it is, and what it does. */
 data class GuideStep(val icon: String, val title: String, val text: String, val where: String = "")
@@ -354,7 +353,7 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                     TextButton(onClick = onClose) { BtnLabel(if (i == steps.lastIndex) "Close" else "Skip", symbol = "✕", note = "Leave the tour; ? beside a page's title opens it again") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SignText(step.icon, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 30.sp), modifier = Modifier.padding(end = 12.dp))
+                    SignText(step.icon, style = MaterialTheme.typography.signBig, modifier = Modifier.padding(end = 12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(step.title, style = MaterialTheme.typography.titleMedium)
                         if (step.where.isNotBlank()) SignText("📍 ${step.where}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)

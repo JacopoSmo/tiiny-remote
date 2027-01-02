@@ -3,7 +3,6 @@ package app.tiinyremote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.filled.Share
@@ -274,7 +273,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         }
     }
     if (marked.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, Corner.item).padding(horizontal = 10.dp),
         ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark every result") }
@@ -326,7 +325,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         Card(
             Modifier.fillMaxWidth()
                 .combinedClickable(onClick = { if (marked.isNotEmpty()) toggle() else open = !open }, onLongClick = { toggle() })
-                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier),
+                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, Corner.card) else Modifier),
         ) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 Text(

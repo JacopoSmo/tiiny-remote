@@ -276,7 +276,7 @@ fun TerminalGuide(
                     val clipCtx = androidx.compose.ui.platform.LocalContext.current
                     Column(
                         Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant, Corner.item)
                             .padding(8.dp),
                     ) {
                         Text(
@@ -436,7 +436,7 @@ fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: (
 @Composable
 internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
-        .background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp)) {
+        .background(MaterialTheme.colorScheme.secondaryContainer, Corner.item).padding(horizontal = 8.dp)) {
         Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶", note = "Take back what was just done") }
         androidx.compose.material3.TextButton(onClick = onClose, modifier = Modifier.hint("Hide")) { Text("✕") }

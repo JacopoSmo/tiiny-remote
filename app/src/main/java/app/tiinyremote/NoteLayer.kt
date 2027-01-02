@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -58,7 +57,7 @@ private fun Bubble(note: NoteLayer.Note, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.inverseSurface,
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shape = RoundedCornerShape(10.dp),
+        shape = Corner.card,
         shadowElevation = 6.dp,
         modifier = modifier.clickable { if (NoteLayer.current.value === note) NoteLayer.current.value = null },
     ) {

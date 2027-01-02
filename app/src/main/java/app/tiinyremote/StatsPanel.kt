@@ -38,7 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import java.util.Locale
@@ -155,8 +154,8 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 if (online) {
                     val npu = (st?.npuUtil ?: 0.0).coerceIn(0.0, 100.0)
                     Text("NPU ${Math.round(npu)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) {
-                        Box(Modifier.fillMaxWidth((npu / 100).toFloat()).height(3.dp).background(if (npu < 51) MaterialTheme.colorScheme.primary else loadColor(npu), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                    Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.outlineVariant, Corner.bar)) {
+                        Box(Modifier.fillMaxWidth((npu / 100).toFloat()).height(3.dp).background(if (npu < 51) MaterialTheme.colorScheme.primary else loadColor(npu), Corner.bar))
                     }
                 }
             }
@@ -403,7 +402,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         // One bar, split per loaded model in its own colour (the dot before each name below), the rest free.
                         val track = MaterialTheme.colorScheme.surfaceVariant
                         Row(
-                            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(track),
+                            Modifier.fillMaxWidth().height(8.dp).clip(Corner.bar).background(track),
                             horizontalArrangement = Arrangement.spacedBy(Space.tight),
                         ) {
                             val total = used.coerceAtLeast(100.0)

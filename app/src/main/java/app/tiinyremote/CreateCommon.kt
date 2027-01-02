@@ -21,13 +21,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -102,7 +100,7 @@ internal fun ModelMenu(
     ScaledDropdownMenu(
         expanded = open,
         onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(min = 220.dp, max = 330.dp).heightIn(max = 460.dp),
+        modifier = Modifier.widthIn(min = 220.dp, max = 330.dp).heightIn(max = Most.window),
     ) {
         // First line, so it's seen without scrolling a long list: the recommended set and why.
         if (recs.isNotEmpty()) DropdownMenuItem(
@@ -265,7 +263,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
             Spacer(Modifier.width(Space.gap))
             when {
                 model.running -> {}
-                working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                working -> Ring(big = true)
                 else -> Button(
                     onClick = { vm.load(model) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp),
@@ -303,7 +301,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                 )
                 when {
                     model.running -> {}
-                    working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    working -> Ring(big = true)
                     else -> Button(onClick = { vm.load(model) }) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load this model onto the Tiiny now") }
                 }
             }
@@ -435,7 +433,7 @@ internal fun RunPanel(
                     }
                 }
                 if ((tool == "image" || tool == "edit") && showPv) live?.let { (_, step) ->
-                    pvBmp?.let { Image(it.asImageBitmap(), "Preview at step $step", Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = ContentScale.Fit) }
+                    pvBmp?.let { Image(it.asImageBitmap(), "Preview at step $step", Modifier.fillMaxWidth().heightIn(max = Most.part), contentScale = ContentScale.Fit) }
                 }
                 val pct = mine.percent
                 if (pct != null && pct > 0) LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())

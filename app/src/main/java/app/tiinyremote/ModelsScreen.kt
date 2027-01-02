@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.List
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -49,7 +48,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -68,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.content.Context
 
 // The Models page: installed models and the Store, each model's card and its info.
@@ -176,7 +173,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             onClick = { typesOpen = true },
                             label = { Text(if (typeSel.isEmpty()) "Types ▾" else "Types ${typeSel.size} ▾") },
                         )
-                        ScaledDropdownMenu(expanded = typesOpen, onDismissRequest = { typesOpen = false }, modifier = Modifier.heightIn(max = 460.dp)) {
+                        ScaledDropdownMenu(expanded = typesOpen, onDismissRequest = { typesOpen = false }, modifier = Modifier.heightIn(max = Most.window)) {
                             DropdownMenuItem(
                                 text = { Text((if (typeSel.isEmpty()) "● " else "○ ") + "All types") },
                                 onClick = { typeSel = emptySet(); prefs.edit().putStringSet("types", typeSel).apply() },
@@ -256,7 +253,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                                     modifier = Modifier.size(40.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text("⟳", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
+                                        Text("⟳", style = MaterialTheme.typography.sign, color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.semantics { contentDescription = "Update models: ${toUpdate.size}" })
                                     }
                                 }
@@ -435,7 +432,7 @@ fun MoeBadge() {
         maxLines = 1,
         modifier = Modifier
             .padding(start = 6.dp)
-            .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer, Corner.item)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }
@@ -641,7 +638,7 @@ internal fun ModelCard(
                 }
                 Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                     when {
-                        working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        working || m.status == "loading" -> Ring(big = true)
                         // Slim side padding (5.8.42): in the 112 dp column, bigger text cut "Unload" (it needed 60 dp and had 44).
                         m.running -> OutlinedButton(onClick = onUnload, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Unload", symbol = "■", note = "Take the model off the NPU; it stays installed") }
                         unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "Ask the Tiiny for this model again") }

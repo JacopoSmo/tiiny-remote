@@ -12,7 +12,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AssistChip
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -67,7 +65,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -184,7 +181,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             onDismissRequest = { undoOpen = false },
             title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a round") } },
             text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = Most.list).verticalScroll(rememberScrollState())) {
                     Text("Puts the project's files back as they were before that round (a Build or a ⇓ Pull). Rounds after it are undone too. What you undo isn't lost: the project as it is now becomes a round of its own. The last 10 rounds are kept." +
                         if (rounds.isEmpty()) "\n\nNo round to undo yet." else "", style = MaterialTheme.typography.bodySmall)
                     for ((name, at, req) in rounds) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -391,7 +388,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             }
             for ((i, m) in msgs.withIndex()) Box(
                 Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }.then(
-                    if (i in hits) Modifier.border(if (hits.getOrNull(hitAt) == i) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(12.dp)) else Modifier,
+                    if (i in hits) Modifier.border(if (hits.getOrNull(hitAt) == i) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, Corner.card) else Modifier,
                 ),
             ) {
                 CodeBubble(m, live = answering && i == msgs.lastIndex, wrap = wrap, onChanges = { id, step -> changes = id to step }, onAnswerNow = { cv.answerNow() })
@@ -513,7 +510,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     } else input = v
                     shiftEnter = false
                 },
-                modifier = Modifier.weight(1f).heightIn(max = 160.dp).onPreviewKeyEvent { k ->
+                modifier = Modifier.weight(1f).heightIn(max = Most.box).onPreviewKeyEvent { k ->
                     if ((k.key == Key.Enter || k.key == Key.NumPadEnter) && k.isShiftPressed) shiftEnter = true
                     if (ui.enterSends && (k.key == Key.Enter || k.key == Key.NumPadEnter) && !k.isShiftPressed) {
                         if (k.type == KeyEventType.KeyDown && canSend && sendWhenLoaded == null && !waitQueued) doSend()
@@ -543,7 +540,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             } else if (waitQueued) {
                 Text("Waiting", style = MaterialTheme.typography.bodySmall)
             } else if (sendWhenLoaded != null) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Ring()
                 Spacer(Modifier.width(Space.gap))
                 Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
             } else if (input.isBlank() && image.isEmpty() && attached.isEmpty()) {
@@ -609,7 +606,7 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChang
     // The bubble, and inside it the padded content; between the two, at the bubble's bottom edge, the stripe (5.8.159).
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corner.card)
             .background(if (mine) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
     ) {
     Column(Modifier.fillMaxWidth().padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
@@ -647,14 +644,14 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChang
             if (isCode) {
                 val code = t.substringAfter('\n', "").trimEnd()
                 val lang = t.substringBefore('\n').trim()
-                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp)) {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, Corner.item).padding(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { toClipboard(code) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this code") }
                     }
                     SelectionContainer {
                         // ⤶ Wrap (5.8.160): in the next line, or whole and scrolling sideways.
-                        Text(codeColoured(code, CodeColours.langOf(lang)), fontFamily = FontFamily.Monospace, fontSize = 12.sp, softWrap = wrap, modifier = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                        Text(codeColoured(code, CodeColours.langOf(lang)), style = MaterialTheme.typography.fixed, softWrap = wrap, modifier = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                     }
                 }
             } else if (t.isNotBlank()) {
@@ -703,7 +700,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 420.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = Most.list),
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     )
                 }
@@ -979,7 +976,7 @@ internal fun DiffLines(lines: List<EditDiff.Line>, wrap: Boolean, lang: String =
     val width = remember(lines) { (lines.maxOfOrNull { EditDiff.label(it).length } ?: 1) }
     val red = MaterialTheme.colorScheme.error
     val green = StatusColours.now.good
-    androidx.compose.foundation.lazy.LazyColumn(modifier.heightIn(max = 420.dp).then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
+    androidx.compose.foundation.lazy.LazyColumn(modifier.heightIn(max = Most.list).then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
         items(lines.size) { i ->
             val l = lines[i]
             val tint = when (l.kind) { '-' -> red; '+' -> green; else -> null }

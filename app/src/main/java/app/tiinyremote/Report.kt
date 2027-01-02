@@ -125,7 +125,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
                 Field(title, { title = it.take(120) }, "Title", placeholder = "e.g. Chat stops after the first answer")
                 Field(what, { what = it.take(2000) }, "What happened", lines = 3, placeholder = "What you did, what you expected, what came instead")
                 Text("What goes into the issue (tap a log line to leave it out):", style = MaterialTheme.typography.labelLarge)
-                Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = Most.part).verticalScroll(rememberScrollState())) {
                     Text(parts.head, style = mono)
                     var n = 0
                     issues.forEachIndexed { i, e ->

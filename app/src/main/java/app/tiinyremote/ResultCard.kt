@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
@@ -94,7 +93,7 @@ fun ResultCard(
                     for (name in e.files) {
                         val f = st.store.file(name)
                         val bmp = rememberThumbnail(f)
-                        bmp?.let { Image(it.asImageBitmap(), e.title, Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit) }
+                        bmp?.let { Image(it.asImageBitmap(), e.title, Modifier.fillMaxWidth().heightIn(max = Most.list), contentScale = ContentScale.Fit) }
                         if (e.files.size > 1) TextButton(onClick = { st.editThis(name) }) { BtnLabel("Edit this one", androidx.compose.material.icons.Icons.Filled.Edit, note = "Open this image in Edit image") }
                     }
                     // The settings line (size · steps · seed), the last one: a prompt with characters runs over several.
@@ -151,7 +150,7 @@ fun ResultCard(
                     val pic = remember(e.id, viewed) { st.store.pictureOf(e) }
                     pic?.let { p ->
                         rememberThumbnail(p, 768)?.let {
-                            Image(it.asImageBitmap(), e.title, Modifier.fillMaxWidth().heightIn(max = 320.dp).clickable { view3d = true }, contentScale = ContentScale.Fit)
+                            Image(it.asImageBitmap(), e.title, Modifier.fillMaxWidth().heightIn(max = Most.part).clickable { view3d = true }, contentScale = ContentScale.Fit)
                         }
                     }
                     if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

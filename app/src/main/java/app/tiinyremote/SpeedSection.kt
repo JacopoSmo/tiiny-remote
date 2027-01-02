@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +78,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
       // Load (▶) or unload (■) the chosen helper right here, as on the Models page; a swap is asked as there.
       if (helperM != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
           when {
-              helperM.id in s.working || helperM.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+              helperM.id in s.working || helperM.status == "loading" -> Ring(big = true)
               helperM.running -> IconButton(onClick = { vm.unload(helperM) }, modifier = Modifier.hint("Unload")) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
               else -> IconButton(onClick = { vm.load(helperM) }, modifier = Modifier.hint("Load ${helperM.name}")) {
                   Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${helperM.name}", tint = MaterialTheme.colorScheme.primary)

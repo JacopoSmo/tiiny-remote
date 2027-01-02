@@ -152,7 +152,7 @@ internal fun GalleryTextPicker(st: StudioViewModel, onClose: () -> Unit, onImage
                     if (texts.isEmpty()) "No texts in the Gallery yet: read a text (Create → Read text (OCR)), or import a file there." else "No texts in this folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = Most.window), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     items(shown.size, key = { shown[it].id }) { i ->
                         val e = shown[i]
                         Column(Modifier.fillMaxWidth().clickable { onPick(e) }.hint("Add this text").padding(vertical = 4.dp)) {

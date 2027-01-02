@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
@@ -79,7 +78,7 @@ internal fun ChatDeleteDialog(st: StudioViewModel, ask: ChatDeleteAsk) {
                         " Tap one to keep it: the marked ones go with the chat.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
+                Column(Modifier.heightIn(max = Most.part).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                     for (row in ask.made.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(Space.tight)) {
                         for (e in row) MadeTile(e, st, e.id in marked, Modifier.weight(1f)) { marked = if (e.id in marked) marked - e.id else marked + e.id }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -113,10 +112,10 @@ private fun MadeTile(e: ResultEntry, st: StudioViewModel, marked: Boolean, modif
     }
     val bmp = shown?.let { rememberThumbnail(it, 256) }
     Box(
-        modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        modifier.aspectRatio(1f).clip(Corner.item).background(MaterialTheme.colorScheme.surfaceVariant)
             .hint(if (marked) "Marked: it goes with the chat. Tap to keep it" else "Kept: it stays in the Gallery. Tap to mark it")
             .clickable(onClickLabel = if (marked) "Keep it" else "Mark it", onClick = onTap)
-            .then(if (marked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier),
+            .then(if (marked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, Corner.item) else Modifier),
     ) {
         if (bmp != null) Image(bmp.asImageBitmap(), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(
@@ -125,7 +124,7 @@ private fun MadeTile(e: ResultEntry, st: StudioViewModel, marked: Boolean, modif
         )
         if (marked) Text(
             "✓", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)).padding(horizontal = 6.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.primary, Corner.pill).padding(horizontal = 6.dp),
         )
     }
 }

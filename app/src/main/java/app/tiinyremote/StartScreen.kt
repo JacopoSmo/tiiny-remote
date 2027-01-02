@@ -44,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
@@ -237,7 +236,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                     ) {
                         // Icon and text start at the top, so icons line up across a row whatever the text's length.
                         Row(Modifier.padding(Space.card), verticalAlignment = Alignment.Top) {
-                            SignText(t.icon, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = tint ?: MaterialTheme.colorScheme.primary)
+                            SignText(t.icon, style = MaterialTheme.typography.titleLarge, color = tint ?: MaterialTheme.colorScheme.primary)
                             Column(Modifier.padding(start = 12.dp)) {
                                 Text(t.title, style = MaterialTheme.typography.titleSmall)
                                 Text(t.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

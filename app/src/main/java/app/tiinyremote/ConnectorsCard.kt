@@ -1,7 +1,6 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -516,7 +515,7 @@ private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, Aut
         Modifier.fillMaxWidth()
             .background(
                 (if (r.ok) StatusColours.now.good else MaterialTheme.colorScheme.error).copy(alpha = 0.15f),
-                androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                Corner.item,
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {

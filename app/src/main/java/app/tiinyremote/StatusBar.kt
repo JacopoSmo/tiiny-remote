@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,7 +63,7 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
                 DeviceState.LOCKED ->
                     if (s.unlocking) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Ring(big = true)
                             Spacer(Modifier.width(Space.section))
                             Text("Unlocking…")
                         }
@@ -101,7 +99,7 @@ internal fun VpnButton(s: UiState, vm: MainViewModel, onSettings: () -> Unit) {
     // still needs (its app, the permission) is asked for only when WireGuard is the one to switch.
     val wireGuard = !v.tailscale && (v.active || VpnChoice.first(s.settings.vpnPrimary, s.settings.vpnConfigured && v.wireguardInstalled && v.permitted, v.tailscaleReady) == VpnChoice.WIREGUARD)
     when {
-        v.switching -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        v.switching -> Ring(big = true)
         wireGuard && !v.wireguardInstalled -> TextButton(onClick = onSettings) { BtnLabel("Set up VPN", symbol = "🛡", note = "Opens the VPN page", link = true) }
         wireGuard && !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow VPN", symbol = "🛡", note = "Android asks once: lets this app switch WireGuard tunnels") }
         v.anyOn -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN off", symbol = "🛡", note = "Switch the VPN that is on off (WireGuard's tunnel or the Tailscale app's); automatic switching pauses for 10 minutes") }

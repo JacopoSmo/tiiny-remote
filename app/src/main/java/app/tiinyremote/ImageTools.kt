@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -193,7 +192,7 @@ private fun ShapeButton(shape: Shape?, label: String, selected: Boolean, onClick
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                 if (shape != null) {
                     val k = 24f / maxOf(shape.w, shape.h)
-                    Box(Modifier.size((shape.w * k).dp, (shape.h * k).dp).border(2.dp, color, RoundedCornerShape(4.dp)))
+                    Box(Modifier.size((shape.w * k).dp, (shape.h * k).dp).border(2.dp, color, Corner.bar))
                 } else {
                     Text("🖼")
                 }
@@ -588,7 +587,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
     error?.let { ErrorLine(it) }
     when (val s = source) {
         is TextSource.Picture -> {
-            Image(s.image.preview.asImageBitmap(), s.name, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
+            Image(s.image.preview.asImageBitmap(), s.name, Modifier.fillMaxWidth().heightIn(max = Most.part), contentScale = ContentScale.Fit)
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Pages -> {

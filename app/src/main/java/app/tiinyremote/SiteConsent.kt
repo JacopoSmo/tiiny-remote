@@ -137,7 +137,7 @@ internal fun SiteAskDialog(st: StudioViewModel) {
                     // The whole address, scrolling when long (5.8.22: cut at 300 characters, what followed was hidden),
                     // and which chat asks (another chat's answer may be the one waiting).
                     val chatName = st.chatList.value.firstOrNull { it.id == a.chat }?.title?.takeIf { it.isNotBlank() }
-                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.heightIn(max = Most.list).verticalScroll(rememberScrollState())) {
                         Text((if (chatName != null) "In the chat \"$chatName\", the" else "The") +
                             " model wants to read a page that isn't from that chat's search results:\n\n${a.url}\n\n" +
                             "A page could have asked the model to open an address carrying parts of the chat, so allow only what " +

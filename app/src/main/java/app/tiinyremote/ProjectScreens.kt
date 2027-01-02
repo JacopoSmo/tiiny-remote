@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -86,7 +84,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("📁 ${p.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = Most.window).verticalScroll(rememberScrollState())) {
                 Text("Chats", style = MaterialTheme.typography.titleMedium)
                 val mine = chats.filter { it.project == p.id }
                 if (mine.isEmpty()) Text("None yet: ＋ New chat starts one.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -120,7 +118,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Add files", symbol = SIGN_ADD, tag = "Files", note = "Pick files on the phone: the project keeps a copy of their text, your files stay as they are") }
                     busy?.let {
                         Spacer(Modifier.width(Space.gap))
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        Ring()
                         Spacer(Modifier.width(Space.gap))
                         Text(it, style = MaterialTheme.typography.bodySmall)
                     }

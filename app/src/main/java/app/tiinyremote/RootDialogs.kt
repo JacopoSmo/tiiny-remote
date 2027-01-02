@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -102,7 +101,7 @@ internal fun ChatHistoryMenu(
                 TextButton(onClick = onNewProject) { BtnLabel("New project", symbol = SIGN_ADD, note = "A project: chats that share a set of files") }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 if (loose.isEmpty()) Text(if (q.isNotEmpty()) "No chat matches." else "No saved chats yet: each chat you start is kept here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                LazyColumn(Modifier.heightIn(max = Most.list)) {
                     items(loose, key = { it.id }) { c ->
                         Row(
                             Modifier.fillMaxWidth()
@@ -122,7 +121,7 @@ internal fun ChatHistoryMenu(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (c.id in busy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            if (c.id in busy) Ring()
                             IconButton(onClick = { onRename(c) }, modifier = Modifier.hint("Rename")) {
                                 Icon(Icons.Filled.Edit, contentDescription = "Rename", modifier = Modifier.size(20.dp))
                             }
