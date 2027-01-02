@@ -382,7 +382,7 @@ internal const val READ_AGAIN_WAY = "■ Unload all, then try again: the reading
 /** [text] as read, or the reason it can't be used: nonsense is said as that, with what helped. */
 internal fun readable(text: String, model: String): String {
     if (!looksLikeNonsense(text)) return text
-    ApiLog.add("Read text: ${model.substringAfterLast('/')} returned ${text.trim().length} characters of the same few syllables over and over (\"${text.trim().take(60)}…\"): not used", "Create", isProblem = true)
+    ApiLog.add("Read text: ${model.substringAfterLast('/')} returned ${text.trim().length} characters of the same few syllables over and over: not used", "Create", isProblem = true)
     throw MediaException("${model.substringAfterLast('/')} returned nonsense: the same few syllables over and over, not the text in the image. " +
         "Its copy on the NPU has gone wrong. What has helped, and the only thing that did: $READ_AGAIN_WAY. Unloading other models, or loading this one again beside them, didn't.")
 }
@@ -403,7 +403,7 @@ fun Tools.ocrPages(c: DeviceClient, store: ResultStore, model: String, name: Str
             // A page that fails after others were read (5.8.84): what was read is kept and the result says where it
             // ended. The pages already read were thrown away with it. The first page failing, or a stop, is passed on.
             if (i == 0 || p.cancelled()) throw x
-            ApiLog.add("Read text: page ${i + 1} of ${pages.size} of $name failed (${x.message}); the ${i} read so far are kept", "Create", isProblem = true)
+            ApiLog.add("Read text: page ${i + 1} of ${pages.size} of a document failed (${x.message}); the ${i} read so far are kept", "Create", isProblem = true)
             out.append(pagesCutNote(i, pages.size, x.message.orEmpty()))
             failed = true
             break

@@ -242,7 +242,7 @@ internal fun NightQueue(st: StudioViewModel) {
                     NasAgent.retryJob(NightShift.connectors(ctx), j.id)
                     ctx.getSharedPreferences("nas_failed", android.content.Context.MODE_PRIVATE).edit().remove(j.id).apply()
                 } catch (e: Exception) {
-                    ApiLog.add("Couldn't queue \"${j.title}\" again: ${e.message}", "Automate", isProblem = true)
+                    ApiLog.add("Couldn't queue ${NightShift.inLog(j)} again: ${e.message}", "Automate", isProblem = true)
                     st.note("Couldn't queue \"${j.title}\" again: ${e.message}") // on the page too (5.8.44: the log alone had it)
                 }
                 st.syncNas()
@@ -253,9 +253,9 @@ internal fun NightQueue(st: StudioViewModel) {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {
                     NasAgent.runJobNow(NightShift.connectors(ctx), j.id)
-                    ApiLog.add("\"${j.title}\" runs now instead of tonight", "Automate")
+                    ApiLog.add("${NightShift.inLog(j)} runs now instead of tonight", "Automate")
                 } catch (e: Exception) {
-                    ApiLog.add("Couldn't run \"${j.title}\" now: ${e.message}" +
+                    ApiLog.add("Couldn't run ${NightShift.inLog(j)} now: ${e.message}" +
                         if ("404" in (e.message ?: "")) " (needs NAS agent 2.6.9)" else "", "Automate", isProblem = true)
                     st.note("Couldn't run \"${j.title}\" now: ${e.message}")
                 }
@@ -268,9 +268,9 @@ internal fun NightQueue(st: StudioViewModel) {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {
                     NasAgent.answerNow(NightShift.connectors(ctx), j.id)
-                    ApiLog.add("\"${j.title}\": ⏩ ends with what it has written", "Automate")
+                    ApiLog.add("${NightShift.inLog(j)}: ⏩ ends with what it has written", "Automate")
                 } catch (e: Exception) {
-                    ApiLog.add("Couldn't end \"${j.title}\" now: ${e.message}", "Automate", isProblem = true)
+                    ApiLog.add("Couldn't end ${NightShift.inLog(j)} now: ${e.message}", "Automate", isProblem = true)
                     st.note("Couldn't end \"${j.title}\" now: ${e.message}")
                 }
                 st.syncNas()
@@ -284,13 +284,13 @@ internal fun NightQueue(st: StudioViewModel) {
             try {
                 val there = NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
                 // Said in words (5.8.30): the log only had the request, which read as if the app had done it by itself.
-                ApiLog.add("\"${j.title}\": " + (if (!there) "was out of the NAS queue already" else if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
+                ApiLog.add("${NightShift.inLog(j)}: " + (if (!there) "was out of the NAS queue already" else if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
                 // Sent by Gaps: its gaps are open again (else they'd count as tried and never come back).
                 st.tests.gapsUntry(j.id)
                 // A Science job: its models aren't "at the NAS" any more (5.9.1).
                 st.tests.scienceUntry(j.id)
             } catch (e: Exception) {
-                ApiLog.add("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}", "Automate", isProblem = true)
+                ApiLog.add("Couldn't take ${NightShift.inLog(j)} out of the NAS queue: ${e.message}", "Automate", isProblem = true)
                 st.note("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}")
             }
             st.syncNas()

@@ -106,3 +106,17 @@ object LogKeep {
         }
     }
 }
+
+/**
+ * How the log speaks of what is yours (5.9.4): it can go into a report, so a file is named by its kind, never by its
+ * name, and an error without the path it happened at.
+ */
+internal object LogWords {
+    /** "a .html file"; "a file" where the name has no usual ending. */
+    fun file(name: String): String = name.trim().substringAfterLast('/').substringAfterLast('.', "").lowercase()
+        .takeIf { it.matches(Regex("[a-z0-9]{1,5}")) }?.let { "a .$it file" } ?: "a file"
+
+    /** What went wrong with a file: the kind of error, and the system's own reason ("ENOSPC (No space left on device)") where it gives one. */
+    fun why(e: Throwable): String = e.javaClass.simpleName +
+        (Regex("E[A-Z]{2,}\\d* \\([^)]*\\)").find(e.message.orEmpty())?.let { " " + it.value } ?: "")
+}

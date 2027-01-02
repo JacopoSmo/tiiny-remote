@@ -161,13 +161,13 @@ object CodeSeal {
             // Only a sealed one is said (5.8.112: a plain file over 64 MB got the same line); its first bytes tell.
             val head = runCatching { f.inputStream().use { s -> ByteArray(64).let { it.copyOf(s.read(it).coerceAtLeast(0)) } } }.getOrDefault(ByteArray(0))
             if (!isSealed(head)) return null
-            ApiLog.add("Backup: $rel is over 64 MB, so it goes in sealed with this phone's key (it opens only here)", "Automate", isProblem = true)
+            ApiLog.add("Backup: ${LogWords.file(rel)} (Code, projects, attachments) is over 64 MB, so it goes in sealed with this phone's key (it opens only here)", "Automate", isProblem = true)
             return null
         }
         val b = f.readBytes()
         if (!isSealed(b)) return null
         return runCatching { Base64.encodeToString(open(b), Base64.NO_WRAP) }.getOrElse {
-            ApiLog.add("Backup: $rel couldn't be opened (${it.javaClass.simpleName}), so it goes in sealed", "Automate", isProblem = true)
+            ApiLog.add("Backup: ${LogWords.file(rel)} (Code, projects, attachments) couldn't be opened (${it.javaClass.simpleName}), so it goes in sealed", "Automate", isProblem = true)
             null
         }
     }

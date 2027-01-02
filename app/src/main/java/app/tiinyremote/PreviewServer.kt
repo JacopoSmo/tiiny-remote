@@ -89,7 +89,7 @@ object PreviewServer {
         lastUse = System.currentTimeMillis()
         Thread({ accept(s, dir, token) }, "preview-server").apply { isDaemon = true }.start()
         app?.let { runCatching { Background.set(it, "preview", "Showing ${dir.name} to Chrome") } }
-        runCatching { ApiLog.add("Code: ${dir.name} opened in the browser (only on this phone, read-only, for 30 minutes after the last use)", "Code") }
+        runCatching { ApiLog.add("Code: a project opened in the browser (only on this phone, read-only, for 30 minutes after the last use)", "Code") }
     }
 
     private fun accept(s: ServerSocket, dir: File, key: String) {

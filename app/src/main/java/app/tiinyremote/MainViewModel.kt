@@ -471,7 +471,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (test != null && !away) {
                         if (readyNasWait != test.id) ApiLog.add(
                             if (test.id == "?") "Always ready: waiting, the NAS didn't answer (it may be running a test)"
-                            else "Always ready: waiting, the NAS is running a job (${test.title})", "Models",
+                            else "Always ready: waiting, the NAS is running ${NightShift.inLog(test)}", "Models",
                         )
                         readyNasWait = test.id
                         readyLastId = null // not started: not a failed load
@@ -910,7 +910,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Said in the log (5.8.85): on 21 Dec Parakeet went this way with no line saying who unloaded it or why.
                 val names = victims.map { v -> _state.value.models.firstOrNull { it.id == v }?.name ?: swap.plan.candidateName?.takeIf { v == swap.plan.candidateId } ?: v.substringAfterLast('/') }
                 val job = NasNow.running
-                ApiLog.add(NpuRoom.swapSaid(names, swap.targetName) + (job?.let { ", while the NAS ran \"$it\"" } ?: ""), "Models")
+                ApiLog.add(NpuRoom.swapSaid(names, swap.targetName) + (job?.let { ", while the NAS ran a job" } ?: ""), "Models")
                 // Said to the NAS at once (5.8.104), so its test doesn't take the room back before the phone is at work.
                 if (job != null) withContext(Dispatchers.IO) { NasAgent.hold(NightShift.connectors(getApplication()), 90, "the phone is loading ${swap.targetName}") }
                 withContext(Dispatchers.IO) { for (v in victims) { AppStops.mark(v); api().stop(v) } }

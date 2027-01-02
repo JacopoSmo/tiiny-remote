@@ -329,7 +329,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             CodeSeal.writeText(File(meta(p), "chat.json"), a.toString())
         } catch (e: Exception) {
             // Logged (5.8.31; swallowed before): the conversation in Code isn't kept past this start.
-            ApiLog.add("Code: the conversation couldn't be saved (${e.javaClass.simpleName} ${e.message.orEmpty().take(120)})", "Code", isProblem = true)
+            ApiLog.add("Code: the conversation couldn't be saved (${LogWords.why(e)})", "Code", isProblem = true)
         }
     }
 
@@ -387,7 +387,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             // Said, not thrown on the screen's thread (5.8.31: a full phone ended the app here).
             _note.value = "Couldn't save ${path.trim()}: ${e.message ?: e.javaClass.simpleName}. Is the phone's storage full?"
-            ApiLog.add("Code: saving ${path.trim()} failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+            ApiLog.add("Code: saving ${LogWords.file(path)} failed: ${LogWords.why(e)}", "Code", isProblem = true)
             return false
         }
         refreshFiles()
@@ -411,7 +411,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 _note.value = withContext(Dispatchers.IO) { block() }.takeIf { it.isNotBlank() }
             } catch (e: Exception) {
                 _note.value = "Couldn't read that: ${e.message ?: e.javaClass.simpleName}"
-                ApiLog.add("Code: files from the phone failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+                ApiLog.add("Code: files from the phone failed: ${LogWords.why(e)}", "Code", isProblem = true)
             } catch (e: OutOfMemoryError) {
                 _note.value = "That's too big for the phone's memory."
             } finally {
@@ -635,7 +635,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val n = undoRounds().size
         undoDir(p).listFiles()?.forEach { it.deleteRecursively() }
         roundDir = null
-        ApiLog.add("Code: ${count(n, "kept round")} of $p forgotten by you (↶ Undo has nothing to go back to until the next Build)", "Code")
+        ApiLog.add("Code: ${count(n, "kept round")} of a project forgotten by you (↶ Undo has nothing to go back to until the next Build)", "Code")
         _note.value = "The kept rounds are forgotten; the project's files are as they were."
     }
 
@@ -661,7 +661,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             roundDir = to
         } catch (e: Exception) {
             tmp.deleteRecursively()
-            ApiLog.add("Code: couldn't keep a copy of the project for Undo (${e.message})", "Code", isProblem = true)
+            ApiLog.add("Code: couldn't keep a copy of the project for Undo (${LogWords.why(e)})", "Code", isProblem = true)
             _note.value = "This round can't be undone: no copy of the project could be kept (${e.message})."
             return
         }
@@ -681,7 +681,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 // Said and logged (5.8.28: uncaught, it ended the app with the project half put back).
                 _note.value = "Couldn't undo the round: ${e.message ?: e.javaClass.simpleName}. The project is as it was."
-                ApiLog.add("Code: undoing a round failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+                ApiLog.add("Code: undoing a round failed: ${LogWords.why(e)}", "Code", isProblem = true)
             } finally {
                 withContext(Dispatchers.Main) { _busy.value = null; refreshFiles() }
             }
@@ -743,7 +743,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val kept = roundDir?.let { File(it, path) }?.takeIf { it.isFile }
                 if (kept != null) kept.copyTo(f, overwrite = true)
                 steps.add(if (kept != null) "⚠ $path ended at $now characters, was $was: put back as it was" else "⚠ $path is now $now characters, was $was: ↶ Undo a Build round brings it back")
-                ApiLog.add("Code: $path written in parts ended much shorter ($was → $now characters)" + if (kept != null) "; put back" else "", "Code", isProblem = true)
+                ApiLog.add("Code: ${LogWords.file(path)} written in parts ended much shorter ($was → $now characters)" + if (kept != null) "; put back" else "", "Code", isProblem = true)
             }
         }
         partsFrom.clear()
@@ -1125,7 +1125,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // After a file that looks secret was read, nothing more goes to the web in this answer (5.8.157): a search's
         // query and a page's address both leave the phone, and the model now holds what the file said.
         secretRead?.let { path ->
-            ApiLog.add("Code: $name not carried out: $path, which looks secret, was read in this answer", "Code")
+            ApiLog.add("Code: $name not carried out: ${LogWords.file(path)} that looks secret was read in this answer", "Code")
             "🌐 web not used after reading $path, which looks secret".let { if (it !in steps) steps.add(it) }
             return "The web isn't used for the rest of this answer: $path, which looks secret, was read. Go on without the web."
         }
@@ -1221,7 +1221,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val inParts = a.optBoolean("more_follows", false)
                 if (inParts && old != null) partsFrom.putIfAbsent(path, old.length)
                 if (!inParts && old != null && content.length < old.length * 0.7 && !SHORTER.containsMatchIn(request)) {
-                    ApiLog.add("Code: refused rewriting $path from ${old.length} to ${content.length} characters", "Code", isProblem = true)
+                    ApiLog.add("Code: refused rewriting ${LogWords.file(path)} from ${old.length} to ${content.length} characters", "Code", isProblem = true)
                     return "Refused: that would rewrite $path from ${old.length} to ${content.length} characters (${content.length * 100 / old.length}%). " +
                         "A big file rewritten much shorter loses parts. Read it whole (read_file in parts) and change it with edit_file; " +
                         "write it whole only when the user asked for it to be shorter."
@@ -1556,7 +1556,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val moved = gh("PATCH", "$repo/git/refs/heads/${seg(t.branch)}", JSONObject().put("sha", commit.json().optString("sha")))
         if (!moved.ok) return@github "Couldn't push: ${why(moved)}"
         saveTarget(p, t.copy(known = here, default = def ?: t.default, base = syncedBase(p, t, remote, pushed), head = commit.json().optString("sha")))
-        ApiLog.add("Pushed $p to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
+        ApiLog.add("Pushed a project to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
         "Pushed to ${t.owner}/${t.repo}: ${count(changed, "file")} changed" + (if (gone.isNotEmpty()) ", ${gone.size} deleted." else ".") +
             leftNote(held, unread)
     }
@@ -1705,7 +1705,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val left = _conflicts.value.filter { it.path !in done }
         _conflicts.value = left
         saveTarget(p, t.copy(base = base, head = if (left.isEmpty()) pullHead ?: t.head else t.head))
-        if (done.isNotEmpty()) ApiLog.add("Code: ⇓ pull conflict ${done.joinToString()}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
+        if (done.isNotEmpty()) ApiLog.add("Code: ⇓ pull conflict in ${count(done.size, "file")}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
         val what = done.singleOrNull() ?: "${done.size} files"
         (if (done.isEmpty()) "" else if (theirs) "$what: GitHub's version now." else "$what: this project's version stays; the next push sends it.") +
             if (failed.isEmpty()) "" else " Couldn't get from GitHub (large or binary): ${failed.joinToString()}."

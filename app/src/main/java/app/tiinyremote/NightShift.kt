@@ -56,6 +56,17 @@ object NightShift {
         else -> null
     }
 
+    /**
+     * A job as the log names it (5.9.4): its number, as the agent's log has it, and its kind. The title of a question or
+     * of something made begins with your words, so it stays on the screen; a test's title is the app's own.
+     */
+    fun inLog(j: NasAgent.NasJob): String = "Job ${j.id} (${if (yours(j)) j.kind else j.title.ifBlank { j.kind }})"
+
+    private fun yours(j: NasAgent.NasJob) = j.kind in MADE && !isFresh(j.title) && !isRecs(j.title)
+
+    /** What came of a job, for the log: [text] without the title that holds your words. */
+    internal fun textInLog(j: NasAgent.NasJob, text: String): String = if (yours(j) && j.title.isNotBlank()) text.replace(j.title, inLog(j)) else text
+
     /** Sends a job; blocking. */
     fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob {
         val c = connectors(ctx)
@@ -71,7 +82,7 @@ object NightShift {
             // has this very job waiting or running, that's the one; sending again would queue it twice.
             runCatching { NasAgent.jobs(c, log = false) }.getOrNull()
                 ?.filter { it.kind == kind && it.title == title && it.active && it.whenToRun == whenToRun }?.maxByOrNull { it.created }
-                ?.also { ApiLog.add("NAS agent: the NAS didn't answer the sending of \"$title\", but it has it: not sent again", "Automate") }
+                ?.also { ApiLog.add("NAS agent: the NAS didn't answer the sending of a job, but it has it: ${inLog(it)}, not sent again", "Automate") }
                 ?: throw e
         }
         return sent.also {
@@ -83,7 +94,7 @@ object NightShift {
                 openNow(Store(ctx).load()) -> "for the night shift, whose hours are on now: it starts when the Tiiny is free"
                 else -> "for tonight"
             }
-            ApiLog.add("NAS agent: \"$title\" sent ($said)", "Automate")
+            ApiLog.add("NAS agent: ${inLog(it)} sent ($said)", "Automate")
         }
     }
 
@@ -432,7 +443,7 @@ object NightShift {
 
     /**
      * Fetches every finished job not yet brought in (and deletes it on the NAS). Quietly does nothing without a NAS
-     * agent, or with one older than 2.0. Returns the texts of what came in, and the jobs still waiting or running.
+     * agent, or with one older than 2.0. Returns what came in, in the log's words, and the jobs still waiting or running.
      */
     fun sync(ctx: Context, st: StudioViewModel, skip: Set<String> = emptySet()): Pair<List<String>, List<NasAgent.NasJob>?> = synchronized(lock) {
         if (!ready(ctx)) return emptyList<String>() to emptyList()
@@ -451,7 +462,7 @@ object NightShift {
             try {
                 if (j.status == "failed" && j.kind in MADE) {
                     if (!seen.contains(j.id)) {
-                        texts += import(ctx, st, j).also { st.tests.jobDone(j.id, it) }
+                        texts += textInLog(j, import(ctx, st, j).also { st.tests.jobDone(j.id, it) })
                         seen.edit().putBoolean(j.id, true).apply()
                     }
                     continue
@@ -463,14 +474,14 @@ object NightShift {
                     continue
                 }
                 val text = import(ctx, st, j)
-                texts += text
+                texts += textInLog(j, text)
                 st.tests.jobDone(j.id, text)
                 // Its removal failing is not "couldn't bring in": the result is here.
                 runCatching { NasAgent.deleteJob(c, j.id, log = false) }
-                    .onFailure { ApiLog.add("\"${j.title}\" is brought in; the NAS didn't answer when asked to remove it there (tried again later)", "Automate") }
+                    .onFailure { ApiLog.add("${inLog(j)} is brought in; the NAS didn't answer when asked to remove it there (tried again later)", "Automate") }
             } catch (e: Exception) {
                 // Gone meanwhile (taken out with ✕ while it stopped): nothing to bring in, nothing to report.
-                if ("HTTP 404" !in (e.message ?: "")) ApiLog.add("Couldn't bring in \"${j.title}\" from the NAS: ${e.message}", "Automate", isProblem = true)
+                if ("HTTP 404" !in (e.message ?: "")) ApiLog.add("Couldn't bring in ${inLog(j)} from the NAS: ${e.message}", "Automate", isProblem = true)
             }
         }
         // A result's first line, and for a result whose first line is only a heading (the Translate test: "…:") the rest too.

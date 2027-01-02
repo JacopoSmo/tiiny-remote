@@ -53,7 +53,7 @@ fun StudioViewModel.importImages(uris: List<Uri>, tell: (String) -> Unit = { not
                 done++
             } catch (e: Exception) {
                 failed++
-                ApiLog.add("Gallery: an image couldn't be imported (${e.message ?: e.javaClass.simpleName})", "Create")
+                ApiLog.add("Gallery: an image couldn't be imported (${e.javaClass.simpleName})", "Create")
             }
         }
         _results.value = store.all()

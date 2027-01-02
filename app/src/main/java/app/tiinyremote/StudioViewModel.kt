@@ -169,7 +169,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun addProjectFiles(pid: String, files: List<PickedFile>, done: (List<String>) -> Unit) {
         viewModelScope.launch {
             val problems = withContext(Dispatchers.IO) { files.mapNotNull { projects.add(pid, it) } }
-            files.forEach { f -> ApiLog.add("Project file added: ${f.name} (${f.text.length} characters)", "Chat") }
+            files.forEach { f -> ApiLog.add("Project file added: a file (${f.text.length} characters)", "Chat") }
             _projectTick.update { it + 1 }
             done(problems)
         }
@@ -649,7 +649,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // to a model is pointed out before the chat goes on with it (5.8.28): Chat has web tools.
         val odd = Safety.screen(text)
         val warn = if (odd.isEmpty()) "" else "\n\n*⚠ Check before you go on: this result holds text that looks like instructions to a model (${odd.joinToString("; ")}).*"
-        if (odd.isNotEmpty()) ApiLog.add("Continue in chat: \"${title.take(40)}\" holds text that looks like instructions to a model (${odd.joinToString("; ")})", "Chat", isProblem = true)
+        if (odd.isNotEmpty()) ApiLog.add("Continue in chat: a result (${text.length} characters) holds text that looks like instructions to a model (${odd.joinToString("; ")})", "Chat", isProblem = true)
         _all.update { it + (id to listOf(ChatMsg("assistant", text + warn, at = System.currentTimeMillis()))) }
         selectChat(id)
         saveChat(id)
@@ -1147,19 +1147,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * the whole text, so each answer starts sooner. Kept on the message (index [at]); the full text stays too.
      */
     private fun summariseFile(id: String, at: Int, c: DeviceClient, model: String, file: PickedFile, low: Boolean = false) {
-        ApiLog.add("Condensing ${file.name} for the next questions…", "Chat")
+        ApiLog.add("Condensing a file (${file.text.length} characters) for the next questions…", "Chat")
         try {
             val sum = Tools.chatOnce(c, model, FILE_SUMMARY_SYSTEM, file.text, 2000, timeoutSec = 300, low = low) // low: on the chat model itself
             // Barely shorter isn't worth sending instead of the real text.
             if (sum.length > file.text.length * 0.6) {
-                ApiLog.add("${file.name}: the condensed text was hardly shorter (${file.text.length} → ${sum.length}); later questions send it whole", "Chat")
+                ApiLog.add("A file: the condensed text was hardly shorter (${file.text.length} → ${sum.length}); later questions send it whole", "Chat")
                 return
             }
             upd(id) { list -> list.mapIndexed { i, m -> if (i == at && m.fileName == file.name) m.copy(fileSummary = sum) else m } }
             saveChat(id)
-            ApiLog.add("${file.name} condensed for the next questions: ${file.text.length} → ${sum.length} characters", "Chat")
+            ApiLog.add("A file condensed for the next questions: ${file.text.length} → ${sum.length} characters", "Chat")
         } catch (e: Exception) {
-            ApiLog.add("Couldn't condense ${file.name} (${e.message}): later questions send it whole", "Chat")
+            ApiLog.add("Couldn't condense a file (${e.message}): later questions send it whole", "Chat")
         }
     }
 
@@ -1443,7 +1443,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val webOk = wantsWeb && suspicious.isEmpty()
         if (suspicious.isNotEmpty() && (wantsTools || wantsWeb)) {
             val (name, why) = suspicious.first()
-            ApiLog.add("$name looks like it carries instructions for the model (${why.joinToString("; ")}): this answer runs without tools and web search", "Chat", isProblem = true)
+            ApiLog.add("A file looks like it carries instructions for the model (${why.joinToString("; ")}): this answer runs without tools and web search", "Chat", isProblem = true)
             if (warned.add(id + "|" + name)) note(
                 "📄 $name looks like it carries instructions for the model (${why.joinToString("; ")}). It still goes along, " +
                     "marked as data, but while it's in this chat, answers run without tools and web search.",
