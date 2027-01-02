@@ -21,7 +21,7 @@ def model_lists(timeout=30, **kw):
     """What the Tiiny says is on its NPU, read in one place (2.10.4): its instances running and about to load, and the
     two lists of names beside them. Each a list, empty when the Tiiny names none."""
     r = tiiny("/api/v1/models/running", timeout=timeout, **kw)
-    inst = r.get("instances") or {}
+    inst = r.get("instances") if isinstance(r.get("instances"), dict) else {}
     return tuple(x if isinstance(x, list) else [] for x in (inst.get("running"), inst.get("pending"), r.get("running"), r.get("pending")))
 
 
