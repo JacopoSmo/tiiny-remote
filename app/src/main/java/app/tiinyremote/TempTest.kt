@@ -394,6 +394,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                 (if (temperatureStop) "Temperature test: stopped by you. Kept: the ${count(done.size, "model")} already through.\n" else "") +
                     (if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + TempTest.summary(done)
             }
+            phoneDone("Temperature test", _temperature.value, temperatureStop)
         } catch (e: Exception) {
             _temperature.value = "Temperature test failed: ${e.message}"
             ApiLog.add("Temperature test failed: ${e.message}", "Test", isProblem = true)

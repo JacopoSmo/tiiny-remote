@@ -147,6 +147,7 @@ fun Tests.reuseBatch(models: List<ModelInfo>) {
                 (if (reuseStop) "Reuse check: stopped by you. Kept: the ${count(done.size, "model")} already through.\n" else "") +
                     (if (missed.isNotEmpty()) "Not checked (see the log): ${missed.joinToString(", ")}.\n" else "") + ReuseTest.summary(done)
             }
+            phoneDone("Reuse check", _reuse.value, reuseStop)
         } catch (e: Exception) {
             _reuse.value = "Reuse check failed: ${e.message}"
             ApiLog.add("Reuse check failed: ${e.message}", "Test", isProblem = true)

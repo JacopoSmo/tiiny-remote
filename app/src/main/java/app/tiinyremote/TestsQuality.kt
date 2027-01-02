@@ -116,6 +116,14 @@ fun Tests.addFreshSet(tasks: List<QualityTask>, by: String): QualitySet {
 }
 
 /**
+ * A test that ran on the phone is through: a notification, as at the end of one on the NAS (5.9.4: only the speed and
+ * the quality tests said so). One you stopped isn't announced (5.8.31).
+ */
+internal fun Tests.phoneDone(title: String, said: String?, stopped: Boolean) {
+    if (!stopped && !said.isNullOrBlank()) Notifier.done(app, "$title finished", said)
+}
+
+/**
  * The decision test on the phone: each of [models] answers the same 12 questions (DecisionTest), loaded in turn
  * (room made as needed); afterwards the models loaded before are loaded back. The results join the statistics.
  */
@@ -167,6 +175,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                 if (decisionStop) ("Decision test: stopped by you." + if (done.isEmpty()) "" else " Kept: the ${count(done.size, "model")} already through.\n" + DecisionTest.summary(done)).also { ApiLog.add(it.lineSequence().first(), "Test") }
                 else ((if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + DecisionTest.summary(done)).also { ApiLog.add(it, "Test") }
             }
+            phoneDone("Decision test", _decision.value, decisionStop)
         } catch (e: Exception) {
             _decision.value = "Decision test failed: ${e.message}"
             ApiLog.add("Decision test failed: ${e.message}", "Test", isProblem = true)

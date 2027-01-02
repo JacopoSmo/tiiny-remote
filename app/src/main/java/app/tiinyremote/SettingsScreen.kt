@@ -783,7 +783,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
-                    Explain("A notification when a creation, chat answer, speed test or model download finishes while the app " +
+                    Explain("A notification when a creation, chat answer, test or model download finishes while the app " +
                             "isn't on screen.")
                 }
                 Switch(checked = cur.notifyDone, onCheckedChange = {
