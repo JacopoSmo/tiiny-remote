@@ -628,7 +628,7 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChang
                 }
                 // ⏩ Answer now beside the thinking it cuts short, with its word (5.8.22; it was by Stop).
                 // 5.8.158: in every step, not only before the first word (see ChatBubble); away while text arrives.
-                if (live && !writing && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = "End the thinking: the model goes on from what it has thought") }
+                if (live && !writing && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = "End the thinking: the model goes on from what it has thought. While it writes a file, that step is dropped and the model says what is done") }
             }
             if (open) SelectionContainer {
                 Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

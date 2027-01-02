@@ -18,7 +18,7 @@ Mends from a reading of the whole code of the app and the NAS agent. Update the 
 
 **Chat and Code**
 - A question waits for any test, the recommendation review, Create and a helper's job that swaps models, and the waiting line names it. Six of them were known before; a question beside the others could find its model gone.
-- ⏩ Answer now in Code, pressed while a file is being written: the step is dropped, nothing of it is saved, and the model says what is done and what is open. It was asked to send the file again. Pressed while its answer is being written, the answer ends there and says so, as in Chat.
+- ⏩ Answer now in Code, pressed while a file is being written: the step is dropped, nothing of it is saved, and the model says what is done and what is open. It was asked to send the file again. Where the press meets the answer's own text, the answer ends there and says so, as in Chat.
 - The line under an answer counts every token: one was missing for each request, and what the model had thought before ⏩ Answer now wasn't counted. The speed is measured as before.
 - OpenDocument, EPUB, RTF and web pages are read as text in Chat, projects, the Gallery, Translate and Share. A web page's file comes as its text now; to work on its code, use Code.
 - 🗣 Read answers aloud has a chip in the tall and wide layouts.
