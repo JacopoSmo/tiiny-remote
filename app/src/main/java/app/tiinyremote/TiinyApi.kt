@@ -128,7 +128,7 @@ data class ModelInfo(
     val onNpu get() = running || status == "loading"
 }
 
-data class Catalog(val models: List<ModelInfo>, val npuUsed: Double)
+data class Catalog(val models: List<ModelInfo>)
 
 /** A model in TiinyOS's Model Store (GET /api/v1/models/online_models). */
 data class StoreModel(
@@ -205,6 +205,9 @@ object RealShare {
         val more = listOfNotNull(KNOWN[id.substringAfterLast('/')], storeSays(id), MemLearn.share(id, said)).maxOrNull() ?: return said
         return maxOf(more, said ?: 0.0)
     }
+
+    /** What the loaded ones of [models] take of the NPU together: one sum for the status bar, its panel, the Models page and the widget (5.9.5: four before). */
+    fun taken(models: List<ModelInfo>): Double = models.filter { it.running }.sumOf { of(it.id, it.npuUsage) ?: 0.0 }
 
     /**
      * "the Store now lists 36%" for an installed model registered at less (5.8.86); null when they agree or the
@@ -705,9 +708,7 @@ class TiinyApi(private val url: String, private val key: String) {
                 )
             )
         }
-        var used = 0.0
-        for (r in runningById.values) used += r.optDouble("npu_usage").takeIf { !it.isNaN() } ?: 0.0
-        return Catalog(models, used)
+        return Catalog(models)
     }
 
     /** Calls /api/v1/models/{id}{suffix}, with the id encoded like Tiiny Studio does (Qwen/X becomes Qwen%2FX). */

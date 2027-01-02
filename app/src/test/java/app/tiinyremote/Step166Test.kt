@@ -77,7 +77,8 @@ class Step166Test {
             val c = Look.colors(style, dark) ?: continue // the wallpaper's: Android makes them
             val tones = if (dark) StatusColours.DARK else StatusColours.LIGHT
             for (ground in listOf(c.background, c.surface, c.surfaceVariant, c.surfaceContainerLowest, c.surfaceContainerLow, c.surfaceContainer, c.surfaceContainerHigh, c.surfaceContainerHighest))
-                for (t in Tone.entries) {
+                // The strong red on a dark page is his choice and reckoned apart (StatusColoursTest).
+                for (t in Tone.entries.filter { !dark || it != Tone.WORST }) {
                     val k = contrast(tones.of(t), ground)
                     assertTrue("$style ${if (dark) "dark" else "light"} $t: $k", k >= 4.5f)
                 }

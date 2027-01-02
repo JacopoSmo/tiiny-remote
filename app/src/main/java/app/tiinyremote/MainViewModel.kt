@@ -220,14 +220,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             keepReady(cat.models)
             // The status widget and the VPN tile: what the app sees now.
             StatusWidget.push(app, true, cat.models.filter { it.running && it.isChat }.joinToString(", ") { it.name },
-                Math.round(cat.models.filter { it.onNpu }.sumOf { it.npuUsage ?: 0.0 }).toInt(), loaded = cat.models.count { it.running })
+                Math.round(RealShare.taken(cat.models)).toInt(), loaded = cat.models.count { it.running })
             lastOnline = System.currentTimeMillis()
             _state.update {
                 it.copy(
                     device = DeviceState.ONLINE,
                     deviceMessage = "",
                     models = withAliases(cat.models),
-                    npuUsed = cat.npuUsed,
                 )
             }
             // Away from home, the VPN that reaches the Tiiny is WireGuard: learn its address if it isn't known yet.

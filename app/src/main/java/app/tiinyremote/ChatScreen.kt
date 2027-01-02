@@ -356,7 +356,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Spacer(Modifier.width(Space.gap))
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")).hint("Keep this chat's file encrypted with a key that stays on this phone"),
-                onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypt") },
+                onClick = { toggleEncrypt() }, label = { TagText("Encrypt") },
             )
             Spacer(Modifier.width(Space.gap))
             if (helperM != null) {
@@ -402,7 +402,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 TextButton(onClick = { shareOpen = true }, enabled = msgs.isNotEmpty() && !busy,
                     modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "The whole chat as text or PDF, to another app") }
                 ScaledDropdownMenu(expanded = shareOpen, onDismissRequest = { shareOpen = false }) {
-                    for ((pdf, label) in listOf(false to "As text", true to "As PDF"))
+                    for ((pdf, label) in listOf(true to "As PDF", false to "As text"))
                         DropdownMenuItem(text = { Text(label) }, onClick = { shareOpen = false; shareChat(pdf) })
                 }
             }

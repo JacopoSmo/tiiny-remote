@@ -625,7 +625,8 @@ internal fun ModelCard(
             }
             // The same fixed-width column on every card: the star always sits centred above the button.
             Column(
-                Modifier.width(112.dp).fillMaxHeight(),
+                // As wide as the text's size asks (5.9.5), as in the Store.
+                Modifier.width((112 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).dp).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -639,7 +640,7 @@ internal fun ModelCard(
                 Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                     when {
                         working || m.status == "loading" -> Ring(big = true)
-                        // Slim side padding (5.8.42): in the 112 dp column, bigger text cut "Unload" (it needed 60 dp and had 44).
+                        // Slim side padding (5.8.42), as in the Store: the sign and the word need the column's width.
                         m.running -> OutlinedButton(onClick = onUnload, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Unload", symbol = "■", note = "Take the model off the NPU; it stays installed") }
                         unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "Ask the Tiiny for this model again") }
                         else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load the model onto the NPU; " + (m.loadsIn?.let { "about ${fmtSec(it)}" } ?: "roughly 30 to 60 seconds")) }

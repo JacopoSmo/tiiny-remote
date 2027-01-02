@@ -37,6 +37,7 @@ val TAG_ICONS = linkedMapOf(
     "MoE" to "🧩",
     "Mixture of experts" to "🧩",
     "Main chat model" to "◉",
+    "Encrypt" to "🔒",
     "Helper" to "⚡",
     "Suggestions" to "💡",
     "Keep chat model" to "📌",

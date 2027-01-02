@@ -56,14 +56,9 @@ internal val MODEL_COLORS = listOf(
 
 private fun modelColor(n: Int): Color = MODEL_COLORS[n % MODEL_COLORS.size]
 
-/** Utilisation colours: up to 50 % green, 51–75 % orange, 76 % and more red. */
+/** A load's colour on the page shown now ([load]); grey while it isn't known. */
 @Composable
-fun loadColor(v: Double?): Color = when {
-    v == null -> MaterialTheme.colorScheme.onSurfaceVariant
-    v >= 76 -> StatusColours.now.bad
-    v >= 51 -> StatusColours.now.work
-    else -> StatusColours.now.good
-}
+fun loadColor(v: Double?): Color = if (v == null) MaterialTheme.colorScheme.onSurfaceVariant else StatusColours.now.load(v)
 
 /**
  * Which loaded chat model is the main one and which the fast helper (Tests): the helper is the chosen one when it's
@@ -87,7 +82,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
     val st = stats
     val online = s.device == DeviceState.ONLINE
     val loaded = s.models.count { it.running }
-    // Light green while the Tiiny is online, amber while it's being checked, light red when it isn't reachable.
+    // Green while the Tiiny is online, amber while it's being checked, strong red when it isn't reachable, light red when it is blocked.
     val tones = StatusColours.now
     val hue = tones.of(deviceTone(s.device))
     var barHeight by remember { mutableStateOf(0) }
@@ -103,7 +98,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             label = "fault",
         ).value
     } else 0f
-    val back = if (fault != null) tones.bad.copy(alpha = pulse) else hue.copy(alpha = 0.22f)
+    val back = if (fault != null) tones.worst.copy(alpha = pulse) else hue.copy(alpha = 0.22f)
     Box(Modifier.fillMaxWidth()) {
         // Settings → Display → Status bar "Quiet": one thin line between hairlines (a dot, the state, the model, a
         // slim NPU bar) instead of the coloured block; a tap opens the same panel.
@@ -120,7 +115,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.gap),
             ) {
-                Box(Modifier.size(7.dp).background(if (fault != null) tones.bad.copy(alpha = 0.25f + pulse) else hue, androidx.compose.foundation.shape.CircleShape))
+                Box(Modifier.size(7.dp).background(if (fault != null) tones.worst.copy(alpha = 0.25f + pulse) else hue, androidx.compose.foundation.shape.CircleShape))
                 Text(
                     deviceWord(s.device),
                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium,
@@ -155,7 +150,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     val npu = (st?.npuUtil ?: 0.0).coerceIn(0.0, 100.0)
                     Text("NPU ${Math.round(npu)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.outlineVariant, Corner.bar)) {
-                        Box(Modifier.fillMaxWidth((npu / 100).toFloat()).height(3.dp).background(if (npu < 51) MaterialTheme.colorScheme.primary else loadColor(npu), Corner.bar))
+                        Box(Modifier.fillMaxWidth((npu / 100).toFloat()).height(3.dp).background(if (Math.round(npu) < 51) MaterialTheme.colorScheme.primary else loadColor(npu), Corner.bar))
                     }
                 }
             }
@@ -165,7 +160,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             val mu = st?.npuMemUsedMb
             val mt = st?.npuMemTotalMb
             // TiinyOS service 0.1.39 doesn't report the NPU's own memory: then show the share the loaded models take.
-            val budget = s.models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+            val budget = RealShare.taken(s.models)
             val memText = "Mem " + if (mu != null && mt != null) "${gbText(mu / 1024)} / ${gbText(mt / 1024)} GB" else "48 GB · ${fmt(budget, "%")} registered"
             val ru = st?.ramUsedGb
             val rt = st?.ramTotalGb
@@ -356,7 +351,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
     // By what the models really take where that is known to be more than they register (5.8.55): with
     // flux-3-image-klein loaded the panel said "85% used · 15% free" while about 1% was free.
     fun real(m: ModelInfo) = RealShare.of(m.id, m.npuUsage) ?: 0.0
-    val used = running.sumOf { real(it) }
+    val used = RealShare.taken(running)
     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
         val on = s.device == DeviceState.ONLINE
         val loadedN = running.size
@@ -502,7 +497,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         Row {
                             Stat("CPU RAM", st?.ramUsedGb?.let { u -> st?.ramTotalGb?.let { t -> "${gbText(u)} / ${gbText(t)} GB" } } ?: fmt(st?.memPct, "%"), Modifier.weight(1f))
                             // Beside it, the Tiiny's storage: what's free of all (under 20 GB free in red, as in Models and the Store: 5.8.112).
-                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), heat = if (df < 20) StatusColours.now.bad else null)
+                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), heat = if (df < 20) StatusColours.now.worst else null)
                             else Spacer(Modifier.weight(1f))
                         }
                         if (st?.npuTempC != null || st?.npuPowerW != null) Row {
@@ -557,11 +552,11 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
 
 /**
  * One scale for a temperature everywhere (5.8.36: the status bar had orange from 70 and red from 85, the panel red
- * above 80 and no orange): orange from 70 °C, red from [SpeedRecord.HOT_C] (80 °C, where the tests count a run as
+ * above 80 and no orange): orange from 70 °C, strong red (5.9.5) from [SpeedRecord.HOT_C] (80 °C, where the tests count a run as
  * "hot"). Null: no colour of its own. The heat alert keeps your own limit.
  */
 fun heatColour(t: Double, tones: StatusTones): Color? = when {
-    t >= SpeedRecord.HOT_C -> tones.bad
+    t >= SpeedRecord.HOT_C -> tones.worst
     t >= 70 -> tones.work
     else -> null
 }

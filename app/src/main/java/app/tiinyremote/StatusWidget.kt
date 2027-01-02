@@ -63,7 +63,7 @@ class StatusWidget : AppWidgetProvider() {
 
         /** [text] after a dot: green when the Tiiny answered the app's last check, red when it didn't. */
         private fun dotted(p: android.content.SharedPreferences, text: String): CharSequence {
-            val colour = if (p.getBoolean("online", false)) StatusColours.DARK.good.toArgb() else StatusColours.DARK.bad.toArgb() // its ground is always dark
+            val colour = if (p.getBoolean("online", false)) StatusColours.DARK.good.toArgb() else StatusColours.DARK.worst.toArgb() // its ground is always dark
             return android.text.SpannableString("●  $text").apply {
                 setSpan(android.text.style.ForegroundColorSpan(colour), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }

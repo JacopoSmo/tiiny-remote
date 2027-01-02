@@ -34,7 +34,7 @@ fun MeshViewer(title: String, glb: File, render: File, onClose: () -> Unit) {
     FullScreenDialog(onClose) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
+                    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(8.dp))
                     androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 Explain("Turn it with a finger, pinch to zoom.", modifier = Modifier.padding(horizontal = 16.dp))
