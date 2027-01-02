@@ -88,6 +88,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val readingKey by st.reading.collectAsState()
     // 🗣 Read answers aloud (5.8.124): one setting for all chats; the chat whose answer is read as it is written.
     var readLive by remember { mutableStateOf(st.setting(ReadLive.SETTING, "0") == "1") }
+    fun toggleReadLive() { readLive = !readLive; st.readLiveSwitched(readLive, s.models) }
     val liveReading by st.liveReading.collectAsState()
     val liveReadSaid by st.liveReadSaid.collectAsState()
     // The helper's job ended, a failure included: no answer is marked as being spoken any more.
@@ -305,7 +306,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     onClick = { toggleHelper() },
                                 )
                                 DropdownMenuItem(text = { SignText((if (keepModel) "☑ " else "☐ ") + sign("Keep chat model") + " Keep chat model") }, onClick = { toggleKeepModel() })
-                                DropdownMenuItem(text = { SignText((if (readLive) "☑ " else "☐ ") + "🗣 Read answers aloud") }, onClick = { readLive = !readLive; st.readLiveSwitched(readLive, s.models) })
+                                DropdownMenuItem(text = { SignText((if (readLive) "☑ " else "☐ ") + sign("Read answers aloud") + " Read answers aloud") }, onClick = { toggleReadLive() })
                                 DropdownMenuItem(text = { SignText((if (suggest) "☑ " else "☐ ") + sign("Suggestions") + " Suggestions") }, onClick = { toggleSuggest() })
                                 DropdownMenuItem(
                                     text = { SignText((if (web && hasSearx) "☑ " else "☐ ") + sign("Web search") + " Web search") },
@@ -365,6 +366,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             Spacer(Modifier.width(Space.gap))
             FilterChip(selected = keepModel, onClick = { toggleKeepModel() }, label = { TagText("Keep chat model") }, modifier = Modifier.hint("Keep chat model: an image, an edit or a song made in the chat doesn't unload the chat model: a model that fits beside it is used, and the helper and the always-ready models make room. Afterwards ♻ Make more with it? asks before they come back"))
+            Spacer(Modifier.width(Space.gap))
+            // 5.9.4: only the compact menu had this switch, so a tall phone couldn't reach it.
+            FilterChip(selected = readLive, onClick = { toggleReadLive() }, label = { TagText("Read answers aloud") }, modifier = Modifier.hint("Read answers aloud: each answer is read while it is written, in every chat"))
             Spacer(Modifier.width(Space.gap))
             FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") }, modifier = Modifier.hint("Suggestions: follow-up ideas under each answer"))
             Spacer(Modifier.width(Space.gap))

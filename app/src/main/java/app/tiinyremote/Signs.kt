@@ -48,6 +48,7 @@ val TAG_ICONS = linkedMapOf(
     // Drawn pictograms (a character only stands in for them; SignText draws them): web search a globe with a
     // magnifier, Translate and Automate the same as their pages.
     "Web search" to SIGN_WEB,
+    "Read answers aloud" to "🗣",
     "Automate" to SIGN_AUTOMATE,
     "Translates" to SIGN_TRANSLATE,
     "Translate" to SIGN_TRANSLATE,

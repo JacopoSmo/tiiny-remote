@@ -7,7 +7,9 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
@@ -73,7 +75,7 @@ class ScreenTest {
         open(2)
         rule.onNodeWithTag("chat_options").performClick()
         val lines = menu()
-        val want = listOf("Can make things", "Encrypt", "Helper", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Search", "Share", "Summarise")
+        val want = listOf("Can make things", "Encrypt", "Helper", "Keep chat model", "Read answers aloud", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Search", "Share", "Summarise")
         assertEquals("Chat options as shown: $lines", want, orderOf(lines, want))
     }
 
@@ -84,8 +86,24 @@ class ScreenTest {
         val row = rule.onNodeWithTag("chat_options_row").fetchSemanticsNode()
         val lines = row.children.flatMap { texts(it) }
         // Helper and Search show only with a helper model and a chat that has messages: not on a fresh app.
-        val want = listOf("Can make things", "Encrypt", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Share", "Summarise")
+        val want = listOf("Can make things", "Encrypt", "Keep chat model", "Read answers aloud", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Share", "Summarise")
         assertEquals("Chat chips as shown: $lines", want, orderOf(lines, want))
+    }
+
+    /** 5.9.4: on a tall phone "Read answers aloud" wasn't there at all; its chip keeps the one setting of all chats. */
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun readAnswersAloudOnATallPhone() {
+        open(2)
+        fun kept(): String {
+            var v = ""
+            scenario!!.onActivity { v = androidx.lifecycle.ViewModelProvider(it)[StudioViewModel::class.java].setting(ReadLive.SETTING, "0") }
+            return v
+        }
+        assertEquals("0", kept())
+        rule.onNodeWithText("Read answers aloud", substring = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("1", kept())
     }
 
     @Test
