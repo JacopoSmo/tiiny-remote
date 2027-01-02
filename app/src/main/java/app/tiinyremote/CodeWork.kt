@@ -941,8 +941,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         // ⏩ Answer now: stopped while thinking; on from the thinking so far, without thinking more. 5.9.4: cut
                         // while a call was being written, the call is dropped and the next step is the last (the model was asked
                         // to send the broken call again, so the press did nothing); cut in the answer's text, that is said.
-                        val now = StepLimit.now(answerNowNow.get() && !halt.get(), done.calls.size, done.finish, done.content)
-                        answerNowNow.set(false)
+                        fun pressed() = StepLimit.now(answerNowNow.getAndSet(false) && !halt.get(), done.calls.size, done.finish, done.content)
+                        var now = pressed()
                         if (now == StepLimit.Now.THINKING) {
                             val thought = _msgs.value.last().reasoning
                             ApiLog.add("Code: ⏩ Answer now after ${thought.length} characters of thinking", "Code")
@@ -952,8 +952,13 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             thinkNow = false
                             spoiled = true
                             _answeredEarly.value = true
-                            done = ask()
-                        } else if (now == StepLimit.Now.CALL) {
+                            // Pressed once more, while it then writes: that press counts too.
+                            while (now == StepLimit.Now.THINKING) {
+                                done = ask()
+                                now = pressed()
+                            }
+                        }
+                        if (now == StepLimit.Now.CALL) {
                             ApiLog.add("Code: ⏩ Answer now while the model wrote a call of " + done.calls.map { it.name }.distinct().sorted().joinToString(", ") + ": dropped, no more tools", "Code")
                             if (done.content.isNotBlank()) {
                                 convo.put(JSONObject().put("role", "assistant").put("content", done.content))
@@ -967,7 +972,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         } else if (now == StepLimit.Now.LATER) { thinkNow = false; spoiled = true }
                         else if (now == StepLimit.Now.TEXT) spoiled = true
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
-                        if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
+                        if (!halt.get() && !lastRound && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
                             room = minOf(ThinkRoom.capFor(getApplication(), place, level), room * 2)
                             ApiLog.add("Code: a step reached its limit mid-call; once more with ${room / 1024}k", "Code", isProblem = true)
                             withContext(Dispatchers.Main) { _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "") }
