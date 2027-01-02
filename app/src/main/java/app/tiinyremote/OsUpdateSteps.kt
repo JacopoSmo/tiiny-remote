@@ -199,6 +199,11 @@ object OsUpdateSteps {
         }
     }
 
+    /** So long the services may take to come up before "Starting" is taken for locked. */
+    const val STARTING_MOST_MS = 5 * 60_000L
+
+    internal fun startingTooLong(since: Long, now: Long): Boolean = since > 0 && now - since > STARTING_MOST_MS
+
     const val FINISH = "Settings → Tiiny → Restart to finish"
 
     /** [behind502], asked now; off the main thread. One request when the Tiiny is locked, for its update service is down then. */

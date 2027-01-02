@@ -146,6 +146,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** When the Tiiny last answered the routine check. */
     @Volatile private var lastOnline = 0L
+    /** Since when the Tiiny has been "Starting" (unlocked, its services not up); 0: it isn't. */
+    @Volatile private var startingSince = 0L
     /** Since when the Tiiny wasn't reached when it never was (polling slows down then too, 5.8.22). */
     private val since = System.currentTimeMillis()
     private fun lastSeen() = if (lastOnline > 0) lastOnline else since
@@ -179,6 +181,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             StatusWidget.push(app, true, cat.models.filter { it.running && it.isChat }.joinToString(", ") { it.name },
                 Math.round(RealShare.taken(cat.models)).toInt(), loaded = cat.models.count { it.running })
             lastOnline = System.currentTimeMillis()
+            startingSince = 0L
             _state.update {
                 it.copy(
                     device = DeviceState.ONLINE,
@@ -202,8 +205,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Locked or refusing the key is still the Tiiny answering: counted as seen (polling stays brisk).
             if (e.kind != TiinyException.Kind.UNREACHABLE) lastOnline = System.currentTimeMillis()
             // A 502 means locked, or unlocked with its services away for a TiinyOS update: the update service tells (5.9.7).
-            val behind = if (e.kind != TiinyException.Kind.LOCKED) null
+            val found = if (e.kind != TiinyException.Kind.LOCKED) null
                 else withContext(Dispatchers.IO) { runCatching { OsUpdateSteps.behind502(DeviceClient(st.tiinyUrl, st.apiKey)) }.getOrNull() }
+            // "Starting" for longer than it takes: taken for locked after all, so unlocking is tried (5.9.7). That a locked
+            // Tiiny's update service gives no answer rests on one day's journal (2 Jan 2027).
+            val now = System.currentTimeMillis()
+            if (found?.first != DeviceState.STARTING) startingSince = 0L else if (startingSince == 0L) startingSince = now
+            val behind = found.takeUnless { OsUpdateSteps.startingTooLong(startingSince, now) }
+            if (found != null && behind == null && _state.value.device != DeviceState.LOCKED)
+                ApiLog.add("The Tiiny's services have been starting for over ${OsUpdateSteps.STARTING_MOST_MS / 60_000} minutes: taken for locked, so unlocking is tried", "Device", isProblem = true)
             val ds = behind?.first ?: when (e.kind) {
                 TiinyException.Kind.LOCKED -> DeviceState.LOCKED
                 TiinyException.Kind.UNAUTHORIZED -> DeviceState.UNAUTHORIZED

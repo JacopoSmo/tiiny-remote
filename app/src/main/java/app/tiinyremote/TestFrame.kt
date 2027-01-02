@@ -39,7 +39,8 @@ internal class KeptList<T : Any>(
             why = e.message ?: e.javaClass.simpleName
             emptyList()
         }
-        why?.let {
+        // Said once: the same text is found again at every start, until the test keeps a new result.
+        why?.takeIf { prefs.getString("$key.unreadable", null) != text }?.let {
             prefs.edit().putString("$key.unreadable", text).apply()
             ApiLog.add("$what statistics couldn't be read in full (${it.take(120)}): kept aside on the phone, the list starts with ${count(out.size, "result")}", "Test", isProblem = true)
         }
@@ -154,8 +155,11 @@ internal fun Tests.eachModel(
 
 /** A test's closing words: stopped with [n] [done] ("model", "already through") kept, what [missed] and why ([how]), then its [summary]. */
 internal fun closing(name: String, stopped: Boolean, n: Int, done: Pair<String, String>, missed: List<String>, how: String, summary: String): String =
-    (if (stopped) "$name: stopped by you." + (if (n > 0) " Kept: the ${count(n, done.first)} ${done.second}." else "") + "\n" else "") +
-        (if (missed.isNotEmpty()) "$how (see the log): ${missed.joinToString(", ")}.\n" else "") + if (stopped && n == 0) "" else summary
+    listOfNotNull(
+        if (stopped) "$name: stopped by you." + (if (n > 0) " Kept: the ${count(n, done.first)} ${done.second}." else "") else null,
+        if (missed.isNotEmpty()) "$how (see the log): ${missed.joinToString(", ")}." else null,
+        if (stopped && n == 0) null else summary,
+    ).joinToString("\n")
 
 /** ■ Stop: the phone's test breaks off its request and ends; one followed on the NAS is stopped there. [say]: where the closing line doesn't. */
 internal fun Tests.stopPhone(name: String, run: PhoneRun, say: Boolean = true) {

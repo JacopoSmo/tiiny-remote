@@ -17,7 +17,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 **A TiinyOS update, to its end**
 - While TiinyOS installs an update, the Tiiny's services are away. The app took that for a locked Tiiny, tried to unlock it, and its update section stopped asking. Now it reads the update's own state: the status says Updating, then Restart due.
 - Restart due has a button in the status bar, Restart to finish, which opens Settings → Tiiny. A notification says it once when the app isn't open. The update section asks and can be used in every state of the Tiiny.
-- Power off and Restart can also be used while the Tiiny's services are still starting.
+- Power off and Restart can also be used while the Tiiny's services are still starting. When they stay away for over 5 minutes without an update, the app takes the Tiiny for locked and tries to unlock it.
 
 **Tests**
 - Results that can't be read are kept aside on the phone for every test and the log says so; the readable ones stay. Until now only the Quality test did that. Kept results stay as they are, and nothing has to be measured again.

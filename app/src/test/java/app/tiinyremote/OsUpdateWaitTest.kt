@@ -40,6 +40,10 @@ class OsUpdateWaitTest {
 
     @Test fun `unlocked with nothing to update its services are starting`() {
         assertEquals(DeviceState.STARTING, OsUpdateSteps.behind502(dev(), null)!!.first)
+        // Starting for over five minutes is taken for locked; not before, and not when it isn't starting.
+        assertFalse(OsUpdateSteps.startingTooLong(0L, 9_000_000L))
+        assertFalse(OsUpdateSteps.startingTooLong(1_000L, 1_000L + OsUpdateSteps.STARTING_MOST_MS))
+        assertTrue(OsUpdateSteps.startingTooLong(1_000L, 1_001L + OsUpdateSteps.STARTING_MOST_MS))
         assertEquals(DeviceState.STARTING, OsUpdateSteps.behind502(dev(", \"reboot_pending\": false"), job("SUCCEEDED"))!!.first)
         // A download takes no service away.
         assertEquals(DeviceState.STARTING, OsUpdateSteps.behind502(dev(), job("RUNNING", "downloading", type = "download"))!!.first)

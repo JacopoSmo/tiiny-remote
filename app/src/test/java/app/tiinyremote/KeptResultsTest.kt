@@ -161,6 +161,6 @@ class KeptResultsTest {
         assertEquals("M: 9 GB", closing("Memory test", false, 1, kept, emptyList(), "Not measured", "M: 9 GB"))
         assertEquals("Not measured (see the log): N.\nM: 9 GB", closing("Memory test", false, 1, kept, listOf("N"), "Not measured", "M: 9 GB"))
         assertEquals("Memory test: stopped by you. Kept: the 1 model already through.\nM: 9 GB", closing("Memory test", true, 1, kept, emptyList(), "Not measured", "M: 9 GB"))
-        assertEquals("Memory test: stopped by you.", closing("Memory test", true, 0, kept, emptyList(), "Not measured", "no model").trim())
+        assertEquals("Memory test: stopped by you.", closing("Memory test", true, 0, kept, emptyList(), "Not measured", "no model"))
     }
 }
