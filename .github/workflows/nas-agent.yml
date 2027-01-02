@@ -2,7 +2,7 @@ name: NAS agent image
 
 on:
   push:
-    branches: [main, experimental]
+    branches: [main]
     paths: ["nas-agent/**", "!nas-agent/README.md", ".github/workflows/nas-agent.yml"]
   workflow_dispatch:
 
@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   image:
+    if: github.ref_name == 'main' # a run by hand from another branch publishes nothing
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -25,8 +26,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # main → :latest and its version (:2.9.5, what setup files name since 2.9.5), experimental → :exp; for the
-      # NAS's CPU (x86) and ARM boards alike.
+      # :latest and its version (:2.9.5, what setup files name since 2.9.5), for the NAS's CPU (x86) and ARM boards alike.
       - name: Agent version
         id: v
         run: |
@@ -35,7 +35,6 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
       # A published version is never overwritten (2.9.6): setup files name it, so a changed agent needs a new VERSION.
       - name: Version not published yet
-        if: github.ref_name == 'main'
         run: |
           if docker buildx imagetools inspect "ghcr.io/jacoposmo/tiiny-remote-agent:${{ steps.v.outputs.version }}" >/dev/null 2>&1; then
             echo "ghcr.io/jacoposmo/tiiny-remote-agent:${{ steps.v.outputs.version }} exists already: raise VERSION in nas-agent/agent.py."
@@ -47,6 +46,6 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/jacoposmo/tiiny-remote-agent:${{ github.ref_name == 'main' && 'latest' || 'exp' }}
-            ${{ github.ref_name == 'main' && format('ghcr.io/jacoposmo/tiiny-remote-agent:{0}', steps.v.outputs.version) || '' }}
+            ghcr.io/jacoposmo/tiiny-remote-agent:latest
+            ghcr.io/jacoposmo/tiiny-remote-agent:${{ steps.v.outputs.version }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}

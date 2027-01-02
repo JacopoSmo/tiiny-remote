@@ -66,7 +66,7 @@ object Report {
         while (w.isNotEmpty() && Uri.encode(w).length > room / 2) w = w.dropLast(maxOf(1, w.length / 10))
         val head = buildString {
             append(w).append("\n\n")
-            append("**App:** ").append(AppUpdate.appName(ctx)).append(' ').append(version)
+            append("**App:** ").append(AppUpdate.APP).append(' ').append(version)
             append(" · **Android:** ").append(android.os.Build.VERSION.RELEASE).append("\n\n")
             // How things stand (5.8.21): the same line as Analyse and Share log, without the models' names (public).
             state?.let { append("**State:** ").append(clean(it).replace("\n", " · ")).append("\n\n") }

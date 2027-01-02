@@ -609,7 +609,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             var release by remember { mutableStateOf<AppRelease?>(null) }
             var updBusy by remember { mutableStateOf<String?>(null) }
             var updNote by remember {
-                mutableStateOf(AppUpdate.known(ctx)?.let { "${AppUpdate.appName(ctx)} $it is out (found by the daily check)." })
+                mutableStateOf(AppUpdate.known(ctx)?.let { "${AppUpdate.APP} $it is out (found by the daily check)." })
             }
             fun checkNow(then: ((AppRelease) -> Unit)? = null) {
                 updBusy = "Checking…"
@@ -618,7 +618,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     updBusy = null
                     r.onSuccess {
                         release = it
-                        updNote = if (it == null) "${AppUpdate.appName(ctx)} $version is the newest." else "${AppUpdate.appName(ctx)} ${it.version} is out."
+                        updNote = if (it == null) "${AppUpdate.APP} $version is the newest." else "${AppUpdate.APP} ${it.version} is out."
                         if (it != null) then?.invoke(it)
                     }.onFailure { updNote = "Couldn't check for updates: ${it.message}" }
                 }
@@ -633,17 +633,15 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             // A–Z (Beta, then the daily check); the buttons last.
             // Beta: new versions a day early, in this same app.
-            if (!AppUpdate.experimental(ctx)) {
-                var beta by remember { mutableStateOf(AppUpdate.beta(ctx)) }
-                SettingSwitch(
-                    "Beta: new versions a day early",
-                    "Each new version as soon as it's built; everyone else gets it a day later. The same app, updated as now. " +
-                    "Switched off, you keep your version until the normal one catches up (Android can't go back to an older one).", beta,
-                ) { beta = it; AppUpdate.setBeta(ctx, it); release = null; updNote = null }
-            }
+            var beta by remember { mutableStateOf(AppUpdate.beta(ctx)) }
+            SettingSwitch(
+                "Beta: new versions a day early",
+                "Each new version as soon as it's built; everyone else gets it a day later. The same app, updated as now. " +
+                "Switched off, you keep your version until the normal one catches up (Android can't go back to an older one).", beta,
+            ) { beta = it; AppUpdate.setBeta(ctx, it); release = null; updNote = null }
             SettingSwitch(
                 "Check for updates once a day",
-                "Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
+                "Looks for a newer version on GitHub " +
                 "and sends a notification when there is one. Updating is always your tap.", cur.dailyUpdateCheck,
             ) {
                 vm.setDisplay(cur.copy(dailyUpdateCheck = it))
@@ -682,7 +680,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         var about by remember { mutableStateOf(false) }
         TextWithButtons(text = {
             Text(
-                "${AppUpdate.appName(ctx)} $version · secrets are stored encrypted on this phone",
+                "${AppUpdate.APP} $version · secrets are stored encrypted on this phone",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -201,7 +201,7 @@ object Notifier {
         channels(ctx)
         return NotificationCompat.Builder(ctx, WORK)
             .setSmallIcon(R.drawable.ic_stat_tiiny)
-            .setContentTitle(AppUpdate.appName(ctx) + if (label.startsWith("Connected")) "" else " is working")
+            .setContentTitle(AppUpdate.APP + if (label.startsWith("Connected")) "" else " is working")
             .setContentText(label)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -221,7 +221,7 @@ object Notifier {
             .createNotificationChannel(NotificationChannel("updates", "App updates", NotificationManager.IMPORTANCE_DEFAULT))
         val n = NotificationCompat.Builder(app, "updates")
             .setSmallIcon(R.drawable.ic_stat_tiiny)
-            .setContentTitle("${AppUpdate.appName(app)} $version is out")
+            .setContentTitle("${AppUpdate.APP} $version is out")
             .setContentText("Open Settings in the app and tap Update app.")
             .setAutoCancel(true)
             .setContentIntent(openApp(app))
@@ -294,7 +294,7 @@ object Notifier {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
                 NotificationCompat.Builder(app, "automations").setSmallIcon(R.drawable.ic_stat_tiiny)
-                    .setContentTitle("${AppUpdate.appName(app)}: an automation finished").build(),
+                    .setContentTitle("${AppUpdate.APP}: an automation finished").build(),
             )
             .build()
         // Its own number per run: each run starts the app afresh, and a counter from 100 made the evening's result
@@ -355,7 +355,7 @@ object Notifier {
             .setPublicVersion(
                 NotificationCompat.Builder(app, DONE)
                     .setSmallIcon(R.drawable.ic_stat_tiiny)
-                    .setContentTitle(AppUpdate.appName(app))
+                    .setContentTitle(AppUpdate.APP)
                     .setContentText("A job is done")
                     .build(),
             )

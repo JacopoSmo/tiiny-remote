@@ -16,14 +16,12 @@ import java.util.Locale
  */
 object NasAgent {
     /**
-     * Which app this is for the NAS: "normal", or "exp" for Tiiny Remote Exp. Agent 1.5 and newer keep each app's
-     * automations, connectors and results apart, so the two apps no longer overwrite each other on the same NAS.
+     * Which app this is for the NAS. Agent 1.5 and newer keep each app's automations, connectors and results apart; the
+     * experimental app ("exp"), which that was for, is no longer built (last on 26 Nov 2026).
      */
-    @Volatile var app = "normal"
-        private set
+    const val app = "normal"
 
     fun init(ctx: Context) {
-        app = if (ctx.packageName.endsWith(".exp")) "exp" else "normal"
         pins = ctx.getSharedPreferences("agent_tls", Context.MODE_PRIVATE)
     }
 

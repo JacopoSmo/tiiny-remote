@@ -39,10 +39,9 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
     LaunchedEffect(Unit) { tiiny = withContext(kotlinx.coroutines.Dispatchers.IO) { TiinyInfo.about(settings) } }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val toClipboard = copier()
-    val exp = AppUpdate.experimental(ctx)
     val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})"
     val os = tiiny?.filter { it.first in setOf("TiinyOS", "TiinyOS service") }?.joinToString(" · ") { "${it.first} ${it.second}" }
-    val info = "Tiiny Remote $version${if (exp) " (experimental)" else ""} · ${ctx.packageName} · $device" + (os?.ifBlank { null }?.let { " · $it" } ?: "")
+    val info = "Tiiny Remote $version · ${ctx.packageName} · $device" + (os?.ifBlank { null }?.let { " · $it" } ?: "")
     fun open(url: String) { runCatching { uri.openUri(url) } }
     ScaledAlertDialog(
         scrollText = false,
@@ -55,7 +54,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutBody("Controls your Tiiny AI Pocket Lab from your phone: models, chat with tools and web search, " +
                     "images, speech, music, video and 3D, status, and unlocking after a restart.")
                 AboutHead("Version")
-                AboutBody("$version${if (exp) " · experimental channel (separate app, newest features first)" else ""}\n${ctx.packageName}\n$device")
+                AboutBody("$version\n${ctx.packageName}\n$device")
                 TextButton(onClick = { toClipboard(info) }) {
                     BtnLabel("Copy for a bug report", symbol = "⧉", note = "Copy the app's version, its package name and the phone's model")
                 }

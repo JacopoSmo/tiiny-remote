@@ -334,7 +334,7 @@ fun AppRoot(vm: MainViewModel) {
                     Column(Modifier.fillMaxHeight()) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 8.dp)) {
-                                Text(AppUpdate.appName(LocalContext.current), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                Text(AppUpdate.APP, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                                 IconButton(onClick = { navSettings = true }, modifier = Modifier.hint("Sidebar settings: start screen and order")) { Icon(Icons.Filled.Settings, contentDescription = "Sidebar settings: start screen and order") }
                             }
                             for ((label, icon, i) in sections) {

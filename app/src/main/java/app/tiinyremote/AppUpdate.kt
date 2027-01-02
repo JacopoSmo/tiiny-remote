@@ -20,29 +20,23 @@ import java.util.concurrent.TimeUnit
 data class AppRelease(val version: String, val apkUrl: String)
 
 /**
- * Updates of the app itself, from this repository's GitHub Releases: the normal app follows the release marked
- * Latest ("v…", a day after it's built), with Beta on also the newest "beta-…" (at once); "Tiiny Remote Exp" the newest
- * experimental pre-release. The browser downloads the update and Android
- * installs it only if it's signed with the same key as the installed app.
+ * Updates of the app itself, from this repository's GitHub Releases: the release marked Latest ("v…"), with Beta on
+ * also the newest "beta-…" (as soon as it's built). The browser downloads the update and Android installs it only if
+ * it's signed with the same key as the installed app.
  */
 object AppUpdate {
     private const val REPO = "JacopoSmo/tiiny-remote"
     private const val PREFS = "app_update"
 
-    fun experimental(ctx: Context) = ctx.packageName.endsWith(".exp")
-    fun appName(ctx: Context) = if (experimental(ctx)) "Tiiny Remote Exp" else "Tiiny Remote"
+    const val APP = "Tiiny Remote"
 
     /** Beta (Settings → App updates): new versions as soon as they're built, a day before everyone. Same app. */
-    fun beta(ctx: Context) = !experimental(ctx) && ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("beta", false)
+    fun beta(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("beta", false)
     fun setBeta(ctx: Context, on: Boolean) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("beta", on).putString("available", "").apply()
 
-    /** Whether [tag] belongs to this app's channel: "exp-…" for Exp; "v…", and with Beta also "beta-…", otherwise. */
-    private fun mine(ctx: Context, tag: String): Boolean = when {
-        experimental(ctx) -> tag.startsWith("exp-")
-        beta(ctx) -> tag.startsWith("v") || tag.startsWith("beta-")
-        else -> tag.startsWith("v")
-    }
-    private fun versionOf(tag: String) = tag.removePrefix("exp-").removePrefix("beta-").removePrefix("v")
+    /** Whether [tag] belongs to this app's channel: "v…", and with Beta also "beta-…". */
+    private fun mine(ctx: Context, tag: String): Boolean = tag.startsWith("v") || beta(ctx) && tag.startsWith("beta-")
+    private fun versionOf(tag: String) = tag.removePrefix("beta-").removePrefix("v")
 
     fun installed(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
@@ -50,7 +44,7 @@ object AppUpdate {
         ""
     }
 
-    /** Whether version `a` is newer than `b` (3.2.10 > 3.2.9; 3.2.0-exp.13 > 3.2.0-exp.12). */
+    /** Whether version `a` is newer than `b` (3.2.10 > 3.2.9). */
     fun newer(a: String, b: String): Boolean = Versions.compare(a, b) > 0
 
     private fun get(url: String): String {
@@ -88,7 +82,6 @@ object AppUpdate {
 
     /** From github.com/…/releases.atom: the newest tag of this channel, and its .apk by the name the builds give it. */
     private fun fromFeed(ctx: Context): AppRelease? {
-        val exp = experimental(ctx)
         val feed = get("https://github.com/$REPO/releases.atom")
         val tags = Regex("https://github\\.com/$REPO/releases/tag/([A-Za-z0-9._-]+)").findAll(feed).map { it.groupValues[1] }.distinct().toList()
         // The feed holds only the newest ten releases (seen 25 Dec 2026: ten betas, the newest release for everyone 31
@@ -98,20 +91,17 @@ object AppUpdate {
         // The highest version of this channel (a beta and its later "v" twin have the same number).
         val tag = tags.filter { mine(ctx, it) }.maxWithOrNull { a, b -> Versions.compare(versionOf(a), versionOf(b)) } ?: return null
         val version = versionOf(tag)
-        val apk = (if (exp) "TiinyRemoteExp-" else "TiinyRemote-") + version + ".apk"
-        return AppRelease(version, "https://github.com/$REPO/releases/download/$tag/$apk")
+        return AppRelease(version, "https://github.com/$REPO/releases/download/$tag/TiinyRemote-$version.apk")
     }
 
     private fun fromApi(ctx: Context): AppRelease? {
-        val exp = experimental(ctx)
-        val list = if (exp || beta(ctx)) JSONArray(get("https://api.github.com/repos/$REPO/releases?per_page=30"))
+        val list = if (beta(ctx)) JSONArray(get("https://api.github.com/repos/$REPO/releases?per_page=30"))
         else JSONArray().put(JSONObject(get("https://api.github.com/repos/$REPO/releases/latest")))
         var best: AppRelease? = null
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
             val tag = o.optString("tag_name")
             if (o.optBoolean("draft") || !mine(ctx, tag)) continue
-            if (exp && !o.optBoolean("prerelease")) continue
             val assets = o.optJSONArray("assets") ?: continue
             val apk = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
                 .firstOrNull { it.optString("name").endsWith(".apk") } ?: continue
