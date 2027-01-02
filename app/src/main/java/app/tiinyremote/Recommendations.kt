@@ -88,6 +88,7 @@ object Recs {
         "loop" -> listOf("loop")
         "mesh" -> listOf("mesh")
         "video" -> listOf("video")
+        "vectorise" -> listOf("vector")
         "embed" -> listOf("embed")
         "rerank" -> listOf("rerank")
         else -> emptyList()
@@ -490,10 +491,12 @@ object Recs {
     /**
      * The review in four rounds, each with only its tasks and the Store models of the kinds they need: in one go (105
      * models, 22 tasks) Qwen3.8 thought for over 20 minutes and the connection timed out before any list came.
+     * The Store files the SVG model with the chat models that see; it is asked about with the images (5.9.4: Vectorise
+     * was in no round, so no review ever looked at it), not in the first round, the longest.
      */
     internal val ROUNDS: List<Pair<List<String>, (StoreModel) -> Boolean>> = listOf(
-        listOf("chat", "chatfast", "science", "code", "translate", "describe", "tools", "longdoc", "decide", "helper", "pe_t2i", "pe_i2i") to { m -> m.type in setOf("Text Generation", "Image-Text-to-Text") },
-        listOf("image", "edit", "q_extend", "q_remove", "q_background", "q_zoom") to { m -> m.type == "Text-to-Image" },
+        listOf("chat", "chatfast", "science", "code", "translate", "describe", "tools", "longdoc", "decide", "helper", "pe_t2i", "pe_i2i") to { m -> m.type in setOf("Text Generation", "Image-Text-to-Text") && !m.isSvg },
+        listOf("image", "edit", "q_extend", "q_remove", "q_background", "q_zoom", "vector") to { m -> m.type == "Text-to-Image" || m.isSvg },
         listOf("ocr", "transcribe", "meetings", "speech", "speechfast", "clone", "dialogue", "voicechange") to { m -> m.type in setOf("Image-to-Text", "ASR", "Text-to-Speech") },
         listOf("song", "loop", "mesh", "video", "embed", "rerank") to { m ->
             m.type in setOf("Music Generation", "Image-to-3D", "Text-to-Video", "Text Embedding", "Text Reranking")

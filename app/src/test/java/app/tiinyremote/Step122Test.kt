@@ -49,6 +49,8 @@ class Step122Test {
         val c = CodeViewModel.ProjectCard("tools", 40, 3 * 1024 * 1024, 200L, page = false)
         assertEquals(listOf("Beta", "tools", "alpha-site"), GalleryCode.shown(listOf(a, b, c), "").map { it.name })
         assertEquals(listOf("alpha-site"), GalleryCode.shown(listOf(a, b, c), " SITE ").map { it.name })
+        // 5.9.4: word by word, as 🔍 searches everywhere else.
+        assertEquals(listOf("alpha-site"), GalleryCode.shown(listOf(a, b, c), "site alpha").map { it.name })
         assertEquals("3 files · 2 KB · changed Monday · has a web page", GalleryCode.line(a, "Monday"))
         assertEquals("No files yet", GalleryCode.line(b, "Monday"))
         assertEquals("40 files · 3.0 MB · changed Monday", GalleryCode.line(c, "Monday"))

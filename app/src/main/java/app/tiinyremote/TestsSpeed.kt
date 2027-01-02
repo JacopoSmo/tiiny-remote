@@ -44,6 +44,7 @@ fun Tests.clearSpeedHistory() {
     prefs.edit().remove("speed_history").apply()
     _speedHistory.value = emptyList()
     clearChatSpeeds()
+    recsAfterClear()
 }
 
 /**

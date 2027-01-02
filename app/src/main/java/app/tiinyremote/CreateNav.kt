@@ -54,7 +54,7 @@ object GalleryCode {
 
     /** Those whose name holds the search words, the one changed last first. */
     fun shown(cards: List<CodeViewModel.ProjectCard>, query: String): List<CodeViewModel.ProjectCard> =
-        cards.filter { query.isBlank() || it.name.contains(query.trim(), true) }.sortedByDescending { it.changed }
+        cards.filter { Find.matches(it.name, query) }.sortedByDescending { it.changed }
 
     fun size(bytes: Long): String = when {
         bytes < 1024 -> "$bytes B"
@@ -204,12 +204,11 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
     fun toggle(e: ResultEntry) { selected = if (e.id in selected) selected - e.id else selected + e.id }
     // The Answer chip goes with the last NAS answer: it no longer filters then (it left an empty list behind).
     androidx.compose.runtime.LaunchedEffect(results.size) { if ((sub == ANSWER && results.none { it.kind == "answer" }) || (sub == DOCUMENT && results.none { it.kind == DOCUMENT })) sub = null }
-    val q = query.trim().lowercase()
     val shown = results
         .filter { e ->
             val t = toolOf(e)
             (cat == null || categoryOf(t).id == cat) && (sub == null || t == sub) && GalleryFolders.shows(folder, e.folder) &&
-                (q.isEmpty() || e.title.lowercase().contains(q) || e.text.lowercase().contains(q) || e.model.lowercase().contains(q))
+                (query.isBlank() || Find.matchesAny(query, e.title, e.text, e.model))
         }
         .sortedBy { if (newest) -it.created else it.created }
     val fmt = when (group) {

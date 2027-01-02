@@ -25,7 +25,20 @@ class Step113Test {
         assertEquals("vllm-sr/d3-lite", picks.getValue("decide")[0])
         // Every function the tests rank is a function, and every review round's function is one too.
         assertTrue(Recs.TASKS.map { it.key }.containsAll(RecRank.RANKED))
-        assertEquals(Recs.TASKS.map { it.key }.toSet(), Recs.ROUNDS.flatMap { it.first }.toSet() + "vector")
+        // Each in exactly one (5.9.4: Vectorise was in none, so no review ever asked about it).
+        assertEquals(Recs.TASKS.map { it.key }.sorted(), Recs.ROUNDS.flatMap { it.first }.sorted())
+    }
+
+    /** The Store files the SVG model with the chat models that see: it is asked about with the images, once. */
+    @Test fun `the model that draws is looked at, and recommended where it is picked`() {
+        fun shop(id: String, type: String) = StoreModel(id, id.substringAfterLast('/'), type, "0.5B", 10.0, 0L, "", "", "", emptyList(), false, "", null)
+        val svg = shop("baidu/Unlimited-SVG", "Image-Text-to-Text")
+        val eyes = shop("a/Sees", "Image-Text-to-Text")
+        assertTrue("vector" in Recs.ROUNDS.single { it.second(svg) }.first)
+        assertTrue("chat" in Recs.ROUNDS.single { it.second(eyes) }.first)
+        assertEquals(listOf("vector"), Recs.tasksFor("vectorise"))
+        // Every one of Create's tools whose function has a pick says which (sorting a text is no such function).
+        for (tool in TOOLS) if (tool.id != "classify") assertTrue(tool.id, Recs.tasksFor(tool.id).any { t -> Recs.TASKS.any { it.key == t } })
     }
 
     @Test fun `a tested model wins only over a tested pick, and only beyond the band`() {

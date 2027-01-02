@@ -55,6 +55,13 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
     return out to where
 }
 
+/**
+ * Results were cleared: the picks follow what is left, at once (5.9.4: after most of the Clear buttons 🏆 stood on the
+ * deleted figures until the next round of the tests by themselves, up to 10 minutes). With every model of the Tests
+ * page, not the chat models alone: the decision models (like d3) have results too.
+ */
+internal fun Tests.recsAfterClear() = recsNow(installedModels.ifEmpty { knownModels })
+
 /** The picks follow the tests: reckoned again with the model list in hand and when results come in. Said in the log when a pick changes. */
 internal fun Tests.recsNow(models: List<ModelInfo>) {
     if (models.isEmpty()) return

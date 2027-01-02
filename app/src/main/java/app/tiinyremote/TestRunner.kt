@@ -522,6 +522,7 @@ class Tests(
         _qualityHistory.value = science
         // Said in the log (5.8.88): on 22 Dec 2026 results were gone and nothing told whether they had been cleared.
         ApiLog.add("Quality statistics: cleared by you (Clear history)" + if (science.isEmpty()) "" else "; the Science and Truth results stay", "Test")
+        recsAfterClear()
     }
 
     /** One table's results alone (5.8.128): its kept results and its unfinished tests go; every other set stays. */
@@ -532,8 +533,7 @@ class Tests(
         _qualityHistory.value = list
         setIncomplete(_incomplete.value.filter { it.raw.set != setId })
         ApiLog.add(clearedSaid(setId, title, gone), "Test")
-        // The recommendations follow the results that are left, at once (else at the next round of the tests by themselves).
-        recsNow(knownModels)
+        recsAfterClear()
     }
 
     // ---------- three levels: Quick check (the floor), Reference (fixed), Quality (the one current set) ----------
@@ -594,6 +594,7 @@ class Tests(
         prefs.edit().remove("decision_history").apply()
         _decisionHistory.value = emptyList()
         ApiLog.add("Decision statistics: cleared by you (Clear history)", "Test")
+        recsAfterClear()
     }
 
     /** The decision test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
@@ -830,6 +831,7 @@ class Tests(
         _translateHistory.value = emptyList()
         TranslateTop.ids = null
         ApiLog.add("Translate statistics: cleared by you (Clear history)", "Test")
+        recsAfterClear()
     }
 
     /** The Translate test on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
