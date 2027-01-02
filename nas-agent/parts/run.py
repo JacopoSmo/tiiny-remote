@@ -6,6 +6,38 @@ the decision test's part.)
 """
 # noqa: F821 (names come from agent.py and the parts before this one)
 
+
+RUNNERS = {"translate": run_translate, "reuse": run_reuse, "memory": run_memory, "temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
+           "music": run_music, "speech": run_speech, "chat": run_chat}
+
+
+def npu_fault(since):
+    """An NPU fault the Tiiny reported after [since] (seconds), with the models loaded then; None if none."""
+    try:
+        st = tiiny("/api/v1/npu/status", timeout=10)
+        n = st.get("npu") or {}
+        reason = n.get("reason") or n.get("failure")
+        at = float(n.get("started_at") or 0)
+        if not isinstance(reason, dict) or at <= 0:
+            return None
+        # New since [since] by when the agent first saw it, on the agent's own clock (2.9.23): the Tiiny's stamp was
+        # compared with the agent's clock, and the Tiiny's clock is wrong right after a start. One the agent has
+        # never seen is new right now, once the watcher has looked at this Tiiny (it notes a standing one at once).
+        seen = fault_seen(at)
+        if seen is None:
+            watched = (TIINY_SEEN.get(_tiiny_url()) or {}).get("fault") is not None
+            if not watched and at < since:
+                return None  # the watcher hasn't looked yet: the old rule, for a fault dated before the job
+            seen = time.time()
+            fault_seen_note(at, seen)
+        if seen >= since:
+            return {"at": int(seen * 1000), "code": reason.get("code", ""), "message": reason.get("message", ""),
+                    "models": sorted(running_ids()), "temp": hottest()}
+    except Exception:
+        pass
+    return None
+
+
 CURRENT_JOB = {"id": None}  # the job this agent is running right now (None: none)
 
 

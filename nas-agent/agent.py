@@ -278,7 +278,9 @@ def load_log():
 # The agent is one program in several files (2.9.3): parts/*.py, run here in this order, in this file's namespace, so
 # every name is shared as when it was one file (and the tests' patches of agent.<name> still reach every part). Only
 # files from the image are run: the folder beside this file, which the agent's user can't write to.
-PARTS = ("store", "sources", "model", "jobs", "tests", "make", "research", "decision", "run", "load_ahead", "link", "watch", "api")
+PARTS = ("store", "web", "clean", "sources", "model", "automate", "jobs", "tiiny", "summary", "speed", "quality",
+         "make", "research", "decision", "temperature", "memory", "translate", "run", "load_ahead", "job_queue",
+         "temperatures", "link", "backups", "watch", "status", "telemetry", "alerts", "api")
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _part in PARTS:
     _path = os.path.join(_HERE, "parts", _part + ".py")

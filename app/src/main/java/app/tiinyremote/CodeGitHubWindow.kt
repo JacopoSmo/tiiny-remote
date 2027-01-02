@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 
 /** GitHub: the token, this project's repository (or a new one), Push, and copying a repository into a new project. */
 @Composable
-private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onClose: () -> Unit) {
+internal fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onClose: () -> Unit) {
     val busy by cv.busy.collectAsState()
     val t = remember(project) { cv.gitTarget() }
     // Read once (5.9.4): it is opened with the phone's key, which this window did again at every letter typed.

@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 
 /** A file to read or edit yourself ("" = a new one, named here). */
 @Composable
-private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
+internal fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
     val original = remember(path) { if (path.isEmpty()) "" else cv.read(path) }
     var name by remember(path) { mutableStateOf(path) }
     var text by remember(path) { mutableStateOf(original ?: "") }

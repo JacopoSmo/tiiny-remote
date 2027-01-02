@@ -1,0 +1,255 @@
+"""Tiiny Remote NAS agent, part: Requests to the Tiiny and the web: which addresses may be asked, and how.
+
+Not a module of its own: agent.py runs it in its own namespace, after the parts before it, so the names
+are shared as when the agent was one file. Run agent.py, not this.
+"""
+# noqa: F821 (names come from agent.py and the parts before this one)
+
+# ---------- HTTP helpers ----------
+
+class KeyStaysHome(urllib.request.HTTPRedirectHandler):
+    """A redirect to another host doesn't take the key along (the Tiiny's API key, the ntfy token): Python's own
+    handler would send the Authorization header wherever a 301/302 points (2.7.1)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        to, was = urllib.parse.urlsplit(newurl), urllib.parse.urlsplit(req.full_url)
+        # Another host, or the same host from https down to plain http (2.9.12): the key isn't sent along.
+        if new is not None and (to.netloc.lower() != was.netloc.lower() or (was.scheme == "https" and to.scheme != "https")):
+            for k in [k for k in new.headers if k.lower() == "authorization"]:
+                del new.headers[k]
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+HTTP_OPENER = urllib.request.build_opener(KeyStaysHome)
+
+
+CONNECT_S = 8  # how long the Tiiny may take to accept a connection before its other address is tried
+
+
+def reach(url, seconds):
+    """Can [url]'s host be connected to within [seconds]? If not, the same error a refused connection gives (2.9.17).
+    urllib has one time limit for connecting and for the answer: a request allowed 10 minutes for its answer also
+    waited 10 minutes at an address nothing answers at (a cable pulled, the Wi-Fi address from another network)
+    before the Tiiny's other address was tried."""
+    u = urllib.parse.urlsplit(url)
+    try:
+        socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=seconds).close()
+    except (OSError, ValueError, TypeError) as e:
+        raise urllib.error.URLError(e)
+
+
+def http(url, data=None, headers=None, timeout=30, method=None, max_bytes=3_000_000):
+    # For the Tiiny (tiiny() sets it): connecting gets its own short limit, the answer keeps the long one.
+    quick = getattr(CTX, "connect_s", None)
+    if quick and timeout > quick:
+        reach(url, quick)
+    req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": UA, **(headers or {})})
+    with HTTP_OPENER.open(req, timeout=timeout) as r:
+        return r.status, r.headers.get("Content-Type", ""), r.read(max_bytes)
+
+
+def http_owner_link(url, timeout=30, max_bytes=3_000_000):
+    """An address the owner set (a calendar link): fetched as given, even on the home network, but a redirect is
+    followed only to a public address (2.9.4): a calendar host couldn't send the NAS into the home network."""
+    for _ in range(5):
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        try:
+            with urllib.request.build_opener(NoRedirect).open(req, timeout=timeout) as r:
+                return r.status, r.headers.get("Content-Type", ""), r.read(max_bytes)
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+                new = urllib.parse.urljoin(url, e.headers["Location"])
+                if not new.lower().startswith(("http://", "https://")):
+                    raise RuntimeError("redirected to something that isn't a web address")
+                # The same host (a self-hosted calendar adding a slash, or going to https) as the owner set it;
+                # another host only on the internet.
+                if urllib.parse.urlsplit(new).hostname != urllib.parse.urlsplit(url).hostname:
+                    public_only(new)
+                url = new
+                continue
+            raise
+    raise RuntimeError("Too many redirects.")
+
+
+# The name the agent's chat requests carry: the Tiiny lists each task under it (npu/status → occupants) and counts tokens
+# per name, so the app can tell the NAS's work from the phone's ("Tiiny Remote") and Tiiny's own apps.
+APP_ID = "Tiiny Remote NAS"
+
+
+def named(path, body):
+    if isinstance(body, dict) and path.startswith("/v1/chat/completions") and "app_id" not in body:
+        return dict(body, app_id=APP_ID)
+    return body
+
+
+def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False, extra=None):
+    t = config().get("tiiny", {})
+    url = t.get("url", "").strip().rstrip("/")
+    if not url:
+        raise RuntimeError("The app hasn't sent the Tiiny's address yet.")
+    # As the app does: http:// if it's missing, no trailing /v1 (the paths bring their own).
+    if url.endswith("/v1"):
+        url = url[:-3].rstrip("/")
+    if not url.startswith(("http://", "https://")):
+        url = "http://" + url
+    need_plain_ok(url, "The Tiiny's address")
+    data = json.dumps(named(path, body)).encode() if body is not None else None
+    # [extra]: more headers; the Tiiny's own services are told apart by "Host" (kb.tiiny.local for its Vault, 2.9.43).
+    headers = {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json", **(extra or {})}
+    # "Busy" isn't "broken": error 150004 (the Tiiny's pages: a request broken off for one of higher priority; also seen
+    # when it was already working, for the phone say; can come with HTTP 200), "xh2a backend
+    # fail" just after a load, and 502/503/504 (another model loading, or the gateway tired of waiting behind a long
+    # answer for the phone) are tried again after 5, 10 and 20 s (Story Lantern and Tiiny's API notes on TiinyVerse).
+    for wait in ((5, 10, 20, None) if retries else (None,)):
+        try:
+            CTX.connect_s = CONNECT_S
+            try:
+                _, _, raw = http(url + path, data, headers, timeout, method)
+            finally:
+                CTX.connect_s = None
+            text = raw.decode("utf-8", "replace").strip()
+            if wait and text.startswith("{") and BUSY_CODE.search(text) and '"choices"' not in text:
+                log(f"The Tiiny is busy; trying again in {wait} s")
+                time.sleep(wait)
+                continue
+            break
+        except urllib.error.HTTPError as e:
+            detail = e.read(2000).decode("utf-8", "replace")
+            if wait and ("150004" in detail or "xh2a backend fail" in detail or e.code in (502, 503, 504)):
+                log(f"The Tiiny is busy (HTTP {e.code}); trying again in {wait} s")
+                time.sleep(wait)
+                continue
+            if e.code in (502, 503, 504):
+                said = " ".join(detail.split())[:200]
+                raise RuntimeError(f"The Tiiny didn't answer (HTTP {e.code}, also when tried again): it may be locked, "
+                                   f"starting, or busy with something long." + (f" It said: {said}" if said else ""))
+            raise RuntimeError(f"The Tiiny answered HTTP {e.code}: {detail[:300]}")
+        except OSError as e:
+            # Not reached (as opposed to slow or busy): once at its other address, if the app gave one. An address
+            # that doesn't take the connection within CONNECT_S counts as not reached (2.9.17, see reach); an answer
+            # that is slow in coming doesn't, so a long request is never sent twice.
+            if not _other and not isinstance(e, TimeoutError) and other_address(t.get("url", "")):
+                return tiiny(path, body, timeout, method, retries, _other=True, extra=extra)
+            raise RuntimeError(f"The Tiiny can't be reached from the NAS ({e}).")
+    o = json.loads(text) if text.startswith(("{", "[")) else {}
+    if path.startswith("/v1/chat/completions"):
+        count_tokens(o)
+    return o
+
+
+def own_prefixes():
+    """The /64 networks of this machine's global IPv6 addresses (a home network's public IPv6 range, from Linux's
+    list; empty in a container without IPv6)."""
+    nets = set()
+    try:
+        with open("/proc/net/if_inet6", encoding="ascii") as f:
+            for line in f:
+                hexaddr = line.split()[0]
+                ip = ipaddress.IPv6Address(int(hexaddr, 16))
+                if ip.is_global:
+                    nets.add(ipaddress.IPv6Network(f"{ip}/64", strict=False))
+    except (OSError, ValueError, IndexError):
+        pass
+    return nets
+
+
+def not_public(ip):
+    ip = ipaddress.ip_address(str(ip).split("%")[0])
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    # A home network's public IPv6 addresses are still the home network (2.7.2).
+    if ip.version == 6 and any(ip in n for n in own_prefixes()):
+        return True
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified \
+        or (ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10"))
+
+
+def plain_ok(url):
+    """Plain http only to private addresses (2.8.1): a key, a search or a push sent unencrypted over the internet could
+    be read on the way. https goes anywhere. Names are looked up (only localhost and .local aren't); a name that can't
+    be found raises "Couldn't find …"."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "http":
+        return True
+    h = (u.hostname or "").lower()
+    if not h:
+        return False
+    if h == "localhost" or h.endswith(".local"):
+        return True
+    try:
+        found = socket.getaddrinfo(h, None)
+    except OSError:
+        raise RuntimeError(f"Couldn't find {h}.")  # said as such, not as "public"
+    try:
+        return bool(found) and all(not_public(i[4][0]) for i in found)
+    except ValueError:
+        return False
+
+
+def need_plain_ok(url, what):
+    if not plain_ok(url):
+        raise RuntimeError(f"{what}: plain http only goes to private addresses (your home network, the VPN), and "
+                           f"{urllib.parse.urlparse(url).hostname} isn't one (or couldn't be found): use https://.")
+
+
+def public_only(url):
+    """Pages are only fetched from the internet: never from the NAS's own network (no peeking at the router, say)."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise RuntimeError("Only web addresses (http/https) can be opened.")
+    for info in socket.getaddrinfo(u.hostname, None):
+        if not_public(info[4][0]):
+            raise RuntimeError("Pages on a private network can't be opened.")
+
+
+def peer_is_public(r):
+    """The address really connected to: a name that pointed elsewhere a moment before (DNS rebinding) is caught here."""
+    try:
+        sock = r.fp.raw._sock
+        return not not_public(sock.getpeername()[0])
+    except Exception:
+        return True  # not knowable on this Python: the check before connecting stands
+
+
+def public_address(host):
+    """The one address a page is fetched from: looked up once, every answer public, and the connection goes to exactly
+    this one (agent 2.7.0). Looked up again at connect time, a name could point at the home network a moment after
+    the check (DNS rebinding)."""
+    infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    if not infos or any(not_public(i[4][0]) for i in infos):
+        raise RuntimeError("Pages on a private network can't be opened.")
+    return infos[0][4][0]
+
+
+class PinnedHTTP(httpclient.HTTPConnection):
+    def connect(self):
+        self.sock = socket.create_connection((public_address(self.host), self.port), self.timeout)
+
+
+class PinnedHTTPS(httpclient.HTTPSConnection):
+    def connect(self):
+        sock = socket.create_connection((public_address(self.host), self.port), self.timeout)
+        # The certificate is still checked against the name (SNI too): only the lookup is fixed.
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(PinnedHTTP, req)
+
+
+class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(PinnedHTTPS, req, context=ssl.create_default_context())
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def read_page(url, limit=8000):
+    """A public page as text, at most [limit] characters."""
+    return page_text(url)[:limit]

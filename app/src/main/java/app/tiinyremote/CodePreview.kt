@@ -38,7 +38,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * folder; the internet too, for libraries it loads from a CDN).
  */
 @Composable
-private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: () -> Unit) {
+internal fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     // What the page's JavaScript wrote (5.8.68): kept while the preview is open, shown under the page on 📟 Console.
     val console = remember { androidx.compose.runtime.mutableStateListOf<ConsoleLine>() }

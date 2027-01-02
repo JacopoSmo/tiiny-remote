@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /**
  * The rule for the two NPU alerts (5.8.67, NAS agent 2.9.20). The NAS agent has the same one (npu_alert_step in
- * parts/watch.py) and its tests the same cases: keep the two alike.
+ * parts/alerts.py) and its tests the same cases: keep the two alike.
  *
  * Above: the load has been over its mark for the set time without a break. It is told at the first such reading at
  * which the work isn't the app's or the NAS agent's own, and ends when the load is back at or under the mark.
