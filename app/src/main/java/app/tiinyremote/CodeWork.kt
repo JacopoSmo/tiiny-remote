@@ -75,6 +75,31 @@ internal object StepLimit {
     const val NOW_CHAT = "(App note: the user asked for the answer now. Tool calls are no longer carried out. " +
         "Answer from what you have gathered so far, directly. Mention briefly anything you couldn't finish checking.)"
 
+    /** In Code, when a call (a file being written, say) was cut by ⏩ Answer now (5.9.4): the step after it is the last. */
+    const val NOW_CODE = "(App note: the user asked for the answer now. The tool call you were writing was cut off: it was dropped, and nothing of it was carried out. " +
+        "Tool calls are no longer carried out. Say in a few lines what is done and what is still open.)"
+
+    /** Under that answer. */
+    const val NOW_DROPPED = "⏩ Answer now: the step being written was dropped, and nothing of it was carried out. Send \"go on\" to let it continue."
+
+    /** What ⏩ Answer now meets when a step of Code ends. */
+    enum class Now {
+        /** Not pressed, or the step was through already. */ NO,
+        /** It was thinking: it goes on from that, without thinking more. */ THINKING,
+        /** It was writing a call: the call is cut, so it is dropped. */ CALL,
+        /** It was writing its answer: the answer ends here. */ TEXT,
+        /** The call was whole already: it is carried out, and the steps after it go without thinking. */ LATER,
+    }
+
+    /** [finish]: the Tiiny's reason for ending the step; blank when the press cut it. */
+    fun now(pressed: Boolean, calls: Int, finish: String, text: String): Now = when {
+        !pressed -> Now.NO
+        calls > 0 -> if (finish.isBlank()) Now.CALL else Now.LATER
+        text.isBlank() -> Now.THINKING
+        finish.isBlank() -> Now.TEXT
+        else -> Now.NO
+    }
+
     /** Under the answer, when the model still asked for a tool after ⏩ Answer now. */
     const val NOW_STILL_ASKED = "⏩ Answer now: the model still asked for a tool, which wasn't carried out. Send \"go on\" to let it continue."
 
@@ -840,6 +865,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     var spoiled = false
                     var parseRetries = 0
                     record = { if (!spoiled && !halt.get()) ThinkRoom.note(getApplication(), place, model, level, most, cutOff, false, false) }
+                    // ⏩ Answer now cut a call (5.9.4): the step after it is the last one.
+                    var lastRound = false
                     for (round in 0..rounds) {
                         if (halt.get()) break
                         // 5.8.146 (issue #12): the tools stay in the last request too. Without them the Tiiny passed a
@@ -911,8 +938,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             fitting()
                         }
                         var done = fitting()
-                        // ⏩ Answer now: stopped while thinking; on from the thinking so far, without thinking more.
-                        if (answerNowNow.getAndSet(false) && !halt.get() && done.calls.isEmpty() && done.content.isBlank()) {
+                        // ⏩ Answer now: stopped while thinking; on from the thinking so far, without thinking more. 5.9.4: cut
+                        // while a call was being written, the call is dropped and the next step is the last (the model was asked
+                        // to send the broken call again, so the press did nothing); cut in the answer's text, that is said.
+                        val now = StepLimit.now(answerNowNow.get() && !halt.get(), done.calls.size, done.finish, done.content)
+                        answerNowNow.set(false)
+                        if (now == StepLimit.Now.THINKING) {
                             val thought = _msgs.value.last().reasoning
                             ApiLog.add("Code: ⏩ Answer now after ${thought.length} characters of thinking", "Code")
                             convo.put(JSONObject().put("role", "user").put("content",
@@ -922,7 +953,19 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             spoiled = true
                             _answeredEarly.value = true
                             done = ask()
-                        }
+                        } else if (now == StepLimit.Now.CALL) {
+                            ApiLog.add("Code: ⏩ Answer now while the model wrote a call of " + done.calls.map { it.name }.distinct().sorted().joinToString(", ") + ": dropped, no more tools", "Code")
+                            if (done.content.isNotBlank()) {
+                                convo.put(JSONObject().put("role", "assistant").put("content", done.content))
+                                withContext(Dispatchers.Main) { show("\n\n") }
+                            }
+                            convo.put(JSONObject().put("role", "user").put("content", StepLimit.NOW_CODE))
+                            thinkNow = false
+                            spoiled = true // not a measurement of the room the request needs
+                            lastRound = true
+                            done = ask()
+                        } else if (now == StepLimit.Now.LATER) { thinkNow = false; spoiled = true }
+                        else if (now == StepLimit.Now.TEXT) spoiled = true
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
                         if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
                             room = minOf(ThinkRoom.capFor(getApplication(), place, level), room * 2)
@@ -959,12 +1002,17 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         } else if (!halt.get() && done.calls.isEmpty() && done.finish == "length") {
                             withContext(Dispatchers.Main) { show("\n\n*($CUT_NOTE.)*") }
+                        } else if (!halt.get() && done.calls.isEmpty() && now == StepLimit.Now.TEXT) {
+                            withContext(Dispatchers.Main) { show("\n\n*($ANSWER_ENDED_NOW_NOTE. Say \"go on\" for the rest.)*") }
                         }
+                        if (!halt.get() && done.calls.isEmpty() && lastRound) withContext(Dispatchers.Main) { show("\n\n*(${StepLimit.NOW_DROPPED})*") }
                         if (halt.get() || done.calls.isEmpty()) break
                         // The step limit: a call that still comes isn't carried out, and that is said.
-                        if (round == rounds && rounds > 0) {
-                            ApiLog.add("Code: " + StepLimit.logged(rounds, done.calls.map { it.name }), "Code", isProblem = true)
-                            withContext(Dispatchers.Main) { show((if (_msgs.value.last().text.isBlank()) "" else "\n\n") + "*(" + StepLimit.said(rounds) + ")*") }
+                        if (lastRound || round == rounds && rounds > 0) {
+                            // After ⏩ Answer now the same holds, with its own words, as in Chat: nothing went wrong then.
+                            if (lastRound) ApiLog.add("Code: ⏩ Answer now: the model still asked for " + done.calls.map { it.name }.distinct().sorted().joinToString(", ") + ": not carried out, said under the answer", "Code")
+                            else ApiLog.add("Code: " + StepLimit.logged(rounds, done.calls.map { it.name }), "Code", isProblem = true)
+                            withContext(Dispatchers.Main) { show((if (_msgs.value.last().text.isBlank()) "" else "\n\n") + "*(" + (if (lastRound) StepLimit.NOW_STILL_ASKED else StepLimit.said(rounds)) + ")*") }
                             break
                         }
                         val calls = JSONArray()
