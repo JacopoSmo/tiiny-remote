@@ -234,7 +234,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 AudioInput(audio, fileKey = FileStart.tool("translate")) { audio = it }
             }
             else -> Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                // 📄 File (5.8.24): PDF (its text), Word, Excel, PowerPoint, text.
+                // 📄 File (5.8.24): a document's text ([Docs.KINDS]).
                 OutlinedButton(onClick = {
                     chooser.start = FileStart.at(ctx, FileStart.tool("translate"))
                     runCatching { pickDoc.launch(Docs.MIMES) }.onFailure { error = "No file picker found." }

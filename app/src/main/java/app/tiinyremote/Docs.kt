@@ -13,11 +13,16 @@ data class PickedFile(
 )
 
 /**
- * Reads the text of a file for the chat, on the phone, so any chat model can work with it: PDF, Word (.docx), Excel
- * (.xlsx), PowerPoint (.pptx) and plain text (.txt, .md, .csv, .json…). Old binary Office files (.doc, .xls, .ppt) aren't
- * readable this way. At most 60,000 characters go to the model (about 15,000 tokens).
+ * Reads the text of a file, on the phone, so any chat model can work with it: PDF, Word (.docx), Excel (.xlsx),
+ * PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), EPUB, RTF, web pages (.html) and plain text (.txt, .md, .csv,
+ * .json…). Old binary Office files (.doc, .xls, .ppt) aren't readable this way. At most 60,000 characters go to the
+ * model (about 15,000 tokens). One reader for Chat, Projects, the Gallery, Translate, Share and Read text (5.9.4: the
+ * OpenDocument, EPUB, RTF and HTML part was Read text's alone, and elsewhere such a file went in with its raw codes).
  */
 object Docs {
+    /** The kinds this reads, as the buttons say them. */
+    const val KINDS = "PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, web pages, text"
+
     const val MAX_CHARS = 60_000
     const val MAX_FILES = 5
 
@@ -76,6 +81,10 @@ object Docs {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
+        "application/vnd.oasis.opendocument.presentation",
+        // RTF and web pages come as text/… from most apps, and under these from some.
+        "application/epub+zip", "application/rtf", "application/xhtml+xml",
         "text/*", "application/json", "application/xml",
     )
 
@@ -104,7 +113,8 @@ object Docs {
         return bytes.toString(Charsets.UTF_8)
     }
 
-    fun read(ctx: Context, uri: Uri): PickedFile {
+    /** [textMax]: the most of a text file that is read, in bytes; Read text takes more than the chat can use. */
+    fun read(ctx: Context, uri: Uri, textMax: Long = 4L * 1024 * 1024): PickedFile {
         val cr = ctx.contentResolver
         val name = cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
@@ -113,6 +123,7 @@ object Docs {
         if (size > 50L * 1024 * 1024) throw MediaException("$name is over 50 MB: too big to read on the phone.")
         val ext = name.substringAfterLast('.', "").lowercase()
         val type = cr.getType(uri).orEmpty()
+        val marked = DocText.marked(ext, type)
         val text = try { cr.openInputStream(uri)?.use { input ->
             when {
                 ext == "pdf" || type == "application/pdf" -> pdf(ctx, input, name)
@@ -121,8 +132,11 @@ object Docs {
                 ext == "pptx" || ext == "ppsx" -> office(input, Regex("ppt/slides/slide(\\d+)\\.xml"), name, numbered = "Slide") { xml -> paragraphs(xml) }
                 ext == "xlsx" || ext == "xlsm" -> xlsx(input, name)
                 ext in setOf("doc", "xls", "ppt") -> throw MediaException("$name is an old Office format: save it as .${ext}x (or PDF) first.")
+                // Files whose text stands among codes of their own (5.9.4, see above): read for the text.
+                marked != null -> DocText.plain(Inputs.readCapped(input, 50L * 1024 * 1024, name), marked)
                 // Text: only the start matters (at most 60,000 characters go along); 4 MB is plenty for that.
-                else -> (readAtMost(input, 4L * 1024 * 1024) ?: throw MediaException("$name is a very large text file: only up to 4 MB can be read.")).let { TextBytes.decode(it, cut = it.size >= 4 * 1024 * 1024) }
+                else -> (readAtMost(input, textMax) ?: throw MediaException("$name is a very large text file: only up to ${textMax / (1024 * 1024)} MB can be read."))
+                    .let { TextBytes.decode(it) }
             }
         } } catch (e: OutOfMemoryError) {
             throw MediaException("$name is too big to read on the phone.")
@@ -162,7 +176,7 @@ object Docs {
     }
 
     /** Word and PowerPoint XML: paragraphs become lines, tabs stay tabs, the rest of the markup goes. */
-    private fun paragraphs(xml: String) = unescape(
+    private fun paragraphs(xml: String) = DocText.unescape(
         xml.replace(Regex("</(w|a):p>"), "\n").replace(Regex("<w:tab/>|<w:tab [^>]*/>"), "\t").replace(Regex("<w:br[^>]*/>|<a:br[^>]*/>"), "\n")
             .replace(Regex("<[^>]+>"), ""),
     )
@@ -175,15 +189,14 @@ object Docs {
      * and xl/_rels/workbook.xml.rels ([rels]: which file an r:id is). Empty when either is missing or can't be matched.
      */
     internal fun sheetList(workbook: String, rels: String): List<SheetName> {
-        fun attr(tag: String, name: String) = Regex("(?:^|\\s)" + Regex.escape(name) + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").find(tag)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
         val files = Regex("<(?:\\w+:)?Relationship\\b([^>]*)>").findAll(rels).mapNotNull { r ->
-            val id = attr(r.groupValues[1], "Id") ?: return@mapNotNull null
-            val file = Regex("worksheets/sheet(\\d+)\\.xml$").find(attr(r.groupValues[1], "Target") ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+            val id = DocText.attr(r.groupValues[1], "Id") ?: return@mapNotNull null
+            val file = Regex("worksheets/sheet(\\d+)\\.xml$").find(DocText.attr(r.groupValues[1], "Target") ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
             id to file
         }.toMap()
         return Regex("<(?:\\w+:)?sheet\\b([^>]*)>").findAll(workbook).mapNotNull { s ->
-            val file = files[attr(s.groupValues[1], "r:id") ?: return@mapNotNull null] ?: return@mapNotNull null
-            SheetName(file, unescape(attr(s.groupValues[1], "name") ?: return@mapNotNull null), attr(s.groupValues[1], "state").let { it == "hidden" || it == "veryHidden" })
+            val file = files[DocText.attr(s.groupValues[1], "r:id") ?: return@mapNotNull null] ?: return@mapNotNull null
+            SheetName(file, DocText.unescape(DocText.attr(s.groupValues[1], "name") ?: return@mapNotNull null), DocText.attr(s.groupValues[1], "state").let { it == "hidden" || it == "veryHidden" })
         }.toList()
     }
 
@@ -207,7 +220,7 @@ object Docs {
                 else if (e.name == "xl/workbook.xml" && xml != null) { workbook = xml; date1904 = Regex("<workbookPr[^>]*date1904=\"(1|true)\"").containsMatchIn(xml) }
                 else if (e.name == "xl/sharedStrings.xml" && xml != null) {
                     shared = Regex("(?s)<si>(.*?)</si>").findAll(xml).map { si ->
-                        unescape(Regex("(?s)<t[^>]*>(.*?)</t>").findAll(si.groupValues[1]).joinToString("") { it.groupValues[1] })
+                        DocText.unescape(Regex("(?s)<t[^>]*>(.*?)</t>").findAll(si.groupValues[1]).joinToString("") { it.groupValues[1] })
                     }.toList()
                 } else if (xml != null) {
                     sheets += (Regex("sheet(\\d+)").find(e.name)!!.groupValues[1].toInt()) to xml
@@ -234,11 +247,11 @@ object Docs {
                     val v = Regex("(?s)<v>(.*?)</v>").find(body)?.groupValues?.get(1)
                     val text = when {
                         "t=\"s\"" in attrs -> v?.toIntOrNull()?.let { shared.getOrNull(it) } ?: ""
-                        "t=\"inlineStr\"" in attrs -> unescape(Regex("(?s)<t[^>]*>(.*?)</t>").find(body)?.groupValues?.get(1) ?: "")
+                        "t=\"inlineStr\"" in attrs -> DocText.unescape(Regex("(?s)<t[^>]*>(.*?)</t>").find(body)?.groupValues?.get(1) ?: "")
                         // A number: shown as its cell's format says it (5.8.78): a date, a time, a percentage. Before, a date
                         // came as Excel's day count (46266) and 3:30 as 0.1458333333333333.
                         "t=\"" !in attrs -> XlsxFormats.shown(v ?: "", Regex("(?:^|\\s)s=\"(\\d+)\"").find(attrs)?.groupValues?.get(1)?.toIntOrNull()?.let { kinds.getOrNull(it) } ?: 'n', date1904)
-                        else -> unescape(v ?: "")
+                        else -> DocText.unescape(v ?: "")
                     }
                     val col = Regex("(?:^|\\s)r=\"([A-Z]{1,3})\\d+\"").find(attrs)?.groupValues?.get(1)
                         ?.fold(0) { n, ch -> n * 26 + (ch - 'A' + 1) }?.minus(1)
@@ -250,16 +263,6 @@ object Docs {
             }.filter { it.isNotBlank() }.joinToString("\n")
         }
     }
-
-    private val NUMERIC = Regex("&#(x[0-9a-fA-F]+|[0-9]+);")
-
-    private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
-        .replace(NUMERIC) { m ->
-            val v = m.groupValues[1]
-            (if (v.startsWith("x")) v.drop(1).toIntOrNull(16) else v.toIntOrNull())?.takeIf { Character.isValidCodePoint(it) }
-                ?.let { String(Character.toChars(it)) } ?: m.value
-        }
-        .replace("&amp;", "&")
 }
 
 /**

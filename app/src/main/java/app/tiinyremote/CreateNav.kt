@@ -332,7 +332,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                     }
                     // 📄 Import file (5.9.2): a file's text, to use it in Chat and in the Text tools.
                     if (cat != GALLERY_CODE) TextButton(onClick = { runCatching { fileImporter.launch(Docs.MIMES) }.onFailure { st.note("The phone's file picker didn't open: ${it.message}") } }) {
-                        BtnLabel("Import file", symbol = "📄", note = "Add the text of files on the phone to the Gallery (PDF, Word, Excel, PowerPoint, text; up to ${GalleryImport.MOST} at once)")
+                        BtnLabel("Import file", symbol = "📄", note = "Add the text of files on the phone to the Gallery (${Docs.KINDS}; up to ${GalleryImport.MOST} at once)")
                     }
                     // 📁 New folder, and for the folder shown its own two: Remove folder, Rename folder (A to Z).
                     if (cat != GALLERY_CODE) TextButton(onClick = { naming = null to false }) { BtnLabel("New folder", symbol = "📁", note = "A folder of your own to sort the Gallery by; mark items and Move to folder puts them in") }

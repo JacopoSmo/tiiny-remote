@@ -119,7 +119,7 @@ internal fun AddTextRow(st: StudioViewModel, onText: (String) -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             OutlinedButton(onClick = camera) { BtnLabel("Camera", symbol = "📷", note = "Take a photo of a text; its text is read and added") }
             OutlinedButton(onClick = { runCatching { files.launch(Docs.MIMES) }.onFailure { error = "The phone's file picker didn't open: ${it.message}" } }) {
-                BtnLabel("Files", symbol = "📄", note = "Add the text of files on the phone (PDF, Word, Excel, PowerPoint, text), up to ${AddText.FILES} at once")
+                BtnLabel("Files", symbol = "📄", note = "Add the text of files on the phone (${Docs.KINDS}), up to ${AddText.FILES} at once")
             }
             OutlinedButton(onClick = { fromGallery = "text" }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Add a text kept in the Gallery, or the text of an image there") }
             OutlinedButton(onClick = {

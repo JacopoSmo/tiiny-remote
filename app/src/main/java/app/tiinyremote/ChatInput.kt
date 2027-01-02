@@ -107,7 +107,7 @@ internal fun AttachedLine(
 }
 /**
  * The ＋ beside the message: an image (from the phone, or a new photo; only for models that see images) or a file
- * (PDF, Word, Excel, PowerPoint, text), whose text is read on the phone and sent along.
+ * ([Docs.KINDS]), whose text is read on the phone and sent along.
  */
 @Composable
 internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, fileKey: String?, onImage: (PickedImage) -> Unit, onFile: (PickedFile) -> Unit, onError: (String) -> Unit) {
