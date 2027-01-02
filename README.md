@@ -257,7 +257,8 @@ and the NAS login for the SSH unlock fallback.
   Reinstall) takes two taps; the first says what will happen.
 - The shared log leaves out emails, keys, tokens, passwords, account names, and what identifies the device (serial
   number, device ID, its name, MAC addresses), and
-  never contains your content (chat answers, text read from documents, transcripts): only its size.
+  never contains your content (chat answers, text read from documents, transcripts): only its size. Nor does it name your files or
+  the titles of questions and images sent to the NAS.
 - "Done" notifications show only "Tiiny Remote: a job is done" on the lock screen; their text appears once unlocked.
 - Cancelling a download asks first and never deletes an installed model.
 - The Tiiny only speaks plain HTTP, so use the app on your home network or through your VPN (WireGuard or Tailscale). Inside your home
