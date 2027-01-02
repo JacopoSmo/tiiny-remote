@@ -87,7 +87,7 @@ object MsgFacts {
     fun context(used: Int, window: Int?): String? = when {
         used <= 0 -> null
         window == null || window <= 0 -> "Context: ${n(used)} tokens"
-        else -> "Context: ${n(used)} of ${n(window)} tokens (${(used * 100L / window).coerceAtMost(999)}%)"
+        else -> "Context: ${n(used)} of ${n(window)} tokens (${Math.round(used * 100.0 / window).coerceAtMost(999)}%)"
     }
 }
 

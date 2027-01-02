@@ -552,7 +552,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                 Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
             } else if (input.isBlank() && image.isEmpty() && attached.isEmpty()) {
                 // Nothing typed or attached yet: the microphone, as in Chat (5.9.2).
-                DictateButton(enabled = true, models = s.models, st = st, outside = false) { said -> input = (input + " " + said).trim() }
+                DictateButton(enabled = st.helper.collectAsState().value == null, models = s.models, st = st, outside = false) { said -> input = (input + " " + said).trim() }
             } else {
                 Button(
                     onClick = { doSend() },

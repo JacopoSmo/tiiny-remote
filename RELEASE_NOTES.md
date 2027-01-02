@@ -12,6 +12,19 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.10.1** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.9.3 (with NAS agent 2.10.1)
+
+Mends to what 5.9.2 added, found reading its code again. The NAS agent stays 2.10.1.
+
+- Gallery: a file's open card shows its first 4,000 characters, and ⛶ Full shows all (a file's text can be 200,000 characters).
+- Gallery: a file that couldn't be imported is logged without its name; the reason stands on screen.
+- Share → Tiiny Remote → Gallery with images and files together: one note for both (the second wiped the first).
+- Create → Text, Add text from → Files: each of several files keeps its message (a later one wiped an earlier one).
+- 🗣 Read aloud isn't offered on a Compare, Rank or Classify result (a list of scores); in the full view its note now shows.
+- The context line's percentage is rounded: "12,400 of 65,536 tokens (19%)", as these notes said; the app showed 18%.
+- Code's microphone waits while a helper works, as Chat's does.
+- "Next Quality set" can't be folded while a set is being written (a tap did nothing visible), and its long-press note says so.
+
 ## What's new in 5.9.2 (with NAS agent 2.10.1)
 
 Existing functions in more places. The NAS agent stays 2.10.1.

@@ -48,6 +48,12 @@ import java.util.Date
 // "answer": a chat answered on the NAS (5.8.28: its card showed the title only).
 internal val TEXT_KINDS = setOf("ocr", "description", "transcript", "embedding", "rerank", "classification", "answer", DOCUMENT)
 
+/** The texts worth hearing (5.9.3): not a Compare, Rank or Classify result, which is a list of scores. */
+internal val READ_KINDS = setOf("ocr", "description", "transcript", "answer", DOCUMENT)
+
+/** So much of a file's text an open card shows; ⛶ Full shows all. It can be 200,000 characters. */
+internal const val CARD_TEXT = 4_000
+
 /** Made per call so a language change while the app runs is followed. */
 internal val dateFmt get() = SimpleDateFormat(DAY_TIME, SCREEN)
 
@@ -160,8 +166,11 @@ fun ResultCard(
             if (e.kind in TEXT_KINDS && e.text.isNotBlank()) {
                 SelectionContainer {
                     // A model's description or read text comes in Markdown (bold, lists, code): shown formatted.
-                    if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(e.text) else Text(e.text)
+                    val long = e.kind == DOCUMENT && e.text.length > CARD_TEXT
+                    val part = if (long) e.text.take(CARD_TEXT).trimEnd() + "…" else e.text
+                    if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(part) else Text(part)
                 }
+                if (e.kind == DOCUMENT && e.text.length > CARD_TEXT) Text("The first ${"%,d".format(java.util.Locale.UK, CARD_TEXT)} of ${"%,d".format(java.util.Locale.UK, e.text.length)} characters: ⛶ Full shows all.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // A to Z, as in the full view (5.8.78: Save, Copy, Send, Share, Delete before).
@@ -178,13 +187,13 @@ fun ResultCard(
                     TextButton(onClick = { Ratings.mark(rctx, e.id, e.model, e.kind, -1) }) { BtnLabel(if (mine < 0) "Not good ✓" else "Not good", symbol = "👎", tag = if (mine < 0) "✓" else null, note = "Your mark: this didn't come out well. Counted for its model; tap again to take it back") }
                 }
                 // 🗣 Read aloud (5.9.2): a text result, as an answer in Chat.
-                if (e.kind in TEXT_KINDS && e.text.isNotBlank()) ReadAloudButton(st, "gallery:" + e.id, e.text)
+                if (e.kind in READ_KINDS && e.text.isNotBlank()) ReadAloudButton(st, "gallery:" + e.id, e.text)
                 if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save a copy where the phone's own apps find it") }
                 if (st.canSendToChat(e)) TextButton(onClick = { st.sendToChat(e) }) { BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about") }
                 TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send it to another app") }
             }
             // What Read aloud said of this text (cut, another voice, nothing to read), as under an answer in Chat.
-            if (e.kind in TEXT_KINDS) st.readNotes[ReadAloud.key("gallery:" + e.id, e.text)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (e.kind in READ_KINDS) st.readNotes[ReadAloud.key("gallery:" + e.id, e.text)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

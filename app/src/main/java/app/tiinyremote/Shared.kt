@@ -96,7 +96,7 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
             TextButton(onClick = { toChat() }, enabled = known != null) { BtnLabel(if (known == null) "Checking…" else "Chat", symbol = SIGN_CHAT, note = "Attach it in Chat, ready to ask about; nothing is sent yet") }
             // Chat, Gallery, Translate: A to Z.
             if (inc.uris.isNotEmpty()) TextButton(onClick = {
-                st.importImages(images); st.importFiles(docs)
+                st.importShared(images, docs)
                 Nav.request.value = "gallery"
                 onDone()
             }, enabled = known != null) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Keep it in the Gallery: images as they are, files as their text") }

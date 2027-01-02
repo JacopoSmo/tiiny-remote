@@ -91,13 +91,17 @@ internal fun AddTextRow(st: StudioViewModel, onText: (String) -> Unit) {
     }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
-            if (uris.size > AddText.FILES) error = "Up to ${AddText.FILES} files at once: the first ${AddText.FILES} were taken."
+            // Every file's message stays (a later file's would wipe an earlier one's).
+            val said = mutableListOf<String>()
+            if (uris.size > AddText.FILES) said += "Up to ${AddText.FILES} files at once: the first ${AddText.FILES} were taken."
             for (u in uris.take(AddText.FILES)) try {
                 val f = withContext(Dispatchers.IO) { Docs.read(ctx, u) }
                 add(f.name, f.full ?: f.text)
+                error?.let { said += it }
             } catch (e: Exception) {
-                error = e.message ?: "A file couldn't be read."
+                said += e.message ?: "A file couldn't be read."
             }
+            error = said.joinToString(" ").ifEmpty { null }
         }
     }
     when (fromGallery) {
@@ -144,7 +148,7 @@ internal fun GalleryTextPicker(st: StudioViewModel, onClose: () -> Unit, onImage
                 }
                 PickerFolderChips(st, texts.map { it.folder }, folder, setFolder)
                 if (shown.isEmpty()) Text(
-                    if (texts.isEmpty()) "No texts in the Gallery yet: read a text (Create → OCR), or import a file there." else "No texts in this folder.",
+                    if (texts.isEmpty()) "No texts in the Gallery yet: read a text (Create → Read text (OCR)), or import a file there." else "No texts in this folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
