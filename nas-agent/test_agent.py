@@ -203,6 +203,15 @@ class LogKept(unittest.TestCase):
         agent.load_log()
         self.assertIn("before the restart", [m for _, m in agent.LOG_BUF])
 
+    def test_a_broken_line_costs_only_itself(self):
+        """2.10.2: one line cut by a power failure lost the whole log at the next start."""
+        setup_app()
+        with open(agent.log_file(), "w", encoding="utf-8") as f:
+            f.write(json.dumps([1.0, "first"]) + "\n" + '[2.0, "cut of' + "\n" + "\x00\x00\n" + "7\n" + json.dumps([3.0, "last"]) + "\n")
+        agent.LOG_BUF.clear()
+        agent.load_log()
+        self.assertEqual([m for _, m in agent.LOG_BUF], ["first", "last"])
+
 
 class NightLeft(unittest.TestCase):
     def test_minutes_left(self):
@@ -2118,6 +2127,56 @@ class Mailboxes(unittest.TestCase):
             self.assertEqual(agent.mailboxes(), [])
 
 
+class OddEmails(unittest.TestCase):
+    """2.10.2: an email with a broken header ended the whole summary (found by reading the code, tried with these three)."""
+
+    SUBJECT = b"Subject: =?utf-8?b?QUJDR?=\r\nFrom: a@b.example\r\n\r\nbroken subject"
+    DATE = "Subject: odd date\r\nFrom: a@b.example\r\nDate: Fr, 1 J\u00e4n 2027\r\n\r\nodd date".encode("latin-1")
+    FILE = ("Subject: odd file\r\nFrom: a@b.example\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n"
+            "Content-Disposition: attachment; filename=\"Gr\u00fc\u00dfe.txt\"\r\n\r\nthe file\r\n--b\r\nContent-Type: text/plain\r\n\r\nthe body\r\n--b--\r\n").encode("latin-1")
+    GOOD = b"Subject: =?utf-8?b?R3LDvMOfZQ==?=\r\nFrom: a@b.example\r\nDate: Fri, 01 Jan 2027 10:00:00 +0100\r\n\r\nhello"
+
+    def read(self, raws, keep=None):
+        class Box:
+            def search(self, _, *crit): return "OK", [b" ".join(str(i).encode() for i in range(len(raws)))]
+            def fetch(self, i, what): return "OK", [(b"x", raws[int(i)])]
+            def logout(self): pass
+        # As if it were the evening of 1 January 2027.
+        now = agent.dt.datetime(2027, 1, 1, 20, 0, tzinfo=agent.dt.timezone.utc)
+
+        class Clock(agent.dt.datetime):
+            @classmethod
+            def now(cls, tz=None): return now.astimezone(tz)
+        box = {"host": "imap.example", "user": "me@b.example", "password": "x"}
+        with mock.patch.object(agent, "mailboxes", return_value=[box]), mock.patch.object(agent, "mail_connect", return_value=Box()), \
+                mock.patch.object(agent.dt, "datetime", Clock):
+            return agent.read_email(24, keep=keep)
+
+    def test_each_alone(self):
+        self.assertIn("=?utf-8?b?QUJDR?=", self.read([self.SUBJECT]))  # as it was sent
+        self.assertIn("broken subject", self.read([self.SUBJECT]))
+        self.assertIn("Subject: odd date", self.read([self.DATE]))
+        got = self.read([self.FILE])
+        self.assertIn("the body", got)
+        self.assertNotIn("the file", got)
+
+    def test_among_good_ones(self):
+        got = self.read([self.GOOD, self.SUBJECT, self.DATE, self.FILE, self.GOOD])
+        self.assertTrue(got.startswith("5 emails from the last 24 hours"), got[:80])
+        self.assertEqual(got.count("Subject: Gr\u00fc\u00dfe"), 2)
+        self.assertNotIn("couldn't be read", got)
+
+    def test_one_that_cannot_be_read_is_counted(self):
+        real, keep = agent.mail_text, []
+        with mock.patch.object(agent, "mail_text", lambda m: 1 / 0 if "odd" in str(m.get("Subject")) else real(m)):
+            got = self.read([self.GOOD, self.DATE, self.GOOD], keep)
+        self.assertTrue(got.startswith("2 emails"), got[:80])
+        self.assertIn("(1 email couldn't be read.)", got)
+        # email_text's numbers stay without a gap.
+        self.assertEqual(len(keep), 2)
+        self.assertIn("#2 From", got)
+
+
 class ReviewLookups(unittest.TestCase):
     """2.6.4: the review model looks things up mid-round, then answers; the lookups are capped."""
 
@@ -2674,6 +2733,65 @@ class Hardening294(unittest.TestCase):
         self.assertEqual(days("FREQ=WEEKLY;INTERVAL=5"), [7])         # Nov 2, Dec 7
         self.assertEqual(days("FREQ=WEEKLY;COUNT=3"), [])
         self.assertEqual(days("FREQ=DAILY", [agent.dt.datetime(2026, 12, 9, 9, 0, tzinfo=z)]), [7, 8, 10, 11, 12, 13])
+
+    def days(self, first, rule, rng, ex=(), zone="Europe/Zurich"):
+        """The dates (and hours) an hour's event from [first] on shows in the range."""
+        z, h = agent.ZoneInfo(zone), agent.dt.timedelta(hours=1)
+        at = lambda d: agent.dt.datetime(*d, tzinfo=z)  # noqa: E731
+        return [f"{t:%y-%m-%d}" for t in agent.repeats(at(first), h, rule, [at(x) for x in ex], at(rng[0]), at(rng[1]), z)]
+
+    def test_monthly_and_yearly_repeats(self):
+        """2.10.2: they showed their first date only, so a birthday came once, in the year it was entered."""
+        year = ((2027, 1, 1), (2028, 1, 1))
+        self.assertEqual(self.days((1980, 3, 14, 9), "FREQ=YEARLY", year), ["27-03-14"])
+        self.assertEqual(self.days((1980, 3, 14, 9), "FREQ=YEARLY;INTERVAL=5", year), [])
+        self.assertEqual(self.days((2024, 2, 29, 9), "FREQ=YEARLY", year), [])  # no such day in 2027
+        self.assertEqual(self.days((2024, 2, 29, 9), "FREQ=YEARLY", ((2028, 1, 1), (2029, 1, 1))), ["28-02-29"])
+        # Every second month on the 15th.
+        self.assertEqual(self.days((2026, 11, 15, 9), "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15", ((2027, 1, 1), (2027, 6, 1))), ["27-01-15", "27-03-15", "27-05-15"])
+        # The last Friday, the second Tuesday, the last day of the month.
+        self.assertEqual(self.days((2026, 10, 30, 9), "FREQ=MONTHLY;BYDAY=-1FR", ((2027, 1, 1), (2027, 4, 1))), ["27-01-29", "27-02-26", "27-03-26"])
+        self.assertEqual(self.days((2026, 10, 13, 9), "FREQ=MONTHLY;BYDAY=2TU", ((2027, 1, 1), (2027, 3, 1))), ["27-01-12", "27-02-09"])
+        self.assertEqual(self.days((2026, 10, 31, 9), "FREQ=MONTHLY;BYMONTHDAY=-1", ((2027, 1, 1), (2027, 3, 1))), ["27-01-31", "27-02-28"])
+        # The 31st: February and April haven't one.
+        self.assertEqual(self.days((2026, 12, 31, 9), "FREQ=MONTHLY", ((2027, 1, 1), (2027, 6, 1))), ["27-01-31", "27-03-31", "27-05-31"])
+        # The first Monday of September; the 20th Monday of the year.
+        self.assertEqual(self.days((2020, 9, 7, 9), "FREQ=YEARLY;BYMONTH=9;BYDAY=1MO", year), ["27-09-06"])
+        self.assertEqual(self.days((2020, 5, 18, 9), "FREQ=YEARLY;BYDAY=20MO", year), ["27-05-17"])
+
+    def test_how_repeats_end(self):
+        q = ((2027, 1, 1), (2027, 7, 1))
+        self.assertEqual(self.days((2026, 11, 15, 9), "FREQ=MONTHLY;COUNT=4", q), ["27-01-15", "27-02-15"])
+        self.assertEqual(self.days((2026, 11, 15, 9), "FREQ=MONTHLY;UNTIL=20270215", q), ["27-01-15", "27-02-15"])
+        # To the moment: 07:59 UTC is before the hour's start (09:00 in winter is 08:00 UTC).
+        self.assertEqual(self.days((2026, 11, 15, 9), "FREQ=MONTHLY;UNTIL=20270215T080000Z", q), ["27-01-15", "27-02-15"])
+        self.assertEqual(self.days((2026, 11, 15, 9), "FREQ=MONTHLY;UNTIL=20270215T075900Z", q), ["27-01-15"])
+        self.assertEqual(self.days((2026, 11, 15, 9), "FREQ=MONTHLY;COUNT=5", q, [(2027, 2, 15, 9)]), ["27-01-15", "27-03-15"])
+        # Weekdays only.
+        self.assertEqual(self.days((2026, 11, 2, 9), "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR", ((2027, 1, 1), (2027, 1, 6))), ["27-01-01", "27-01-04", "27-01-05"])
+
+    def test_a_repeat_goes_by_its_own_time_zone(self):
+        """A Friday evening in San Francisco is a Saturday morning here: counted by the days there."""
+        ics = (b"BEGIN:VEVENT\r\nDTSTART;TZID=America/Los_Angeles:20261127T180000\r\nDTEND;TZID=America/Los_Angeles:20261127T190000\r\n"
+               b"RRULE:FREQ=MONTHLY;BYDAY=-1FR\r\nSUMMARY:All hands\r\nEND:VEVENT\r\n")
+        z = agent.ZoneInfo("Europe/Zurich")
+        s = agent.dt.datetime(2027, 1, 30, tzinfo=z)
+        _, got = agent.parse_ics(ics, s, s + agent.dt.timedelta(days=1), z)
+        self.assertEqual([f"{b:%y-%m-%d %H:%M}–{e:%H:%M} {t}" for b, e, _, t, _ in got], ["27-01-30 03:00–04:00 All hands"])
+
+    def test_a_rule_that_cannot_be_worked_out_is_said(self):
+        event = ("BEGIN:VEVENT\r\nUID:{0}\r\nDTSTART:20260105T090000Z\r\nRRULE:{1}\r\nSUMMARY:S{0}\r\nEND:VEVENT\r\n")
+        z = agent.ZoneInfo("Europe/Zurich")
+        s = agent.dt.datetime(2027, 1, 4, tzinfo=z)
+        odd = []
+        rules = ["FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=-1", "FREQ=HOURLY", "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1;UNTIL=20261201", "FREQ=YEARLY"]
+        agent.parse_ics("".join(event.format(i, r) for i, r in enumerate(rules)).encode(), s, s + agent.dt.timedelta(days=1), z, (), odd)
+        self.assertEqual(odd, ["0", "1"])  # the third is over, the fourth is worked out
+        for bad in ("FREQ=MONTHLY;BYMONTHDAY=40", "FREQ=YEARLY;BYMONTH=13", "FREQ=WEEKLY;INTERVAL=x", "FREQ=WEEKLY;BYWEEKNO=3", "nonsense", ""):
+            self.assertIsNone(agent.rule_of(bad), bad)
+        with mock.patch.object(agent, "config", return_value={"ics_urls": ["https://c.example/a.ics"]}), \
+                mock.patch.object(agent, "http_owner_link", return_value=(200, {}, event.format(0, "FREQ=HOURLY").encode())):
+            self.assertIn("1 event repeats by a rule the agent can't work out", agent.read_calendar("today"))
 
     def test_weekday_before_start_weekday(self):
         z = agent.ZoneInfo("Europe/Zurich")

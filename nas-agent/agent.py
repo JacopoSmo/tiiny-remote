@@ -6,10 +6,12 @@ The app sends it the automations and what they need (Tiiny address and key, sear
 it keeps the results for the app to fetch. Standard library only: nothing to install.
 """
 import base64
+import calendar
 import collections
 import copy
 import datetime as dt
 import email
+import email.errors
 import email.header
 import email.utils
 import hashlib
@@ -256,13 +258,20 @@ def log(msg):
 
 
 def load_log():
-    """The lines kept from before the start (newest LOG_KEEP)."""
+    """The lines kept from before the start (newest LOG_KEEP). A broken one (the NAS lost its power while it was
+    written) is left out alone (2.10.2); before, one such line lost the whole log."""
+    lines = []
     try:
-        with open(log_file(), encoding="utf-8") as f:
-            lines = [json.loads(x) for x in f if x.strip()]
-        LOG_BUF[:0] = [(float(t), str(m)) for t, m in lines[-LOG_KEEP:]]
-    except (OSError, ValueError, TypeError):
+        with open(log_file(), encoding="utf-8", errors="replace") as f:
+            for x in f:
+                try:
+                    t, m = json.loads(x)
+                    lines.append((float(t), str(m)))
+                except (ValueError, TypeError):
+                    continue
+    except OSError:
         pass
+    LOG_BUF[:0] = lines[-LOG_KEEP:]
 
 
 # ---------- the parts ----------
