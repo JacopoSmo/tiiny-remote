@@ -279,7 +279,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     if (edit) {
         LabelRow("Source image", if (refs > 1) "source + up to ${refs - 1} references" else "pick an image or one of yours")
         ImagePickerRow(images, refs, st) { images = it }
-        if (refs > 1 && images.size > 1) Hint("Call them \"image 1\", \"image 2\" … in the instruction.")
+        if (refs > 1 && images.size > 1) Explain("Call them \"image 1\", \"image 2\" … in the instruction.")
         QuickEdits(st, models, images.firstOrNull())
     }
 
@@ -343,7 +343,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         }
     }
     HelperLine(st, only = "Improving")
-    if (qwenImage && pe != null) Hint("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")
+    if (qwenImage && pe != null) Explain("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (edit) {
             for (c in EDIT_CHIPS) AssistChip(
@@ -375,7 +375,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         )
         AssistChip(onClick = { editingChar = PicCharacter("", "", Random.nextLong(0, 1L shl 31)) }, label = { Text("+ Character") }, modifier = Modifier.hint("Describe someone once; ticked, they look the same in every image"))
     }
-    if (characters.isEmpty()) Hint("Describe someone once; tick them and they look the same in every image.")
+    if (characters.isEmpty()) Explain("Describe someone once; tick them and they look the same in every image.")
     editingChar?.let { ch ->
         CharacterDialog(ch, taken = characters.map { it.name }.filter { it != ch.name }.toSet(), onClose = { editingChar = null }, onDelete = {
             saveChars(characters.filter { it.name != ch.name }); chosen = chosen - ch.name; editingChar = null
@@ -585,7 +585,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
             runCatching { pick.launch(DocText.MIMES) }.onFailure { error = "No file picker found." }
         }, enabled = !opening) { BtnLabel(if (opening) "Opening…" else "File", symbol = "📄", note = "Pick an image or a document (PDF, Word and the like) from the phone") }
     }) { imgs -> source = imgs.firstOrNull()?.let { TextSource.Picture("your image", it) } }
-    error?.let { Hint(it, warn = true) }
+    error?.let { ErrorLine(it) }
     when (val s = source) {
         is TextSource.Picture -> {
             Image(s.image.preview.asImageBitmap(), s.name, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
@@ -682,7 +682,7 @@ private fun CharacterDialog(ch: PicCharacter, taken: Set<String>, onClose: () ->
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (twice) Text("Another character has that name: choose another, or change that one.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (twice) ErrorLine("Another character has that name: choose another, or change that one.")
                 Box {
                     OutlinedTextField(
                         desc, { desc = it.take(600) }, label = { Text("How they look") }, minLines = 3, modifier = Modifier.fillMaxWidth(),

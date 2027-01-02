@@ -414,15 +414,11 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
             if (msgs.any { it.role == "user" }) TextButton(onClick = { cv.editLast()?.let { q -> input = q } }) { BtnLabel("Edit", symbol = "✎", note = "Your newest request back into the box, to change and send again") }
             if (codeEditUndo != null) TextButton(onClick = { cv.undoEdit(); input = "" }) { BtnLabel("Undo the edit", symbol = "↶", note = "Put the request and its answer back as they were") }
         }
-        if (model != null && !model.makesThings && mode == "build") Text(
+        if (model != null && !model.makesThings && mode == "build") ErrorLine(
             "${model.name} isn't marked for tool use, so it can't change the files itself: it writes them out for you to copy (Files).",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
         )
-        if (input.isNotBlank() && current == null) Text(
+        if (input.isNotBlank() && current == null) ErrorLine(
             "To send, start a project first: ＋ New project (or pick one under 📁).",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
         )
         var shiftEnter by remember { mutableStateOf(false) }
         // Attached to the next message, as in Chat: an image (for a model that sees images) and up to 5 files.
@@ -1055,7 +1051,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onC
                         busy != null -> "Push waits until Code has finished: $busy"
                         else -> null
                     }
-                    pushOff?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    pushOff?.let { ErrorLine(it) }
                     // A to Z, wrapping on narrow screens (5.8.22): ＋ New private repository, ⇓ Pull, ⤴ Push.
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD, note = "Make a private repository on GitHub with this project's name") }
@@ -1091,11 +1087,12 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, wrap: Boolean, onC
                     for (c in clashes) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (clashes.size > 1) androidx.compose.material3.Checkbox(checked = c.path in marked, onCheckedChange = { marked = if (it) marked + c.path else marked - c.path })
-                            Text("⚠ ${c.path}: changed here and on GitHub" + when {
+                            ErrorLine("⚠ ${c.path}: changed here and on GitHub" + when {
                                 c.theirsGone -> " (deleted there)"
                                 c.mineGone -> " (deleted here)"
                                 else -> ""
-                            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                            }, Modifier.weight(1f),
+                            )
                         }
                         // A to Z: Compare, Keep mine, Take GitHub's.
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {

@@ -206,10 +206,9 @@ internal fun bestRecommended(tool: String, choices: List<ModelInfo>): ModelInfo?
 internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState, vm: MainViewModel, st: StudioViewModel): ModelInfo? {
     val choices = s.models.filter(fits).filter { it.id !in s.unavailable }
     if (choices.isEmpty()) {
-        Text(
+        ErrorLine(
             if (s.device == DeviceState.ONLINE) "No model for this is installed on your Tiiny. Download one in Models → Store."
             else "The Tiiny isn't online: see the Models page.",
-            color = MaterialTheme.colorScheme.error,
         )
         // The recommended one, to download from right here.
         val shop0 = LocalModelShop.current
@@ -221,7 +220,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
             OutlinedButton(enabled = !loading, modifier = Modifier.whyOff(off(loading to "Downloading already…")).hint("Download the recommended model for this tool; asks first"), onClick = { ask0 = true }) {
                 Text("👍 " + shop0.nameOf(rec0.id) + (if (loading) " · downloading…" else "  ⇓"), maxLines = 1)
             }
-            Hint(rec0.why + (shop0.sizeOf(rec0.id)?.let { " · $it" } ?: ""))
+            Explain(rec0.why + (shop0.sizeOf(rec0.id)?.let { " · $it" } ?: ""))
             if (ask0) DownloadAsk(listOf(rec0.id), "👍 " + rec0.why) { ask0 = false }
         }
         return null
@@ -391,9 +390,8 @@ internal fun RunPanel(
     val heatCtx = androidx.compose.ui.platform.LocalContext.current
     val heatNow by HeatAlert.last.collectAsState()
     if (mine?.running != true) HeatAlert.hot(heatCtx, heatNow)?.let { t ->
-        Text(
+        ErrorLine(
             "🌡 The Tiiny is at ${"%.0f".format(java.util.Locale.ROOT, t)} °C, above your ${HeatAlert.limit(heatCtx)} °C limit: a long job may end in an NPU fault. Let it cool first?",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
     }
     if (mine?.running == true) {

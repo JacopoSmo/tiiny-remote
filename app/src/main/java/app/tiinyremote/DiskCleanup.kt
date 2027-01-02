@@ -293,7 +293,7 @@ internal fun CleanUpCard(s: UiState, heading: Boolean = true) {
                 }
             }
             jb?.takeIf { it.done }?.let { Text(CleanUp.done(it), style = MaterialTheme.typography.bodySmall) }
-            if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            if (note.isNotBlank()) ErrorLine(note)
             val idle = (sc == null || sc.done) && (jb == null || jb.done)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A–Z: Clean up, Look.

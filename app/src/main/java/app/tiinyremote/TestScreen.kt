@@ -379,7 +379,7 @@ internal fun StaleNote(s: UiState, t: Tests, kind: String) {
     val reuse by t.reuseHistory.collectAsState()
     val why = remember(s.models, speed, quality, decision, temp, translate, memory, reuse, StateLine.tiinyOs) { t.stale(kind, s.models) }
     if (why.isEmpty()) return
-    Text("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    ErrorLine("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.")
 }
 
 /** One kept result of the Memory test or the Reuse check: whose, when, and on which TiinyOS service version. */

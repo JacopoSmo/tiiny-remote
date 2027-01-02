@@ -127,7 +127,7 @@ internal fun AddTextRow(st: StudioViewModel, onText: (String) -> Unit) {
                     .onFailure { error = "The phone's image picker didn't open: ${it.message ?: it.javaClass.simpleName}" }
             }) { BtnLabel("Photos", symbol = "🖼", note = "Pick a photo of a text; its text is read and added") }
         }
-        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorLine(it) }
         Explain("An image's text is read by a Read text model, or a loaded chat model that sees images. Each added text is cut to ${"%,d".format(java.util.Locale.UK, AddText.MOST)} characters.")
     }
 }

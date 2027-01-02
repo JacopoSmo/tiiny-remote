@@ -218,7 +218,7 @@ internal fun seekPart(posMs: Long, durMs: Long): Float = if (durMs <= 0) 0f else
 /** The slider of the sound [file] while the app's player plays it; nothing otherwise. And why it didn't play, if it didn't. */
 @Composable
 internal fun SoundSeek(file: java.io.File, modifier: Modifier = Modifier) {
-    Player.failed?.takeIf { it.first == file.name }?.let { Text(it.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    Player.failed?.takeIf { it.first == file.name }?.let { ErrorLine(it.second) }
     if (Player.playing != file.name) return
     var pos by remember(file.name) { mutableStateOf(0L) }
     var dur by remember(file.name) { mutableStateOf(0L) }

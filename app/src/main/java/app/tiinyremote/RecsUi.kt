@@ -85,8 +85,8 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = if (tooBig || fit == DownloadRoom.Fit.TIGHT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (tooBig) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                else if (fit == DownloadRoom.Fit.TIGHT && free != null) Text(DownloadRoom.tight(total, free), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (tooBig) ErrorLine(DownloadRoom.TOO_BIG)
+                else if (fit == DownloadRoom.Fit.TIGHT && free != null) ErrorLine(DownloadRoom.tight(total, free))
                 Explain("The Tiiny downloads it over its own Wi-Fi; Models shows the progress. If it fails, the app tries once more by itself after 5 minutes.")
             }
         },
@@ -266,7 +266,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 if (note != null || job != null) LaunchedEffect(job?.id) { while (true) { st.refreshQueue(); kotlinx.coroutines.delay(5000) } }
                 when {
                     job?.status == "running" -> SignText("🌙 On the NAS now: ${job.progress.ifBlank { "starting" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    job?.status == "failed" -> Text("The review on the NAS failed: ${job.summary.take(160)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    job?.status == "failed" -> ErrorLine("The review on the NAS failed: ${job.summary.take(160)}")
                     else -> note?.let { SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }
             }

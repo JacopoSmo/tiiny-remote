@@ -125,7 +125,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                         Text(it, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                note?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                note?.let { ErrorLine(it) }
                 Explain("Up to ${Projects.MAX_DOCS} files, ${Projects.MAX_TOTAL / 1_000_000} million characters together.", modifier = Modifier.padding(top = 4.dp))
             }
         },

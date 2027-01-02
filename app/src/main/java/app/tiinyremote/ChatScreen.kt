@@ -497,7 +497,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val shownHint = listOfNotNull(hint, modeNote, helperNote).joinToString(" ").ifBlank { null }
         // On compact screens these show only before the chat starts, to leave room for the conversation.
         if (!ui.compact || msgs.isEmpty()) {
-            problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            problem?.let { ErrorLine(it) }
             // Before the first message always (it goes once the chat starts); later only with Explanations on.
             shownHint?.let { if (msgs.isEmpty()) Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) else Explain(it) }
         }
@@ -574,7 +574,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 else -> AppLock.confirm(act, "Open encrypted chats") { st.openChats() }
                             }
                         }, modifier = Modifier.hint("Unlock (App lock or the screen lock) to read encrypted chats")) { Text("🔓 Open") }
-                        if (lockNeeded) Text("Set a screen lock on the phone to open encrypted chats.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        if (lockNeeded) ErrorLine("Set a screen lock on the phone to open encrypted chats.")
                     }
                 }
             } else if (msgs.isEmpty()) {

@@ -97,9 +97,9 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
         text = {
             Column {
                 Text(what, style = MaterialTheme.typography.bodyMedium)
-                Shared.cutSaid(inc.sent, inc.uris.size)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Shared.cutSaid(inc.sent, inc.uris.size)?.let { ErrorLine(it) }
                 Explain("Chat: attached, ready to ask about; nothing goes out until you send it. Gallery: kept there (images as they are, files as their text), to use anywhere in the app.")
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                error?.let { ErrorLine(it) }
             }
         },
         confirmButton = {

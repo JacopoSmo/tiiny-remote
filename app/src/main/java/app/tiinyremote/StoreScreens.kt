@@ -232,7 +232,7 @@ internal fun StoreList(
                 Spacer(Modifier.width(Space.section))
                 Text("Opening the Model Store…")
             }
-            s.storeError != null -> Text(s.storeError, color = MaterialTheme.colorScheme.error)
+            s.storeError != null -> ErrorLine(s.storeError)
         }
         // The same filter chips as Installed.
         FilterChipsRow(filters, s.settings.showRecs, onChange = onFilters)
@@ -363,8 +363,8 @@ internal fun StoreList(
                 Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     Text("${gbSize(m.sizeBytes)} · the Tiiny downloads it over its own Wi-Fi, which needs internet.")
                     freeGb?.let { Text("Free on the Tiiny: ${Math.round(it)} GB", color = if (tight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
-                    if (fit == DownloadRoom.Fit.TOO_BIG) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error)
-                    else if (fit == DownloadRoom.Fit.TIGHT && freeGb != null) Text(DownloadRoom.tight(m.sizeBytes, freeGb), color = MaterialTheme.colorScheme.error)
+                    if (fit == DownloadRoom.Fit.TOO_BIG) ErrorLine(DownloadRoom.TOO_BIG)
+                    else if (fit == DownloadRoom.Fit.TIGHT && freeGb != null) ErrorLine(DownloadRoom.tight(m.sizeBytes, freeGb))
                     Explain("Models shows the progress. If it fails, the app tries once more by itself after 5 minutes.")
                 }
             },

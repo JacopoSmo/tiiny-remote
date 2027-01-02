@@ -79,8 +79,7 @@ internal fun SamplingBlock(m: ModelInfo) {
                     androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Field(value, { set(number(it)); save() }, label) }
                 }
                 value.toDoubleOrNull()?.takeIf { kept(it) != it }?.let {
-                    Text("Outside the range: kept as ${Sampling.num(kept(it))}.", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 48.dp))
+                    ErrorLine("Outside the range: kept as ${Sampling.num(kept(it))}.", Modifier.padding(start = 48.dp))
                 }
             }
             box(think, "Temperature while thinking (0.05 to 2)", Sampling.LONG.think, { Sampling.temp(it) }) { think = it }

@@ -534,10 +534,8 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         st?.npuIssue?.let { issue ->
                             // An earlier one is kept in the Tiiny's status until it restarts (5.8.86): said as such, not in red.
                             if (st.npuIssueOld) Explain("An earlier NPU fault, kept in the Tiiny's status until it restarts; nothing is wrong now: $issue.")
-                            else Text(
+                            else ErrorLine(
                                 "⚠ The NPU reported a fault: $issue. If it keeps happening, tell Tiiny support.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
                             )
                         }
                         Text(

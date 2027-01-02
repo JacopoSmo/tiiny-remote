@@ -607,10 +607,8 @@ internal fun ModelCard(
                     SignText(tags(m.abilities), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 if (unavailable) {
-                    Text(
+                    ErrorLine(
                         "The Tiiny lists this model but can't load it, often a leftover copy. Delete it with the bin above to remove it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Spacer(Modifier.weight(1f))

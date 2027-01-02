@@ -422,7 +422,7 @@ private fun AutomationEditor(
                     if (it != "nas" || conn.nasReady) a = a.copy(where = it)
                 }
                 if (!conn.nasReady && a.where != "nas") Text("The NAS agent runs it with the phone off: set it up under Connectors.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (a.where == "nas" && !conn.nasReady) Text("Set up the NAS agent under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (a.where == "nas" && !conn.nasReady) ErrorLine("Set up the NAS agent under Connectors first.")
                 // 2. Input or tools
                 if (a.kind == "process") {
                     Text("Input", style = MaterialTheme.typography.titleMedium)
@@ -442,7 +442,7 @@ private fun AutomationEditor(
                                 Spacer(Modifier.width(Space.section))
                                 Switch(checked = a.unreadOnly, onCheckedChange = { a = a.copy(unreadOnly = it) })
                             }
-                            if (!conn.emailReady) Text("Set up email under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            if (!conn.emailReady) ErrorLine("Set up email under Connectors first.")
                         }
                     }
                 } else {

@@ -360,7 +360,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             state = "Adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
         ) { texture = it; st.setSetting("mesh.texture", it.toString()) }
         if (texture && t.simplify && nFaces == 0) { // only where there is a budget to pick (5.8.44)
-            Text("Texturing a full-resolution mesh is slow: a 40k budget is recommended.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            ErrorLine("Texturing a full-resolution mesh is slow: a 40k budget is recommended.")
         }
     }
 
@@ -430,7 +430,7 @@ internal fun FirstFrameFit(frame: PickedImage?, clip: String, models: List<Model
         return
     }
     // Without a result the page says so here: the job's own line stands on the Edit page, not on this one.
-    if (fit.failed.isNotEmpty()) Text(fit.failed, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    if (fit.failed.isNotEmpty()) ErrorLine(fit.failed)
     val pic = frame?.preview ?: return
     if (cw <= 0 || ch <= 0 || ExtendSize.sameShape(pic.width, pic.height, cw, ch)) return
     val (w, h) = ExtendSize.forShape(cw, ch)

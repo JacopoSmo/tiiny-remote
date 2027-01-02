@@ -119,7 +119,7 @@ internal fun ImagePickerRow(
                 }
             }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorLine(it) }
         if (recent) RecentImages(st) { add(listOf(it)) }
     }
 }
@@ -268,9 +268,9 @@ internal fun AudioInput(
                 )
                 TextButton(onClick = { onAudio(null) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the audio off again") }
             }
-            a.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            a.note?.let { ErrorLine(it) }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorLine(it) }
     }
 }
 

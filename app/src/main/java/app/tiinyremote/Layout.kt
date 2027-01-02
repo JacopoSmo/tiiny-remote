@@ -92,6 +92,11 @@ fun ClosableTitle(onClose: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
+/** What is wrong or missing, in one line under the control it belongs to (5.9.5: one form for all, always shown). */
+@Composable
+fun ErrorLine(text: String, modifier: Modifier = Modifier) =
+    SignText(text, modifier = modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+
 /**
  * Something that is on or off (5.9.5: one form for all): its title, grey what it does ([explain], shown with Explanations
  * on), how it stands ([state]: what it needs, a count, what it costs; always shown), and the switch at the right.

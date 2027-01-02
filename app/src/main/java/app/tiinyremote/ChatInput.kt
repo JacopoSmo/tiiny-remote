@@ -97,12 +97,11 @@ internal fun AttachedLine(
             TextButton(onClick = { onDropImage(p) }, modifier = Modifier.hint("Remove this image")) { Text("✕") }
         }
         if (images.isNotEmpty()) {
-            if (blindModel) Text(
+            if (blindModel) ErrorLine(
                 "This model can't see images: pick one with 👁 above.",
-                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
             )
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        error?.let { ErrorLine(it) }
     }
 }
 /**

@@ -178,7 +178,7 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
                 )
                 val d = days
                 when {
-                    error != null -> Text("Couldn't ask the Tiiny: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    error != null -> ErrorLine("Couldn't ask the Tiiny: $error")
                     d == null -> Text("Asking the Tiiny…", style = MaterialTheme.typography.bodySmall)
                     d.isEmpty() -> Text("It keeps nothing right now.", style = MaterialTheme.typography.bodyMedium)
                     else -> Text(
@@ -333,7 +333,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
                 )
                 // A job on the NAS uses these models (5.8.41): unloading them here broke it without a word, while Unload
                 // and Unload all ask first.
-                if (nasJob != null && loaded.isNotEmpty()) Text("The NAS is running a job ($nasJob): unloading now would break it. Keep the models loaded, or stop the job first.", color = MaterialTheme.colorScheme.error)
+                if (nasJob != null && loaded.isNotEmpty()) ErrorLine("The NAS is running a job ($nasJob): unloading now would break it. Keep the models loaded, or stop the job first.")
                 if (closing) Text("Closing…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },

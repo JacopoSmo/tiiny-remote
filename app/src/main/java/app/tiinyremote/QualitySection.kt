@@ -143,10 +143,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     val fresh by t.fresh.collectAsState()
     val writing = freshMaking(fresh) // 5.8.144: while the second model checks, too
-    if (QualityMath.tooEasy(latestInSet)) Text(
+    if (QualityMath.tooEasy(latestInSet)) ErrorLine(
         "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps: Next Quality set, below.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
     )
     StaleNote(s, t, "quality")
     // How long, measured model by model (5.8.88, TestTime): until 5.8.87 a fixed sum that took every model for the same.
@@ -306,17 +304,14 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         grades.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "grade")}" },
     ).joinToString(" and ")
     Row(verticalAlignment = Alignment.Top) {
-        Text(
+        ErrorLine(
             "The test of ${fmt.format(java.util.Date(lq.at))} (${t.taskSet(lq.raw.set).title}) " + listOfNotNull(
                 missing.ifBlank { null }?.let {
                     "is missing $it; a missing answer has no grade (it isn't counted) until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
                 },
                 if (QualityMath.isScience(lq.raw.set)) "An answer without a readable ANSWER line counts as missing; a wrong one isn't asked again, nor one that reached the length limit without a result (not solved)." else null,
                 if (selfGraded) "${lq.raw.judgeName} graded its own answers" + (second?.let { "; ${it.name} can grade them, from the answers kept." } ?: ".") else null,
-            ).joinToString(" "),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            ).joinToString(" "), Modifier.weight(1f),
         )
         // Forgotten, its kept answers are gone (nothing can be asked or graded again): two taps.
         ClearX(true, onClear = { t.forgetIncomplete(lq.at) }, what = "forget this test")
@@ -527,9 +522,8 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         DangerButton("Clear this table", onClick = { st.tests.clearQualitySet(set.id, set.title) }, twice = true,
                             note = "Delete the kept results of ${set.title} only; the other tables stay. Tap twice")
                     }
-                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) Text(
+                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) ErrorLine(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Tests page.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
                     HorizontalDivider()
                 }

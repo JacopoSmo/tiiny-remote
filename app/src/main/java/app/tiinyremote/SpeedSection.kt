@@ -104,10 +104,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     }
     // The same model as main and helper would throw away each other's place in its memory (one chat at a time per
     // model): the app never uses a helper on its own chat model, and says so here.
-    if (helper.isNotBlank() && helper == st.pick("chat")) Text(
+    if (helper.isNotBlank() && helper == st.pick("chat")) ErrorLine(
         "This is also your chat model. A helper only helps beside a different one: with this model in the chat, it does everything itself.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
     )
     Explain(
         "A small chat model loaded beside your main one. It names chats, suggests follow-ups, condenses long chats and files, and runs Improve prompt, lyrics and tags. " +
@@ -280,11 +278,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         if (b != null && h != null) b to h else null
     }
     if (failedPairs.isNotEmpty() && !testing) {
-        Text(
+        ErrorLine(
             "Didn't finish: " + failedPairs.joinToString(", ") { "${it.bigName} + ${it.smallName}" } +
                 if (again.size < failedPairs.size) " (some of these models aren't on the Tiiny any more)" else "",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
         )
         androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76)
             TextButton(onClick = {

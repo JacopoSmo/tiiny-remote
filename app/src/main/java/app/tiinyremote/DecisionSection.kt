@@ -95,13 +95,11 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val pick = chosenM ?: active
     val biggestChat = s.models.filter { it.isChat }.maxOfOrNull { it.npuUsage ?: 0.0 } ?: 0.0
     when {
-        pick != null && !DecisionTest.fits(pick.npuUsage) -> Text(
+        pick != null && !DecisionTest.fits(pick.npuUsage) -> ErrorLine(
             "${pick.name} takes ${Math.round(pick.npuUsage ?: 0.0)}% of the NPU: more than ${DecisionTest.NPU_LIMIT.toInt()}%, so it's too big for a decision model, which stays loaded beside the chat model.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
-        pick != null && (pick.npuUsage ?: 0.0) + biggestChat > 100 - NPU_MARGIN -> Text(
+        pick != null && (pick.npuUsage ?: 0.0) + biggestChat > 100 - NPU_MARGIN -> ErrorLine(
             "Beside ${pick.name}, your biggest chat model (${Math.round(biggestChat)}%) has no room to load.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
         else -> {}
     }
