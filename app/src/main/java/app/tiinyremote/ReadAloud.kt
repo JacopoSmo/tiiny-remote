@@ -60,7 +60,7 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
     // [rest], [why] (5.8.124): an answer that couldn't be read as it was written; what of it is still to read, and why.
     val later = why?.let { "Read once the answer was finished: $it." }
     val (say, cut) = ReadAloud.cut(ReadAloud.plain(rest ?: text))
-    if (say.isBlank()) { if (rest == null) readNotes[key] = "Nothing to read aloud here: the answer is only code, a table or addresses."; return }
+    if (say.isBlank()) { if (rest == null) readNotes[key] = "Nothing to read aloud here: it is only code, a table or addresses."; return }
     val model = modelFor("speech", models) { it.isSpeech }
     if (model == null) { readNotes[key] = "Not read aloud: no Read aloud model is installed (Models → Store, e.g. ${Recs.voiceExample()})."; return }
     // An answer being read as it is written gives way to the one asked for now (5.8.127).
