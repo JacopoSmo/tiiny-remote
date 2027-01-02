@@ -26,7 +26,7 @@ Texts, looks and the Gallery's list; nothing new to learn. The NAS agent needs n
 - A load's colour goes by the figure shown: 90.6% reads 91% and is strong red.
 
 **Help and explanations**
-- ? : the 21 longest steps are split by subject (212 steps instead of 181, none over 1,200 characters), the text uses the height the screen has, and each step starts at its top. With more than 12 steps the dots have a line of their own.
+- ? : the 22 longest steps are split by subject (213 steps instead of 181, none over 1,200 characters), the text uses the height the screen has, and each step starts at its top. With more than 12 steps the dots have a line of their own.
 - ? said three things wrongly: ■ Stop on a NAS run's card ends it there too; Unlock on Activity unlocks the Tiiny after a restart; the Speed test's menu says "Clear the lists (only the loaded pair)".
 - With Settings → Display → Explanations off, the explanations in Tests → Test automations, the Speed test's helper, the downloads, Create's switches and Start's settings are hidden too. Counts, needs, costs and warnings always show.
 
