@@ -12,6 +12,39 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.10.2** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.9.5 (NAS agent stays 2.10.2)
+
+Texts, looks and the Gallery's list; nothing new to learn. The NAS agent needs no update.
+
+**Gallery**
+- The list is read once and held in memory; every change is written in the background, no longer on the screen's thread. A write that fails is said in the log and tried again at the next change.
+- A text over 4,000 characters (a transcript, a read document, an imported file) has a file of its own; the list keeps its start. Copy, Read aloud, Send to chat, Share, 🔍, the text tools and the backup use the whole text.
+- At the first start the old list is written in the new form, read back and compared entry by entry before it is replaced. The old one stays beside it until the next version. If that fails, the old form goes on and the log says so.
+
+**Colours**
+- The strong red of before 5.9.1 is back for a load from 91%, 80 °C and more, the Tiiny offline (also on the widget), an NPU fault, and less than 20 GB of storage free. A load of 76 to 90% and a Tiiny that is locked, rejects the key or answers oddly stay light red.
+- A load's colour goes by the figure shown: 90.6% reads 91% and is strong red.
+
+**Help and explanations**
+- ? : the 21 longest steps are split by subject (212 steps instead of 181, none over 1,200 characters), the text uses the height the screen has, and each step starts at its top. With more than 12 steps the dots have a line of their own.
+- ? said three things wrongly: ■ Stop on a NAS run's card ends it there too; Unlock on Activity unlocks the Tiiny after a restart; the Speed test's menu says "Clear the lists (only the loaded pair)".
+- With Settings → Display → Explanations off, the explanations in Tests → Test automations, the Speed test's helper, the downloads, Create's switches and Start's settings are hidden too. Counts, needs, costs and warnings always show.
+
+**One way of doing it**
+- What the loaded models take of the NPU is one sum in the status bar, its panel, the Models page and the widget. The status bar and the widget added the registered shares, the panel what a model really takes.
+- ✕ stands in the title of the Gallery's text and image pickers and of Disk clean-up, as in the other windows.
+- Switches, error lines, corners, the greatest height of lists and the turning ring each have one form.
+- The load and unload column on Models grows with the text size, as in the Store.
+- Chat's share menu: As PDF, then As text, on wide screens too.
+
+**Recommended models**
+- The review judges "Chat, fast" by chat benchmarks and the speed of the output, no longer by coding benchmarks, and is told that code goes by its own line.
+
+**Texts**
+- The version of a model shows its month in the phone's language, also in 👍's window; an added audio file its length as m:ss; a loading time as min and s.
+- "Create" for a new project in Code as on the Chat side; the run buttons for video and 3D show their time as the others do; "1 page", not "1 pages".
+- The README says what the app does now. The NAS agent's own notes, version by version, moved from its README to the end of this file.
+
 ## What's new in 5.9.4 (with NAS agent 2.10.2)
 
 Mends from a reading of the whole code of the app and the NAS agent. Update the NAS agent to 2.10.2 for the last part.
