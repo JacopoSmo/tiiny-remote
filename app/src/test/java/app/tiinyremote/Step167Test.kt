@@ -33,7 +33,7 @@ class Step167Test {
 
     @Test fun `the context line names the window where the Tiiny gives one`() {
         assertNull(MsgFacts.context(0, 65_536))
-        assertEquals("Context: 12,400 of 65,536 tokens (18%)", MsgFacts.context(12_400, 65_536))
+        assertEquals("Context: 12,400 of 65,536 tokens (19%)", MsgFacts.context(12_400, 65_536))
         assertEquals("Context: 12,400 tokens", MsgFacts.context(12_400, null))
     }
 
@@ -73,5 +73,13 @@ class Step167Test {
         assertEquals("2 files imported into the Gallery (Text → File); of 1 only the first 200,000 characters; 1 couldn't be read.", GalleryImport.saidFiles(2, 1, 1))
         assertEquals("1 file imported into the Gallery (Text → File).", GalleryImport.saidFiles(1, 0, 0))
         assertEquals("Couldn't read that file.", GalleryImport.saidFiles(0, 1, 0))
+    }
+
+    @Test fun `what is worth hearing, and the context rounded`() {
+        assertTrue(DOCUMENT in READ_KINDS && "answer" in READ_KINDS)
+        assertFalse("embedding" in READ_KINDS || "rerank" in READ_KINDS || "classification" in READ_KINDS)
+        assertTrue(TEXT_KINDS.containsAll(READ_KINDS))
+        assertEquals("Context: 1 of 3 tokens (33%)", MsgFacts.context(1, 3))
+        assertEquals("Context: 2 of 3 tokens (67%)", MsgFacts.context(2, 3))
     }
 }

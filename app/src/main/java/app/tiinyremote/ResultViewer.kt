@@ -186,7 +186,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
                         BtnLabel("Edit", symbol = "✎", note = "Open this image in Edit image")
                     }
-                    if (e.kind in TEXT_KINDS && e.text.isNotBlank()) ReadAloudButton(st, "gallery:" + e.id, e.text)
+                    if (e.kind in READ_KINDS && e.text.isNotBlank()) ReadAloudButton(st, "gallery:" + e.id, e.text)
                     if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save a copy where the phone's own apps find it") }
                     if (name != null) TextButton(onClick = { onClose(); st.sendToChat(e, name) }) {
                         BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about")
@@ -196,6 +196,8 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send it to another app") }
                     if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊", note = "Turn it with a finger, pinch to zoom") }
                 }
+                // What Read aloud said of this text, as on its card (5.9.3: the full view showed nothing).
+                if (e.kind in READ_KINDS) st.readNotes[ReadAloud.key("gallery:" + e.id, e.text)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 when (e.kind) {
                     "image" -> {
                         if (name != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (e.files.size > 1) Modifier else Modifier.navigationBarsPadding())) {

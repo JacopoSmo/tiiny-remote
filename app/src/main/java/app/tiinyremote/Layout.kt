@@ -377,8 +377,8 @@ fun SubFold(key: String, title: String, summary: String, openNow: Boolean = fals
     val prefs = androidx.compose.runtime.remember { ctx.getSharedPreferences("folds", android.content.Context.MODE_PRIVATE) }
     var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(key, false)) }
     androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth().clickable { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp)
-            .hint(if (shown || openNow) "Fold this part" else "Open this part"),
+        Modifier.fillMaxWidth().clickable(enabled = !openNow) { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp)
+            .hint(if (openNow) "Open while something runs in it" else if (shown) "Fold this part" else "Open this part"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {

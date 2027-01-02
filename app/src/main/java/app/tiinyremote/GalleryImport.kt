@@ -38,7 +38,7 @@ object GalleryImport {
     }
 }
 
-fun StudioViewModel.importImages(uris: List<Uri>) {
+fun StudioViewModel.importImages(uris: List<Uri>, tell: (String) -> Unit = { note(it) }) {
     if (uris.isEmpty()) return
     viewModelScope.launch {
         var done = 0
@@ -58,7 +58,7 @@ fun StudioViewModel.importImages(uris: List<Uri>) {
         }
         _results.value = store.all()
         if (done > 0) ApiLog.add("Gallery: ${count(done, "image")} imported from the phone", "Create")
-        note(GalleryImport.said(done, failed))
+        tell(GalleryImport.said(done, failed))
     }
 }
 
@@ -67,27 +67,37 @@ fun StudioViewModel.importImages(uris: List<Uri>) {
  * PowerPoint, plain text), kept under Text → File. From there a text goes to Chat (Send to chat) and into the Text tools.
  * The file itself isn't kept.
  */
-fun StudioViewModel.importFiles(uris: List<Uri>) {
+fun StudioViewModel.importFiles(uris: List<Uri>, tell: (String) -> Unit = { note(it) }) {
     if (uris.isEmpty()) return
     viewModelScope.launch {
         var done = 0
         var failed = 0
         var cut = 0
+        var why: String? = null // the last file's reason, for the screen only
         withContext(Dispatchers.IO) {
             for (u in uris.take(GalleryImport.MOST)) try {
                 val f = Docs.read(getApplication<android.app.Application>(), u)
                 val (text, wasCut) = GalleryImport.fileText(f.full ?: f.text)
-                if (text.isEmpty()) throw MediaException("no text in it")
+                if (text.isEmpty()) throw MediaException("${f.name} holds no text.")
                 if (wasCut) cut++
                 store.add(ResultEntry(store.newId(), DOCUMENT, f.name, emptyList(), text, "", System.currentTimeMillis()))
                 done++
             } catch (e: Exception) {
                 failed++
-                ApiLog.add("Gallery: a file couldn't be imported (${e.message ?: e.javaClass.simpleName})", "Create")
+                // Without the reader's message: it names the file, and the log can go into a report.
+                ApiLog.add("Gallery: a file couldn't be imported (${e.javaClass.simpleName})", "Create")
+                why = e.message
             }
         }
         _results.value = store.all()
         if (done > 0) ApiLog.add("Gallery: ${count(done, "file")} imported as text", "Create")
-        note(GalleryImport.saidFiles(done, failed, cut))
+        tell(listOfNotNull(GalleryImport.saidFiles(done, failed, cut), why.takeIf { failed == 1 }).joinToString(" "))
     }
+}
+
+/** What was shared with the app, into the Gallery: the images, then the files, and one note for both (the second would wipe the first). */
+fun StudioViewModel.importShared(images: List<Uri>, files: List<Uri>) = when {
+    files.isEmpty() -> importImages(images)
+    images.isEmpty() -> importFiles(files)
+    else -> importImages(images) { a -> importFiles(files) { b -> note("$a $b") } }
 }

@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.9.3" to listOf(
+            Item("📄", "Mends to 5.9.2's additions", "A file's card in the Gallery shows its first 4,000 characters (⛶ Full shows all). Several files added at once each keep their message, and so do images and files shared together."),
+            Item("🗣", "Read aloud where it fits", "Not offered on a Compare, Rank or Classify result, which is a list of scores. In the full view its note now shows as well."),
+            Item("⏱", "Context rounded", "The context line's percentage is rounded, not cut: 18.9% reads 19%."),
+            Item("🔒", "No file name in the log", "A file that couldn't be imported into the Gallery is logged without its name; the reason stands on screen."),
+        ),
         "5.9.2" to listOf(
             Item("⏱", "When, how much, how fast", "Under each message in Chat and Code stands its time; under an answer also its tokens and speed. Above the message box: how much of the model's context the chat fills.", "chat", "Chat"),
             Item("🎤", "Dictate in more places", "The microphone now also stands at Create's longer fields, in Code's message box and at an automation's goal."),
