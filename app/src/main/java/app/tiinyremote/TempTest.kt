@@ -130,6 +130,9 @@ object TempTest {
 
     private fun secs(v: Double) = "${Math.round(v)} s"
 
+    /** A difference in seconds with its sign, by the figure shown: what rounds to nothing is "±0 s" (5.9.5: "−0 s"). */
+    internal fun signedSecs(v: Double): String = Math.round(v).let { (if (it > 0) "+" else if (it < 0) "−" else "±") + Math.abs(it) + " s" }
+
     /** The requests for [model] (it must be loaded), as far as [stopped] lets them go. Runs on a background thread. */
     fun measure(c: DeviceClient, model: ModelInfo, think: Double, answer: Double, stopped: () -> Boolean, step: (String) -> Unit): List<Phase> {
         val mode = Tools.thinkingMode(c, model.id)
@@ -195,7 +198,7 @@ object TempTest {
             }
             val h = p.h ?: continue
             fun part(what: String, r: Run, total: Double) = if (r.why != null && r.why != "wrote on") "$what: failed (${r.why})"
-                else "$what ${secs(total)} (${if (total >= one.seconds) "+" else "−"}${secs(Math.abs(total - one.seconds))}, ${if (r.right) "right" else "wrong"})"
+                else "$what ${secs(total)} (${signedSecs(total - one.seconds)}, ${if (r.right) "right" else "wrong"})"
             lines += "${p.name}: one request ${secs(one.seconds)} (${if (one.right) "right" else "wrong"}) · " +
                 part("split, continued", b, a.seconds + b.seconds) + " · " + part("split, handed over", h, a.seconds + h.seconds)
             if (took) extra[p.name] = a.seconds + b.seconds - one.seconds
@@ -290,7 +293,7 @@ data class TempRecord(
 
     fun line() = "$name" + (if (os.isNotBlank()) " (TiinyOS $os)" else "") + ": the split " + when (verdict) {
         "works" -> "works" + listOf("after a short conversation" to addShort, "after a long conversation" to addLong, "on the longer task" to addHard).filter { !it.second.isNaN() }
-            .joinToString("") { (k, v) -> ", ${if (v >= 0) "+" else "−"}${Math.round(Math.abs(v))} s $k" } + (if (rights.isBlank()) "" else "; right $rights")
+            .joinToString("") { (k, v) -> ", ${TempTest.signedSecs(v)} $k" } + (if (rights.isBlank()) "" else "; right $rights")
         "no" -> "isn't possible (stops where asked: ${yn(stops)}; continues a started answer: ${yn(continues)})"
         "nothink" -> "has nothing to split: the model didn't think in the test"
         "stopped" -> "wasn't judged: the test was stopped"
@@ -592,7 +595,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         r.verdict == "nothink" && !TempRecord.through(all, r.id, r.os) -> "to test again (${TempRecord.quietRuns(all, r.id, r.os)} of ${TempRecord.NOTHINK_RUNS})"
         else -> "current"
     }
-    fun add(v: Double) = if (v.isNaN()) "—" else (if (v >= 0) "+" else "−") + Math.round(Math.abs(v)) + " s"
+    fun add(v: Double) = if (v.isNaN()) "—" else TempTest.signedSecs(v)
     val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
     ScaledAlertDialog(
         scrollText = false,

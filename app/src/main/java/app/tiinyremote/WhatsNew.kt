@@ -36,6 +36,7 @@ object WhatsNew {
             Item("❓", "Shorter steps in ?", "The long steps are split by subject, and the text uses the height of the screen."),
             Item("⚙", "Explanations off hides all of them", "Also in Tests, Create, the downloads and Start's settings. What is open, what something needs and what it costs always shows.", "settings", "Settings"),
             Item("👍", "The review judges everyday chat by chat", "Recommended models' review no longer asks for coding benchmarks for \"Chat, fast\"; code has a line of its own.", "models", "Models"),
+            Item("🛡", "Tailscale when WireGuard sleeps", "Away from home, when WireGuard didn't come on, the change to the secondary VPN ended without a word. It is made now, and when it isn't, the log says why.", "vpn", "VPN"),
             Item("🧹", "Small things", "Times and dates written one way, error lines of one size, one ✕ per window in the Gallery's pickers and Disk clean-up."),
         ),
         "5.9.4" to listOf(

@@ -37,11 +37,15 @@ Texts, looks and the Gallery's list; nothing new to learn. The NAS agent needs n
 - The load and unload column on Models grows with the text size, as in the Store.
 - Chat's share menu: As PDF, then As text, on wide screens too.
 
+**VPN**
+- Away from home with both VPNs set up: when WireGuard, as the primary, didn't come on, the change to Tailscale ended without a word (four times on 1 and 2 January). Opening WireGuard to wake it took the app off the screen, and the change was only made with the app on screen. It is made now; when it isn't (home after all, the network changed, the app not on screen for another reason), the log says so.
+
 **Recommended models**
 - The review judges "Chat, fast" by chat benchmarks and the speed of the output, no longer by coding benchmarks, and is told that code goes by its own line.
 
 **Texts**
 - The version of a model shows its month in the phone's language, also in 👍's window; an added audio file its length as m:ss; a loading time as min and s.
+- The Temperature test writes "±0 s" where a difference rounds to nothing ("−0 s" before); the log says "1 model loaded".
 - "Create" for a new project in Code as on the Chat side; the run buttons for video and 3D show their time as the others do; "1 page", not "1 pages".
 - The README says what the app does now. The NAS agent's own notes, version by version, moved from its README to the end of this file.
 

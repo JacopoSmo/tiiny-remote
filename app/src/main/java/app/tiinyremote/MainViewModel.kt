@@ -528,7 +528,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // and in the same second the list showed Qwen3.5-9B-Turbo loaded, whose 11.3 GB it was. So the list gets a
             // moment to catch up: a change cancels this note, and the newest figure is the one written.
             if (mem != null) { kotlinx.coroutines.delay(MEM_CONFIRM_MS); mem = Stats.npuMemSince(from) ?: mem }
-            val with = "NPU memory with " + (if (on.isEmpty()) "no model loaded" else "these ${on.size} loaded (${Math.round(total)}% registered)")
+            val with = "NPU memory with " + (if (on.isEmpty()) "no model loaded" else "${count(on.size, "model")} loaded (${Math.round(total)}% registered)")
             val said = NpuRoom.measured(mem)
             if (said != null) ApiLog.add("$with: the Tiiny measures $said used.", "Models")
             else if (Stats.npuMem != null) ApiLog.add("$with: not measured since this change (the app isn't reading the Tiiny's figures now); the last figure is from before it, so it isn't given.", "Models")
@@ -1122,6 +1122,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The watch over a primary VPN just switched on, and the change-over to the secondary (5.8.140, [watchPrimary]). */
     internal var changeJob: kotlinx.coroutines.Job? = null
+    /** When the app itself last opened WireGuard to wake it (5.9.5): that takes the app off the screen, which must not end the change-over. */
+    internal var wgOpenedAt = 0L
 
     @Volatile
     internal var watchDownloadsUntil = 0L
