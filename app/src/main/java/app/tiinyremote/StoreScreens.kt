@@ -108,12 +108,10 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                     }
                 }
             }
-            Text(
+            Explain(
                 "The Tiiny downloads over its own Wi-Fi (without internet there, a download stops with an error); the progress " +
                     "updates every 5 s. At most $MAX_DOWNLOADS run at a time: the rest wait here and start by themselves, also " +
                     "after the app was closed, once the Tiiny answers.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

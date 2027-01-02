@@ -83,9 +83,9 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var cleanUp by remember { mutableStateOf(false) }
     if (cleanUp) ScaledAlertDialog(
         onDismissRequest = { cleanUp = false },
-        confirmButton = { TextButton(onClick = { cleanUp = false }) { BtnLabel("Close", symbol = "✕", note = "Close this window; a clean-up already started goes on on the Tiiny") } },
-        title = { Text("Disk clean-up") },
+        title = { ClosableTitle({ cleanUp = false }) { Text("Disk clean-up") } },
         text = { Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) { CleanUpCard(s, heading = false) } },
+        confirmButton = {},
     )
     var descending by remember { mutableStateOf(prefs.getBoolean("desc", false)) }
     var favs by remember { mutableStateOf(prefs.getStringSet("favs", emptySet())!!.toSet()) }

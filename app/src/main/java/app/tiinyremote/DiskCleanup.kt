@@ -269,7 +269,7 @@ internal fun CleanUpCard(s: UiState, heading: Boolean = true) {
             when {
                 jb != null && !jb.done -> {
                     LinearProgressIndicator(progress = { jb.percent / 100f }, modifier = Modifier.fillMaxWidth())
-                    Text("Cleaning up… ${jb.percent}%", style = MaterialTheme.typography.bodySmall)
+                    Text("Cleaning up… ${jb.percent}%. It goes on on the Tiiny when you close this window.", style = MaterialTheme.typography.bodySmall)
                 }
                 sc != null && !sc.done -> {
                     LinearProgressIndicator(progress = { sc.percent / 100f }, modifier = Modifier.fillMaxWidth())

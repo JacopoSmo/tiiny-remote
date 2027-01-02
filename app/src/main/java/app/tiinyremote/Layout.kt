@@ -93,6 +93,26 @@ fun ClosableTitle(onClose: () -> Unit, content: @Composable () -> Unit) {
 }
 
 /**
+ * Something that is on or off (5.9.5: one form for all): its title, grey what it does ([explain], shown with Explanations
+ * on), how it stands ([state]: what it needs, a count, what it costs; always shown), and the switch at the right.
+ */
+@Composable
+fun SettingSwitch(
+    title: String, explain: String, checked: Boolean, modifier: Modifier = Modifier, state: String = "", enabled: Boolean = true,
+    titleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge, switch: Modifier = Modifier, onChange: (Boolean) -> Unit,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            SignText(title, style = titleStyle)
+            if (explain.isNotBlank()) Explain(explain)
+            if (state.isNotBlank()) SignText(state, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(Space.section))
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, modifier = switch)
+    }
+}
+
+/**
  * Delete, Clear, Forget, Unload all, Interrupt: a slightly red button with the bin (or another) sign. [twice]: for
  * what no Undo brings back, the first tap asks "Really …?" (or [asks]) and only a second one within 4 s does it.
  */

@@ -142,9 +142,10 @@ internal fun GalleryTextPicker(st: StudioViewModel, onClose: () -> Unit, onImage
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Card(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * DIALOG_MAX_HEIGHT).dp)) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                TextWithButtons(text = { Text("Pick a text from the Gallery", style = MaterialTheme.typography.titleSmall) }) {
-                    if (onImages != null) TextButton(onClick = onImages) { BtnLabel("Images", symbol = "🖼", note = "Pick an image from the Gallery instead; its text is read") }
-                    TextButton(onClick = onClose) { BtnLabel("Close", symbol = "✕", note = "Close this menu") }
+                ClosableTitle(onClose) {
+                    TextWithButtons(text = { Text("Pick a text from the Gallery", style = MaterialTheme.typography.titleSmall) }) {
+                        if (onImages != null) TextButton(onClick = onImages) { BtnLabel("Images", symbol = "🖼", note = "Pick an image from the Gallery instead; its text is read") }
+                    }
                 }
                 PickerFolderChips(st, texts.map { it.folder }, folder, setFolder)
                 if (shown.isEmpty()) Text(

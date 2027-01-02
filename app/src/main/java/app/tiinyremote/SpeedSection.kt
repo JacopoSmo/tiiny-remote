@@ -25,7 +25,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,14 +88,11 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
       }
     }
     // Loaded by itself beside a chat model it's useful for (the 25% rule), if it fits without unloading anything.
-    if (helperM != null) Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Load automatically when useful", style = MaterialTheme.typography.bodyLarge)
-            Explain("Loads ${helperM.name} beside a chat model it's at least 25% faster than (speed test), if it fits; nothing " +
-                    "is unloaded for it. Not during tests. Unloaded by you (■), it waits until other chat models load.")
-        }
-        Switch(checked = cur.autoHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoHelper = it)) })
-    }
+    if (helperM != null) SettingSwitch(
+        "Load automatically when useful",
+        "Loads ${helperM.name} beside a chat model it's at least 25% faster than (speed test), if it fits; nothing " +
+        "is unloaded for it. Not during tests. Unloaded by you (■), it waits until other chat models load.", cur.autoHelper,
+    ) { vm.setDisplay(cur.copy(autoHelper = it)) }
     helperRecs.firstOrNull { r -> chatModels.none { it.id == r.id } && helperRecs.none { h -> chatModels.any { it.id == h.id } } }?.let { r ->
         var ask by remember { mutableStateOf(false) }
         val shop = LocalModelShop.current
@@ -113,19 +109,14 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
     )
-    SignText(
+    Explain(
         "A small chat model loaded beside your main one. It names chats, suggests follow-ups, condenses long chats and files, and runs Improve prompt, lyrics and tags. " +
             "It condenses web pages only if the speed test found it at least 25% faster ($SIGN_INFO). ▶ beside the menu loads it, ■ unloads it; the chat's options switch it on or off (⚡). Off or not loaded, the chat model does all this.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Auto thinking asks the helper", style = MaterialTheme.typography.bodyLarge)
-            Explain("With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Tests → Decision test), decides instead.")
-        }
-        Switch(checked = cur.autoAsksHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoAsksHelper = it)) })
-    }
+    SettingSwitch(
+        "Auto thinking asks the helper",
+        "With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Tests → Decision test), decides instead.", cur.autoAsksHelper,
+    ) { vm.setDisplay(cur.copy(autoAsksHelper = it)) }
     val speed by st.tests.speed.collectAsState()
     val small = chatModels.firstOrNull { it.id == helper && it.running }
     val big = chatModels.firstOrNull { it.running && it.id == st.pick("chat") && it.id != helper }

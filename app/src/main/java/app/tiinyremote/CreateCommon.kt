@@ -527,18 +527,11 @@ internal fun seedOf(text: String): Long = text.trim().toLongOrNull() ?: Random.n
 
 // ---------------- the tools ----------------
 
+/** A tool's own switch, in a card like its other parts. */
 @Composable
-internal fun SwitchRow(checked: Boolean, enabled: Boolean = true, title: String, detail: String, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(checked: Boolean, enabled: Boolean = true, title: String, detail: String = "", state: String = "", onChange: (Boolean) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        // The switch on the right, after its text, as everywhere (5.8.25).
-        Row(Modifier.padding(Space.card), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(Space.section))
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-        }
+        SettingSwitch(title, detail, checked, Modifier.padding(Space.card), state = state, enabled = enabled, titleStyle = MaterialTheme.typography.titleSmall, onChange = onChange)
     }
 }
 

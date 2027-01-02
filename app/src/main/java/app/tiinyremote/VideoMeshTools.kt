@@ -323,11 +323,11 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         checked = cutout && cm != null,
         enabled = cm != null,
         title = "Cut out the subject first",
-        detail = when {
+        detail = "${cm?.name ?: "An image model"} puts the subject on a transparent background first, so the background doesn't end up in the model.",
+        state = when {
             cm == null -> "Needs an image model that makes transparent images (Qwen-Image)."
             img?.transparent == true -> "This image already has a transparent background, so it's used as it is."
-            else -> "${cm.name} puts the subject on a transparent background first, so the background doesn't end up in the model · adds ~1.5 min" +
-                if (cm.running) "" else ", plus loading it (models are swapped back after)"
+            else -> "Adds ~1.5 min" + if (cm.running) "" else ", plus loading ${cm.name} (models are swapped back after)"
         },
     ) { cutout = it; st.setSetting("mesh.cutout", it.toString()) }
 
@@ -356,7 +356,8 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         SwitchRow(
             checked = texture,
             title = "PBR texture",
-            detail = "Paint colour, metal and roughness maps · adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
+            detail = "Paint colour, metal and roughness maps.",
+            state = "Adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
         ) { texture = it; st.setSetting("mesh.texture", it.toString()) }
         if (texture && t.simplify && nFaces == 0) { // only where there is a budget to pick (5.8.44)
             Text("Texturing a full-resolution mesh is slow: a 40k budget is recommended.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

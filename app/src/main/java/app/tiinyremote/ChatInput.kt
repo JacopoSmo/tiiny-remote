@@ -241,11 +241,12 @@ internal fun GalleryImagePicker(
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 NoteInline()
                 // The title keeps its width; the buttons go on the next line when they don't fit beside it (5.8.76).
-                TextWithButtons(text = {
-                    Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen", style = MaterialTheme.typography.titleSmall)
-                }) {
-                    if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓", note = "Attach the chosen images") }
-                    TextButton(onClick = onClose) { BtnLabel("Close", symbol = "✕", note = "Close this menu") }
+                ClosableTitle(onClose) {
+                    TextWithButtons(text = {
+                        Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen", style = MaterialTheme.typography.titleSmall)
+                    }) {
+                        if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓", note = "Attach the chosen images") }
+                    }
                 }
                 if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text("Tap one to add it; long-press to choose up to $most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PickerFolderChips(st, images.map { it.folder }, folder, setFolder)
