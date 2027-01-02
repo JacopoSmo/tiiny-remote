@@ -9,8 +9,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   every round.
 - **Careful with the web:** hidden text is left out, queries that look secret aren't sent, and a page that tries to
   instruct the model is named.
-- Update the NAS agent to **2.10.2** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.10.3** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.9.6 (with NAS agent 2.10.3)
+
+Nothing looks or works differently: the app's and the NAS agent's large files were divided by subject, so that the next changes are easier to make and to check. Agent 2.10.3 does the same as 2.10.2.
 
 ## What's new in 5.9.5 (NAS agent stays 2.10.2)
 

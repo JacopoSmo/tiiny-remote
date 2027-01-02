@@ -18,7 +18,7 @@ class StatusTones(val good: Color, val work: Color, val wait: Color, val bad: Co
 
 object StatusColours {
     /**
-     * As text and signs on a dark page: 4.5:1 and more on every style's surfaces (Step166Test reckons it), but for [StatusTones.worst]:
+     * As text and signs on a dark page: 4.5:1 and more on every style's surfaces (JanuaryAuditTest reckons it), but for [StatusTones.worst]:
      * the strong red has 2.9:1 as a figure on the status bar's ground (StatusColoursTest).
      */
     val DARK = StatusTones(good = Color(0xFF66BB6A), work = Color(0xFFFF9A4D), wait = Color(0xFFFFC04D), bad = Color(0xFFFF8A80), worst = Color(0xFFE53935))
