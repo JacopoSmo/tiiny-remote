@@ -43,9 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -92,7 +90,7 @@ internal fun ChatBubble(
     var langs by remember { mutableStateOf(false) }
     var shareMenu by remember { mutableStateOf(false) }
     var copyMenu by remember { mutableStateOf(false) }
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val toClipboard = copier()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Card(
@@ -170,7 +168,7 @@ internal fun ChatBubble(
                 // Bottom right: copy a question; share (or copy) and translate an answer. Words, signs or both, as set in Settings.
                 // A to Z: ⧉ Copy, ✎ Edit (the newest question: back into the box, to change and send again).
                 if (mine && m.text.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy your message") }
+                    TextButton(onClick = { toClipboard(m.text.trim()) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy your message") }
                     if (onEdit != null) TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Back into the box, to change and send again") }
                 }
                 if (mine && m.text.isBlank() && onEdit != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -189,12 +187,12 @@ internal fun ChatBubble(
                     if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁", note = "Ask a model you pick the same question; its answer comes at the end") }
                     // Copy and Share offer the same two (5.8.26): Answer, Question and answer.
                     Box {
-                        TextButton(onClick = { if (question != null) copyMenu = true else clipboard.setText(AnnotatedString(m.text.trim())) }) {
+                        TextButton(onClick = { if (question != null) copyMenu = true else toClipboard(m.text.trim()) }) {
                             BtnLabel("Copy", symbol = "⧉", note = "Copy this answer, alone or with its question")
                         }
                         ScaledDropdownMenu(expanded = copyMenu, onDismissRequest = { copyMenu = false }) {
-                            DropdownMenuItem(text = { Text("Answer") }, onClick = { copyMenu = false; clipboard.setText(AnnotatedString(m.text.trim())) })
-                            DropdownMenuItem(text = { Text("Question and answer") }, onClick = { copyMenu = false; clipboard.setText(AnnotatedString(pair)) })
+                            DropdownMenuItem(text = { Text("Answer") }, onClick = { copyMenu = false; toClipboard(m.text.trim()) })
+                            DropdownMenuItem(text = { Text("Question and answer") }, onClick = { copyMenu = false; toClipboard(pair) })
                         }
                     }
                     if (onRead != null && appErrorOf(m.text) == null) TextButton(onClick = onRead) {
@@ -248,7 +246,7 @@ internal fun ChatBubble(
 /** A summary or translation from the helper, to read, copy or share. */
 @Composable
 internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val toClipboard = copier()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     ScaledAlertDialog(
         scrollText = false,
@@ -263,7 +261,7 @@ internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
         },
         confirmButton = {
             run {
-                TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this text") }
+                TextButton(onClick = { toClipboard(text) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this text") }
                 TextButton(onClick = {
                     runCatching {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")

@@ -639,7 +639,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
                 is TextSource.Picture -> Tools.ocr(c, store, id, s.image.dataUri, p)
                 // Its name says which way it was read (5.8.158), and so does its model: "document" or the OCR model.
                 is TextSource.Pages -> if (byText) {
-                    ApiLog.add("Read text: ${s.name} by its own text (${DocText.ownChars(s.own)} characters, ${s.total} pages), without the model", "Create")
+                    ApiLog.add("Read text: a document by its own text (${DocText.ownChars(s.own)} characters, ${s.total} pages), without the model", "Create")
                     ResultEntry(store.newId(), "ocr", "Text from ${s.name} (its own text)", emptyList(), s.own, "document", System.currentTimeMillis())
                 } else Tools.ocrPages(c, store, id, s.name, s.pages, s.total, p)
                 is TextSource.Document -> ResultEntry(store.newId(), "ocr", "Text from ${s.name}", emptyList(), s.text, "document", System.currentTimeMillis())

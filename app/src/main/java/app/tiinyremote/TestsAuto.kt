@@ -827,7 +827,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             qualityStop = false
             qualityClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "quality", null)
         }
     }

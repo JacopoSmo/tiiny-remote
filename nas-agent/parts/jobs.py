@@ -668,14 +668,21 @@ def summary_now(max_age=None):
     return SUMMARY["runs"]
 
 
+def job_words(jid, j=None):
+    """A job as the log names it (2.10.2): its number and kind. Never its title, which holds the first words of a
+    question or of an image's description; the queue in the app shows that."""
+    j = j or next((x for x in jobs_all() if x.get("id") == jid), {})
+    return f"Job {jid} ({j.get('kind') or 'job'})"
+
+
 def summary_first(jid, say):
     """A test waits while the Tiiny writes its daily summary (2.9.43), and goes on [PHONE_QUIET_S] after the Tiiny no
     longer says so; after [SUMMARY_MOST_S] at the latest, and then not again until the Tiiny has said the run is over.
     ■ Stop and the night's end still count."""
     if jid is None or CURRENT_JOB["id"] != jid or not summary_now() or SUMMARY["ignore"]:
         return
-    name = next((x.get("title") or x.get("kind") for x in jobs_all() if x.get("id") == jid), jid)
-    log(f"\"{name}\": paused, the Tiiny writes its daily summary")
+    name = job_words(jid)
+    log(f"{name}: paused, the Tiiny writes its daily summary")
     say("paused: the Tiiny writes its daily summary")
     began = time.time()
     quiet = None
@@ -684,7 +691,7 @@ def summary_first(jid, say):
         now = time.time()
         if now - began >= SUMMARY_MOST_S:
             SUMMARY["ignore"] = True
-            log(f"\"{name}\": the Tiiny still reports its summary as running after {SUMMARY_MOST_S // 60} minutes; the test goes on "
+            log(f"{name}: the Tiiny still reports its summary as running after {SUMMARY_MOST_S // 60} minutes; the test goes on "
                 "and doesn't wait for this run again")
             break
         if summary_now(SUMMARY_POLL_S):
@@ -694,7 +701,7 @@ def summary_first(jid, say):
             if now - quiet >= PHONE_QUIET_S:
                 break
         time.sleep(SUMMARY_POLL_S)
-    log(f"\"{name}\": goes on after a pause of {int(time.time() - began)} s for the Tiiny's daily summary")
+    log(f"{name}: goes on after a pause of {int(time.time() - began)} s for the Tiiny's daily summary")
 
 
 def phone_first(jid, say, taken=False):
@@ -705,9 +712,9 @@ def phone_first(jid, say, taken=False):
     summary_first(jid, say)
     if jid is None or CURRENT_JOB["id"] != jid or not (taken or held()):
         return
-    name = next((x.get("title") or x.get("kind") for x in jobs_all() if x.get("id") == jid), jid)
+    name = job_words(jid)
     if not taken:
-        log(f"\"{name}\": paused, the phone is using the Tiiny")
+        log(f"{name}: paused, the phone is using the Tiiny")
     began = quiet = time.time()
     said = ""
     while True:
@@ -723,7 +730,7 @@ def phone_first(jid, say, taken=False):
             said = words
             say(words)
         time.sleep(PHONE_POLL_S)
-    log(f"\"{name}\": goes on after a pause of {int(time.time() - began)} s")
+    log(f"{name}: goes on after a pause of {int(time.time() - began)} s")
 
 
 def taken_away(jid, models, say, reload=True):
@@ -762,11 +769,19 @@ def only_loaded(jid, models, say):
     load order (back_order; each waited for). Not while the phone uses the Tiiny (2.9.42): waited for first."""
     phone_first(jid, say)
     give_way(jid, say)
-    for m in on_npu() - set(models):
+    out = on_npu() - set(models)
+    for m in out:
         say(f"unloading {m.split('/')[-1]}")
         call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+    if out:
+        wait_unloaded(out)  # 2.10.2: the loads below find the room these leave
     for m in back_order(models):
-        if m not in running_ids():
+        here = running_ids()
+        if m in here and m not in ready_ids():
+            # Loading already (started by the phone, say): waited for (2.10.2), it was taken for loaded.
+            say(f"waiting for {m.split('/')[-1]} to finish loading")
+            wait_loaded(jid, m)
+        elif m not in here:
             say(f"loading {m.split('/')[-1]}")
             began = time.time()
             code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)

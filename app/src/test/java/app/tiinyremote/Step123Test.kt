@@ -43,6 +43,6 @@ class Step123Test {
         assertTrue(HelperEnd.stopped(MediaException("Stopped")))
         assertFalse(HelperEnd.stopped(MediaException("The voice model sent no audio back.")))
         assertFalse(HelperEnd.stopped(java.io.IOException("Stopped")))
-        assertEquals("2.10.1", NasAgent.NEWEST)
+        assertEquals("2.10.2", NasAgent.NEWEST)
     }
 }

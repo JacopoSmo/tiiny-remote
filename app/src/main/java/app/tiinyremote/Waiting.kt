@@ -34,6 +34,43 @@ internal fun LiveStripe(modifier: Modifier = Modifier) {
     )
 }
 
+/** What the waiting line goes by, read at one moment: the tests by their own lines, and who else has the Tiiny. */
+internal data class WaitState(
+    /** Each test's line, with the test in words. */
+    val tests: List<Pair<String?, String>> = emptyList(),
+    val creating: Boolean = false,
+    /** The chats whose answers are under way, and the chat that asks (null: not from Chat). */
+    val chats: Set<String> = emptySet(),
+    val chat: String? = null,
+    val coding: Boolean = false,
+    val review: Boolean = false,
+    /** The guard on the Tiiny's models (StudioViewModel.deviceBusy). */
+    val held: Boolean = false,
+    val helper: Boolean = false,
+    /** A text or an answer is being read aloud: the chat's model stays loaded beside it, so a question goes on as before. */
+    val reading: Boolean = false,
+    val nasJob: String? = null,
+) {
+    /**
+     * What is at work that a new request would disturb, in words, or null. 5.9.4: the Memory test, the Reuse check, the
+     * Translate test and the recommendation review were missing in this list, so a question went straight into them.
+     * Whatever else holds the guard is named in general now: a job nobody thought of here still makes a question wait.
+     */
+    fun why(): String? {
+        // An answer that makes something holds the guard itself: no reason for its own chat.
+        val ours = held && (chat == null || chat !in chats)
+        return tests.firstOrNull { it.first?.startsWith("Testing") == true }?.second ?: when {
+            creating -> "what Create is making"
+            chats.any { it != chat } -> if (chat == null) "the answer under way in Chat" else "the answer under way in another chat"
+            coding -> "the work under way in Code"
+            ours && review -> "the recommendation review"
+            ours && helper && !reading -> "a helper's job"
+            ours && !helper -> "a job that has the Tiiny's models"
+            else -> nasJob?.let { "the NAS's job \"${it.take(40)}\"" }
+        }
+    }
+}
+
 /**
  * The waiting line (5.8.28): what is at work on the Tiiny right now that a new request would disturb, in words
  * ("the speed test", "the NAS's job …"), or null. While there is something, Send in Chat, Code and Translate puts
@@ -52,9 +89,16 @@ internal fun waitReason(st: StudioViewModel, chat: String? = null, code: Boolean
     val truth by t.truth.collectAsState()
     val decision by t.decision.collectAsState()
     val temp by t.temperature.collectAsState()
+    val memory by t.memory.collectAsState()
+    val reuse by t.reuse.collectAsState()
+    val translate by t.translate.collectAsState()
     val queue by st.nasQueue.collectAsState()
     val job by st.job.collectAsState()
     val chats by st.busyChats.collectAsState()
+    val review by st.recBusy.collectAsState()
+    val held by st.deviceBusy.collectAsState()
+    val helper by st.helper.collectAsState()
+    val reading by st.reading.collectAsState()
     // The phone's own requests in flight (Code's work, say), looked at once a second: they aren't a flow.
     val coding by produceState(false, code) {
         while (!code) {
@@ -69,19 +113,16 @@ internal fun waitReason(st: StudioViewModel, chat: String? = null, code: Boolean
             kotlinx.coroutines.delay(5_000)
         }
     }
-    fun on(v: String?) = v?.startsWith("Testing") == true
-    return when {
-        on(speed) -> "the speed test"
-        on(quality) -> "the quality test"
-        on(science) -> "the science test" // 5.9.0: each by its own line (a run on the phone or one followed on the NAS)
-        on(truth) -> "the truth test"
-        on(decision) -> "the decision test"
-        on(temp) -> "the temperature test"
-        job?.running == true -> "what Create is making"
-        chats.any { it != chat } -> if (chat == null) "the answer under way in Chat" else "the answer under way in another chat"
-        coding -> "the work under way in Code"
-        else -> nasJob?.let { "the NAS's job \"${it.take(40)}\"" }
-    }
+    return WaitState(
+        // Each test by its own line (5.9.0): a run on the phone, or one followed on the NAS.
+        tests = listOf(
+            speed to "the speed test", quality to "the quality test", science to "the science test", truth to "the truth test",
+            decision to "the decision test", temp to "the temperature test", memory to "the memory test",
+            reuse to "the reuse check", translate to "the translate test",
+        ),
+        creating = job?.running == true, chats = chats, chat = chat, coding = coding, review = review != null,
+        held = held, helper = helper != null, reading = reading != null, nasJob = nasJob,
+    ).why()
 }
 
 /**

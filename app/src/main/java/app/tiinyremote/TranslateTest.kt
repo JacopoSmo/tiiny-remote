@@ -330,6 +330,7 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                 (if (translateStop) "Translate test: stopped by you. Kept: the ${count(done.size, "direction")} already graded.\n" else "") +
                     (if (missed.isNotEmpty()) "Not through (see the log): ${missed.joinToString(", ")}.\n" else "") + TranslateTest.summary(done)
             }
+            phoneDone("Translate test", _translate.value, translateStop)
         } catch (e: Exception) {
             _translate.value = "Translate test failed: ${e.message}"
             ApiLog.add("Translate test failed: ${e.message}", "Test", isProblem = true)
@@ -337,7 +338,7 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
             translateStop = false
             translateClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "translate", null)
         }
     }

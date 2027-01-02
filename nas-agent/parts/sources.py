@@ -228,9 +228,13 @@ def text_of(raw, charset):
 
 
 def decode(h):
+    """A header's text. One whose encoding is broken stays as it was sent (2.10.2); before, it ended the whole summary."""
     out = []
-    for part, enc in email.header.decode_header(h or ""):
-        out.append(text_of(part, enc) if isinstance(part, bytes) else part)
+    try:
+        for part, enc in email.header.decode_header(h or ""):
+            out.append(text_of(part, enc) if isinstance(part, bytes) else part)
+    except (email.errors.HeaderParseError, ValueError):
+        return str(h)
     return "".join(out)
 
 
@@ -238,7 +242,7 @@ def mail_text(msg):
     if msg.is_multipart():
         plain = html_part = None
         for p in msg.walk():
-            if p.get_content_maintype() == "multipart" or p.get("Content-Disposition", "").startswith("attachment"):
+            if p.get_content_maintype() == "multipart" or str(p.get("Content-Disposition", "")).startswith("attachment"):
                 continue
             if p.get_content_type() == "text/plain" and plain is None:
                 plain = p
@@ -349,8 +353,9 @@ def fetch_mail(c, since, unread_only, limit):
                 continue
             msg = email.message_from_bytes(raw)
             try:
-                when = email.utils.parsedate_to_datetime(msg.get("Date")) if msg.get("Date") else None
-            except (TypeError, ValueError, IndexError):
+                # As text: a header with bytes outside ASCII isn't one (2.10.2).
+                when = email.utils.parsedate_to_datetime(str(msg.get("Date"))) if msg.get("Date") else None
+            except (TypeError, ValueError, IndexError, AttributeError):
                 when = None
             if when and when.tzinfo and when < since:
                 continue
@@ -407,9 +412,15 @@ def read_email(hours=24, unread_only=False, limit=25, keep=None):
     found = found[:limit]
     if not found:
         return f"No {'unread ' if unread_only else ''}emails in the last {hours} hours.{note}"
-    out = []
+    out, odd = [], 0
     for when, msg, to in found:
-        whole = re.sub(r"\s+", " ", mail_text(msg)).strip()
+        # One that can't be read all the same is left out and counted, never the end of the list (2.10.2).
+        try:
+            whole = re.sub(r"\s+", " ", mail_text(msg)).strip()
+            sender, subject = decode(msg.get("From")), decode(msg.get("Subject"))
+        except Exception:
+            odd += 1
+            continue
         # With email_text at hand, a shorter start each, so the whole list fits in one tool answer (2.9.5).
         short = 300 if keep is not None else 1200
         body = whole[:short]
@@ -420,15 +431,18 @@ def read_email(hours=24, unread_only=False, limit=25, keep=None):
         at = when.astimezone(zone()).strftime("%a %d %b %H:%M") if when and when.tzinfo else ""
         to_line = f"To: {to}\n" if to else ""
         num = f"#{len(keep)} " if keep is not None else ""
-        out.append(f"{num}From: {decode(msg.get('From'))}\n{to_line}Date: {at}\nSubject: {decode(msg.get('Subject'))}\n{body}")
+        out.append(f"{num}From: {sender}\n{to_line}Date: {at}\nSubject: {subject}\n{body}")
+    if odd:
+        note = f"\n\n({odd} email{'s' if odd > 1 else ''} couldn't be read.)" + note
     return f"{len(out)} emails from the last {hours} hours (newest first):\n\n" + "\n\n---\n\n".join(out) + note
 
 
 def ics_time(value, params, ZONE):
+    """A calendar's time in the time zone it is written in (its repeats go by that one, 2.10.2), and whether it is a whole day."""
     if re.fullmatch(r"\d{8}", value):
         return dt.datetime.strptime(value, "%Y%m%d").replace(tzinfo=ZONE), True
     if value.endswith("Z"):
-        return dt.datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc).astimezone(ZONE), False
+        return dt.datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc), False
     tz = ZONE
     m = re.search(r"TZID=([^;:]+)", params)
     if m:
@@ -436,7 +450,7 @@ def ics_time(value, params, ZONE):
             tz = ZoneInfo(m.group(1))
         except Exception:
             pass
-    return dt.datetime.strptime(value[:15], "%Y%m%dT%H%M%S").replace(tzinfo=tz).astimezone(ZONE), False
+    return dt.datetime.strptime(value[:15], "%Y%m%dT%H%M%S").replace(tzinfo=tz), False
 
 
 CAL_MOST = 120  # events listed at most
@@ -452,7 +466,7 @@ def read_calendar(rng="today"):
     today = dt.datetime.now(ZONE).replace(hour=0, minute=0, second=0, microsecond=0)
     start, end = {"tomorrow": (today + dt.timedelta(days=1), today + dt.timedelta(days=2)),
                   "week": (today, today + dt.timedelta(days=7))}.get(rng, (today, today + dt.timedelta(days=1)))
-    events, problems = [], []
+    events, problems, odd = [], [], []
     mine = [b.get("user", "") for b in mailboxes()]
     for i, url in enumerate(urls[:10], 1):
         try:
@@ -460,7 +474,7 @@ def read_calendar(rng="today"):
             if not link.lower().startswith(("http://", "https://")):
                 raise RuntimeError("not a web address")  # never a file on the NAS (file://…)
             _, _, raw = http_owner_link(link, timeout=30, max_bytes=8_000_000)
-            name, found = parse_ics(raw, start, end, ZONE, mine)
+            name, found = parse_ics(raw, start, end, ZONE, mine, odd)
             name = name or f"Calendar {i}"
             events += [ev + (name,) for ev in found]
         except Exception as e:  # one calendar failing doesn't hide the others (the link itself isn't repeated: it's a secret)
@@ -470,6 +484,9 @@ def read_calendar(rng="today"):
     events.sort(key=lambda x: x[0])
     label = {"tomorrow": "tomorrow", "week": "the next 7 days"}.get(rng, "today")
     note = ("\n(" + "; ".join(problems) + ")") if problems else ""
+    if odd:  # said, not silently missing (2.10.2)
+        note += (f"\n({len(odd)} events repeat by a rule the agent can't work out: only their first dates are known here.)" if len(odd) > 1
+                 else "\n(1 event repeats by a rule the agent can't work out: only its first date is known here.)")
     if not events:
         return f"No events {label}." + note
     several = len(urls) > 1
@@ -484,52 +501,127 @@ def read_calendar(rng="today"):
 
 
 DAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
+RULE_PARTS = {"FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "WKST"}
+
+
+def rule_of(rule):
+    """A repeat rule (RRULE) taken apart; None: one the agent can't work out (BYSETPOS, hourly …), or none at all."""
+    got = dict(p.strip().split("=", 1) for p in rule.upper().split(";") if "=" in p)
+    try:
+        r = {
+            "freq": got["FREQ"], "interval": max(1, int(got.get("INTERVAL", "1"))),
+            "count": int(got["COUNT"]) if "COUNT" in got else None, "until": got.get("UNTIL", ""),
+            # A weekday with its number: 2TU the second Tuesday, -1FR the last Friday; 0: every one.
+            "days": [(int(d[:-2] or 0), DAYS[d[-2:]]) for d in got["BYDAY"].split(",")] if "BYDAY" in got else [],
+            "dates": [int(d) for d in got["BYMONTHDAY"].split(",")] if "BYMONTHDAY" in got else [],
+            "months": [int(m) for m in got["BYMONTH"].split(",")] if "BYMONTH" in got else [],
+            "wkst": DAYS[got.get("WKST", "MO")],
+        }
+        if r["until"]:
+            dt.datetime.strptime(r["until"][:8], "%Y%m%d")
+    except (KeyError, ValueError):
+        return None
+    known = set(got) <= RULE_PARTS and r["freq"] in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY") and \
+        all(1 <= m <= 12 for m in r["months"]) and all(1 <= abs(d) <= 31 for d in r["dates"])
+    return r if known and not (r["freq"] == "WEEKLY" and r["dates"]) else None
+
+
+def month_end(d):
+    return d.replace(day=calendar.monthrange(d.year, d.month)[1])
+
+
+def on_date(d, dates):
+    """Is [d] one of a rule's days of the month? -1: the month's last day."""
+    return d.day in dates or d.day - 1 - month_end(d).day in dates
+
+
+def dates_of(first, last, r):
+    """The dates from [first] to [last] (one month, or one year) that a rule's BYMONTHDAY and BYDAY name."""
+    every = [first + dt.timedelta(days=i) for i in range((last - first).days + 1)]
+    if r["dates"]:
+        every = [d for d in every if on_date(d, r["dates"])]
+    if r["days"]:
+        named = set()
+        for n, day in r["days"]:
+            same = [first + dt.timedelta(days=i) for i in range((day - first.weekday()) % 7, (last - first).days + 1, 7)]
+            named.update(same if n == 0 else same[n - 1:n] if n > 0 else same[n:][:1] if -n <= len(same) else [])
+        every = [d for d in every if d in named]
+    return every
+
+
+def dates_in(b, k, r):
+    """The dates of a rule's period number [k] (a day, a week, a month or a year), and the period's first date."""
+    day, n = b.date(), k * r["interval"]
+    if r["freq"] == "DAILY":
+        d = first = day + dt.timedelta(days=n)
+        ok = (not r["days"] or d.weekday() in [w for _, w in r["days"]]) and (not r["dates"] or on_date(d, r["dates"]))
+        dates = [d] if ok else []
+    elif r["freq"] == "WEEKLY":
+        d = day + dt.timedelta(weeks=n)
+        # A week starts on its Monday (or the day the rule says): a Monday before the start's own weekday still counts.
+        first = d - dt.timedelta(days=(d.weekday() - r["wkst"]) % 7)
+        dates = [first + dt.timedelta(days=i) for i in range(7) if (first.weekday() + i) % 7 in [w for _, w in r["days"]]] if r["days"] else [d]
+    elif r["freq"] == "MONTHLY":
+        m = day.year * 12 + day.month - 1 + n
+        first = dt.date(m // 12, m % 12 + 1, 1)
+        own = r if r["dates"] or r["days"] else dict(r, dates=[day.day])
+        dates = dates_of(first, month_end(first), own)
+    else:
+        first = dt.date(day.year + n, 1, 1)
+        if (r["days"] or r["dates"]) and not r["months"]:
+            dates = dates_of(first, dt.date(first.year, 12, 31), r)  # 20MO: the 20th Monday of the year
+        else:
+            own = r if r["dates"] or r["days"] else dict(r, dates=[day.day])
+            starts = [dt.date(first.year, m, 1) for m in sorted(r["months"] or [day.month])]
+            dates = [d for m in starts for d in dates_of(m, month_end(m), own)]
+    return [d for d in dates if not r["months"] or d.month in r["months"]], first
 
 
 def repeats(b, dur, rule, exdates, start, end, ZONE):
-    """The times an event happens that reach into [start, end) (2.9.4): daily and weekly repeats with INTERVAL (every
-    second week), COUNT (n times), UNTIL, BYDAY (Mon, Wed, Fri) and EXDATE (cancelled ones). Other rules (monthly,
-    yearly) show their first date, as before."""
+    """The times an event happens that reach into [start, end) (2.9.4): daily, weekly, monthly and yearly repeats
+    (the last two since 2.10.2: a birthday showed only in the year it was entered) with INTERVAL (every second week),
+    COUNT (n times), UNTIL, BYDAY (Mon, Wed; the last Friday), BYMONTHDAY, BYMONTH and EXDATE (cancelled ones). A day a
+    month hasn't (the 31st, 29 February) is left out. A rule that can't be worked out shows its first date."""
+    skip = set(exdates)
+
     def reaches(t):
         return t < end and (t + dur > start or (not dur and t >= start))
-    freq = (re.search(r"FREQ=(\w+)", rule) or [None, ""])[1]
-    if freq not in ("DAILY", "WEEKLY"):
-        return [b] if reaches(b) else []
-    interval = max(1, int((re.search(r"INTERVAL=(\d+)", rule) or [None, "1"])[1]))
-    count_m = re.search(r"COUNT=(\d+)", rule)
-    count = int(count_m.group(1)) if count_m else None
-    until_m = re.search(r"UNTIL=(\d{8})", rule)
-    until = dt.datetime.strptime(until_m.group(1), "%Y%m%d").replace(tzinfo=ZONE) + dt.timedelta(days=1) if until_m else None
-    days = [DAYS[d[-2:]] for d in (re.search(r"BYDAY=([A-Z0-9,+-]+)", rule) or [None, ""])[1].split(",") if d[-2:] in DAYS]
-    skip = set(exdates)
+    r = rule_of(rule)
+    if r is None:
+        return [b] if reaches(b) and b not in skip else []
+    last = None
+    if r["until"]:
+        until = r["until"]
+        # A moment goes by the moment (2.10.2), except for a whole day (from midnight on), which goes by the date.
+        if until.endswith("Z") and len(until) == 16 and b.time() != dt.time(0):
+            last = dt.datetime.strptime(until, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+        else:  # that day still counts
+            last = dt.datetime.strptime(until[:8], "%Y%m%d").replace(tzinfo=b.tzinfo) + dt.timedelta(days=1, seconds=-1)
     out, n, k = [], 0, 0
-    period = dt.timedelta(days=interval) if freq == "DAILY" else dt.timedelta(weeks=interval)
     # Without COUNT, whole periods before the range are skipped at once (a daily event from 2015 isn't walked through).
-    if count is None and b + dur <= start:
-        k = max(0, int((start - b - dur) / period) - 1)
-    while k < 5000:
-        base = b + k * period
-        # With weekdays, a period starts on its Monday: a Monday before the start's own weekday still counts.
-        first = base - dt.timedelta(days=base.weekday()) if freq == "WEEKLY" and days else base
-        if first >= end or (until is not None and first >= until):
+    if r["count"] is None and b + dur <= start:
+        k = max(0, (start - b - dur).days // {"DAILY": 1, "WEEKLY": 7, "MONTHLY": 31, "YEARLY": 366}[r["freq"]] // r["interval"] - 1)
+    for k in range(k, k + 20_000):  # 55 years of days, for a rule with COUNT
+        try:
+            dates, first = dates_in(b, k, r)
+        except (ValueError, OverflowError):  # past the year 9999
             break
-        if freq == "WEEKLY" and days:
-            monday = first
-            times = sorted(monday + dt.timedelta(days=d) for d in days)
-            times = [t for t in times if t >= b]
-        else:
-            times = [base]
-        for t in times:
-            if until is not None and t >= until:
+        begin = dt.datetime.combine(first, b.timetz())
+        if begin >= end or (last is not None and begin > last):
+            break
+        for d in dates:
+            t = dt.datetime.combine(d, b.timetz())
+            if t < b:
+                continue
+            if last is not None and t > last:
                 return out
             n += 1
-            if count is not None and n > count:
+            if r["count"] is not None and n > r["count"]:
                 return out
             if t not in skip and reaches(t):
                 out.append(t)
                 if len(out) >= 400:
                     return out
-        k += 1
     return out
 
 
@@ -541,13 +633,15 @@ def ics_text(value):
 DECLINED = " (declined by the user)"  # the phone's words (MailCalendar.kt), so both calendars read alike
 
 
-def parse_ics(raw, start, end, ZONE, mine=()):
+def parse_ics(raw, start, end, ZONE, mine=(), odd=None):
     """The calendar's own name (X-WR-CALNAME, if it has one) and its events between start and end.
 
     As the phone's calendar reads since app 5.8.44 (2.9.20): a cancelled event (STATUS:CANCELLED) is left out, and one
     the user declined is marked. "Declined" is only known where the link carries the user's own answer: an ATTENDEE
     line with PARTSTAT=DECLINED whose address is one of `mine` (the email accounts the app sent, and the calendar's
-    name where that is an address). Without such a line nothing is marked."""
+    name where that is an address). Without such a line nothing is marked.
+
+    `odd`, a list, gets each event that repeats by a rule the agent can't work out and isn't over (2.10.2)."""
     # Long lines are folded with a space or a tab at the start of the next one (2.9.12: the tab wasn't joined).
     lines = re.sub(r"\r?\n[ \t]", "", raw.decode("utf-8", "replace")).splitlines()
     cal_name = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("X-WR-CALNAME") and ":" in l), "")
@@ -615,6 +709,10 @@ def parse_ics(raw, start, end, ZONE, mine=()):
         e = ev.get("end", (b + dt.timedelta(days=1) if allday else b, allday))[0]
         dur = e - b
         skip = list(ev.get("exdate", [])) + (moved.get(ev.get("uid"), []) if "moved" not in ev else [])
-        for t in repeats(b, dur, "" if "moved" in ev else ev.get("rrule", ""), skip, start, end, ZONE):
-            events.append((t, t + dur, allday, ev.get("summary", "(no title)") + (DECLINED if ev.get("declined") else ""), ev.get("location", "")))
+        rule = "" if "moved" in ev else ev.get("rrule", "")
+        until = (re.search(r"UNTIL=(\d{8})", rule, re.I) or [None, "99999999"])[1]
+        if odd is not None and rule and rule_of(rule) is None and b < end and until >= f"{start:%Y%m%d}":
+            odd.append(ev.get("uid", ""))
+        for t in repeats(b, dur, rule, skip, start, end, ZONE):
+            events.append((t.astimezone(ZONE), (t + dur).astimezone(ZONE), allday, ev.get("summary", "(no title)") + (DECLINED if ev.get("declined") else ""), ev.get("location", "")))
     return ics_text(cal_name), events

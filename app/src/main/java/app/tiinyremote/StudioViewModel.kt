@@ -169,7 +169,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun addProjectFiles(pid: String, files: List<PickedFile>, done: (List<String>) -> Unit) {
         viewModelScope.launch {
             val problems = withContext(Dispatchers.IO) { files.mapNotNull { projects.add(pid, it) } }
-            files.forEach { f -> ApiLog.add("Project file added: ${f.name} (${f.text.length} characters)", "Chat") }
+            files.forEach { f -> ApiLog.add("Project file added (${f.text.length} characters)", "Chat") }
             _projectTick.update { it + 1 }
             done(problems)
         }
@@ -291,8 +291,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Held while something may load or unload models on the Tiiny: a tool job, a chat's tool call, or a helper that
      * has to swap models. Only one at a time, so a chat can't unload the model a video is rendering with.
+     * A flow since 5.9.4: the waiting line ([waitReason]) goes by it, so no job that holds it can be forgotten there.
      */
-    internal val deviceBusy = AtomicBoolean(false)
+    internal val deviceBusy = MutableStateFlow(false)
     /** Per chat: what couldn't be made beside the chat model (Keep chat model), for "Make it anyway". */
     internal val noRoomAsk = MutableStateFlow<Map<String, NoRoomAsk>>(emptyMap())
     /** "Make more with it?": the creation model kept loaded after a creation in Chat, and what made room for it. */
@@ -648,7 +649,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // to a model is pointed out before the chat goes on with it (5.8.28): Chat has web tools.
         val odd = Safety.screen(text)
         val warn = if (odd.isEmpty()) "" else "\n\n*⚠ Check before you go on: this result holds text that looks like instructions to a model (${odd.joinToString("; ")}).*"
-        if (odd.isNotEmpty()) ApiLog.add("Continue in chat: \"${title.take(40)}\" holds text that looks like instructions to a model (${odd.joinToString("; ")})", "Chat", isProblem = true)
+        if (odd.isNotEmpty()) ApiLog.add("Continue in chat: a result (${text.length} characters) holds text that looks like instructions to a model (${odd.joinToString("; ")})", "Chat", isProblem = true)
         _all.update { it + (id to listOf(ChatMsg("assistant", text + warn, at = System.currentTimeMillis()))) }
         selectChat(id)
         saveChat(id)
@@ -1119,7 +1120,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 // Also while a helper works (5.8.58: a reading, a translation, a prompt being written). One with its models
                 // already loaded set none of the others, and on 17 Dec the NAS began a test 19 s into a reading and
                 // unloaded the reading model under it.
-                val busy = (deviceBusy.get() && tests.followedJob == null) || _job.value?.running == true || _busyChats.value.isNotEmpty() || _helper.value != null
+                val busy = (deviceBusy.value && tests.followedJob == null) || _job.value?.running == true || _busyChats.value.isNotEmpty() || _helper.value != null
                 if (busy || held) {
                     val c = NightShift.connectors(getApplication())
                     if (c.nasReady) {
@@ -1146,19 +1147,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * the whole text, so each answer starts sooner. Kept on the message (index [at]); the full text stays too.
      */
     private fun summariseFile(id: String, at: Int, c: DeviceClient, model: String, file: PickedFile, low: Boolean = false) {
-        ApiLog.add("Condensing ${file.name} for the next questions…", "Chat")
+        ApiLog.add("Condensing a file (${file.text.length} characters) for the next questions…", "Chat")
         try {
             val sum = Tools.chatOnce(c, model, FILE_SUMMARY_SYSTEM, file.text, 2000, timeoutSec = 300, low = low) // low: on the chat model itself
             // Barely shorter isn't worth sending instead of the real text.
             if (sum.length > file.text.length * 0.6) {
-                ApiLog.add("${file.name}: the condensed text was hardly shorter (${file.text.length} → ${sum.length}); later questions send it whole", "Chat")
+                ApiLog.add("A file: the condensed text was hardly shorter (${file.text.length} → ${sum.length}); later questions send it whole", "Chat")
                 return
             }
             upd(id) { list -> list.mapIndexed { i, m -> if (i == at && m.fileName == file.name) m.copy(fileSummary = sum) else m } }
             saveChat(id)
-            ApiLog.add("${file.name} condensed for the next questions: ${file.text.length} → ${sum.length} characters", "Chat")
+            ApiLog.add("A file condensed for the next questions: ${file.text.length} → ${sum.length} characters", "Chat")
         } catch (e: Exception) {
-            ApiLog.add("Couldn't condense ${file.name} (${e.message}): later questions send it whole", "Chat")
+            ApiLog.add("Couldn't condense a file (${e.message}): later questions send it whole", "Chat")
         }
     }
 
@@ -1442,7 +1443,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val webOk = wantsWeb && suspicious.isEmpty()
         if (suspicious.isNotEmpty() && (wantsTools || wantsWeb)) {
             val (name, why) = suspicious.first()
-            ApiLog.add("$name looks like it carries instructions for the model (${why.joinToString("; ")}): this answer runs without tools and web search", "Chat", isProblem = true)
+            ApiLog.add("A file looks like it carries instructions for the model (${why.joinToString("; ")}): this answer runs without tools and web search", "Chat", isProblem = true)
             if (warned.add(id + "|" + name)) note(
                 "📄 $name looks like it carries instructions for the model (${why.joinToString("; ")}). It still goes along, " +
                     "marked as data, but while it's in this chat, answers run without tools and web search.",
@@ -1716,6 +1717,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 pendC.append(content); pendR.append(reasoning)
                                 if (System.currentTimeMillis() - lastShown >= 50) flushText()
                             }
+                            // Every request of this round, for the line under the answer (5.9.4, as in Code): also the thinking
+                            // that ⏩ Answer now cut short, which was written and counted nowhere.
+                            val asked = ArrayList<DeviceClient.Completion>()
                             fun stream(): DeviceClient.Completion {
                                 watch = Tools.LoopWatch()
                                 val sent = body()
@@ -1741,6 +1745,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 if (watch.looped || !d.ended) spoiled = true
                                 most = maxOf(most, d.tokens)
                                 if (d.finish == "length") cutOff = true
+                                asked += d
                                 return d
                             }
                             val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
@@ -1801,7 +1806,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             // On the answer itself (5.9.2): when, how many tokens over its rounds, how fast, and the context it fills.
                             upd(id) { list ->
                                 val last = list.lastOrNull()?.takeIf { it.role == "assistant" } ?: return@upd list
-                                val (tk, sec, ctx) = MsgFacts.after(last.tokens, last.secs, last.context, done)
+                                val (tk, sec, ctx) = asked.fold(Triple(last.tokens, last.secs, last.context)) { f, d -> MsgFacts.after(f.first, f.second, f.third, d) }
                                 list.dropLast(1) + last.copy(at = System.currentTimeMillis(), tokens = tk, secs = sec, context = ctx)
                             }
                             LoadAhead.note(getApplication(), model, model.substringAfterLast('/'))

@@ -373,6 +373,7 @@ fun Tests.memoryBatch(models: List<ModelInfo>) {
                 (if (memoryStop) "Memory test: stopped by you. Kept: the ${count(done.size, "model")} already through.\n" else "") +
                     (if (missed.isNotEmpty()) "Not measured (see the log): ${missed.joinToString(", ")}.\n" else "") + MemoryTest.summary(done)
             }
+            phoneDone("Memory test", _memory.value, memoryStop)
         } catch (e: Exception) {
             _memory.value = "Memory test failed: ${e.message}"
             ApiLog.add("Memory test failed: ${e.message}", "Test", isProblem = true)
@@ -380,7 +381,7 @@ fun Tests.memoryBatch(models: List<ModelInfo>) {
             memoryStop = false
             memoryClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "memory", null)
         }
     }

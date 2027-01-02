@@ -33,6 +33,9 @@ class Step119Test {
         assertEquals("", ReadAloud.note(cut = false, ownVoice = false, name = "MOSS"))
         assertEquals("Read to here: the first 3,000 characters of this answer. In MOSS's own voice: it doesn't take your saved voice.", ReadAloud.note(true, true, "MOSS"))
         assertFalse(ReadAloud.key("c1", "a") == ReadAloud.key("c2", "a"))
+        // 5.9.4: a text of the Gallery isn't spoken of as an answer.
+        assertEquals("Read to here: the first 3,000 characters of this text.", ReadAloud.note(cut = true, ownVoice = false, name = "MOSS", gallery = ReadAloud.ofGallery("gallery:2026-12-31_1")))
+        assertFalse(ReadAloud.ofGallery("2026-12-31_1"))
     }
 
     @Test fun `the web-and-files question describes the answers by the message alone`() {
@@ -41,6 +44,6 @@ class Step119Test {
         assertTrue("a remark on the conversation" in c.getString("nothing"))
         // Every message is read the same way, in a project's chat or not.
         assertEquals(RouteCheck.STATE_PREFIX + "When does the contract end?", RouteCheck.SET[6].state)
-        assertEquals("2.10.1", NasAgent.NEWEST)
+        assertEquals("2.10.2", NasAgent.NEWEST)
     }
 }

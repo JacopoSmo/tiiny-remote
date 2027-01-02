@@ -182,6 +182,9 @@ object OsUpdateSteps {
     fun target(offer: String?, downloaded: String?, current: String): String? =
         offer ?: downloaded?.takeIf { it.isNotBlank() && current.isNotEmpty() && older(current, it) }
 
+    /** The Install question, for the version the step installs (5.9.4: for one no longer offered it read "Install TiinyOS ?"). */
+    fun installAsk(version: String?): String = if (version.isNullOrBlank()) "Install the downloaded TiinyOS?" else "Install TiinyOS $version?"
+
     /** The version this app saw downloaded and checked on the Tiiny; null: none. */
     fun downloaded(): String? = prefs()?.getString("downloaded", null)
 

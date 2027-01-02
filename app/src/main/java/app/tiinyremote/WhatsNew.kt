@@ -29,6 +29,17 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.9.4" to listOf(
+            Item("⏳", "Waiting, and for what", "A question sent while the Tiiny is at work waits for any test, the recommendation review and a helper that loads its model, and says which it is. Before, some of them weren't waited for.", "chat", "Chat"),
+            Item("⏩", "Answer now in Code", "Pressed while a file is being written, the step is dropped and the model says what is done. Before, it was asked to send the file again, so the press did nothing.", "code", "Code"),
+            Item("📄", "More kinds of documents", "OpenDocument, EPUB, RTF and web pages are read wherever a document goes in: Chat, projects, Gallery, Translate. Before, only Read text knew them.", "chat", "Chat"),
+            Item("↗", "Share up to 10 at once", "Several documents can be shared to the app in one go, as several images could; the window says when some were left out."),
+            Item("🗣", "Read answers aloud, on wide screens", "The switch now stands among the chips of a tall or wide layout too. It was only in the Chat options menu."),
+            Item("✅", "A test says when it is finished", "Decision, Memory, Reuse, Temperature and Translate test end with a notification too, as Speed and Quality do.", "test", "Tests"),
+            Item("👍", "Recommended models follow at once", "Clear history takes its figures out of 👍 in the same moment. The model that draws SVG is now recommended in Vectorise and looked at by the review.", "models", "Models"),
+            Item("📅", "Birthdays in the NAS's calendar", "Monthly and yearly events are repeated, and a rule the NAS can't work out is said. An odd email no longer ends the whole summary. Needs NAS agent 2.10.2.", "automations", "Automate"),
+            Item("🔒", "The log names nothing of yours", "Your files are named by their kind at most, and a question or an image sent to the NAS by its number, on the phone and on the NAS."),
+        ),
         "5.9.3" to listOf(
             Item("📄", "Mends to 5.9.2's additions", "A file's card in the Gallery shows its first 4,000 characters (⛶ Full shows all). Several files added at once each keep their message, and so do images and files shared together."),
             Item("🗣", "Read aloud where it fits", "Not offered on a Compare, Rank or Classify result, which is a list of scores. In the full view its note now shows as well."),

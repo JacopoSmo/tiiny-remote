@@ -278,14 +278,14 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
 /** A prompt shown word for word, in a box like the set-up guides' commands, with Copy. */
 @Composable
 internal fun PromptBox(text: String) {
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val toClipboard = copier()
     Column(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
             .padding(8.dp),
     ) {
         Text(text, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }, modifier = Modifier.align(Alignment.End)) {
+        TextButton(onClick = { toClipboard(text) }, modifier = Modifier.align(Alignment.End)) {
             BtnLabel("Copy", symbol = "⧉", note = "Copy this text")
         }
     }

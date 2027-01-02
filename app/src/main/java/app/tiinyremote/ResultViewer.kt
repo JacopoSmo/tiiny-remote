@@ -177,9 +177,9 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-                    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                    val toClipboard = copier()
                     // The text beside a file (its prompt, lyrics, what was said): Share sends the file alone (5.8.41).
-                    if (e.text.isNotBlank()) TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(e.text)) }) {
+                    if (e.text.isNotBlank()) TextButton(onClick = { toClipboard(e.text) }) {
                         BtnLabel("Copy", symbol = "⧉", note = "Copy its text (the prompt, the lyrics, what was said); Share sends the file alone")
                     }
                     DangerButton("Delete", onClick = { onClose(); st.delete(e) }, note = "Delete it; Undo at the bottom brings it back") // the red button, as on the card (5.8.155)

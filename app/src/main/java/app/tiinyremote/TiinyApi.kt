@@ -148,7 +148,8 @@ data class StoreModel(
 ) {
     // As ModelInfo has them, from what the Store lists: the Models page's filters work on both lists.
     val isPromptEnhancer get() = isPromptEnhancerName(id) || isPromptEnhancerName(name) || supported.any { "Prompt Enhance" in it }
-    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer && !(isSvgName(id) || isSvgName(name))
+    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer && !isSvg
+    val isSvg get() = type == "Image-Text-to-Text" && (isSvgName(id) || isSvgName(name))
     val makesThings get() = isChat && "Tool Use" in supported
     val isMoE get() = moeName.containsMatchIn(id) || id.contains("gpt-oss", true)
     val seesImages get() = isChat && (type == "Image-Text-to-Text" || input.contains("Image"))

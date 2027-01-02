@@ -53,7 +53,7 @@ fun StudioViewModel.importImages(uris: List<Uri>, tell: (String) -> Unit = { not
                 done++
             } catch (e: Exception) {
                 failed++
-                ApiLog.add("Gallery: an image couldn't be imported (${e.message ?: e.javaClass.simpleName})", "Create")
+                ApiLog.add("Gallery: an image couldn't be imported (${e.javaClass.simpleName})", "Create")
             }
         }
         _results.value = store.all()
@@ -63,8 +63,8 @@ fun StudioViewModel.importImages(uris: List<Uri>, tell: (String) -> Unit = { not
 }
 
 /**
- * Files into the Gallery (5.9.2), as their text: read on the phone like a file attached in Chat (PDF, Word, Excel,
- * PowerPoint, plain text), kept under Text → File. From there a text goes to Chat (Send to chat) and into the Text tools.
+ * Files into the Gallery (5.9.2), as their text: read on the phone like a file attached in Chat
+ * ([Docs.KINDS]), kept under Text → File. From there a text goes to Chat (Send to chat) and into the Text tools.
  * The file itself isn't kept.
  */
 fun StudioViewModel.importFiles(uris: List<Uri>, tell: (String) -> Unit = { note(it) }) {

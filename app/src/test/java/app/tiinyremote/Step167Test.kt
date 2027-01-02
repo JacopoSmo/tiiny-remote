@@ -21,14 +21,31 @@ class Step167Test {
         assertEquals(day, MsgFacts.line(at, answer = true, tokens = 0, secs = 0.0, loc = Locale.UK))
     }
 
+    /** As the client hands it over: [all] tokens counted, the first of them not timed. */
+    private fun done(all: Int, secs: Double, prompt: Int) =
+        DeviceClient.Completion("", "", emptyList(), "stop", tokens = all - 1, seconds = secs, promptTokens = prompt, counted = all)
+
     @Test fun `an answer's rounds add up and the last one gives the context`() {
-        fun done(tokens: Int, secs: Double, prompt: Int) = DeviceClient.Completion("", "", emptyList(), "stop", tokens = tokens, seconds = secs, promptTokens = prompt)
-        val one = MsgFacts.after(0, 0.0, 0, done(100, 5.0, 2_000))
-        assertEquals(Triple(100, 5.0, 2_100), one)
-        val two = MsgFacts.after(one.first, one.second, one.third, done(300, 15.0, 2_600))
-        assertEquals(Triple(400, 20.0, 2_900), two)
+        val one = MsgFacts.after(0, 0.0, 0, done(100, 4.95, 2_000))
+        assertEquals(100, one.first)
+        assertEquals(5.0, one.second, 1e-9)
+        assertEquals(2_100, one.third)
+        val two = MsgFacts.after(one.first, one.second, one.third, done(300, 14.95, 2_600))
+        assertEquals(400, two.first)
+        assertEquals(20.0, two.second, 1e-9)
+        assertEquals(2_900, two.third)
         // A round whose prompt the Tiiny didn't count leaves the context as it was.
-        assertEquals(Triple(450, 22.0, 2_900), MsgFacts.after(two.first, two.second, two.third, done(50, 2.0, 0)))
+        assertEquals(2_900, MsgFacts.after(two.first, two.second, two.third, done(50, 2.0, 0)).third)
+    }
+
+    /** 5.9.4: every token is shown, and the speed beside it stays the measured one. */
+    @Test fun `all tokens are counted and the speed is the measured one`() {
+        val d = done(51, 2.5, 0) // 50 tokens timed in 2.5 s: 20 a second
+        val (tokens, secs, _) = MsgFacts.after(0, 0.0, 0, d)
+        assertEquals(51, tokens)
+        assertEquals(20.0, MsgFacts.rate(tokens, secs)!!, 1e-9)
+        // One token, nothing timed.
+        assertEquals(1, MsgFacts.after(0, 0.0, 0, done(1, 0.0, 0)).first)
     }
 
     @Test fun `the context line names the window where the Tiiny gives one`() {

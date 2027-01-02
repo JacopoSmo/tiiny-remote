@@ -31,9 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,7 +57,7 @@ private const val DOC_IN_BOX = 20_000
 @Composable
 fun TranslateScreen(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val toClipboard = copier()
     val scope = rememberCoroutineScope()
     val busy by st.helper.collectAsState()
     var mode by rememberSaveable { mutableStateOf(st.setting("translate.mode", "text")) }
@@ -105,7 +103,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     LaunchedEffect(clip) {
         if (clip) {
             Nav.translateClip.value = false
-            val t = clipboard.getText()?.text.orEmpty()
+            val t = Clip.text(ctx)
             mode = "text"
             if (t.isNotBlank()) { inputKept = t; doc = null; result = null; error = null } else error = "Nothing copied yet: copy a text, then try again."
         }
@@ -234,7 +232,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 AudioInput(audio, fileKey = FileStart.tool("translate")) { audio = it }
             }
             else -> Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                // 📄 File (5.8.24): PDF (its text), Word, Excel, PowerPoint, text.
+                // 📄 File (5.8.24): a document's text ([Docs.KINDS]).
                 OutlinedButton(onClick = {
                     chooser.start = FileStart.at(ctx, FileStart.tool("translate"))
                     runCatching { pickDoc.launch(Docs.MIMES) }.onFailure { error = "No file picker found." }
@@ -314,7 +312,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                     // One row, A to Z (5.8.63): Copy, Play again (once something was said), Say aloud, Share; it wraps
                     // where it doesn't fit.
                     androidx.compose.foundation.layout.FlowRow {
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(r)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy the translation") }
+                        TextButton(onClick = { toClipboard(r) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy the translation") }
                         TranslateKept.spoken[mode]?.takeIf { it.file.isNotBlank() }?.let { said ->
                             val playing = Player.playing == said.file
                             TextButton(onClick = { runCatching { Player.toggle(st.translateSaidFile(mode)) } }) {

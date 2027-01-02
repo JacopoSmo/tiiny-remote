@@ -9,8 +9,44 @@ Download the .apk below on your phone and open it to install or update (or in th
   every round.
 - **Careful with the web:** hidden text is left out, queries that look secret aren't sent, and a page that tries to
   instruct the model is named.
-- Update the NAS agent to **2.10.1** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.10.2** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.9.4 (with NAS agent 2.10.2)
+
+Mends from a reading of the whole code of the app and the NAS agent. Update the NAS agent to 2.10.2 for the last part.
+
+**Chat and Code**
+- A question waits for any test, the recommendation review, Create and a helper's job that swaps models, and the waiting line names it. Six of them were known before; a question beside the others could find its model gone.
+- ⏩ Answer now in Code, pressed while a file is being written: the step is dropped, nothing of it is saved, and the model says what is done and what is open. It was asked to send the file again. Where the press meets the answer's own text, the answer ends there and says so, as in Chat.
+- The line under an answer counts every token: one was missing for each request, and what the model had thought before ⏩ Answer now wasn't counted. The speed is measured as before.
+- OpenDocument, EPUB, RTF and web pages are read as text in Chat, projects, the Gallery, Translate and Share. A web page's file comes as its text now; attached in Code it stays as its code.
+- 🗣 Read answers aloud has a chip in the tall and wide layouts.
+- A queued message whose text you typed away no longer leaves its line behind.
+- Code's preview has no access to the phone's files at all; the project's own come through the app.
+
+**Gallery, sharing, copying**
+- Share → Tiiny Remote takes up to 10 images or documents at once, and says when more came.
+- The Gallery's search finds words in any order, as everywhere else.
+- A copied answer is no longer cleared with a key copied shortly before.
+- 🗣 Read aloud in the Gallery speaks of a text, no longer of an answer.
+
+**Tests and models**
+- Decision, Memory, Reuse, Temperature and Translate test notify when they are finished.
+- Clear history in the Speed, Quality, Decision and Translate test takes its figures out of Recommended models at once.
+- The SVG model is recommended in Create → Vectorise, and the recommendation review looks at that function.
+- The Install window for TiinyOS names the version it installs.
+- A model loaded after another was unloaded waits until that one has left the Tiiny's list.
+
+**Your data**
+- The log names your files by their kind at most, and a question or an image sent to the NAS by its number and kind, on the phone and on the NAS.
+- About → Your data names the backup on the NAS and the copies the Tiiny keeps.
+
+**NAS agent 2.10.2**
+- The calendar knows monthly and yearly repeats (every second month on the 15th, the last Friday, a birthday) and weekdays only. Before, such an event showed on its first date alone. A rule it can't work out is said under the list.
+- An email with a broken header no longer ends the whole summary.
+- An automation or a job waits for a model that is still loading, and a test loads its models only once the unloaded ones have left the Tiiny's list. One due shortly before midnight still runs when the agent is back within 30 minutes.
+- One broken line in the kept log no longer costs the whole log. The log says when the Tiiny dropped a start, and how long it really hasn't answered.
 
 ## What's new in 5.9.3 (with NAS agent 2.10.1)
 

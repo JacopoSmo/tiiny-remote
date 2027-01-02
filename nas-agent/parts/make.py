@@ -7,11 +7,31 @@ are shared as when the agent was one file. Run agent.py, not this.
 
 # --- things to make ---
 
+UNLOAD_PATIENCE_S = 60
+
+
+def wait_unloaded(models):
+    """Until [models] have left the Tiiny's running list, at most a minute: until then it still counts them."""
+    until = time.time() + UNLOAD_PATIENCE_S
+    while time.time() < until:
+        try:
+            if not set(models) & running_ids():
+                return
+        except Exception:
+            pass  # a blip: asked again in 2 s, at most until the minute is up
+        time.sleep(2)
+
+
 def make_room(jid, model, say):
     """[model] loaded, unloading only what must go for it: how much the Tiiny says (unload_candidate), which as the app
     chooses (room_order, 2.9.19: the helper first, the decision model after it, the other small ones the largest first,
     the main chat model last; the Tiiny's own pick if that can't say). Tests instead use only_loaded (a clean slate)."""
     if model in running_ids():
+        # One that is still loading (started by the phone, say) is waited for (2.10.2): it was taken for loaded, and the
+        # job's first request met "not loaded".
+        if model not in ready_ids():
+            say(f"waiting for {model.split('/')[-1]} to finish loading")
+            wait_loaded(jid, model)
         return
     for _ in range(4):  # as the app does: ask again after each round, in case one unload wasn't enough
         try:
@@ -42,14 +62,7 @@ def make_room(jid, model, say):
                     say(f"unloading {m.split('/')[-1]} (for room)")
                     call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
                 # Asked again only once they're gone: a Tiiny that still counts them would make it pick more.
-                until = time.time() + 60
-                while time.time() < until:
-                    try:
-                        if not set(picked) & running_ids():
-                            break
-                    except Exception:
-                        pass  # a blip: asked again in 2 s, at most until the minute is up
-                    time.sleep(2)
+                wait_unloaded(picked)
                 continue
         if not o.get("unload_required") and spare < NPU_MARGIN:
             small = smallest_other(model, NPU_MARGIN - spare)
@@ -73,6 +86,7 @@ def make_room(jid, model, say):
                 f"so {early.split('/')[-1]} (first in the room order) is unloaded before the load.")
             say(f"unloading {early.split('/')[-1]} (its start failed before with this little free)")
             call("POST", f"/api/v1/models/{urllib.parse.quote(early, safe='')}/stop", timeout=120)
+            wait_unloaded([early])  # 2.10.2: loaded only once the room is there
     say(f"loading {model.split('/')[-1]}")
     began = time.time()
     code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
@@ -92,10 +106,13 @@ def make_room(jid, model, say):
         if not big:
             raise
         name = model.split('/')[-1]
-        log(f"{name} didn't finish loading in {LOAD_PATIENCE_S // 60} min beside the others: unloading {big.split('/')[-1]} (first in the room order among the models of 10% or more) and trying again.")
+        # What happened, as it was (2.10.2): a dropped load was said to have run out the whole time.
+        what = "was dropped by the Tiiny while loading" if hung.dropped else f"didn't finish loading in {LOAD_PATIENCE_S // 60} min"
+        log(f"{name} {what} beside the others: unloading {big.split('/')[-1]} (first in the room order among the models of 10% or more) and trying again.")
         say(f"unloading {big.split('/')[-1]} (the load hung)")
         call("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/stop", timeout=120)
         call("POST", f"/api/v1/models/{urllib.parse.quote(big, safe='')}/stop", timeout=120)
+        wait_unloaded([model, big])
         say(f"loading {name} again")
         code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
         if code >= 300:

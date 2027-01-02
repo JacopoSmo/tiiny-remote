@@ -75,6 +75,31 @@ internal object StepLimit {
     const val NOW_CHAT = "(App note: the user asked for the answer now. Tool calls are no longer carried out. " +
         "Answer from what you have gathered so far, directly. Mention briefly anything you couldn't finish checking.)"
 
+    /** In Code, when a call (a file being written, say) was cut by ⏩ Answer now (5.9.4): the step after it is the last. */
+    const val NOW_CODE = "(App note: the user asked for the answer now. The tool call you were writing was cut off: it was dropped, and nothing of it was carried out. " +
+        "Tool calls are no longer carried out. Say in a few lines what is done and what is still open.)"
+
+    /** Under that answer. */
+    const val NOW_DROPPED = "⏩ Answer now: the step being written was dropped, and nothing of it was carried out. Send \"go on\" to let it continue."
+
+    /** What ⏩ Answer now meets when a step of Code ends. */
+    enum class Now {
+        /** Not pressed, or the step was through already. */ NO,
+        /** It was thinking: it goes on from that, without thinking more. */ THINKING,
+        /** It was writing a call: the call is cut, so it is dropped. */ CALL,
+        /** It was writing its answer: the answer ends here. */ TEXT,
+        /** The call was whole already: it is carried out, and the steps after it go without thinking. */ LATER,
+    }
+
+    /** [finish]: the Tiiny's reason for ending the step; blank when the press cut it. */
+    fun now(pressed: Boolean, calls: Int, finish: String, text: String): Now = when {
+        !pressed -> Now.NO
+        calls > 0 -> if (finish.isBlank()) Now.CALL else Now.LATER
+        text.isBlank() -> Now.THINKING
+        finish.isBlank() -> Now.TEXT
+        else -> Now.NO
+    }
+
     /** Under the answer, when the model still asked for a tool after ⏩ Answer now. */
     const val NOW_STILL_ASKED = "⏩ Answer now: the model still asked for a tool, which wasn't carried out. Send \"go on\" to let it continue."
 
@@ -304,7 +329,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             CodeSeal.writeText(File(meta(p), "chat.json"), a.toString())
         } catch (e: Exception) {
             // Logged (5.8.31; swallowed before): the conversation in Code isn't kept past this start.
-            ApiLog.add("Code: the conversation couldn't be saved (${e.javaClass.simpleName} ${e.message.orEmpty().take(120)})", "Code", isProblem = true)
+            ApiLog.add("Code: the conversation couldn't be saved (${LogWords.why(e)})", "Code", isProblem = true)
         }
     }
 
@@ -362,7 +387,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             // Said, not thrown on the screen's thread (5.8.31: a full phone ended the app here).
             _note.value = "Couldn't save ${path.trim()}: ${e.message ?: e.javaClass.simpleName}. Is the phone's storage full?"
-            ApiLog.add("Code: saving ${path.trim()} failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+            ApiLog.add("Code: saving ${LogWords.file(path)} failed: ${LogWords.why(e)}", "Code", isProblem = true)
             return false
         }
         refreshFiles()
@@ -386,7 +411,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 _note.value = withContext(Dispatchers.IO) { block() }.takeIf { it.isNotBlank() }
             } catch (e: Exception) {
                 _note.value = "Couldn't read that: ${e.message ?: e.javaClass.simpleName}"
-                ApiLog.add("Code: files from the phone failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+                ApiLog.add("Code: files from the phone failed: ${LogWords.why(e)}", "Code", isProblem = true)
             } catch (e: OutOfMemoryError) {
                 _note.value = "That's too big for the phone's memory."
             } finally {
@@ -610,7 +635,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val n = undoRounds().size
         undoDir(p).listFiles()?.forEach { it.deleteRecursively() }
         roundDir = null
-        ApiLog.add("Code: ${count(n, "kept round")} of $p forgotten by you (↶ Undo has nothing to go back to until the next Build)", "Code")
+        ApiLog.add("Code: ${count(n, "kept round")} of a project forgotten by you (↶ Undo has nothing to go back to until the next Build)", "Code")
         _note.value = "The kept rounds are forgotten; the project's files are as they were."
     }
 
@@ -636,7 +661,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             roundDir = to
         } catch (e: Exception) {
             tmp.deleteRecursively()
-            ApiLog.add("Code: couldn't keep a copy of the project for Undo (${e.message})", "Code", isProblem = true)
+            ApiLog.add("Code: couldn't keep a copy of the project for Undo (${LogWords.why(e)})", "Code", isProblem = true)
             _note.value = "This round can't be undone: no copy of the project could be kept (${e.message})."
             return
         }
@@ -656,7 +681,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 // Said and logged (5.8.28: uncaught, it ended the app with the project half put back).
                 _note.value = "Couldn't undo the round: ${e.message ?: e.javaClass.simpleName}. The project is as it was."
-                ApiLog.add("Code: undoing a round failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+                ApiLog.add("Code: undoing a round failed: ${LogWords.why(e)}", "Code", isProblem = true)
             } finally {
                 withContext(Dispatchers.Main) { _busy.value = null; refreshFiles() }
             }
@@ -718,7 +743,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val kept = roundDir?.let { File(it, path) }?.takeIf { it.isFile }
                 if (kept != null) kept.copyTo(f, overwrite = true)
                 steps.add(if (kept != null) "⚠ $path ended at $now characters, was $was: put back as it was" else "⚠ $path is now $now characters, was $was: ↶ Undo a Build round brings it back")
-                ApiLog.add("Code: $path written in parts ended much shorter ($was → $now characters)" + if (kept != null) "; put back" else "", "Code", isProblem = true)
+                ApiLog.add("Code: ${LogWords.file(path)} written in parts ended much shorter ($was → $now characters)" + if (kept != null) "; put back" else "", "Code", isProblem = true)
             }
         }
         partsFrom.clear()
@@ -840,6 +865,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     var spoiled = false
                     var parseRetries = 0
                     record = { if (!spoiled && !halt.get()) ThinkRoom.note(getApplication(), place, model, level, most, cutOff, false, false) }
+                    // ⏩ Answer now cut a call (5.9.4): the step after it is the last one.
+                    var lastRound = false
                     for (round in 0..rounds) {
                         if (halt.get()) break
                         // 5.8.146 (issue #12): the tools stay in the last request too. Without them the Tiiny passed a
@@ -911,8 +938,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             fitting()
                         }
                         var done = fitting()
-                        // ⏩ Answer now: stopped while thinking; on from the thinking so far, without thinking more.
-                        if (answerNowNow.getAndSet(false) && !halt.get() && done.calls.isEmpty() && done.content.isBlank()) {
+                        // ⏩ Answer now: stopped while thinking; on from the thinking so far, without thinking more. 5.9.4: cut
+                        // while a call was being written, the call is dropped and the next step is the last (the model was asked
+                        // to send the broken call again, so the press did nothing); cut in the answer's text, that is said.
+                        fun pressed() = StepLimit.now(answerNowNow.getAndSet(false) && !halt.get(), done.calls.size, done.finish, done.content)
+                        var now = pressed()
+                        if (now == StepLimit.Now.THINKING) {
                             val thought = _msgs.value.last().reasoning
                             ApiLog.add("Code: ⏩ Answer now after ${thought.length} characters of thinking", "Code")
                             convo.put(JSONObject().put("role", "user").put("content",
@@ -921,10 +952,27 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             thinkNow = false
                             spoiled = true
                             _answeredEarly.value = true
-                            done = ask()
+                            // Pressed once more, while it then writes: that press counts too.
+                            while (now == StepLimit.Now.THINKING) {
+                                done = ask()
+                                now = pressed()
+                            }
                         }
+                        if (now == StepLimit.Now.CALL) {
+                            ApiLog.add("Code: ⏩ Answer now while the model wrote a call of " + done.calls.map { it.name }.distinct().sorted().joinToString(", ") + ": dropped, no more tools", "Code")
+                            if (done.content.isNotBlank()) {
+                                convo.put(JSONObject().put("role", "assistant").put("content", done.content))
+                                withContext(Dispatchers.Main) { show("\n\n") }
+                            }
+                            convo.put(JSONObject().put("role", "user").put("content", StepLimit.NOW_CODE))
+                            thinkNow = false
+                            spoiled = true // not a measurement of the room the request needs
+                            lastRound = true
+                            done = ask()
+                        } else if (now == StepLimit.Now.LATER) { thinkNow = false; spoiled = true }
+                        else if (now == StepLimit.Now.TEXT) spoiled = true
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
-                        if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
+                        if (!halt.get() && !lastRound && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
                             room = minOf(ThinkRoom.capFor(getApplication(), place, level), room * 2)
                             ApiLog.add("Code: a step reached its limit mid-call; once more with ${room / 1024}k", "Code", isProblem = true)
                             withContext(Dispatchers.Main) { _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "") }
@@ -959,12 +1007,17 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         } else if (!halt.get() && done.calls.isEmpty() && done.finish == "length") {
                             withContext(Dispatchers.Main) { show("\n\n*($CUT_NOTE.)*") }
+                        } else if (!halt.get() && done.calls.isEmpty() && now == StepLimit.Now.TEXT) {
+                            withContext(Dispatchers.Main) { show("\n\n*($ANSWER_ENDED_NOW_NOTE. Say \"go on\" for the rest.)*") }
                         }
+                        if (!halt.get() && done.calls.isEmpty() && lastRound) withContext(Dispatchers.Main) { show("\n\n*(${StepLimit.NOW_DROPPED})*") }
                         if (halt.get() || done.calls.isEmpty()) break
                         // The step limit: a call that still comes isn't carried out, and that is said.
-                        if (round == rounds && rounds > 0) {
-                            ApiLog.add("Code: " + StepLimit.logged(rounds, done.calls.map { it.name }), "Code", isProblem = true)
-                            withContext(Dispatchers.Main) { show((if (_msgs.value.last().text.isBlank()) "" else "\n\n") + "*(" + StepLimit.said(rounds) + ")*") }
+                        if (lastRound || round == rounds && rounds > 0) {
+                            // After ⏩ Answer now the same holds, with its own words, as in Chat: nothing went wrong then.
+                            if (lastRound) ApiLog.add("Code: ⏩ Answer now: the model still asked for " + done.calls.map { it.name }.distinct().sorted().joinToString(", ") + ": not carried out, said under the answer", "Code")
+                            else ApiLog.add("Code: " + StepLimit.logged(rounds, done.calls.map { it.name }), "Code", isProblem = true)
+                            withContext(Dispatchers.Main) { show((if (_msgs.value.last().text.isBlank()) "" else "\n\n") + "*(" + (if (lastRound) StepLimit.NOW_STILL_ASKED else StepLimit.said(rounds)) + ")*") }
                             break
                         }
                         val calls = JSONArray()
@@ -1077,7 +1130,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // After a file that looks secret was read, nothing more goes to the web in this answer (5.8.157): a search's
         // query and a page's address both leave the phone, and the model now holds what the file said.
         secretRead?.let { path ->
-            ApiLog.add("Code: $name not carried out: $path, which looks secret, was read in this answer", "Code")
+            ApiLog.add("Code: $name not carried out: ${LogWords.file(path)} that looks secret was read in this answer", "Code")
             "🌐 web not used after reading $path, which looks secret".let { if (it !in steps) steps.add(it) }
             return "The web isn't used for the rest of this answer: $path, which looks secret, was read. Go on without the web."
         }
@@ -1173,7 +1226,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val inParts = a.optBoolean("more_follows", false)
                 if (inParts && old != null) partsFrom.putIfAbsent(path, old.length)
                 if (!inParts && old != null && content.length < old.length * 0.7 && !SHORTER.containsMatchIn(request)) {
-                    ApiLog.add("Code: refused rewriting $path from ${old.length} to ${content.length} characters", "Code", isProblem = true)
+                    ApiLog.add("Code: refused rewriting ${LogWords.file(path)} from ${old.length} to ${content.length} characters", "Code", isProblem = true)
                     return "Refused: that would rewrite $path from ${old.length} to ${content.length} characters (${content.length * 100 / old.length}%). " +
                         "A big file rewritten much shorter loses parts. Read it whole (read_file in parts) and change it with edit_file; " +
                         "write it whole only when the user asked for it to be shorter."
@@ -1508,7 +1561,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val moved = gh("PATCH", "$repo/git/refs/heads/${seg(t.branch)}", JSONObject().put("sha", commit.json().optString("sha")))
         if (!moved.ok) return@github "Couldn't push: ${why(moved)}"
         saveTarget(p, t.copy(known = here, default = def ?: t.default, base = syncedBase(p, t, remote, pushed), head = commit.json().optString("sha")))
-        ApiLog.add("Pushed $p to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
+        ApiLog.add("Pushed a project to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
         "Pushed to ${t.owner}/${t.repo}: ${count(changed, "file")} changed" + (if (gone.isNotEmpty()) ", ${gone.size} deleted." else ".") +
             leftNote(held, unread)
     }
@@ -1657,7 +1710,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val left = _conflicts.value.filter { it.path !in done }
         _conflicts.value = left
         saveTarget(p, t.copy(base = base, head = if (left.isEmpty()) pullHead ?: t.head else t.head))
-        if (done.isNotEmpty()) ApiLog.add("Code: ⇓ pull conflict ${done.joinToString()}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
+        if (done.isNotEmpty()) ApiLog.add("Code: ⇓ pull conflict in ${count(done.size, "file")}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
         val what = done.singleOrNull() ?: "${done.size} files"
         (if (done.isEmpty()) "" else if (theirs) "$what: GitHub's version now." else "$what: this project's version stays; the next push sends it.") +
             if (failed.isEmpty()) "" else " Couldn't get from GitHub (large or binary): ${failed.joinToString()}."

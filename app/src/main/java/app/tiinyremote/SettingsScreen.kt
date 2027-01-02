@@ -783,7 +783,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
-                    Explain("A notification when a creation, chat answer, speed test or model download finishes while the app " +
+                    Explain("A notification when a creation, chat answer, test or model download finishes while the app " +
                             "isn't on screen.")
                 }
                 Switch(checked = cur.notifyDone, onCheckedChange = {
@@ -1007,7 +1007,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
     var tiiny by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(Unit) { tiiny = withContext(kotlinx.coroutines.Dispatchers.IO) { TiinyInfo.about(settings) } }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val toClipboard = copier()
     val exp = AppUpdate.experimental(ctx)
     val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})"
     val os = tiiny?.filter { it.first in setOf("TiinyOS", "TiinyOS service") }?.joinToString(" · ") { "${it.first} ${it.second}" }
@@ -1025,7 +1025,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                     "images, speech, music, video and 3D, status, and unlocking after a restart.")
                 AboutHead("Version")
                 AboutBody("$version${if (exp) " · experimental channel (separate app, newest features first)" else ""}\n${ctx.packageName}\n$device")
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(info)) }) {
+                TextButton(onClick = { toClipboard(info) }) {
                     BtnLabel("Copy for a bug report", symbol = "⧉", note = "Copy the app's version, its package name and the phone's model")
                 }
                 AboutHead("Your Tiiny")
@@ -1046,7 +1046,9 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                     "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia); news comes from Google News and Bing News unless you chose Only SearXNG. The pages the model opens are fetched by the phone.\n" +
                     "• Calendar links are fetched from your calendar provider by the NAS agent and by the System test. The recommendation review reads model pages on Hugging Face. A project previewed in Code loads from, and connects to, only the sites you allowed.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +
-                    "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone; the log hides keys, email addresses and device IDs.\n" +
+                    "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone, apart from the two copies below; the log hides keys, email addresses and device IDs, and names no files.\n" +
+                    "• A backup, when you make one or switch on the weekly one (Settings → Privacy and backup), puts your settings, chats, Gallery, voices, Code projects and automations on your NAS, encrypted on the phone with your backup password.\n" +
+                    "• The Tiiny keeps a copy of every text it answers, by day (chats, incognito ones too, descriptions, read texts, prompts, translations); images, sound and videos it doesn't keep. 🗃 at the top of Chat, Create and the Gallery shows and deletes them.\n" +
                     "• Encrypted links offer the quantum-safe key exchange (ML-KEM) where the other side does; the NAS agent's Test lists each link.")
                 AboutHead("Good to know")
                 AboutBody("• Not made by or affiliated with Tiiny AI. Tiiny and TiinyOS are theirs.\n" +

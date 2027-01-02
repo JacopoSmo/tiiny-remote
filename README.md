@@ -86,7 +86,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Tonight stand together under "Next Quality set".
 - **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. What a chat makes (an image, an edit, a song) doesn't unload the chat model (📌 Keep chat model, 5.8.45): a model that fits beside it is used, or the chat says it doesn't fit and offers Make it anyway. A creation that fails beside the chat model is tried once more with the other models unloaded; nothing loads by itself meanwhile, and ♻ Make more with it? asks before the unloaded models swap back (5.8.46). Images are asked for in a size Create offers for the model (5.8.47). Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
   Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more; older ones shrink to 1024 px unless marked ◎ Full size) and files attached with ＋ (PDF, Word, Excel,
-  PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's Transcribe (ASR) model, History with each chat's last
+  PowerPoint, OpenDocument, EPUB, RTF, web pages, text, read on the phone), 🎤 dictation with the Tiiny's Transcribe (ASR) model, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, the Tiiny's own warnings and errors in the log when an answer fails, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and ⤒ ⤓ to step through a long chat or jump to its top or end.
@@ -104,7 +104,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
   Code in colours by what its parts are (5.8.160; in Chat's answers too since 5.8.162), 👁 Changes beside every step that changed a file, and ⤶ Wrap for long lines (on at first since 5.8.162).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.10.1; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.10.2; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -257,7 +257,8 @@ and the NAS login for the SSH unlock fallback.
   Reinstall) takes two taps; the first says what will happen.
 - The shared log leaves out emails, keys, tokens, passwords, account names, and what identifies the device (serial
   number, device ID, its name, MAC addresses), and
-  never contains your content (chat answers, text read from documents, transcripts): only its size.
+  never contains your content (chat answers, text read from documents, transcripts): only its size. Nor does it name your files or
+  the titles of questions and images sent to the NAS.
 - "Done" notifications show only "Tiiny Remote: a job is done" on the lock screen; their text appears once unlocked.
 - Cancelling a download asks first and never deletes an installed model.
 - The Tiiny only speaks plain HTTP, so use the app on your home network or through your VPN (WireGuard or Tailscale). Inside your home

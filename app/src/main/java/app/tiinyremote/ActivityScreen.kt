@@ -113,7 +113,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             dismissButton = { TextButton(onClick = { noteAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val toClipboard = copier()
     var showFaults by remember { mutableStateOf(false) }
     var showTelemetry by remember { mutableStateOf(false) }
     if (showTelemetry) TelemetryDialog { showTelemetry = false }
@@ -223,7 +223,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Text("${pickedEntries.size} chosen", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
                 TextButton(onClick = { st.analyseLog(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) { BtnLabel("Analyse", symbol = "🔬", note = "A model looks into the chosen entries (project Log analysis)") }
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(buildReport(ctx, s, picked = pickedEntries))); picked = emptySet() }) {
+                TextButton(onClick = { toClipboard(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) {
                     BtnLabel("Copy", symbol = "⧉", note = "Copy the chosen entries as a report")
                 }
                 TextButton(onClick = { noteAsk = true }) { BtnLabel("Note", symbol = "✍", note = "What you know about these entries, for Analyse") }

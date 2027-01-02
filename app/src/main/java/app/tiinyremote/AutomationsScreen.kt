@@ -244,7 +244,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     val sources = all0.sortedByDescending { it.at }.distinctBy { it.automationId }.map { it.automationId to it.name }.sortedBy { it.second.lowercase() }
     val from = fromPicked.takeIf { f -> sources.any { it.first == f } } ?: ""
     val all = all0.filter { (from.isEmpty() || it.automationId == from) && Find.matchesAny(query, it.name, it.text) }
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val toClipboard = copier()
     val ctx = LocalContext.current
     var sort by rememberSaveable { mutableStateOf("new") }
     var selected by remember { mutableStateOf(setOf<String>()) }
@@ -350,7 +350,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                     // 5.8.155: a wrapping row; with words shown on a narrow phone the three were squeezed.
                     androidx.compose.foundation.layout.FlowRow {
                         if (r.ok) TextButton(onClick = { st.startChatWith(r.name, r.text); openChat() }) { BtnLabel("Continue in chat", symbol = "💬", note = "Open a new chat with this result, to ask about it", link = true) }
-                        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(r.text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this result") }
+                        TextButton(onClick = { toClipboard(r.text) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this result") }
                         TextButton(onClick = { av.deleteRuns(listOf(r)) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this result (Undo brings it back)") }
                     }
                 } else Text(r.text.replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1").replace(Regex("[#*_`>]"), "").replace(Regex("\\s+"), " ").trim().take(140), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

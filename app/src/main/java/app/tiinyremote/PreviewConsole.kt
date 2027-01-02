@@ -16,8 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
@@ -115,7 +113,7 @@ object ConsoleMath {
  */
 @Composable
 fun ColumnScope.PreviewConsole(lines: SnapshotStateList<ConsoleLine>, dropped: Int, ownHost: String, page: String, onToBox: (String) -> Unit) {
-    val clipboard = LocalClipboardManager.current
+    val toClipboard = copier()
     val list = rememberLazyListState()
     // The newest line stays in view as the page writes.
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.size - 1) }
@@ -126,7 +124,7 @@ fun ColumnScope.PreviewConsole(lines: SnapshotStateList<ConsoleLine>, dropped: I
         val empty = off(lines.isEmpty() to "The console is empty.")
         TextWithButtons(text = { Text("$SIGN_CONSOLE Console", style = MaterialTheme.typography.titleSmall) }) {
             TextButton(onClick = { lines.clear() }, enabled = lines.isNotEmpty(), modifier = Modifier.whyOff(empty)) { BtnLabel("Clear", symbol = "🧹", note = "Empty the console; the page keeps running") }
-            TextButton(onClick = { clipboard.setText(AnnotatedString(ConsoleMath.asText(lines, ownHost))) }, enabled = lines.isNotEmpty(), modifier = Modifier.whyOff(empty)) {
+            TextButton(onClick = { toClipboard(ConsoleMath.asText(lines, ownHost)) }, enabled = lines.isNotEmpty(), modifier = Modifier.whyOff(empty)) {
                 BtnLabel("Copy", symbol = "⧉", note = "Copy every line of the console")
             }
             TextButton(onClick = { onToBox(ConsoleMath.forRequest(lines, ownHost, page)) }, enabled = lines.isNotEmpty(), modifier = Modifier.whyOff(empty)) {
