@@ -1,11 +1,9 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
-
 package app.tiinyremote
 
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -39,7 +37,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.DrawerValue
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +46,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
@@ -62,7 +58,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -84,9 +79,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Context
@@ -650,165 +642,3 @@ fun AppRoot(vm: MainViewModel) {
         )
     }
 }
-
-internal val FILTERS = listOf<Triple<String, String, (ModelInfo) -> Boolean>>(
-    Triple("chat", "Chat", { it.isChat }),
-    Triple("makes", "Makes things", { it.makesThings }),
-    Triple("moe", "Mixture of experts", { it.isMoE }),
-    Triple("sees", "Sees images", { it.isChat && it.seesImages }),
-    Triple("thinks", "Thinks", { it.thinks }),
-    Triple("translate", "Translates", { it.isChat && TranslateTop.has(it.id) }),
-)
-
-/** Each filter chip's long-press note (5.8.76: all six shared one, so with pictograms only none said which it was). */
-internal val FILTER_NOTES = mapOf(
-    "chat" to "Chat: only chat models",
-    "makes" to "Makes things: only chat models that can call tools, so they can make images, speech and music in Chat",
-    "moe" to "Mixture of experts: only models built from several experts",
-    "sees" to "Sees images: only chat models that can look at an image",
-    "thinks" to "Thinks: only models that can think before they answer",
-    "translate" to "Translates: only the best three of Tests → Translate test (every chat model until it has run)",
-)
-
-/** The same filters for the Store's models (from what the Store lists), by the same keys. */
-internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
-    "chat" to { it.isChat },
-    "makes" to { it.makesThings },
-    "moe" to { it.isMoE },
-    "sees" to { it.seesImages },
-    "thinks" to { it.thinksToo },
-    "translate" to { it.isChat && TranslateTop.has(it.id) },
-)
-
-internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")
-
-/** The Store sorts as Installed does, and by Newest (only the Store gives each model a date). */
-// A–Z, as the menus, whatever the case: by the letters' codes "NPU load" came before "Name" (capital P before small a).
-internal val STORE_SORTS = (SORTS + ("new" to "Newest")).sortedBy { it.second.lowercase() }
-
-/** "👍 only the recommended": a filter key beside FILTERS'. */
-internal const val REC_FILTER = "rec"
-
-/**
- * The Models page's filter chips, the same on Installed and the Store: Chat, Makes things, Mixture of experts, Sees
- * images, Thinks, Translates, and 👍 (only the recommended).
- */
-@androidx.compose.runtime.Composable
-internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, onChange: (Set<String>) -> Unit) {
-    androidx.compose.foundation.layout.Row(
-        modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.gap),
-    ) {
-        for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
-            selected = key in filters, modifier = Modifier.hint(FILTER_NOTES[key] ?: label),
-            onClick = { onChange(if (key in filters) filters - key else filters + key) },
-            label = { TagText(label) },
-        )
-        if (showRecs) androidx.compose.material3.FilterChip(
-            selected = REC_FILTER in filters, modifier = Modifier.hint("Only the recommended models (👍)"),
-            onClick = { onChange(if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER) },
-            label = {
-                // As the other filters: sign and word (or as Labels in Settings says).
-                TagText("Recommended", modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
-            },
-        )
-    }
-}
-
-/** Search by what a model is: every word typed must be in its name, id, type (or an everyday word for it), size or abilities. */
-internal fun searchWords(query: String) = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
-
-internal fun searchHay(name: String, id: String, type: String, params: String, supported: List<String>) =
-    listOf(name, id, type, TYPE_WORDS[type].orEmpty(), params, supported.joinToString(" ")).joinToString(" ").lowercase()
-
-@Composable
-internal fun SecretField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier.fillMaxWidth()) {
-    var visible by remember { mutableStateOf(false) }
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    // Shown: no screenshots meanwhile (5.8.21). With the app lock on, 👁 Show asks the phone's unlock first.
-    SecureWhile(visible)
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        modifier = modifier,
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ClearX(value.isNotEmpty(), { onChange("") })
-                // ⧉ Copy: marked sensitive, cleared from the clipboard after 60 s.
-                if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
-                TextButton(onClick = {
-                    var c: android.content.Context? = ctx
-                    while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
-                    val act = c as? androidx.fragment.app.FragmentActivity
-                    when {
-                        visible -> visible = false
-                        !Store(ctx).load().appLock -> visible = true
-                        act != null -> AppLock.confirm(act, "Show $label") { visible = true }
-                        // The lock is on but can't be asked here: not shown (never shown without it).
-                        else -> WhyOff.say(ctx, "Open it where the app lock can be asked")
-                    }
-                }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁", note = "Show or hide what's typed here") }
-            }
-        },
-    )
-}
-
-@Composable
-internal fun SettingDropdown(
-    label: String, options: List<Pair<String, String>>, selected: String,
-    /** The button's text for the chosen option, when the menu's own (with its explanation) is too long; null: the menu's. */
-    shown: ((String) -> String)? = null,
-    onSelect: (String) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton( /* value chip */ onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            val text = shown?.invoke(selected) ?: options.firstOrNull { it.first == selected }?.second?.replace(MENU_TAIL, "") ?: selected
-            Text((if (label.isBlank()) "" else "$label: ") + "$text  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((v, l) in options) {
-                // A heading inside the menu (5.8.87): said, not chosen.
-                if (v == MENU_HEADING) Text(l, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Space.card, vertical = Space.tight))
-                else WideMenuItem(text = {
-                    // What stands after MENU_TAIL (a model's marks) is never cut: the part before it gives way.
-                    if (MENU_TAIL in l) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(l.substringBefore(MENU_TAIL), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Text(l.substringAfter(MENU_TAIL), maxLines = 1, softWrap = false)
-                    } else Text(l, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }, onClick = { onSelect(v); open = false })
-            }
-        }
-    }
-}
-
-/** The value of a [SettingDropdown] option that is a heading inside the menu, not a choice. */
-internal const val MENU_HEADING = "\u0001heading"
-
-/** Inside a [SettingDropdown] option's text: what follows is kept whole when the line is too long (the text before it is cut with "…"). */
-internal const val MENU_TAIL = "\u0002"
-
-
-/** SearXNG in Docker on the NAS, over SSH: what Settings → Web search → Set up SearXNG shows. */
-internal val SEARX_STEPS = listOf(
-    "1. Connect to the NAS with your SSH app (on Ugreen: Control Panel → Terminal → SSH on). Then make a folder and SearXNG's settings: " +
-        "JSON answers on (the app needs them), the bot limiter off (it's only for you), a random secret." to
-        "mkdir -p ~/searxng/config && cd ~/searxng\ncat > config/settings.yml <<EOF\nuse_default_settings: true\nserver:\n" +
-        "  secret_key: \"$(openssl rand -hex 32)\"\n  limiter: false\n  image_proxy: false\nsearch:\n  formats:\n    - html\n    - json\nEOF",
-    "2. Write the setup file (paste the whole block):" to
-        "cat > docker-compose.yml <<'EOF'\nservices:\n  searxng:\n    image: searxng/searxng:latest\n    container_name: searxng\n" +
-        "    restart: unless-stopped\n    ports:\n      - \"8888:8080\"\n    volumes:\n      - ./config:/etc/searxng\nEOF",
-    "3. Start it (if \"compose\" isn't known: sudo docker-compose up -d):" to "sudo docker compose up -d",
-    "4. Check it: after a few seconds the search should answer with {\"query\": \"test\"…; the last line shows the NAS's address (192.168.…). " +
-        "If it doesn't answer, sudo docker logs searxng says why." to
-        "curl -s \"http://localhost:8888/search?q=test&format=json\" | head -c 300; echo\nhostname -I",
-    "5. Here in Settings: SearXNG address http://<NAS address>:8888, then Test. Later, to update SearXNG:" to
-        "cd ~/searxng && sudo docker compose pull && sudo docker compose up -d",
-    "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
-        "running containers stay):" to "sudo docker image prune -f",
-)

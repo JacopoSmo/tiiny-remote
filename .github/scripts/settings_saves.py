@@ -13,7 +13,7 @@ OK = re.compile(r'(?:saveSettings|setDisplay)\(\s*(settings\.copy\(|s\.settings\
 bad = 0
 for f in sorted(glob.glob(os.path.join(sys.argv[1], '**', '*.kt'), recursive=True)):
     for n, line in enumerate(open(f, encoding='utf-8'), 1):
-        if line.lstrip().startswith(('//', '*')) or 'fun saveSettings' in line or 'fun setDisplay' in line:
+        if line.lstrip().startswith(('//', '*')) or re.search(r'fun (?:\w+\.)?(?:saveSettings|setDisplay)\(', line):
             continue
         for m in re.finditer(r'(?:saveSettings|setDisplay)\(', line):
             if not OK.match(line, m.start()):

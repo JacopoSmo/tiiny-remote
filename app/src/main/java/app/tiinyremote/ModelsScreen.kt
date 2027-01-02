@@ -1,5 +1,4 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
-
 package app.tiinyremote
 
 import androidx.compose.material.icons.automirrored.filled.List
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -67,6 +65,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.saveable.rememberSaveable
 
 // The Models page: installed models and the Store, each model's card and its info.
 
@@ -664,3 +666,73 @@ internal fun ShareListButton(text: () -> String) {
             tint = MaterialTheme.colorScheme.primary)
     }
 }
+
+internal val FILTERS = listOf<Triple<String, String, (ModelInfo) -> Boolean>>(
+    Triple("chat", "Chat", { it.isChat }),
+    Triple("makes", "Makes things", { it.makesThings }),
+    Triple("moe", "Mixture of experts", { it.isMoE }),
+    Triple("sees", "Sees images", { it.isChat && it.seesImages }),
+    Triple("thinks", "Thinks", { it.thinks }),
+    Triple("translate", "Translates", { it.isChat && TranslateTop.has(it.id) }),
+)
+
+/** Each filter chip's long-press note (5.8.76: all six shared one, so with pictograms only none said which it was). */
+internal val FILTER_NOTES = mapOf(
+    "chat" to "Chat: only chat models",
+    "makes" to "Makes things: only chat models that can call tools, so they can make images, speech and music in Chat",
+    "moe" to "Mixture of experts: only models built from several experts",
+    "sees" to "Sees images: only chat models that can look at an image",
+    "thinks" to "Thinks: only models that can think before they answer",
+    "translate" to "Translates: only the best three of Tests → Translate test (every chat model until it has run)",
+)
+
+/** The same filters for the Store's models (from what the Store lists), by the same keys. */
+internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
+    "chat" to { it.isChat },
+    "makes" to { it.makesThings },
+    "moe" to { it.isMoE },
+    "sees" to { it.seesImages },
+    "thinks" to { it.thinksToo },
+    "translate" to { it.isChat && TranslateTop.has(it.id) },
+)
+
+internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")
+
+/** The Store sorts as Installed does, and by Newest (only the Store gives each model a date). */
+// A–Z, as the menus, whatever the case: by the letters' codes "NPU load" came before "Name" (capital P before small a).
+internal val STORE_SORTS = (SORTS + ("new" to "Newest")).sortedBy { it.second.lowercase() }
+
+/** "👍 only the recommended": a filter key beside FILTERS'. */
+internal const val REC_FILTER = "rec"
+
+/**
+ * The Models page's filter chips, the same on Installed and the Store: Chat, Makes things, Mixture of experts, Sees
+ * images, Thinks, Translates, and 👍 (only the recommended).
+ */
+@androidx.compose.runtime.Composable
+internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, onChange: (Set<String>) -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.gap),
+    ) {
+        for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
+            selected = key in filters, modifier = Modifier.hint(FILTER_NOTES[key] ?: label),
+            onClick = { onChange(if (key in filters) filters - key else filters + key) },
+            label = { TagText(label) },
+        )
+        if (showRecs) androidx.compose.material3.FilterChip(
+            selected = REC_FILTER in filters, modifier = Modifier.hint("Only the recommended models (👍)"),
+            onClick = { onChange(if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER) },
+            label = {
+                // As the other filters: sign and word (or as Labels in Settings says).
+                TagText("Recommended", modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
+            },
+        )
+    }
+}
+
+/** Search by what a model is: every word typed must be in its name, id, type (or an everyday word for it), size or abilities. */
+internal fun searchWords(query: String) = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+
+internal fun searchHay(name: String, id: String, type: String, params: String, supported: List<String>) =
+    listOf(name, id, type, TYPE_WORDS[type].orEmpty(), params, supported.joinToString(" ")).joinToString(" ").lowercase()

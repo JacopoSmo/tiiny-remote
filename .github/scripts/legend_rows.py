@@ -4,7 +4,7 @@ import pathlib
 import re
 import sys
 
-src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main/java/app/tiinyremote/SettingsScreen.kt").read_text(encoding="utf-8")
+src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main/java/app/tiinyremote/Legend.kt").read_text(encoding="utf-8")
 start = src.index("val signs = listOf")
 end = src.index("ScaledAlertDialog(", start)
 keys = re.findall(r'^\s*"([^"]+)" to "', src[start:end], re.M)
