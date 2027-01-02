@@ -220,14 +220,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             keepReady(cat.models)
             // The status widget and the VPN tile: what the app sees now.
             StatusWidget.push(app, true, cat.models.filter { it.running && it.isChat }.joinToString(", ") { it.name },
-                Math.round(cat.models.filter { it.onNpu }.sumOf { it.npuUsage ?: 0.0 }).toInt(), loaded = cat.models.count { it.running })
+                Math.round(RealShare.taken(cat.models)).toInt(), loaded = cat.models.count { it.running })
             lastOnline = System.currentTimeMillis()
             _state.update {
                 it.copy(
                     device = DeviceState.ONLINE,
                     deviceMessage = "",
                     models = withAliases(cat.models),
-                    npuUsed = cat.npuUsed,
                 )
             }
             // Away from home, the VPN that reaches the Tiiny is WireGuard: learn its address if it isn't known yet.
@@ -529,7 +528,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // and in the same second the list showed Qwen3.5-9B-Turbo loaded, whose 11.3 GB it was. So the list gets a
             // moment to catch up: a change cancels this note, and the newest figure is the one written.
             if (mem != null) { kotlinx.coroutines.delay(MEM_CONFIRM_MS); mem = Stats.npuMemSince(from) ?: mem }
-            val with = "NPU memory with " + (if (on.isEmpty()) "no model loaded" else "these ${on.size} loaded (${Math.round(total)}% registered)")
+            val with = "NPU memory with " + (if (on.isEmpty()) "no model loaded" else "${count(on.size, "model")} loaded (${Math.round(total)}% registered)")
             val said = NpuRoom.measured(mem)
             if (said != null) ApiLog.add("$with: the Tiiny measures $said used.", "Models")
             else if (Stats.npuMem != null) ApiLog.add("$with: not measured since this change (the app isn't reading the Tiiny's figures now); the last figure is from before it, so it isn't given.", "Models")
@@ -1123,6 +1122,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The watch over a primary VPN just switched on, and the change-over to the secondary (5.8.140, [watchPrimary]). */
     internal var changeJob: kotlinx.coroutines.Job? = null
+    /** When the app itself last opened WireGuard to wake it (5.9.5): that takes the app off the screen, which must not end the change-over. */
+    internal var wgOpenedAt = 0L
 
     @Volatile
     internal var watchDownloadsUntil = 0L

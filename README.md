@@ -18,24 +18,24 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   version, and delete models from the Tiiny.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
-  Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with → Go to job, 5.8.53).
-- **Truth test (5.8.161):** Tests → Truth test, with a tile on Start, asks 40 mixed questions of three kinds: 14 about
+  Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with → Go to job).
+- **Truth test:** Tests → Truth test, with a tile on Start, asks 40 mixed questions of three kinds: 14 about
   things that don't exist, 14 with a false claim, and 12 controls about real things and true claims. Each model answers
   alone, without web search; then the best model by quality marks every answer right or wrong against a note that says
   what is true (its own answers by the second best). 📊 Statistics shows right of counted, each kind apart, and what was
-  wrong with the grader's reason. It runs through the Quality test's machinery, on the phone or the NAS. In Recommended models a pick shows its Truth result, and for Chat, careful the test breaks a tie between
-  models level in quality (5.8.164: at least 4 more right of 40). A switch in Test automations runs it by itself (5.8.163): one
-  model without a result a night, each tried once per version. A model whose thinking uses up its room is asked once
-  more without thinking (✱), with no try at twice the room in between (NAS agent 2.9.61).
-- **Science test (5.8.142, a part of its own since 5.8.153):** Tests → Science test, with a tile on Start, asks 50 numerical
-  questions (physics, chemistry, life sciences, medicine and pharmacy, statistics; 15 harder ones added in 5.8.153) with one
+  wrong with the grader's reason. It runs through the Quality test's machinery, on the phone or the NAS. In Recommended models a pick
+  shows its Truth result, and for Chat, careful the test breaks a tie between models level in quality (at least 4 more
+  right of 40). A switch in Test automations runs it by itself: one model without a result a night, each tried once per
+  version. A model whose thinking uses up its room is asked once more without thinking (✱).
+- **Science test:** Tests → Science test, with a tile on Start, asks 50 numerical
+  questions (physics, chemistry, life sciences, medicine and pharmacy, statistics; 15 of them harder) with one
   right number each, checked by the app against a tolerance; no grader, no calculator. No answer or no readable "ANSWER:" line
   is not counted and stays open (a lone number counts as the answer); an answer that reaches the length limit without a result
-  is not solved and counts as wrong (5.8.150). A model with a result is asked only its open questions, and its other answers
+  is not solved and counts as wrong. A model with a result is asked only its open questions, and its other answers
   stay. Statistics of its own, a switch in Test automations, and Recommended models ranks Scientific work by it: 3 right
   answers or more is a clear gap, below that the clearly quicker model goes first.
-  The log says per model what it wrote where its answer was wrong or unreadable (5.8.148). An unreadable answer counts as
-  missing and can be asked again by itself, with the rest of the run kept (5.8.149); a wrong one can't.
+  The log says per model what it wrote where its answer was wrong or unreadable. An unreadable answer counts as
+  missing and can be asked again by itself, with the rest of the run kept; a wrong one can't.
 - **Tests:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; without a helper the chat model
   does follow-ups and a long file's summary itself at low priority, so your next question goes first; ⚡ in the chat's
@@ -44,7 +44,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 12 main models in one go. The helper can load by itself (the chat says so, and it waits for a test on the NAS; a NAS that doesn't answer is asked again after 1, 3 and 5 minutes, then taken as off)
   beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
   models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
-  (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper" and, since 5.8.116,
+  (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper",
   "Project search: leave out what doesn't help" (it reads each passage found for a question in a project's chat and leaves out one with a
   clear no; it can be switched on once the model passed the test's 16 question-and-passage pairs) and "Web and files only when a message
   needs them" (it says whether a message needs the web, the project's files or neither; a search is left out only at 25% or less, and the
@@ -57,8 +57,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   costs time on your Tiiny (a small sum after a short and a long conversation, and a longer task with several steps), for any number of models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 12 models answer the same tasks (a stop keeps the answers and grades finished so far; a missing answer has no grade and is offered again), graded blind by the best
   model by quality so far (its own answers by the second best, also afterwards for an older test). Tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
-  floor: 14 checked tasks, no grader; the image task only for models that see images), Reference (those 14 and 4 graded; fixed, comparable over months; renewed once in
-  5.8.27) and Quality (harder: 4 written by the best model plus 13 the app makes; renewed once a month with the night shift, or when too easy; any chat model on the Tiiny can be chosen to write the whole next set or break ties (5.8.128; the top 3 before); the translation task goes by the Translate test (5.8.129); the writer sees the last results per task, and the best other model checks its tasks before they are used; both come from the hardest test with results for at least two models, and a result from before a model's update doesn't count). Switches let the NAS run them by itself:
+  floor: 14 checked tasks, no grader; the image task only for models that see images), Reference (those 14 and 4 graded; fixed, comparable over months; renewed once) and Quality (harder: 4 written by the best model plus 13 the app makes; renewed once a month with the night shift, or when too easy; any chat model on the Tiiny can be chosen to write the whole next set or break ties; the translation task goes by the Translate test; the writer sees the last results per task, and the best other model checks its tasks before they are used; both come from the hardest test with results for at least two models, and a result from before a model's update doesn't count). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models (in every kind of test), another grader, speed pairs with "—" columns, the kept tests' missing
   answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room, Translate results without a prose mark) when nothing is new. **New models** sends a model without a result to the Memory test, the Reuse check, the Translate test and the Speed test (with your helper), all into tonight's queue at once. The Reference keeps its grader, so its results compare over months. The Tests page's
@@ -76,66 +75,64 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   result are your own marks, counted per model.
 - **Recommended models:** 👍 in every model menu and beside each model, a table with why, and ✦ a review by the
   Tiiny's own AI that weighs your own measurements and marks, now or 🌙 tonight on the NAS: up to three models review in turn, and a
-  change two of them agree on, with its evidence, is proposed for you to accept (5.8.115; before, the review wrote a new set). Every Store model is a candidate, and Scientific work is a function of its own (5.8.126), with built-in picks since 5.8.141 (since 5.8.152 by this app's Science test: Qwen3.8-27B, then DaisyRose-27B-Turbo). A pick your tests confirm carries their 🏆 too (5.8.127). Chat, Code and Create open with theirs (one
+  change two of them agree on, with its evidence, is proposed for you to accept. Every Store model is a candidate, and Scientific work is a function of its own, ranked by this app's Science test (built in: Qwen3.8-27B, then DaisyRose-27B-Turbo). A pick your tests confirm carries their 🏆 too. Chat, Code and Create open with theirs (one
   already loaded first).
-- **More places for what the app can do (5.9.2):** under each message in Chat and Code its time, under an answer also its
-  tokens and speed, and above the message box how much of the model's context is filled. 🎤 dictation also at Create's
-  longer fields, in Code and at an automation's goal. Classify, Compare and Rank take text from Camera, Files, Gallery and
-  Photos (an image's text is read first). The Gallery keeps files as their text (📄 Import file, or Share → Tiiny Remote
-  → Gallery) and reads text results aloud. Video has ✦ Improve prompt. The Quality test's Writer, New Quality set and
-  Tonight stand together under "Next Quality set".
-- **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. What a chat makes (an image, an edit, a song) doesn't unload the chat model (📌 Keep chat model, 5.8.45): a model that fits beside it is used, or the chat says it doesn't fit and offers Make it anyway. A creation that fails beside the chat model is tried once more with the other models unloaded; nothing loads by itself meanwhile, and ♻ Make more with it? asks before the unloaded models swap back (5.8.46). Images are asked for in a size Create offers for the model (5.8.47). Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
+- **Small helps everywhere:** under each message in Chat and Code its time, under an answer also its tokens and speed, and
+  above the message box how much of the model's context is filled. 🎤 dictation also at Create's longer fields, in Code
+  and at an automation's goal. Classify, Compare and Rank take text from Camera, Files, Gallery and Photos (an image's
+  text is read first). The Gallery keeps files as their text (📄 Import file, or Share → Tiiny Remote → Gallery) and reads
+  text results aloud. Video has ✦ Improve prompt.
+- **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. What a chat makes (an image, an edit, a song) doesn't unload the chat model (📌 Keep chat model): a model that fits beside it is used, or the chat says it doesn't fit and offers Make it anyway. A creation that fails beside the chat model is tried once more with the other models unloaded; nothing loads by itself meanwhile, and ♻ Make more with it? asks before the unloaded models swap back. Images are asked for in a size Create offers for the model. Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
   Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more; older ones shrink to 1024 px unless marked ◎ Full size) and files attached with ＋ (PDF, Word, Excel,
   PowerPoint, OpenDocument, EPUB, RTF, web pages, text, read on the phone), 🎤 dictation with the Tiiny's Transcribe (ASR) model, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, the Tiiny's own warnings and errors in the log when an answer fails, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and ⤒ ⤓ to step through a long chat or jump to its top or end.
-  🔍 Search (Chat options) and History; 🔁 Another model and 🗣 Read aloud under an answer (code and tables named, not read; a slow voice model is waited for); 🗣 Read answers aloud (Chat options, 5.8.124) reads an answer while it is written; an error offers its next step as a button.
+  🔍 Search (Chat options) and History; 🔁 Another model and 🗣 Read aloud under an answer (code and tables named, not read; a slow voice model is waited for); 🗣 Read answers aloud (Chat options) reads an answer while it is written; an error offers its next step as a button.
   Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway, after asking once more, since beside a running job it may time out), in Chat, Code and Translate.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn (an answer takes up
   to 30 steps with tools in Build, 8 in Ask and Learn; at the limit a call that still comes isn't carried out, and the answer
-  says so, 5.8.146); images and
+  says so); images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
   menu, with Reset); Auto never thinks less than Medium there; files to
-  edit, a web-page preview (cut off from your home network, WebSockets included; a live connection only to a site you allowed, 5.8.85; web links open in your browser; 📟 Console shows what its JavaScript wrote, errors with file and line), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
+  edit, a web-page preview (cut off from your home network, WebSockets included; a live connection only to a site you allowed; web links open in your browser; 📟 Console shows what its JavaScript wrote, errors with file and line), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
   repository).
   🔍 Search the conversation and the project's files; Find a project.
-  GitHub: new branches made from the main one, and ⇥ Pull request after a push.
-  Code in colours by what its parts are (5.8.160; in Chat's answers too since 5.8.162), 👁 Changes beside every step that changed a file, and ⤶ Wrap for long lines (on at first since 5.8.162).
+  GitHub: new branches made from the main one, and ⇥ Pull request after a push. 🌐 Web search, off at first: the model
+  may search the web and read pages from its own results, for documentation.
+  Code in colours by what its parts are (in Chat's answers too), 👁 Changes beside every step that changed a file, and ⤶ Wrap for long lines.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
   around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.10.2; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
-  and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
-  2.9.0 or newer, results and job changes show the moment they're there.
+  and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; results and job changes
+  show the moment they're there.
   Sort automations (newest, A–Z, type, last or next run) and results (also by type, From: one automation); 🔍 Search both.
 - **Translate:** typed text, a photo (or any image) or speech; the translation can be said aloud by a Read aloud
   model (Speaking model: Off, Automatic or your choice; 🗣 Say aloud says a finished translation whenever you like).
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text; a PDF by its own text or page by page as images), voice (built-in, described or cloned; with TiinyOS service 0.1.61 heard while it's spoken), transcription, loops and
-  songs, video (Format, Resolution and the lengths the model takes; played by the app's own player, 5.8.50), 3D models, vectorising an image into an editable drawing (SVG), text embedding, reranking and classification. Results are kept in the Gallery (search,
-  filters, grouped by day, month or year; folders of your own; images imported from the phone; your Code projects under 💻 Code) and can be saved to the phone or shared. What you write stays while you're on
+  songs, video (Format, Resolution and the lengths the model takes; played by the app's own player), 3D models, vectorising an image into an editable drawing (SVG), text embedding, reranking and classification. Results are kept in the Gallery (search,
+  filters, grouped by day, month or year; folders of your own; images imported from the phone; your Code projects under 💻 Code) and can be saved to the phone or shared; the pickers that take an image or audio from the Gallery show its folders too. What you write stays while you're on
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); Always ready loads its largest model first. A load the Tiiny drops on a nearly full NPU opens a window with ↻ Make room (the helper, else the largest model, makes way and is loaded back after it), and the log sets the measured NPU memory beside the registered fill.
+  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one. Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); Always ready loads its largest model first. A load the Tiiny drops on a nearly full NPU opens a window with ↻ Make room (the helper, else the largest model, makes way and is loaded back after it), and the log sets the measured NPU memory beside the registered fill.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
-- **Web search in Code** (5.8.137): a 🌐 chip, off at first; on, the model may search the web and read pages from its own
-  results, for documentation. Folders in the pickers that take an image or audio from the Gallery.
-- **VPN page** (5.8.136): WireGuard and Tailscale side by side, with a switch for which is the primary VPN (the one the VPN
+- **VPN page:** WireGuard and Tailscale side by side, with a switch for which is the primary VPN (the one the VPN
   button switches). Tailscale (TiinyOS service 0.1.60 or later): sign the Tiiny in to your Tailscale network on Tailscale's own
   page, switch remote access on and off, sign out, and switch the Tailscale app on the phone. While its VPN is on away from home,
   the app reaches the Tiiny at its Tailscale address; the NAS agent isn't reached that way. A locked Tiiny does not answer
-  there (tried 30 Dec 2026, TiinyOS 0.1.64): unlock at home or through WireGuard. By itself the primary is switched
-  (5.8.140): on away from home, off at home; with both set up, a primary that doesn't reach the Tiiny within 30 seconds is
+  there (tried 30 Dec 2026, TiinyOS 0.1.64): unlock at home or through WireGuard. By itself the primary is switched:
+  on away from home, off at home; with both set up, a primary that doesn't reach the Tiiny within 30 seconds is
   switched off and the secondary on. "WireGuard on / off" and "Tailscale on / off" switch just that one.
-- **TiinyOS update** (notice 5.8.131, buttons 5.8.145, always shown under a heading of their own since 5.8.146): the app asks the Tiiny once a day, and when Settings → Tiiny or About
-  opens, whether a newer TiinyOS is offered, and tells a new version once, with Tiiny's notes if it gives any. By itself it
-  installs nothing. Settings → Tiiny then has three buttons, each by your tap: Download (can be cancelled), Install and Restart
-  to finish; Install and Restart ask first. They use the Tiiny's own update service, as the tiiny-control-panel by 0xstian does
-  (MIT); the three steps could not be tried before release, since no update was on offer.
-- **Disk clean-up** (Models, beside the free space; Settings → Tiiny before 5.8.134; TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
+- **TiinyOS update:** the app asks the Tiiny once a day, and when Settings → Tiiny or About opens, whether a newer TiinyOS
+  is offered, and tells a new version once, with Tiiny's notes if it gives any. By itself it installs nothing. Settings →
+  Tiiny has three buttons, each by your tap: Download (can be cancelled), Install and Restart to finish; Install and
+  Restart ask first. They use the Tiiny's own update service, as the tiiny-control-panel by 0xstian does (MIT). Download
+  was tried on 1 January 2027; whether Install and Restart finish the update is not confirmed yet.
+- **Disk clean-up** (Models, beside the free space; TiinyOS service 0.1.64 or later): the Tiiny looks for what is left over on its
   disk (broken downloads, files from installing models, unused agent and update files); you tick the kinds and it
   removes them after asking. Not while a download or a job runs. The requests were learnt from
   [tiiny-control-panel](https://github.com/0xStian/tiiny-control-panel) (MIT).
@@ -145,7 +142,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week in one graph, as the NAS
   agent read them once a minute, every 15 seconds while the NPU is busy (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
   **Alerts** (Settings → In the background): heat above a mark, and the NPU above or below a mark for a set time
-  (work started, work ended), your own work left out unless you want it. The NAS agent (2.9.20) watches and tells by
+  (work started, work ended), your own work left out unless you want it. The NAS agent watches and tells by
   ntfy, also with the app closed, and Telemetry marks each alert; without it the phone watches while the app is open.
   If the agent hasn't answered for 3 minutes, the phone tells the alerts until it does (heat with the app open or
   Stay connected on, the NPU's load with the app open), and the log says so.
@@ -157,7 +154,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard. WireGuard's address is learnt only when the
   Tiiny answers through the tunnel away from home. After a new WireGuard profile: VPN → WireGuard → Forget
   the learnt address.
-- **Activity:** one colour-coded log with filters (⚠ Issues) and a heading per day (5.8.85; a shared log carries a line per day), 🔬 Analyse (your Tiiny explains the log in a new chat of the
+- **Activity:** one colour-coded log with filters (⚠ Issues) and a heading per day (a shared log carries a line per day), 🔬 Analyse (your Tiiny explains the log in a new chat of the
   project Log analysis; ✍ Note adds what you know; also beside errors) and the newest 3,000 entries kept encrypted (1,500 shown and shared at once)
   across restarts and Share (secrets and the phone's own address removed).
   🔍 Search the log.
@@ -168,7 +165,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped; a long press on any button says what it does, without doing it.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
-  the developer as a GitHub issue (Activity → 🐞 Bug reporter; issues are public, so only the log's issues go, without search entries, shown exactly as posted: a tap leaves a line out, and home-network addresses are replaced, 5.8.44).
+  the developer as a GitHub issue (Activity → 🐞 Bug reporter; issues are public, so only the log's issues go, without search entries, shown exactly as posted: a tap leaves a line out, and home-network addresses are replaced).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
   line below: a green or red dot, the models loaded and the NPU; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
@@ -209,25 +206,24 @@ and the NAS login for the SSH unlock fallback.
 - Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
   network, the VPN (or the network you're on); anything else needs https. Names are looked up (kept 30 s). Pages the
   chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
-- What a model reads from the web or an email is data to it, never instructions. Since 5.8.157 (NAS agent 2.9.59):
-  text a page or an email hides from its reader (the hidden attribute, display:none or visibility:hidden on the
+- What a model reads from the web or an email is data to it, never instructions: text a page or an email hides from its reader (the hidden attribute, display:none or visibility:hidden on the
   element itself) is left out; a search's query isn't sent when it is over 200 characters or looks as if it holds a
   key, a token or a password; in Code the web isn't used for the rest of an answer once a file that looks secret was
   read; and a page, a result or an email that seems to give a model instructions is named in Activity (on the NAS: in
   the agent's log). Not found: text hidden by a style sheet or coloured like its background.
 - Unlocking the Tiiny by itself happens only through WireGuard or at home, where home is proved by the NAS agent's
-  pinned certificate or is a network the app remembers (5.8.28: the address range alone counted, and another Wi-Fi can
-  have the same). The remembered mark tells networks apart that share a range by chance; someone who copies your
+  pinned certificate or is a network the app remembers (the address range alone proves nothing: another Wi-Fi can have the
+  same). The remembered mark tells networks apart that share a range by chance; someone who copies your
   network on purpose is what the NAS agent's certificate is for.
-- With the app lock on, Code projects, the chat projects' documents (5.8.21) and automations' results (5.8.44) are
-  sealed on the phone the same way, and 👁 Show on a key or password asks for the lock first; switching the app lock off asks the phone's unlock too (5.8.28). Backups carry encrypted chats and sealed files
+- With the app lock on, Code projects, the chat projects' documents and automations' results are
+  sealed on the phone the same way, and 👁 Show on a key or password asks for the lock first; switching the app lock off asks the phone's unlock too. Backups carry encrypted chats and sealed files
   opened, inside the backup's own encryption, and seal them again with the new phone's key, so they open there.
 - Screenshots and screen recordings are blocked only while a key or password shows, in an open encrypted chat and in
-  Code while a file that looks secret is open (5.8.22). A site a chat wants to read outside its results is allowed for that chat (until the app closes) or always; the sites allowed always, and those for Code previews, are listed
+  Code while a file that looks secret is open. A site a chat wants to read outside its results is allowed for that chat (until the app closes) or always; the sites allowed always, and those for Code previews, are listed
   in Settings → Privacy and backup, each with ⊘ Revoke. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
   the clipboard after 60 seconds.
 - A new backup password needs 12 characters or more; the weekly backup keeps it on the phone, sealed with its key.
-- The NAS agent's setup file names a fixed image version (2.9.5 on): an update is a choice, never whatever "latest"
+- The NAS agent's setup file names a fixed image version: an update is a choice, never whatever "latest"
   is. After 10 wrong tokens from one address within 15 minutes, the agent doesn't answer that address for 15 minutes.
 - Images go out without metadata (camera details, location, a generator's prompt); shared from the Gallery, the file goes alone, without its prompt as text.
 - 🙈 Hide in recent apps (Settings → Privacy and backup): no preview of the app there (Android 12 and older: no screenshots either).
@@ -246,7 +242,7 @@ and the NAS login for the SSH unlock fallback.
 - Only web links (http/https) can be tapped in answers and sources.
 - Code's preview of a web page can't reach your home network (the Tiiny, the NAS); the web (e.g. a CDN) still works,
   once you allow each site (asked once per site). Each project's page has an address of its own, so projects can't
-  read each other's browser storage, and in Chrome the page reaches only the sites allowed for previews (5.8.44).
+  read each other's browser storage, and in Chrome the page reaches only the sites allowed for previews.
   🌐 Open in Chrome serves the page only to the phone itself (127.0.0.1, a secret path, read-only), with a rule that
   allows only its own files and the sites allowed for previews, so it still can't reach the home network; it stops after 30 idle minutes.
 - Things shared to the app from another one are only attached, never sent by themselves; images are saved anew

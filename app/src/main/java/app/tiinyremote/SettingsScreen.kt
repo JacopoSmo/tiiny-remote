@@ -68,7 +68,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 // The Settings page, its pictogram legend and the About dialog.
 
@@ -420,16 +419,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val secDisplay: @Composable () -> Unit = {
             Fold("set_display", "Display", listOf(LAYOUTS.firstOrNull { it.first == cur.layout }?.second, Look.STYLES.firstOrNull { it.first == cur.style }?.second, "text " + (TEXT_SCALES.firstOrNull { it.first == cur.textScale }?.second ?: "normal")).filterNotNull().joinToString(" · "), open = false) {
             // A–Z by name (a hint stays under its setting).
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(Space.section))
-                Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Explanations: the grey lines that explain a screen (off: only \"?\" explains; warnings stay)", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(Space.section))
-                Switch(checked = cur.explanations, onCheckedChange = { vm.setDisplay(cur.copy(explanations = it)) })
-            }
+            SettingSwitch("Enter key sends", "In Chat and Code, for the hardware keyboard; Shift+Enter makes a new line.", cur.enterSends) { vm.setDisplay(cur.copy(enterSends = it)) }
+            SettingSwitch("Explanations", "The grey lines that explain a screen, like this one. Off: only \"?\" explains; warnings stay.", cur.explanations) { vm.setDisplay(cur.copy(explanations = it)) }
             var legend by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -501,7 +492,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = finding == null, onClick = { look(false) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
+                IconButton(enabled = finding == null, onClick = { look(false) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", style = MaterialTheme.typography.sign, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -513,7 +504,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = finding == null, onClick = { look(true) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny's second address on my Wi-Fi: one that isn't the first")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny's second address on my Wi-Fi" }) }
+                IconButton(enabled = finding == null, onClick = { look(true) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny's second address on my Wi-Fi: one that isn't the first")) { Text("🔎", style = MaterialTheme.typography.sign, modifier = Modifier.semantics { contentDescription = "Find the Tiiny's second address on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = urlAlt,
                     onValueChange = { urlAlt = it },
@@ -596,11 +587,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Fold("set_unlock", "Unlocking after a restart", (if (cur.tiinyPassword.isNotBlank()) "Tiiny password saved" else "No Tiiny password") + (if (cur.nasHost.isNotBlank()) " · NAS fallback ${cur.nasHost}" else ""), open = false) {
             SecretField(tpw, { tpw = it }, "Tiiny password (the one tiiny login asks for)")
             Explain("Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Unlock automatically when the Tiiny is locked (at home or through WireGuard)", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(Space.section))
-                Switch(checked = auto, onCheckedChange = { auto = it })
-            }
+            SettingSwitch("Unlock automatically", "When the Tiiny is locked, at home or through WireGuard.", auto) { auto = it }
             DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true, note = "The next unlock logs in with the password again; tap twice")
             // The NAS fallback belongs to unlocking: right under it.
             Text("NAS, as a fallback for unlocking", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
@@ -722,14 +709,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             // The NAS agent gets the marks once they have rested for 3 s after a slider is let go or a switch flipped.
             fun send() = Alerts.sendSoon(ctx)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    SignText("🔔 Alerts", style = MaterialTheme.typography.bodyLarge)
-                    Explain("A notification when the Tiiny's hottest sensor goes above its mark (needs its temperatures: the NAS agent reads them), " +
-                            "or when the NPU has been above or below its mark for the time set. Create warns of heat before a long job too. " + Alerts.whoWatches(agentTells))
-                }
-                Switch(checked = alerts.on, onCheckedChange = { keep(alerts.copy(on = it)); send(); if (it) askIfNeeded() })
-            }
+            SettingSwitch(
+                "🔔 Alerts",
+                "A notification when the Tiiny's hottest sensor goes above its mark (needs its temperatures: the NAS agent reads them), " +
+                "or when the NPU has been above or below its mark for the time set. Create warns of heat before a long job too. " + Alerts.whoWatches(agentTells), alerts.on,
+            ) { keep(alerts.copy(on = it)); send(); if (it) askIfNeeded() }
             if (alerts.on) {
                 // No tick marks (36 of them were a row of dots): the ends say the range, the line above the value.
                 @Composable
@@ -759,57 +743,42 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                         alerts = alerts.copy(forS = (Math.round(it / 15f) * 15).coerceIn(15, 600))
                     }
                     Explain("Above: told once the NPU has been over its mark that long, for work that has started. Below: told once it has been under its mark that long after it was at or over it, for work that has ended (an idle Tiiny says nothing).")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Also for my own work", style = MaterialTheme.typography.bodyMedium)
-                            Explain("Off: no NPU alert for work this app or the NAS agent started, only for other programs' (Tiiny's own apps, other clients). Telemetry draws the load either way.")
-                        }
-                        Switch(checked = alerts.own, onCheckedChange = { keep(alerts.copy(own = it)); send() })
-                    }
+                    SettingSwitch(
+                        "Also for my own work",
+                        "Off: no NPU alert for work this app or the NAS agent started, only for other programs' (Tiiny's own apps, other clients). Telemetry draws the load either way.", alerts.own, titleStyle = MaterialTheme.typography.bodyMedium,
+                    ) { keep(alerts.copy(own = it)); send() }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Keep working in the background", style = MaterialTheme.typography.bodyLarge)
-                    Explain("Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).")
-                }
-                Switch(checked = cur.keepRunning, onCheckedChange = {
-                    vm.setDisplay(cur.copy(keepRunning = it))
-                    if (it) askIfNeeded()
-                    Background.refresh(bgCtx)
-                })
+            SettingSwitch(
+                "Keep working in the background",
+                "Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).", cur.keepRunning,
+            ) {
+                vm.setDisplay(cur.copy(keepRunning = it))
+                if (it) askIfNeeded()
+                Background.refresh(bgCtx)
             }
             LoadAheadSettings(s, vm)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
-                    Explain("A notification when a creation, chat answer, test or model download finishes while the app " +
-                            "isn't on screen.")
-                }
-                Switch(checked = cur.notifyDone, onCheckedChange = {
-                    vm.setDisplay(cur.copy(notifyDone = it))
-                    if (it) askIfNeeded()
-                })
+            SettingSwitch(
+                "Notify when a job is done",
+                "A notification when a creation, chat answer, test or model download finishes while the app " +
+                "isn't on screen.", cur.notifyDone,
+            ) {
+                vm.setDisplay(cur.copy(notifyDone = it))
+                if (it) askIfNeeded()
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
-                    Explain("A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off, 15 on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart, also with the app closed or swiped away. A little battery.")
-                }
-                Switch(checked = cur.stayConnected, onCheckedChange = {
-                    vm.setStayConnected(it)
-                    if (it) askIfNeeded()
-                })
+            SettingSwitch(
+                "Stay connected in the background",
+                "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off, 15 on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart, also with the app closed or swiped away. A little battery.", cur.stayConnected,
+            ) {
+                vm.setStayConnected(it)
+                if (it) askIfNeeded()
             }
             // 🩺 Nightly System test
             var nightOn by remember { mutableStateOf(NightCheck.on(ctx)) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
-                    Explain("From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40. A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.")
-                }
-                Switch(checked = nightOn, onCheckedChange = { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() })
-            }
+            SettingSwitch(
+                "🩺 System test each night",
+                "From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40. A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.", nightOn,
+            ) { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() }
 
             }
         }
@@ -930,26 +899,20 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             // Beta: new versions a day early, in this same app.
             if (!AppUpdate.experimental(ctx)) {
                 var beta by remember { mutableStateOf(AppUpdate.beta(ctx)) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Beta: new versions a day early", style = MaterialTheme.typography.bodyLarge)
-                        Explain("Each new version as soon as it's built; everyone else gets it a day later. The same app, updated as now. " +
-                                "Switched off, you keep your version until the normal one catches up (Android can't go back to an older one).")
-                    }
-                    Switch(checked = beta, onCheckedChange = { beta = it; AppUpdate.setBeta(ctx, it); release = null; updNote = null })
-                }
+                SettingSwitch(
+                    "Beta: new versions a day early",
+                    "Each new version as soon as it's built; everyone else gets it a day later. The same app, updated as now. " +
+                    "Switched off, you keep your version until the normal one catches up (Android can't go back to an older one).", beta,
+                ) { beta = it; AppUpdate.setBeta(ctx, it); release = null; updNote = null }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Check for updates once a day", style = MaterialTheme.typography.bodyLarge)
-                    Explain("Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
-                            "and sends a notification when there is one. Updating is always your tap.")
-                }
-                Switch(checked = cur.dailyUpdateCheck, onCheckedChange = {
-                    vm.setDisplay(cur.copy(dailyUpdateCheck = it))
-                    AppUpdate.schedule(ctx, it)
-                    if (it) askIfNeeded()
-                })
+            SettingSwitch(
+                "Check for updates once a day",
+                "Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
+                "and sends a notification when there is one. Updating is always your tap.", cur.dailyUpdateCheck,
+            ) {
+                vm.setDisplay(cur.copy(dailyUpdateCheck = it))
+                AppUpdate.schedule(ctx, it)
+                if (it) askIfNeeded()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) { BtnLabel("Check for updates", Icons.Filled.Refresh, tag = "Check now", note = "Look on GitHub for a newer version of the app") }

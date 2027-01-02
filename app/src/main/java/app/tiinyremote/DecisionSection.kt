@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +82,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         val m = chosenM ?: active
         if (m != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             when {
-                m.id in s.working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                m.id in s.working || m.status == "loading" -> Ring(big = true)
                 m.running -> IconButton(onClick = { vm.unload(m) }, modifier = Modifier.hint("Unload")) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> IconButton(onClick = { vm.load(m) }, modifier = Modifier.hint("Load ${m.name}")) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${m.name}", tint = MaterialTheme.colorScheme.primary)
@@ -95,13 +94,11 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val pick = chosenM ?: active
     val biggestChat = s.models.filter { it.isChat }.maxOfOrNull { it.npuUsage ?: 0.0 } ?: 0.0
     when {
-        pick != null && !DecisionTest.fits(pick.npuUsage) -> Text(
+        pick != null && !DecisionTest.fits(pick.npuUsage) -> ErrorLine(
             "${pick.name} takes ${Math.round(pick.npuUsage ?: 0.0)}% of the NPU: more than ${DecisionTest.NPU_LIMIT.toInt()}%, so it's too big for a decision model, which stays loaded beside the chat model.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
-        pick != null && (pick.npuUsage ?: 0.0) + biggestChat > 100 - NPU_MARGIN -> Text(
+        pick != null && (pick.npuUsage ?: 0.0) + biggestChat > 100 - NPU_MARGIN -> ErrorLine(
             "Beside ${pick.name}, your biggest chat model (${Math.round(biggestChat)}%) has no room to load.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
         else -> {}
     }
@@ -264,7 +261,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         title = { StatsTitle("Decision statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
+                if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Decision test.", style = MaterialTheme.typography.bodyMedium)
                 else {
                     if (latest.isEmpty()) Text("No result asked the current way yet: run the test again.", style = MaterialTheme.typography.bodyMedium)
                     else StatsTable(

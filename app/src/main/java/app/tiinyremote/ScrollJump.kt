@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -65,7 +64,7 @@ fun BoxScope.JumpButtons(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun JumpButton(sign: String, note: String, onOnce: () -> Unit, onTwice: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = Corner.card
     Surface(
         shape = shape, color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 3.dp,
         modifier = Modifier.size(40.dp).hint(note).clip(shape).combinedClickable(onClick = onOnce, onDoubleClick = onTwice),

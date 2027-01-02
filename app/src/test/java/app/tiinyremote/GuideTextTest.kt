@@ -17,6 +17,11 @@ class GuideTextTest {
         assertEquals(emptyList<String>(), long)
     }
 
+    /** A step is one subject (5.9.5): a longer text is two steps. */
+    @Test fun noStepRunsPast1200Characters() {
+        assertEquals(emptyList<String>(), steps.filter { it.text.length > 1_200 }.map { it.title + ": " + it.text.length })
+    }
+
     @Test fun aNameIsMarkedWholeAndTheLongestWins() {
         val names = listOf("Qwen-Image", "Qwen-Image-2.1-PE-T2I", "MOSS-TTS-Nano", "GLM-OCR")
         fun marked(text: String) = boldRanges(text, names).map { text.substring(it.first, it.last + 1) }

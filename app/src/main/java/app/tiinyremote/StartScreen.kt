@@ -44,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
@@ -237,7 +236,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                     ) {
                         // Icon and text start at the top, so icons line up across a row whatever the text's length.
                         Row(Modifier.padding(Space.card), verticalAlignment = Alignment.Top) {
-                            SignText(t.icon, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = tint ?: MaterialTheme.colorScheme.primary)
+                            SignText(t.icon, style = MaterialTheme.typography.titleLarge, color = tint ?: MaterialTheme.colorScheme.primary)
                             Column(Modifier.padding(start = 12.dp)) {
                                 Text(t.title, style = MaterialTheme.typography.titleSmall)
                                 Text(t.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -328,37 +327,26 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                         Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                StartSwitch(
-                    "Learn from use", look.learn,
+                val space = Modifier.padding(vertical = 4.dp)
+                SettingSwitch(
+                    "Learn from use",
                     "The tiles you use most come first, recent use counting more (one stopped moves down over a few weeks); " +
                         "within each type when sorted by type, the others in the order above. The order changes only when you come " +
-                        "back to Start.",
+                        "back to Start.", look.learn, space,
                 ) { put(look.copy(learn = it)) }
                 // Forgets what was learnt; asks first (it can't be undone).
                 TextButton(onClick = { askForget = true }, enabled = learnt, modifier = Modifier.whyOff(off(!learnt to "Nothing learnt yet."))) { BtnLabel("Forget learning", symbol = "⊘", note = "Forget which tasks you use most; asks first") }
                 Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
-                StartSwitch("On Start", look.colourStart, "Each type its colour; Create's kinds as shades of Create's.") { put(look.copy(colourStart = it)) }
-                StartSwitch("Elsewhere", look.colourElse, "The same colours in the bottom bar, Create's kinds and the page titles.") { put(look.copy(colourElse = it)) }
+                SettingSwitch("On Start", "Each type its colour; Create's kinds as shades of Create's.", look.colourStart, space) { put(look.copy(colourStart = it)) }
+                SettingSwitch("Elsewhere", "The same colours in the bottom bar, Create's kinds and the page titles.", look.colourElse, space) { put(look.copy(colourElse = it)) }
                 Explain("The colours are told apart with the common kinds of colour blindness too, and the pictograms stay.")
                 Text("Set-up checklist", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
-                StartSwitch("Show it", !SetupList.hidden(ctx), "At the top of Start, as long as something you have isn't set up; nothing shows once all is done.") { SetupList.set(ctx, !it) }
+                SettingSwitch("Show it", "At the top of Start, as long as something you have isn't set up; nothing shows once all is done.", !SetupList.hidden(ctx), space) { SetupList.set(ctx, !it) }
             }
         },
         confirmButton = {},
     )
 }
-
-@Composable
-private fun StartSwitch(title: String, on: Boolean, about: String, set: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        androidx.compose.material3.Switch(checked = on, onCheckedChange = set)
-    }
-}
-
 
 /** Whether Start's set-up checklist is hidden (its Hide; Start settings shows it again, 5.8.44). */
 private object SetupList {

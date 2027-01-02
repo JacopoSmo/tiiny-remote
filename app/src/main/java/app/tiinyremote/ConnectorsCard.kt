@@ -1,7 +1,6 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,8 +81,9 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
     // Stored but not openable by this phone (5.8.85): kept by an emptied field since 5.8.84, so it is forgotten here.
     var unopened by remember { mutableStateOf(av.unopenedSecrets()) }
     if (unopened.isNotEmpty()) {
-        Text("This phone can't open what it stored for ${unopened.joinToString(", ")}. It is kept, in case the phone's key store only failed for a moment. " +
-            "If it stays so, enter it again, or forget it here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        ErrorLine("This phone can't open what it stored for ${unopened.joinToString(", ")}. It is kept, in case the phone's key store only failed for a moment. " +
+            "If it stays so, enter it again, or forget it here.",
+            )
         DangerButton("Forget what can't be opened", onClick = { av.forgetUnopened(); unopened = av.unopenedSecrets() }, twice = true,
             note = "Delete what is stored for these and can't be opened. This can't be undone; enter them again afterwards")
     }
@@ -321,8 +321,8 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             nasFindNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (nasFound.size > 1) Row { for (h in nasFound.take(4)) TextButton(onClick = { nasUrl = nasAt(h) }, modifier = Modifier.hint("Use this address for the NAS agent")) { Text(h) } }
             SecretField(token, { token = it.trim() }, "Token (AGENT_TOKEN on the NAS)")
-            if (token.any { it.code !in 0x21..0x7e }) Text(
-                NasAgent.TOKEN_WHY, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            if (token.any { it.code !in 0x21..0x7e }) ErrorLine(
+                NasAgent.TOKEN_WHY,
             )
             Explain("The NAS can't read this phone's calendar: give it your calendars' private iCal links instead (optional, one per " +
                     "calendar, up to 10).")
@@ -350,14 +350,12 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 }
             }
             if (ics.size < 10 && ics.last().isNotBlank()) TextButton(onClick = { ics = ics + "" }) { BtnLabel("Another calendar", symbol = "＋", note = "One more iCal link") }
-            if (dropped > 0) Text(
+            if (dropped > 0) ErrorLine(
                 "Up to 10 calendars: the last $dropped pasted link${if (dropped == 1) " was" else "s were"} left out.",
-                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
             )
             val icsBad = ics.any { it.isNotBlank() && !Regex("^(https?|webcals?)://", RegexOption.IGNORE_CASE).containsMatchIn(it.trim()) }
-            if (icsBad) Text(
-                "A calendar link starts with https:// (or webcal://).", color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
+            if (icsBad) ErrorLine(
+                "A calendar link starts with https:// (or webcal://).",
             )
             // ntfy needs the whole address and a topic at its end (http://192.168.3.10:8090/tiiny).
             val nt = ntfy.trim()
@@ -517,7 +515,7 @@ private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, Aut
         Modifier.fillMaxWidth()
             .background(
                 (if (r.ok) StatusColours.now.good else MaterialTheme.colorScheme.error).copy(alpha = 0.15f),
-                androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                Corner.item,
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {

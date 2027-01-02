@@ -269,7 +269,7 @@ internal fun CleanUpCard(s: UiState, heading: Boolean = true) {
             when {
                 jb != null && !jb.done -> {
                     LinearProgressIndicator(progress = { jb.percent / 100f }, modifier = Modifier.fillMaxWidth())
-                    Text("Cleaning up… ${jb.percent}%", style = MaterialTheme.typography.bodySmall)
+                    Text("Cleaning up… ${jb.percent}%. It goes on on the Tiiny when you close this window.", style = MaterialTheme.typography.bodySmall)
                 }
                 sc != null && !sc.done -> {
                     LinearProgressIndicator(progress = { sc.percent / 100f }, modifier = Modifier.fillMaxWidth())
@@ -293,7 +293,7 @@ internal fun CleanUpCard(s: UiState, heading: Boolean = true) {
                 }
             }
             jb?.takeIf { it.done }?.let { Text(CleanUp.done(it), style = MaterialTheme.typography.bodySmall) }
-            if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            if (note.isNotBlank()) ErrorLine(note)
             val idle = (sc == null || sc.done) && (jb == null || jb.done)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A–Z: Clean up, Look.

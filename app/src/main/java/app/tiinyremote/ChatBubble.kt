@@ -3,7 +3,6 @@
 package app.tiinyremote
 
 import androidx.compose.runtime.produceState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Edit
@@ -26,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.foundation.border
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -145,7 +143,7 @@ internal fun ChatBubble(
                 }
                 m.by?.let { SignText("🔁 Answer by $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                 if (m.text.isNotEmpty()) SelectionContainer { if (mine) Text(m.text) else MarkdownText(m.text) }
-                else if (live && m.reasoning.isBlank() && m.status.isBlank()) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else if (live && m.reasoning.isBlank() && m.status.isBlank()) Ring()
                 // The app's own error (it starts the answer, or follows what came before it): the likely next step as a button.
                 if (!mine && !live) appErrorOf(m.text)?.let { NextStepButtons(it, analyse = newest) }
                 for (r in m.results) ResultCard(r, st, expanded = true)
@@ -226,7 +224,7 @@ internal fun ChatBubble(
                 if (live && (m.status.isNotBlank() || nowHere)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (m.status.isNotBlank()) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Ring()
                             Spacer(Modifier.width(Space.gap))
                         }
                         Text(m.status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
@@ -286,7 +284,7 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
                 val bmp by produceState<android.graphics.Bitmap?>(null, u) {
                     value = withContext(Dispatchers.IO) { ChatImages.thumb(u) }
                 }
-                val shape = RoundedCornerShape(6.dp)
+                val shape = Corner.item
                 bmp?.let {
                     Image(
                         it.asImageBitmap(), "Image ${i + 1}" + if (onImage != null) ": tap to attach it again" else "",

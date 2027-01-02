@@ -25,13 +25,22 @@ data class ResultEntry(
     val created: Long,
     /** The folder it was put into in the Gallery (5.8.122); blank: none. A name of yours, not a place on the phone. */
     val folder: String = "",
+    /**
+     * Above 0: [text] is only the start of a long text of so many characters (5.9.5); the whole one is in a file of its
+     * own, read by [ResultStore.whole]. 0: [text] is all of it.
+     */
+    val cutFrom: Int = 0,
 ) {
     val mainFile get() = files.firstOrNull()
+    val cut get() = cutFrom > 0
+    /** How long the whole text is. */
+    val chars get() = if (cut) cutFrom else text.length
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind).put("title", title)
         .put("files", JSONArray(files)).put("text", text).put("model", model).put("created", created)
         .apply { if (folder.isNotBlank()) put("folder", folder) }
+        .apply { if (cut) put("cutFrom", cutFrom) }
 
     companion object {
         fun fromJson(o: JSONObject) = ResultEntry(
@@ -43,6 +52,7 @@ data class ResultEntry(
             model = o.optString("model"),
             created = o.optLong("created"),
             folder = o.optString("folder"),
+            cutFrom = o.optInt("cutFrom"),
         )
     }
 }
@@ -50,24 +60,17 @@ data class ResultEntry(
 /** Results live in the app's private storage; "Save to phone" copies them to the phone's shared folders. */
 class ResultStore(private val ctx: Context) {
     val dir = File(ctx.filesDir, "results").apply { mkdirs() }
-    private val index = File(dir, "index.json")
+    /** The list, held in memory and written in the background (5.9.5). */
+    private val list = GalleryList.of(dir)
     private val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss", Locale.ROOT)
 
-    @Synchronized
-    fun all(): List<ResultEntry> = try {
-        val a = JSONArray(index.readText())
-        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(ResultEntry::fromJson) }
-    } catch (e: Exception) {
-        keepBad(index, "The Gallery's list")
-        emptyList()
-    }
+    fun all(): List<ResultEntry> = list.all()
 
-    @Synchronized
-    private fun write(list: List<ResultEntry>) {
-        val a = JSONArray()
-        list.forEach { a.put(it.toJson()) }
-        atomicWrite(index, a.toString())
-    }
+    /** The whole text of [e], where the list keeps only its start ([ResultEntry.cut]). Reads a file: not on the screen's thread. */
+    fun whole(e: ResultEntry): String = list.whole(e)
+
+    /** The old list kept at the change to 5.9.5 goes with the version after it. */
+    fun dropOldList() = list.dropBefore(AppUpdate.installed(ctx))
 
     /** Date and time (so file managers sort them) plus a random tail, so two results in the same second can't collide. */
     fun newId(): String =
@@ -115,7 +118,7 @@ class ResultStore(private val ctx: Context) {
     }
 
     @Synchronized
-    private fun writeFolders(names: List<String>) = foldersFile.writeText(JSONArray(GalleryFolders.sorted(names)).toString())
+    private fun writeFolders(names: List<String>) = atomicWrite(foldersFile, JSONArray(GalleryFolders.sorted(names)).toString())
 
     @Synchronized
     fun addFolder(name: String) = writeFolders(folders() + name)
@@ -124,28 +127,25 @@ class ResultStore(private val ctx: Context) {
     @Synchronized
     fun moveTo(ids: Set<String>, folder: String) {
         if (folder.isNotBlank()) writeFolders(folders() + folder)
-        write(all().map { if (it.id in ids) it.copy(folder = folder) else it })
+        list.change { l -> l.map { if (it.id in ids) it.copy(folder = folder) else it } }
     }
 
     @Synchronized
     fun renameFolder(old: String, new: String) {
         writeFolders(folders().map { if (it == old) new else it })
-        write(all().map { if (it.folder == old) it.copy(folder = new) else it })
+        list.change { l -> l.map { if (it.folder == old) it.copy(folder = new) else it } }
     }
 
     /** Removes the folder, never what is in it: its entries are in no folder afterwards. Returns how many they were. */
     @Synchronized
     fun removeFolder(name: String): Int {
         val inside = all().count { it.folder == name }
-        write(all().map { if (it.folder == name) it.copy(folder = "") else it })
+        list.change { l -> l.map { if (it.folder == name) it.copy(folder = "") else it } }
         writeFolders(folders().filter { it != name })
         return inside
     }
 
-    @Synchronized
-    fun add(e: ResultEntry) {
-        write(listOf(e) + all().filter { it.id != e.id })
-    }
+    fun add(e: ResultEntry) = list.change { l -> listOf(e) + l.filter { it.id != e.id } }
 
     /** A 3D model's picture of itself, taken the first time it's viewed (for the Gallery). */
     fun renderOf(e: ResultEntry) = File(dir, "${e.id}-render.png")
@@ -161,36 +161,39 @@ class ResultStore(private val ctx: Context) {
     // ---- Undo: a deleted result waits in the app's cache for a few seconds before it's gone for good.
     private val trashDir get() = File(ctx.cacheDir, "trash").apply { mkdirs() }
 
-    /** Takes [list] out of the Gallery, keeping its files aside so [untrash] can bring it back. */
+    /** Takes [gone] out of the Gallery, keeping its files aside so [untrash] can bring it back. */
     @Synchronized
-    fun trash(list: List<ResultEntry>) {
-        val ids = list.map { it.id }.toSet()
-        for (e in list) {
+    fun trash(gone: List<ResultEntry>) {
+        val ids = gone.map { it.id }.toSet()
+        for (e in gone) {
             val box = File(trashDir, e.id).apply { mkdirs() }
-            (e.files.map { file(it) } + listOf(renderOf(e), posterOf(e), frameOf(e), svgOf(e))).filter { it.exists() }.forEach { f ->
+            (e.files.map { file(it) } + listOf(renderOf(e), posterOf(e), frameOf(e), svgOf(e), list.textFile(e.id))).filter { it.exists() }.forEach { f ->
                 if (!f.renameTo(File(box, f.name))) { f.copyTo(File(box, f.name), true); f.delete() }
             }
         }
-        write(all().filter { it.id !in ids })
+        list.change { l -> l.filter { it.id !in ids } }
     }
 
     /** Puts trashed results back, files and all, in their place by date. */
     @Synchronized
-    fun untrash(list: List<ResultEntry>): Int {
+    fun untrash(gone: List<ResultEntry>): Int {
         // Only what is still waiting comes back: an Undo after the trash was emptied gives no cards without files.
-        val back = list.filter { File(trashDir, it.id).isDirectory }
+        val back = gone.filter { File(trashDir, it.id).isDirectory }
         for (e in back) {
             val box = File(trashDir, e.id)
             box.listFiles()?.forEach { f -> if (!f.renameTo(File(dir, f.name))) { f.copyTo(File(dir, f.name), true); f.delete() } }
             box.delete()
         }
-        write((all() + back).distinctBy { it.id }.sortedByDescending { it.created })
+        list.change { l -> (l + back).distinctBy { it.id }.sortedByDescending { it.created } }
         return back.size
     }
 
     /** Deletes what's waiting for good (after the undo time, or when the app starts). */
     fun emptyTrash(ids: Collection<String>? = null) {
         trashDir.listFiles()?.filter { ids == null || it.name in ids }?.forEach { it.deleteRecursively() }
+        // A long text whose file was still being written as its entry was deleted: it goes too.
+        val kept = all().map { it.id }.toSet()
+        ids?.filter { it !in kept }?.forEach { list.textFile(it).delete() }
     }
 
     fun uri(name: String): Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(dir, name))
@@ -229,7 +232,7 @@ class ResultStore(private val ctx: Context) {
 
     private fun shareNow(e: ResultEntry) {
         val send = if (e.files.isEmpty()) {
-            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, e.text)
+            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, whole(e))
         } else {
             val uris = ArrayList(e.files.map { shareUri(it) })
             val i = if (uris.size == 1) {
@@ -253,7 +256,7 @@ class ResultStore(private val ctx: Context) {
 
     private fun shareManyNow(list: List<ResultEntry>) {
         val files = list.flatMap { it.files }
-        val texts = list.filter { it.files.isEmpty() && it.text.isNotBlank() }.joinToString("\n\n———\n\n") { "${it.title}\n\n${it.text}" }
+        val texts = list.filter { it.files.isEmpty() && it.text.isNotBlank() }.joinToString("\n\n———\n\n") { "${it.title}\n\n${whole(it)}" }
         val send = if (files.isEmpty()) {
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texts)
         } else {

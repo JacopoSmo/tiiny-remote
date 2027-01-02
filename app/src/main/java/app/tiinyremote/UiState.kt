@@ -67,7 +67,6 @@ data class UiState(
     val device: DeviceState = DeviceState.CHECKING,
     val deviceMessage: String = "",
     val models: List<ModelInfo> = emptyList(),
-    val npuUsed: Double = 0.0,
     /** Models with a load or unload request in flight. */
     val working: Set<String> = emptySet(),
     val swap: PendingSwap? = null,

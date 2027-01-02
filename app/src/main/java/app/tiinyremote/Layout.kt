@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +91,31 @@ fun ClosableTitle(onClose: () -> Unit, content: @Composable () -> Unit) {
         androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close").then(Modifier.size(36.dp))) {
             Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
         }
+    }
+}
+
+/** What is wrong or missing, in one line under the control it belongs to (5.9.5: one form for all, always shown). */
+@Composable
+fun ErrorLine(text: String, modifier: Modifier = Modifier) =
+    SignText(text, modifier = modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+
+/**
+ * Something that is on or off (5.9.5: one form for all): its title, grey what it does ([explain], shown with Explanations
+ * on), how it stands ([state]: what it needs, a count, what it costs; always shown), and the switch at the right.
+ */
+@Composable
+fun SettingSwitch(
+    title: String, explain: String, checked: Boolean, modifier: Modifier = Modifier, state: String = "", enabled: Boolean = true,
+    titleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge, switch: Modifier = Modifier, onChange: (Boolean) -> Unit,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            SignText(title, style = titleStyle)
+            if (explain.isNotBlank()) Explain(explain)
+            if (state.isNotBlank()) SignText(state, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(Space.section))
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, modifier = switch)
     }
 }
 
@@ -251,7 +278,7 @@ fun TerminalGuide(
                     val clipCtx = androidx.compose.ui.platform.LocalContext.current
                     Column(
                         Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant, Corner.item)
                             .padding(8.dp),
                     ) {
                         Text(
@@ -411,7 +438,7 @@ fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: (
 @Composable
 internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
-        .background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp)) {
+        .background(MaterialTheme.colorScheme.secondaryContainer, Corner.item).padding(horizontal = 8.dp)) {
         Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶", note = "Take back what was just done") }
         androidx.compose.material3.TextButton(onClick = onClose, modifier = Modifier.hint("Hide")) { Text("✕") }

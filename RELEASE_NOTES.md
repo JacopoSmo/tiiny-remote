@@ -12,6 +12,43 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.10.2** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.9.5 (NAS agent stays 2.10.2)
+
+Texts, looks and the Gallery's list; nothing new to learn. The NAS agent needs no update.
+
+**Gallery**
+- The list is read once and held in memory; every change is written in the background, no longer on the screen's thread. A write that fails is said in the log and tried again at the next change.
+- A text over 4,000 characters (a transcript, a read document, an imported file) has a file of its own; the list keeps its start. Copy, Read aloud, Send to chat, Share, 🔍, the text tools and the backup use the whole text.
+- At the first start the old list is written in the new form, read back and compared entry by entry before it is replaced. The old one stays beside it until the next version. If that fails, the old form goes on and the log says so.
+
+**Colours**
+- The strong red of before 5.9.1 is back for a load from 91%, 80 °C and more, the Tiiny offline (also on the widget), an NPU fault, and less than 20 GB of storage free. A load of 76 to 90% and a Tiiny that is locked, rejects the key or answers oddly stay light red.
+- A load's colour goes by the figure shown: 90.6% reads 91% and is strong red.
+
+**Help and explanations**
+- ? : the 22 longest steps are split by subject (213 steps instead of 181, none over 1,200 characters), the text uses the height the screen has, and each step starts at its top. With more than 12 steps the dots have a line of their own.
+- ? said three things wrongly: ■ Stop on a NAS run's card ends it there too; Unlock on Activity unlocks the Tiiny after a restart; the Speed test's menu says "Clear the lists (only the loaded pair)".
+- With Settings → Display → Explanations off, the explanations in Tests → Test automations, the Speed test's helper, the downloads, Create's switches and Start's settings are hidden too. Counts, needs, costs and warnings always show.
+
+**One way of doing it**
+- What the loaded models take of the NPU is one sum in the status bar, its panel, the Models page and the widget. The status bar and the widget added the registered shares, the panel what a model really takes.
+- ✕ stands in the title of the Gallery's text and image pickers and of Disk clean-up, as in the other windows.
+- Switches, error lines, corners, the greatest height of lists and the turning ring each have one form.
+- The load and unload column on Models grows with the text size, as in the Store.
+- Chat's share menu: As PDF, then As text, on wide screens too.
+
+**VPN**
+- Away from home with both VPNs set up: when WireGuard, as the primary, didn't come on, the change to Tailscale ended without a word (four times on 1 and 2 January). Opening WireGuard to wake it took the app off the screen, and the change was only made with the app on screen. It is made now; when it isn't (home after all, the network changed, the app not on screen for another reason), the log says so.
+
+**Recommended models**
+- The review judges "Chat, fast" by chat benchmarks and the speed of the output, no longer by coding benchmarks, and is told that code goes by its own line.
+
+**Texts**
+- The version of a model shows its month in the phone's language, also in 👍's window; an added audio file its length as m:ss; a loading time as min and s.
+- The Temperature test writes "±0 s" where a difference rounds to nothing ("−0 s" before); the log says "1 model loaded".
+- "Create" for a new project in Code as on the Chat side; the run buttons for video and 3D show their time as the others do; "1 page", not "1 pages".
+- The README says what the app does now. The NAS agent's own notes, version by version, moved from its README to the end of this file.
+
 ## What's new in 5.9.4 (with NAS agent 2.10.2)
 
 Mends from a reading of the whole code of the app and the NAS agent. Update the NAS agent to 2.10.2 for the last part.
@@ -4505,3 +4542,402 @@ Everything from the 4.0.7–4.0.24 test builds, tested on the phone, plus a fina
 
 ## Earlier in 4.0
 4.0.6: NAS agent 1.5.0 (both apps on one NAS), Automate's Back, delete asks first, usual image shapes, tables, light-mode status bar. 4.0.5: several calendars for the NAS (agent 1.3), set-up guides for NAS, iCal and ntfy. 4.0.4: NAS agent 1.2 (the Tiiny reachable from the NAS), test answers under their button with a link to the log, lost-token step. 4.0.3: NAS agent 1.1 with your phone's time zone, one automation at a time. 4.0.2: voice via the model's own port, long recordings, song style references, safer attachments, Mode (Auto/Dark/Light), new pictograms. 4.0.1: the NAS agent's terminal guide. 4.0.0: Code, Automate, Translate, the redesigned Create and Gallery, chat attachments and dictation, incognito, NPU care, Speed statistics, guides. Details in those releases.
+
+## The NAS agent, version by version, 2.9.5 to 2.10.2
+Until 5.9.4 these notes stood in the agent's own README; the newer versions are in the notes above.
+
+What 2.10.2 changed (with app 5.9.4): the calendar knows monthly and yearly repeats (every second month on the 15th, the
+last Friday of the month, a birthday), and weekdays only; before, such an event showed on its first date alone. Repeats are
+counted in the event's own time zone. A rule the agent can't work out is said under the list. An email with a broken header
+no longer ends the whole summary; one that can't be read all the same is counted. An automation or a job waits for a model that is
+still loading. One due shortly before midnight still runs when the agent is back within 30 minutes. A load after an unload
+waits until the unloaded model has left the Tiiny's list. The log: one broken line no longer costs the whole log, a start
+the Tiiny dropped is called that, a silent Tiiny is said with the real time, and job titles and file names stay out of it.
+
+What 2.10.1 changed (with app 5.9.1): a page that repeats certain words many thousand times no longer holds the agent up (the
+check for hidden instructions took 13 s for 60 kB, and far longer for more). A web page's `<header>` and `<form>` are read,
+as in the app: pages wrapped in one form can come back empty without them. The review's lookups are logged with the
+length of what was asked, never its words. The check also knows "don't tell the user" in German. The night's push and the log say "1 job" and "3 jobs",
+no longer "job(s)".
+
+What 2.10.0 changed (with app 5.9.0): a Science test's lines in the log begin "Science test:" in the same way. The agent takes these two names and no other.
+
+What 2.9.62 changed (with app 5.8.164): a Truth test's lines in the log begin "Truth test:" and no longer "Quality test:" (the app sends the name with the job; only that one name is taken).
+
+What 2.9.61 changed (with app 5.8.163): a quality job may ask for one try ("one_try", sent by the app's Truth test). When a model's thinking then uses up its room, the try with twice the room is left out and the model is asked once without thinking. Every other job keeps its three tries.
+
+What 2.9.60 changed (with app 5.8.162): every web search writes one line in the log with the length of its query, never its words (as the app's own log since 5.8.159), and an automation's query that is cut to its first 200 characters is said with the length asked for; both to judge the 200-character limit for a query.
+
+What 2.9.59 changed (with app 5.8.157): text a web page or an email hides from its reader (the hidden attribute,
+display:none or visibility:hidden on the element itself) is left out before a model reads it. A search query that looks
+as if it holds a key, a token or a password isn't sent. A page, a search's results or an email that seems to give a
+model instructions is named in the log, a calendar entry too; it still goes along as data only. A finished job's
+result names the model that made it.
+
+What 2.9.58 changed (with app 5.8.156): when the model that checks a new Quality set's tasks sends an empty answer (its
+thinking used up its room), it is asked once more without thinking, and the log says so. Empty again, the result names
+the checker, so the app can say who couldn't check. Until now the tasks went back with no word of a checker.
+
+What 2.9.57 changes (with app 5.8.155): the alerts write percentages without a space ("NPU above 90% for 180 s"), as the
+app does everywhere now. Nothing else.
+
+What 2.9.56 changes (with app 5.8.147): the recommendation review and automations with tools keep their tools in every
+request. Until now the last request went out without them; a model that still wanted one wrote the call as plain text,
+which passed for the answer (the app's issue #12, found by Tiiny support). A call past the limit isn't carried out.
+
+What 2.9.55 changed (with app 5.8.146): the second model that checks a new Quality set's tasks also gets the tasks in use
+before (the app sends them as the check's "tail"), since one of those stays when a new task has a fault.
+
+What 2.9.54 changed (with app 5.8.144): a new Quality set's writer is no longer checked by the second model when its
+answer holds no list (no "[ … { … ]" in it: none at all, or one cut off; the app asks for this with "needs": "list" in
+the job's check). On 28 Dec 2026 a checker
+worked twelve minutes on such an answer, and nothing could be kept of it.
+
+What 2.9.53 changes (with app 5.8.139): only words. The app's page "Test" is called "Tests" now, and the agent's notices
+that point there ("Tests → System test", "Tiiny Remote → Tests") say so.
+
+What 2.9.52 changes (with app 5.8.130): a test pauses for the Tiiny's daily summary only when the Tiiny says a run has
+started and its deadline is still ahead. A model the Tiiny lists as running no longer counts: on 28 Dec that was the
+test's own model, and the test paused for a summary nobody wrote.
+
+What 2.9.51 changes (with app 5.8.127): in the Decision test's two extra sets (project search; web and files) the
+first question that gets no answer is written to the log with its reason. It counted as wrong without a word.
+
+What 2.9.50 changes (with app 5.8.126): the benchmark lookup before a review's question no longer leaves out models
+with "abliterated", "heretic" or "uncensored" in the id; the app offers them to the reviewers now. It knows the benchmarks of
+Scientific work (SciCode, ScienceAgentBench, LAB-Bench, ChemBench) and runs five comparison searches a round (four before).
+
+What 2.9.49 changes (with app 5.8.123): an answer the Tiiny ends before its end with an error of its own ("Upstream
+chat stream failed", "… timed out waiting for data") is asked once more after 10 seconds, where before the task stayed
+without an answer for that run.
+
+What 2.9.48 changes (with app 5.8.118): for the app's wording trial the Decision test asks the decision model the
+requests the app sends along and hands the raw answers back; the app judges them.
+
+What 2.9.47 changes (with app 5.8.117): the Decision test notes which pairs and messages of the two new sets a model
+missed, with the likelihoods it gave, so the app can show them.
+
+What 2.9.46 changes (with app 5.8.116): the Decision test also asks a classification model the project-search set
+(16 pairs of a question and a passage: does the passage help?), and the web-and-files set (18 messages: does it need the web, the project's files, or neither?), so the app's two new
+switches can go by a result from the NAS.
+
+What 2.9.45 changes (with app 5.8.114): the log line on the Tiiny's daily summary comes only when something but its
+two attempt times changed (while a summary ran it came every half minute).
+
+What 2.9.44 changes (with app 5.8.112): small faults found by reading the whole agent line by line.
+
+- The email tool's hours: the first number in what the model gives ("24h", "the last 48 hours"), else 24.
+- One of several images that fails after others were made is named in the log.
+- A web page with an unknown charset is read as UTF-8.
+- The kept loading times and memory figures are read, changed and written in one step.
+- A Qwen grader asked again without thinking gets Qwen's values for a round without thinking.
+- The encryption report takes a setup without its Tiiny part.
+
+What 2.9.43 changed (with app 5.8.110):
+
+- **A test waits for the Tiiny's own daily summary.** TiinyOS writes a daily summary in hours of its own (yours are
+  read from the Tiiny: `GET /kb/memory/schedule` and `/kb/memory/model` with `Host: kb.tiiny.local`, both only read).
+  While the Tiiny reports a summary run (a run started whose deadline is still ahead; since 2.9.52 a model listed as
+  running alone no longer counts), a test pauses before its next question, model or grade, and goes on 5 minutes after. One pause lasts an hour
+  at most, and the same run is then not waited for again. The reading comes from the field names alone, so the log
+  gets those fields whenever they change: names, times and state words, never an outcome's text.
+
+What 2.9.42 changed (with app 5.8.104):
+
+- **A test makes way for the phone.** While the phone uses the Tiiny, a test waits before its next question, model or
+  grade, and goes on once the phone has been quiet for 5 minutes. It no longer unloads a model the phone is using.
+- **A test's model unloaded from outside** is loaded again once the Tiiny is free, and what was lost is asked again
+  (up to five times in a test). An NPU fault keeps its own rules.
+- **Models still loading are cleared too.** After a stopped test, one that was still loading stayed on the NPU.
+- **Taken out of the queue:** the log no longer says that answers are kept; they are deleted with the job.
+
+What 2.9.41 changes (with app 5.8.103):
+
+- **Decision test: the missed questions.** Each model's result names the questions it got wrong, with the depth each
+  should get and the one the model gave.
+- **The TiinyOS service version with every test.** Read when a test starts and again at its end; a test during which
+  the Tiiny was updated says no version.
+
+What 2.9.40 changes (with app 5.8.101):
+
+- **Quality test: a task with an image.** The image goes with the task, and a model that doesn't see images isn't
+  asked it (the app's mark stands for its answer: no grade, not missing).
+- **New Quality set: a second model checks.** A job that writes tasks can name a second model; it works the tasks
+  through, and its reply goes back beside the writer's. Its failing costs the check, not the tasks.
+- **Temperature test: the tasks the app sends.** Each with its own question and right answer, the longer task among
+  them. An app before 5.8.101 sends none and gets the two conversations of before.
+
+What 2.9.39 changes (with app 5.8.100):
+
+- **No loading back between two jobs.** When a job ends and another can start at once, the models the first one
+  found loaded are not loaded back and unloaded again a second later; the next job takes them over and they come
+  back after it. If the waiting job is removed, they come back then.
+- **Translate test:** an item the grader's answer held no mark for is asked again by itself, once.
+
+What 2.9.38 changes (with app 5.8.97):
+
+- **Translate test:** every translation and every grading goes out with the app's fixed seed and temperature 0, so
+  a second run gives the same translations (two runs of one model had given two). A language can bring five texts
+  (the fifth: literary prose); the agent takes as many as the job carries.
+
+What 2.9.37 changes (with app 5.8.96):
+
+- **Translate test:** a new kind of job. Each model alone on the Tiiny translates the app's fixed texts in every
+  direction between the chosen languages; then the grader marks each direction against the app's key. Texts,
+  prompts and the scale come with the job, so the phone's run and the NAS's ask the same. Each graded direction is
+  kept if the job is stopped.
+- **A model's figures start afresh when it was updated:** its loading times and what it takes of the NPU's memory
+  at work. The agent reads the Tiiny's model list every half hour and compares each model's version. Once, at the
+  first check, everything kept starts afresh: no figure so far had a version with it.
+
+What 2.9.36 changes (with app 5.8.93):
+
+- **Memory test:** the reading after a load stands as soon as two readings in a row agree within 64 MB (2.9.35
+  waited for the third further reading).
+
+What 2.9.35 changes (with app 5.8.92):
+
+- **Memory test:** the reading after a load is taken once it stands: read every 3 s until two readings in a row
+  agree within 64 MB, not before the third further reading, ten at most (3 s after a load the Tiiny's figure could
+  still be missing).
+
+What 2.9.34 changes (with app 5.8.91):
+
+- **Memory test:** it no longer needs a reading of the empty NPU (with no model loaded the Tiiny's status lists no
+  NPU, 22 Dec 2026). The model is loaded alone and read then; the result carries "no_base" when the empty NPU gave
+  no figure, and its base is 0. Where the Tiiny does report the empty NPU, that reading is the base as before.
+
+What 2.9.33 changes (with app 5.8.90):
+
+- **Memory test:** the first reading (the NPU just emptied) is asked again for up to 30 s; when no figure comes, the
+  job's result and the log say what the Tiiny answered (the fields and the two values, nothing of the device).
+- **Loading times:** loading back after a job and a making job's load are kept too; a load is asked about every
+  second for its first 20 s (every 5 s before, so a 2 s load was kept as 5).
+
+What 2.9.32 changes (with app 5.8.89):
+
+- **The reuse check** (a job of the kind "reuse"): each model loaded alone and asked twice with the same long
+  beginning; the second request's "cached of prompt tokens" and both requests' seconds go back.
+- **Loading times kept** (the newest 30 per model, where a job loads a model) and told to the app (`/status`,
+  "loads").
+- **Room among equals:** among models of the same share in whole percent the one quickest to load again makes room
+  first (by name before); one with no measured time after the measured ones. The order is otherwise unchanged.
+
+What 2.9.31 changes (with app 5.8.88):
+
+- **The memory test** (a job of the kind "memory"): each model alone on the NPU in turn; the NPU's memory read
+  empty, loaded, while the app's smallest request runs twice (every 2 s, the highest reading), and after.
+- **Times for the app's estimates:** each model's decision and temperature test and each pair's speed test say how
+  long they took, loading included; a quality test says what its grading took, per grader.
+- **Memory seen at work:** with the telemetry's reading (one a minute, no request more) the agent notes how far
+  the NPU's memory rises while one model alone works for it, and tells the app (`/status`, "memory").
+
+What 2.9.30 changes (with app 5.8.87):
+
+- **The log says by which route an image came** (streamed or plain), and what the streamed route said when the
+  plain one made it.
+
+What 2.9.29 changes (with app 5.8.86):
+
+- **■ Stop for an automation running here** (`POST /run/<id>/stop`; `/runs` lists the running ones as `running`):
+  nothing of the run is kept or pushed, models it unloaded come back. Its open question is closed at once.
+- **Automation questions are streamed:** the Tiiny cuts an answer asked for in one piece after about 10 minutes.
+  A busy or broken-off answer is still asked again every half minute for up to 10 minutes.
+- **Images by the streamed route first,** the only one that says why an image failed. Whatever it answers, the
+  plain route is asked before a job fails; if both fail, the streamed route's reason is said.
+- **Stop now of an image job unloads its model:** only that ends an image on the Tiiny (Tiiny support, 21 Dec).
+
+What 2.9.28 changes (with app 5.8.84):
+
+- **"Only SearXNG" holds for every search.** With the phone set to "Only SearXNG", a web search or a topic's news
+  that SearXNG had nothing for still went on to Google News and DuckDuckGo; only headlines kept to it. Now nothing
+  goes anywhere else. With "Only the phone", the app no longer sends the SearXNG address to the NAS.
+- **Automations ask at low priority,** as chat and research jobs since 2.9.24: a question from the phone goes
+  first, and a request the Tiiny breaks off for it is asked again: by the usual three tries, then every half minute
+  for up to 10 minutes.
+- **A time that isn't one:** an automation or night check set to "25:00" or "07:60" passed the pattern, raised in
+  the scheduler and cost that round for every automation behind it, each time. Such a time is now skipped (the
+  night check falls back to 03:40).
+- **Fits learnt from dropped loads** (as the app 5.8.84): per model the agent keeps the most free NPU memory at
+  which the Tiiny dropped its load (`fits.json`). Before its next load into that much free memory or less, the
+  first model in the room order goes first, instead of a try that is known to fail. A start that works at that
+  level or lower clears the entry. A load that only hung is not learnt.
+
+What 2.9.27 changed (with app 5.8.83):
+
+- **A song is made the way its model needs:** once the model is loaded, the agent asks the Tiiny what kind it is
+  (`/v1/music/info`). Only SongGeneration is made with preview and resume; every other model in one request. Until
+  2.9.26 the app's mark was taken as it came, and that mark was a guess when the model wasn't loaded: on 21 Dec a
+  YuE2 song for the night failed with "config field preview_seconds is not supported by task text2music".
+- **Making room:** the decision model no longer goes out while a smaller helper stays (as the app 5.8.83).
+- **The night's report:** a failed job you sent again, still waiting at the night's end, counts once (among those
+  that wait), not as failed too.
+
+What 2.9.26 changed (with app 5.8.82):
+
+- **The night's report counts every job that finished:** a night job is noted in the night's record when it ends.
+  The phone may bring it in and delete it on the NAS before the night is over; the report and its push still count
+  it. Until 2.9.25 such jobs counted as nothing: on 20 Dec two finished, the log said "0 job(s) finished", and no
+  push came. A job you take out with ✕ is not counted, as before.
+
+What 2.9.25 changed (with app 5.8.76):
+
+- **A load that hung costs the right model:** when a job's model doesn't finish loading beside the others, the agent
+  unloads one other model and tries once more. That model is now the first in the one room order (the helper, then
+  the decision model, the other small models the largest first, the main chat models) that takes 10% of the NPU or
+  more. Until 2.9.24 it was the biggest other model, the helper last.
+- The part that runs a job (start, stop, the night's end) has its own file, `parts/run.py`.
+
+What 2.9.24 changed (with app 5.8.73):
+- **Jobs at low priority:** chat and research jobs send `"priority": "low"`, so an ordinary chat request on the
+  Tiiny breaks their answer off (Tiiny's developer pages). The agent waits 15 to 60 s and asks again, up to 10 times.
+  The tests keep ordinary priority.
+- **A cut answer is no longer taken as whole:** an error line the Tiiny sends in a chat stream ends the answer as
+  cut: the step fails and says what the Tiiny sent (it passed for a whole answer before).
+- **The decision model gets 60 s** (30 before), as Tiiny's developer pages advise.
+
+What 2.9.23 changes (with app 5.8.71):
+- **The status less often while nothing is loaded:** after 11 minutes with no model loaded and nothing running, once
+  in 5 minutes for the watcher, the alerts and the telemetry row together.
+- **The Tiiny's clock isn't trusted for NPU faults:** its stamp only tells one fault from another; times are the
+  agent's own (`npu_fault_seen.json` beside the other data keeps when each fault was first seen).
+- **Prompt reuse in the log:** one line for a prompt of 4,000 tokens or more.
+
+What 2.9.22 changes (with app 5.8.70):
+- **Fewer requests to the Tiiny:** the watcher, the alerts and the telemetry row of one round share one status
+  reading; the model list is asked for with its closing slash (without it every such request went out twice).
+
+What 2.9.21 changes (with app 5.8.69):
+- **Telemetry at the pace of the load:** a row every 15 seconds while the NPU is busy (the rule the temperatures are
+  read by), once a minute otherwise; one short read-only status request per row. The app's longer views are thinned
+  by time.
+
+What 2.9.20 changes (with app 5.8.67):
+- **Alerts:** the agent watches what the app sets under Settings → In the background → Alerts: heat above a mark,
+  and the NPU's load above or below a mark for a set time. It tells by ntfy (so set an ntfy address) and keeps each
+  alarm 7 days for the app's Telemetry graph (`alarms.jsonl` beside the other data). Work the app or the agent
+  started is left out of the NPU alerts unless "Also for my own work" is on: the agent knows it by its own running
+  job, by the names the Tiiny lists the tasks under, and by the app saying so while it works. For the NPU's load it
+  asks the Tiiny's status (one short read-only request) every 15 s while the NPU works or a job of its own runs,
+  and every minute otherwise, only while an NPU mark is set; the temperatures are read at the same pace (every 20 s
+  while busy until 2.9.19).
+- **Calendar:** a cancelled event (`STATUS:CANCELLED`) is left out, also one cancelled meeting of a series. An event
+  you declined is marked "(declined by the user)", where the link carries your own answer (an `ATTENDEE` line with
+  `PARTSTAT=DECLINED` under one of your email accounts' addresses, or under the calendar's name where that is an
+  address). A list cut at 120 events says so.
+
+What 2.9.19 changed (with app 5.8.65):
+- **One order for making room, the app's:** the helper first (the app names it, 5.8.65), the decision model after it
+  (only when the helper goes out before it; without one, after the other small models), the other small models the
+  largest first, the main chat model last. Until 2.9.18: the smallest model that frees enough, the helper and the
+  decision model last. With an app before 5.8.65 no helper is named; it then counts with the decision models.
+- **One order for loading (back):** the small models the largest first, then the main chat models, the helper last
+  (2.9.12 to 2.9.18: the smallest first). For models loaded back after a job, for a test's own models and for Load
+  ahead. Which models are main chat models comes from the Tiiny's list; when it names no kinds, a model with 20% of
+  the NPU or more counts as one.
+
+What 2.9.18 added and repaired (with app 5.8.60):
+- **A tool call that comes as text is read:** now and then the Tiiny passes a model's request for a tool on as words
+  (`<tool_call>…`, in the model's own notation or as JSON) instead of as a call. An agent, and a Chat job's lookups,
+  carry such a call out. Only a complete call of a tool that was offered counts; anything else stays as it came.
+- **Unreadable arguments are said to the model:** it is asked to send the call again; the tool doesn't run with
+  nothing.
+- **Quality test: a cut answer is marked** (`cut` in the answers): the answer of a model that doesn't think, or of
+  one asked again without thinking, that stopped at the task's length limit. Graded as it is; the app shows ⋯.
+- **Emails: the sender's name against its address:** agents and processes that read email get the app's sentence
+  (say where a name and its address don't fit).
+
+What 2.9.17 added and repaired (with app 5.8.57):
+- **May unload other models:** an agent or process with this switch on (set in the app) makes room for its model as
+  a night job does, and what was loaded before is loaded back when it's done, also when it fails. Off, as before: it
+  fails and says which switch. Nothing is unloaded while the phone holds the Tiiny or its NPU is working for
+  someone: that run fails and says so.
+- **Its name on image and video requests** (`app_id`, as on chat requests since 2.4), so the Tiiny lists that work
+  as the NAS agent's. Whether the Tiiny takes the name on these routes isn't documented: a request it refuses for
+  it is sent once more without, and that route then goes unnamed (one log line says so).
+- **"The Tiiny's NPU restarted"** instead of "The Tiiny restarted" when the NPU reported a fault while the Tiiny
+  itself kept answering; the note no longer speaks of a locked Tiiny then.
+- **The Tiiny's other address sooner:** connecting has its own limit of 8 seconds. Before, a request allowed ten
+  minutes for its answer waited ten minutes at an address nothing answered at before the other one was tried.
+  A job's own requests (an image may take an hour) have the same limit now and try the other address as well;
+  they had neither.
+
+What 2.9.16 adds (with app 5.8.37): the temperatures are read every 20 seconds while the Tiiny's NPU works (the app
+says so, or the agent's own status reading shows 10% or more), and once a minute when it idles, as before.
+
+What 2.9.15 adds and repairs (with app 5.8.36): each NPU fault the Tiiny reports is kept for 7 days with the
+telemetry (its time, the Tiiny's name for it, the models loaded then) for the app's graph. In a Quality test, answers
+that failed in the minute before an NPU fault aren't counted against the model: they are asked once more when the NPU
+is up again; a second fault with the same model leaves its open tasks open, marked as an NPU fault. The night check's
+fault time is in the phone's time zone (2.9.14 used the container's clock).
+
+What 2.9.14 repairs (with app 5.8.35): the night check's NPU line. The Tiiny keeps its last NPU fault in its status
+until the NPU restarts again, and the check reported it as a fault every time, also a day later. Now a fault from over
+an hour ago is said with its time and counts as fine; a recent one is reported with its time.
+
+What 2.9.13 repairs (with app 5.8.32): a model that has just been started is waited for. 2.9.12 took the first
+model of a test for "dropped" while it was still loading (it looked only at the Tiiny's running instances for 15 s; a
+model just started is in the "pending" list first), so its answers were missing. Now both lists count, and a load is
+only called dropped after a full minute.
+
+What 2.9.12 added (with app 5.8.31): tests keep what they have. Each finished model, pair, answer and grade of a
+test is stored with its job as it comes. A stop keeps it ("Stopped by you: 12 answers and 4 grades are kept") and is
+never logged as a failure, in any kind of job. A night job the night's end cuts off goes on the next night where it
+stopped, not from its start. In the quality test a model or grader that won't load costs its own part, not the whole
+test, and ten to twelve answers side by side get more room to grade (24,000 tokens, 48,000 for long ones, never more
+than the grader's context window leaves). Models are loaded one after the other, the smallest first: in tests, when
+the earlier models come back after a job or a night, and for load ahead. A model that doesn't load is logged with what
+the Tiiny reports and its NPU memory, tried once more, and then left until something changes. Telemetry asks every
+minute again after a miss (it rested an hour after three), counts the models loaded, and records the Tiiny's own
+temperature and power (`w`) from the day the Tiiny fills them. A topic's news comes from the phone's edition, with
+the world's added when that has fewer than three items. In automations, long web pages are condensed by the helper
+model the app's speed test recommends for the main model, when that helper is loaded (emails and the calendar never
+pass through a second model). Calendars: a moved meeting of a series shows once. No "Night shift" notice when nothing
+finished. And smaller repairs from the review (see the release notes).
+
+What 2.9.11 added (with app 5.8.30): telemetry. Once a minute the agent asks the Tiiny for its status (one short
+read-only request: NPU and CPU load, memory, models loaded) and adds the hottest sensor from the temperatures it
+reads anyway; 7 days are kept in `/data/telemetry.jsonl` and shown in the app under Activity → 📈 Telemetry. The
+app's switch turns it off. And the Tiiny's second address. A Tiiny on Wi-Fi and on a network cable has two; when
+it can't be reached at the first and something answers at the second (the app sends both), the agent uses the second
+for everything until the app sends its setup again. The API key only goes to an address the app sent.
+
+What 2.9.10 added (with app 5.8.29): the encrypted connection is closed as soon as the answer is out (2.9.9 left it
+open, often for minutes; the app sent its next request into the old connection and gave up after 15 seconds with
+"timeout", most of all when removing a job right after reading its result); up to 128 connections may wait at once
+instead of 5; an answer that takes more than 5 seconds and a
+connection turned away (more than 16 at once from one address) are written to the log; an automation without a chosen
+model takes only a loaded chat model by the Tiiny's own list of types (it once took Parakeet, a speech model, and
+failed with "does not support chat").
+
+What 2.9.9 added (with app 5.8.28): the temperature test runs on the NAS (up to nine models in turn; the measurements
+go back and the app writes the report); the decision test asks chat models with the question quoted, to rate and not
+to answer, and counts the replies that answered instead; a test that is running pauses between two of its models for
+an automation that waits (the models loaded before come back for it), and an automation that still waits 15 minutes
+says behind which job; headlines without a topic come from Google News' top stories in the phone's language and
+country (with "Only SearXNG" on the phone, from SearXNG alone), lists and front pages left out, and Google News links
+are shortened to the article's own address where the link carries it; the quality test's grader gets the fixed seed
+too, and its second try after running out of room carries a penalty against repeating; a long email list in an
+automation says where it ends instead of being cut mid-mail; the night check no longer ticks the calendar when one of
+several didn't answer. Security: the request line and headers must arrive within 30 seconds in all (a device sending
+a byte now and then could hold a connection open for good); everything the agent keeps is readable by its own user
+only (0600; set once at the start for files already there); a password inside an address never reaches the log.
+
+What 2.9.8 adds: an agent automation asking for news without a topic gets the top news (an empty search went to
+SearXNG and failed); a model's own sampling values from the app (Models → ⓘ → Sampling: a temperature for thinking,
+one for the answer) are used for the NAS's jobs and automations.
+
+What 2.9.7 adds: a Tiiny answering 502 (locked after a restart) is one night-check item, "locked after a restart", and
+its push says just that; the NPU isn't asked then.
+
+What 2.9.6 adds: the night check starts nothing new after 75 seconds (what's left is marked as not tested in time) and
+skips its own run when the app's nightly test asked within 2 hours; the night shift's push says only how many jobs were done; a
+busy minute no longer costs load ahead its hour; wrong tokens from many addresses (200 in 15 minutes) get no answer;
+an empty automation list doesn't wipe a single one either; the Tiiny's API key goes over plain http only to private
+addresses in jobs too; `/health` says `tls` only when the agent speaks it.
+
+What 2.9.5 adds: a night check at 03:40 (the Tiiny, the NPU, temperatures, email logins, calendars, SearXNG's age,
+the disk; a push when something fails; `GET /check`, `?now=1` runs one), a push after it restarted without shutting
+down properly and when the Tiiny seems to have restarted by itself, no answers for 15 minutes to an address after 10
+wrong tokens, pages and emails to the model in parts (`email_text` reads one whole), ⏩ Answer now for a running
+chat job, an empty automation list from a new phone kept from wiping its list, and results older than 90 days gone.

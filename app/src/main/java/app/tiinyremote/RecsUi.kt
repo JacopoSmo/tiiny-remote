@@ -23,7 +23,6 @@ import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -85,8 +84,8 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = if (tooBig || fit == DownloadRoom.Fit.TIGHT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (tooBig) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                else if (fit == DownloadRoom.Fit.TIGHT && free != null) Text(DownloadRoom.tight(total, free), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (tooBig) ErrorLine(DownloadRoom.TOO_BIG)
+                else if (fit == DownloadRoom.Fit.TIGHT && free != null) ErrorLine(DownloadRoom.tight(total, free))
                 Explain("The Tiiny downloads it over its own Wi-Fi; Models shows the progress. If it fails, the app tries once more by itself after 5 minutes.")
             }
         },
@@ -156,7 +155,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
         ClosableTitle(onClose) { Text("👍 Recommended models", style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor) }
         Spacer(Modifier.size(Space.section))
         NoteInline()
-            Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = false).heightIn(max = Most.window).verticalScroll(rememberScrollState())) {
                 Text(
                     "As of ${set.asOf} · by ${set.by}" + (if (set.approved) ", with changes you approved" else "") + ". ✓ on your Tiiny · ⇓ tap to download · … downloading.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -248,7 +247,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                     busy?.let {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Ring()
                             Spacer(Modifier.width(Space.gap))
                             StopAsking(
                                 "the review", "The recommendations stay as they are; models unloaded for it are loaded back.",
@@ -266,7 +265,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 if (note != null || job != null) LaunchedEffect(job?.id) { while (true) { st.refreshQueue(); kotlinx.coroutines.delay(5000) } }
                 when {
                     job?.status == "running" -> SignText("🌙 On the NAS now: ${job.progress.ifBlank { "starting" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    job?.status == "failed" -> Text("The review on the NAS failed: ${job.summary.take(160)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    job?.status == "failed" -> ErrorLine("The review on the NAS failed: ${job.summary.take(160)}")
                     else -> note?.let { SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }
             }
@@ -365,7 +364,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                 for (r in mine) {
                     val task = Recs.TASKS.firstOrNull { it.key == r.task } ?: continue
                     val picks = set.recs.filter { it.task == r.task }
-                    // Chat and code: the first pick for quality, the second the faster one (as the review is told).
+                    // Chat: the first pick for quality, the second the faster one (as the review is told).
                     val i = picks.indexOf(r)
                     // Only for a reviewed set (5.8.113): the built-in set of 25 Dec orders its picks by this Tiiny's figures, and its
                     // second chat pick isn't the faster one; a pick the tests put first says so itself.
@@ -401,8 +400,8 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     "How it fits: " + listOfNotNull(
                         (m?.npuUsage ?: store?.npuUsage)?.let { "${Math.round(it)}% of the NPU" },
                         (m?.sizeBytes?.takeIf { it > 0 } ?: store?.sizeBytes?.takeIf { it > 0 })?.let { gbOf(it) },
-                        m?.loadsIn?.let { "loads in about $it s" },
-                        (m?.versionLabel ?: store?.versionLabel)?.ifBlank { null }?.let { "version $it" },
+                        m?.loadsIn?.let { "loads in about ${fmtSec(it)}" },
+                        (m?.versionLabel ?: store?.versionLabel)?.let { versionDate(it) }?.let { "version $it" },
                     ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⇓ in the list downloads it)." else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

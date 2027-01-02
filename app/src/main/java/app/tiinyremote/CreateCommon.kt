@@ -21,13 +21,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -102,7 +100,7 @@ internal fun ModelMenu(
     ScaledDropdownMenu(
         expanded = open,
         onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(min = 220.dp, max = 330.dp).heightIn(max = 460.dp),
+        modifier = Modifier.widthIn(min = 220.dp, max = 330.dp).heightIn(max = Most.window),
     ) {
         // First line, so it's seen without scrolling a long list: the recommended set and why.
         if (recs.isNotEmpty()) DropdownMenuItem(
@@ -206,10 +204,9 @@ internal fun bestRecommended(tool: String, choices: List<ModelInfo>): ModelInfo?
 internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState, vm: MainViewModel, st: StudioViewModel): ModelInfo? {
     val choices = s.models.filter(fits).filter { it.id !in s.unavailable }
     if (choices.isEmpty()) {
-        Text(
+        ErrorLine(
             if (s.device == DeviceState.ONLINE) "No model for this is installed on your Tiiny. Download one in Models → Store."
             else "The Tiiny isn't online: see the Models page.",
-            color = MaterialTheme.colorScheme.error,
         )
         // The recommended one, to download from right here.
         val shop0 = LocalModelShop.current
@@ -221,7 +218,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
             OutlinedButton(enabled = !loading, modifier = Modifier.whyOff(off(loading to "Downloading already…")).hint("Download the recommended model for this tool; asks first"), onClick = { ask0 = true }) {
                 Text("👍 " + shop0.nameOf(rec0.id) + (if (loading) " · downloading…" else "  ⇓"), maxLines = 1)
             }
-            Hint(rec0.why + (shop0.sizeOf(rec0.id)?.let { " · $it" } ?: ""))
+            Explain(rec0.why + (shop0.sizeOf(rec0.id)?.let { " · $it" } ?: ""))
             if (ask0) DownloadAsk(listOf(rec0.id), "👍 " + rec0.why) { ask0 = false }
         }
         return null
@@ -266,7 +263,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
             Spacer(Modifier.width(Space.gap))
             when {
                 model.running -> {}
-                working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                working -> Ring(big = true)
                 else -> Button(
                     onClick = { vm.load(model) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp),
@@ -296,7 +293,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                     when {
                         model.running -> "Loaded and ready"
                         working -> "Loading…"
-                        else -> "Not loaded" + (model.loadsIn?.let { " · loads in ~$it s" } ?: "")
+                        else -> "Not loaded" + (model.loadsIn?.let { " · loads in ~${fmtSec(it)}" } ?: "")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (model.running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -304,7 +301,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                 )
                 when {
                     model.running -> {}
-                    working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    working -> Ring(big = true)
                     else -> Button(onClick = { vm.load(model) }) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load this model onto the Tiiny now") }
                 }
             }
@@ -391,9 +388,8 @@ internal fun RunPanel(
     val heatCtx = androidx.compose.ui.platform.LocalContext.current
     val heatNow by HeatAlert.last.collectAsState()
     if (mine?.running != true) HeatAlert.hot(heatCtx, heatNow)?.let { t ->
-        Text(
+        ErrorLine(
             "🌡 The Tiiny is at ${"%.0f".format(java.util.Locale.ROOT, t)} °C, above your ${HeatAlert.limit(heatCtx)} °C limit: a long job may end in an NPU fault. Let it cool first?",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
     }
     if (mine?.running == true) {
@@ -437,7 +433,7 @@ internal fun RunPanel(
                     }
                 }
                 if ((tool == "image" || tool == "edit") && showPv) live?.let { (_, step) ->
-                    pvBmp?.let { Image(it.asImageBitmap(), "Preview at step $step", Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = ContentScale.Fit) }
+                    pvBmp?.let { Image(it.asImageBitmap(), "Preview at step $step", Modifier.fillMaxWidth().heightIn(max = Most.part), contentScale = ContentScale.Fit) }
                 }
                 val pct = mine.percent
                 if (pct != null && pct > 0) LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
@@ -527,18 +523,11 @@ internal fun seedOf(text: String): Long = text.trim().toLongOrNull() ?: Random.n
 
 // ---------------- the tools ----------------
 
+/** A tool's own switch, in a card like its other parts. */
 @Composable
-internal fun SwitchRow(checked: Boolean, enabled: Boolean = true, title: String, detail: String, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(checked: Boolean, enabled: Boolean = true, title: String, detail: String = "", state: String = "", onChange: (Boolean) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        // The switch on the right, after its text, as everywhere (5.8.25).
-        Row(Modifier.padding(Space.card), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(Space.section))
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-        }
+        SettingSwitch(title, detail, checked, Modifier.padding(Space.card), state = state, enabled = enabled, titleStyle = MaterialTheme.typography.titleSmall, onChange = onChange)
     }
 }
 

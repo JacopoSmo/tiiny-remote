@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,7 +35,6 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
@@ -358,7 +356,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Spacer(Modifier.width(Space.gap))
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")).hint("Keep this chat's file encrypted with a key that stays on this phone"),
-                onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypt") },
+                onClick = { toggleEncrypt() }, label = { TagText("Encrypt") },
             )
             Spacer(Modifier.width(Space.gap))
             if (helperM != null) {
@@ -404,7 +402,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 TextButton(onClick = { shareOpen = true }, enabled = msgs.isNotEmpty() && !busy,
                     modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "The whole chat as text or PDF, to another app") }
                 ScaledDropdownMenu(expanded = shareOpen, onDismissRequest = { shareOpen = false }) {
-                    for ((pdf, label) in listOf(false to "As text", true to "As PDF"))
+                    for ((pdf, label) in listOf(true to "As PDF", false to "As text"))
                         DropdownMenuItem(text = { Text(label) }, onClick = { shareOpen = false; shareChat(pdf) })
                 }
             }
@@ -426,7 +424,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onDismissRequest = { anotherFor = null },
                 title = { ClosableTitle({ anotherFor = null }) { Text("🔁 Ask another model") } },
                 text = {
-                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.heightIn(max = Most.list).verticalScroll(rememberScrollState())) {
                         Text("The same question, with the chat up to it; the answer comes at the end, named. ● loaded; others load first.", style = MaterialTheme.typography.bodySmall)
                         if (others.isEmpty()) Text("No other chat model on the Tiiny" + if (q.image != null) " that sees images." else ".", style = MaterialTheme.typography.bodySmall)
                         for (o in others.sortedWith(compareByDescending<ModelInfo> { it.running }.thenBy { it.name.lowercase() })) WideMenuItem(
@@ -497,7 +495,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val shownHint = listOfNotNull(hint, modeNote, helperNote).joinToString(" ").ifBlank { null }
         // On compact screens these show only before the chat starts, to leave room for the conversation.
         if (!ui.compact || msgs.isEmpty()) {
-            problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            problem?.let { ErrorLine(it) }
             // Before the first message always (it goes once the chat starts); later only with Explanations on.
             shownHint?.let { if (msgs.isEmpty()) Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) else Explain(it) }
         }
@@ -574,7 +572,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 else -> AppLock.confirm(act, "Open encrypted chats") { st.openChats() }
                             }
                         }, modifier = Modifier.hint("Unlock (App lock or the screen lock) to read encrypted chats")) { Text("🔓 Open") }
-                        if (lockNeeded) Text("Set a screen lock on the phone to open encrypted chats.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        if (lockNeeded) ErrorLine("Set a screen lock on the phone to open encrypted chats.")
                     }
                 }
             } else if (msgs.isEmpty()) {
@@ -798,7 +796,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val helperLine = if (helperLoads) "Helper: loading ${helperModel?.name}…" else helperWaits
         helperLine?.let { what ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                if (helperLoads) { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp); Spacer(Modifier.width(Space.gap)) }
+                if (helperLoads) { Ring(); Spacer(Modifier.width(Space.gap)) }
                 Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -885,7 +883,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 input.isBlank() && image.isEmpty() && files.isEmpty() ->
                     DictateButton(enabled = helperBusy == null, models = s.models, st = st) { said -> input = (input + " " + said).trim() }
                 sendWhenLoaded != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Ring()
                     Spacer(Modifier.width(Space.gap))
                     Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
                 }

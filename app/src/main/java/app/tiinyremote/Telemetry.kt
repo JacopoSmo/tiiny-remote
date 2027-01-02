@@ -247,7 +247,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                     }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                why?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                why?.let { ErrorLine(it) }
                 data?.let { d ->
                     if (d.rows.isEmpty()) Text(
                         if (on) "Nothing read yet in this time. The NAS agent reads once a minute (every 15 seconds while the NPU is busy, every 5 minutes with nothing loaded) while the Tiiny is on and unlocked." else "Telemetry is switched off.",

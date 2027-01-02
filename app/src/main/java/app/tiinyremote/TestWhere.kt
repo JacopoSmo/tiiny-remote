@@ -49,8 +49,4 @@ internal fun RunsOnChoice(kind: String, title: String, ready: Boolean, shared: S
 }
 
 /** A run button's changing part ("about 3 min" of "Generate  ·  about 3 min"): shown beside the pictogram when the words are hidden. */
-internal fun runTag(label: String): String? = when {
-    "  ·  " in label -> label.substringAfter("  ·  ").trim()
-    "  (" in label && label.endsWith(")") -> label.substringAfter("  (").dropLast(1).trim()
-    else -> null
-}?.takeIf { it.isNotBlank() }
+internal fun runTag(label: String): String? = label.substringAfter("  ·  ", "").trim().ifBlank { null }

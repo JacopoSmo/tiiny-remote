@@ -344,7 +344,7 @@ private fun Tools.ocrOne(c: DeviceClient, model: String, image: String, p: Progr
     if (text == null && r.code >= 500) {
         val took = (System.currentTimeMillis() - asked) / 1000
         throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr after $took s" + (NpuRoom.measured(Stats.npuMemNow())?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
-            if (took >= ocrGaveUp(Timings.usual("ocr", model))) " Unlimited-Ocr refuses an image that gives it too many tiles (Tiiny support, 21 Dec); the app sends it a very tall image in parts. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
+            if (took >= ocrGaveUp(Timings.usual("ocr", model))) " Unlimited-Ocr refuses an image that gives it too many tiles; the app sends it a very tall image in parts. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
     }
     if (text == null) throw MediaException(r.error())
     // Kept (5.8.89) for what is usual for this model; no slow-run note here: a page takes many times a short line.

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -174,7 +173,7 @@ internal fun HelperLine(st: StudioViewModel, modifier: Modifier = Modifier, only
     // run button, lower down, it was off the screen on a wide phone.
     if (only != null && !w.startsWith(only) && w != "Stopping…") return
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-        androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = Space.gap).size(14.dp), strokeWidth = 2.dp)
+        Ring(Modifier.padding(end = Space.gap))
         Text(w, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         when {
             w.startsWith("Speaking") -> TextButton(onClick = { st.stopTranslateSpeaking() }) { BtnLabel("Stop", symbol = "■", note = "Stop saying it; what was written stays") }

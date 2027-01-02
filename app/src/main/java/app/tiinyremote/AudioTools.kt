@@ -125,17 +125,6 @@ internal fun toggleTag(text: String, tag: String): String =
     } else text.trimEnd().trimEnd(',', '.').let { if (it.isBlank()) tag else "$it, $tag" }
 
 @Composable
-internal fun Hint(text: String, warn: Boolean = false) {
-    // An explanation hides with Settings → Display → Explanations off; a warning always shows.
-    if (!warn && !LocalUi.current.explain) return
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
 private fun SeedRow(seed: String, onSeed: (String) -> Unit) {
     LabelRow("Seed", "blank = new each run")
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +216,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         var lang by rememberSaveable { mutableStateOf("") }
         LabelRow("Dialogue", "up to 4 people")
         Field(script, { script = it }, "One line per turn", lines = 8, placeholder = "Anna: Did you see the lake this morning?\nBen: Flat as glass. Perfect for the board.\nAnna: Then let's go before the wind comes.")
-        Hint("Each person gets their own voice, kept through the whole dialogue.")
+        Explain("Each person gets their own voice, kept through the whole dialogue.")
         Dropdown("Language", VOICE_LANGS, lang) { lang = it }
         val why = notReady ?: if (script.isBlank()) "Write the dialogue." else null
         RunPanel("speech", "Speak the dialogue", why == null, why, st) {
@@ -244,7 +233,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         LabelRow("Recording", "what's said stays; the voice changes")
         AudioInput(source, arrayOf("audio/*", "video/*"), FileStart.tool("speech"), st) { source = it }
         LabelRow("New voice", "one of your saved voices")
-        if (voices.isEmpty()) Hint("Save a voice first (Read a text → + New voice).", warn = true)
+        if (voices.isEmpty()) ErrorLine("Save a voice first (Read a text → + New voice).")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             for (v in voices) FilterChip( /* value chip */ selected = target == v.id, onClick = { target = v.id }, label = { Text("🎙 ${v.name}") })
         }
@@ -283,7 +272,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         saved != null -> Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(saved.name, style = MaterialTheme.typography.titleSmall)
-                Hint("\"${saved.text.take(160)}\"")
+                Text("\"${saved.text.take(160)}\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val f = st.voiceFile(saved.id)
                     val playing = Player.playing == f.name
@@ -297,10 +286,10 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         cur == "new" -> Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("New voice from a clip", style = MaterialTheme.typography.titleSmall)
-                Hint("A clear 3–20 second recording of one person speaking, without music.")
+                Explain("A clear 3–20 second recording of one person speaking, without music.")
                 AudioInput(clip, arrayOf("audio/*", "video/*"), FileStart.tool("speech"), st) { clip = it }
                 clip?.seconds?.let { s ->
-                    if (s < 3 || s > 20) Hint("Works best between 3 and 20 seconds; this one is %.0f s.".format(java.util.Locale.ENGLISH, s), warn = true)
+                    if (s < 3 || s > 20) ErrorLine("Works best between 3 and 20 seconds; this one is %.0f s.".format(java.util.Locale.ENGLISH, s))
                 }
                 Field(clipText, { clipText = it }, "Transcript", lines = 3, placeholder = "Word for word what the clip says (the clone gets much better)")
                 if (models.any { it.isAsr }) {
@@ -321,7 +310,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                         choose("saved:${v.id}")
                     },
                 ) { BtnLabel("Save voice", symbol = "✓", note = "Keep this voice, to pick it again later") }
-                if (clip != null && clipText.isBlank()) Hint("Type (or auto-transcribe) what's said, then save.")
+                if (clip != null && clipText.isBlank()) Explain("Type (or auto-transcribe) what's said, then save.")
             }
         }
         cur == "design" -> {
@@ -332,7 +321,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
 
     LabelRow("What to say", "${text.length} characters")
     Field(text, { text = it }, "Text", lines = 5, mic = st, placeholder = "e.g. Good morning! Today will be sunny, with a light breeze on the lake.")
-    if (text.length > 320) Hint("Long text is read in ${(text.length + 299) / 300} parts and joined.")
+    if (text.length > 320) Explain("Long text is read in ${(text.length + 299) / 300} parts and joined.")
 
     if (saved != null && c?.instruct == true) {
         LabelRow("Delivery", "optional")
@@ -372,8 +361,8 @@ internal fun TranscribeTool(model: ModelInfo?, notReady: String?, st: StudioView
     var language by rememberSaveable { mutableStateOf(st.setting("asr.lang", "")) }
     LabelRow("Audio", "speech, singing, songs")
     AudioInput(audio, arrayOf("audio/*", "video/*"), FileStart.tool("transcribe"), st) { audio = it }
-    Hint("WAV · MP3 · M4A · WebM · video too")
-    if (model != null && Tools.diarizes(model.id)) Hint("This model writes who said what: Speaker 1, Speaker 2 … with the time each turn starts.")
+    Explain("WAV · MP3 · M4A · WebM · video too")
+    if (model != null && Tools.diarizes(model.id)) Explain("This model writes who said what: Speaker 1, Speaker 2 … with the time each turn starts.")
     Dropdown("Language", ASR_LANGS, language) { language = it; st.setSetting("asr.lang", it) }
     val why = notReady ?: if (audio == null) "Add audio to transcribe." else null
     val est = 2 + (audio?.seconds ?: 30.0) / 10
@@ -515,7 +504,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         OutlinedTextField(value = prompt, onValueChange = { custom = it }, minLines = 3, modifier = Modifier.fillMaxWidth(), clear = false)
         ClearX(prompt.isNotEmpty(), { custom = "" }, Modifier.align(Alignment.BottomEnd))
     }
-    Hint("Foundation-1 works best with tag-style prompts at these exact tempos. No drums in this release.")
+    Explain("Foundation-1 works best with tag-style prompts at these exact tempos. No drums in this release.")
 
     Advanced("${steps.toInt()} steps · guidance ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}" + (if (seed.isNotBlank()) " · seed $seed" else ""), advanced, { advanced = !advanced }) {
         LabelRow("Steps", "${steps.toInt()} · more is cleaner, slower")
@@ -597,7 +586,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for ((v, l, _) in modes) FilterChip( /* value chip */ selected = t == v, onClick = { type = v }, label = { Text(l) })
     }
-    Hint(modes.firstOrNull { it.first == t }?.third ?: "")
+    Explain(modes.firstOrNull { it.first == t }?.third ?: "")
 
     // Style
     LabelRow("Style")
@@ -652,13 +641,13 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                 },
             ) { if (helper?.startsWith("Writing") == true) Text(helper!!) else BtnLabel("Write lyrics", symbol = "🎼") }
             HelperLine(st, only = "Writing lyrics")
-            if (caption.isBlank()) Hint("Describe the style first: the lyrics follow it.")
+            if (caption.isBlank()) Explain("Describe the style first: the lyrics follow it.")
         }
     }
 
     // Preview first (SongGeneration only)
     if (!sm.plain && t != "separate") { // separate tracks come only from a whole song
-        SwitchRow(preview, title = "Preview first (8 s)", detail = "Hear the opening in about a minute, then continue to the full song only if you like it") {
+        SwitchRow(preview, title = "Preview first (8 s)", detail = "Hear the opening in about a minute, then continue to the full song only if you like it.") {
             preview = it
         }
     }
@@ -668,7 +657,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { aceOpen = !aceOpen }, modifier = Modifier.hint("Steps, guidance and seed for the song model")) { Text((if (aceOpen) "▾ " else "▸ ") + "Song settings") }
+                    TextButton(onClick = { aceOpen = !aceOpen }, modifier = Modifier.hint("Tempo, key, time signature, the language sung in and what to avoid")) { Text((if (aceOpen) "▾ " else "▸ ") + "Song settings") }
                     Spacer(Modifier.weight(1f))
                     Text("optional · AceStep", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -697,7 +686,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             onValueChange = { seconds = (Math.round(it / 5f) * 5).coerceIn(15, maxOf(15, sm.maxSeconds)) },
             valueRange = 15f..maxOf(15, sm.maxSeconds).toFloat(),
         )
-        if (!sm.plain && secs >= 240) Hint("4 minutes and more: the model composes its full-length arrangement.")
+        if (!sm.plain && secs >= 240) Explain("4 minutes and more: the model composes its full-length arrangement.")
     }
 
     // Advanced
@@ -708,7 +697,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Field(temperature, { temperature = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) }, "Temperature", placeholder = num(sm.temperature).ifBlank { "1.0" })
         Field(topK, { topK = it.filter(Char::isDigit).take(5) }, "Top-k", placeholder = num(sm.topK).ifBlank { "250" })
         Field(topP, { topP = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) }, "Top-p", placeholder = num(sm.topP).ifBlank { "0" })
-        Hint("Blank fields use the model's defaults.")
+        Explain("Blank fields use the model's defaults.")
     }
 
     val est = when {

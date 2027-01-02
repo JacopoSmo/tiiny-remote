@@ -56,6 +56,9 @@ import java.util.Locale
 /** How many models one quality test takes (5.8.31: 12, was 9; the grader's room grows with them, see gradeRoom). */
 internal const val QUALITY_MOST = 12
 
+/** A switch of Tests → Test automations: what it does, and how it stands (how many are open). */
+private data class AutoTest(val level: String, val title: String, val text: String, val state: String, val needsNight: Boolean)
+
 /** Four values in one, for a list of rows. */
 internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
@@ -140,10 +143,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     val fresh by t.fresh.collectAsState()
     val writing = freshMaking(fresh) // 5.8.144: while the second model checks, too
-    if (QualityMath.tooEasy(latestInSet)) Text(
+    if (QualityMath.tooEasy(latestInSet)) ErrorLine(
         "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps: Next Quality set, below.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
     )
     StaleNote(s, t, "quality")
     // How long, measured model by model (5.8.88, TestTime): until 5.8.87 a fixed sum that took every model for the same.
@@ -303,17 +304,14 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         grades.takeIf { it.isNotEmpty() }?.let { "${count(it.size, "grade")}" },
     ).joinToString(" and ")
     Row(verticalAlignment = Alignment.Top) {
-        Text(
+        ErrorLine(
             "The test of ${fmt.format(java.util.Date(lq.at))} (${t.taskSet(lq.raw.set).title}) " + listOfNotNull(
                 missing.ifBlank { null }?.let {
                     "is missing $it; a missing answer has no grade (it isn't counted) until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
                 },
                 if (QualityMath.isScience(lq.raw.set)) "An answer without a readable ANSWER line counts as missing; a wrong one isn't asked again, nor one that reached the length limit without a result (not solved)." else null,
                 if (selfGraded) "${lq.raw.judgeName} graded its own answers" + (second?.let { "; ${it.name} can grade them, from the answers kept." } ?: ".") else null,
-            ).joinToString(" "),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            ).joinToString(" "), Modifier.weight(1f),
         )
         // Forgotten, its kept answers are gone (nothing can be asked or graded again): two taps.
         ClearX(true, onClear = { t.forgetIncomplete(lq.at) }, what = "forget this test")
@@ -388,36 +386,33 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     val scienceOpen = remember(s.models, history) { t.scienceLatest(chats).let { l -> chats.count { m -> ScienceMath.open(l[m.testKey]).isNotEmpty() } } }
     val truthOpen = remember(s.models, history, on) { t.truthOwed(s.models).size }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
-    for ((level, title, text, needsNight) in listOf(
-        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's ${QualityMath.QUICK_SET.tasks.size} tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
-        Quad(QualityMath.REFERENCE, "Reference", "The ${QualityMath.TASKS.size} fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
-        Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
-            ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
-        Quad("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \"—\" columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models, and Translate results without a prose mark. Each gap is tried once. ${gapCount} open.", true),
-        Quad("newmodels", "New models", "A model without a result gets the Memory test, the Reuse check, the Translate test (the Tests page's languages) and the Speed test (paired with your helper). All open jobs go into tonight's queue at once. Each model is tried once per version. $newSaid", true),
+    for ((level, title, text, state, needsNight) in listOf(
+        AutoTest(QualityMath.QUICK, "Quick check", "The floor: the Reference's ${QualityMath.QUICK_SET.tasks.size} tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night.", "${open(QualityMath.QUICK)} not checked yet.", false),
+        AutoTest(QualityMath.REFERENCE, "Reference", "The ${QualityMath.TASKS.size} fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night.", "${open(QualityMath.REFERENCE)} without results.", true),
+        AutoTest("quality", "Quality", "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night.",
+            freshSets.firstOrNull()?.let { q -> "${open(q.id)} without results." } ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
+        AutoTest("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \"—\" columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models, and Translate results without a prose mark. Each gap is tried once.", "$gapCount open.", true),
+        AutoTest("newmodels", "New models", "A model without a result gets the Memory test, the Reuse check, the Translate test (the Tests page's languages) and the Speed test (paired with your helper). All open jobs go into tonight's queue at once. Each model is tried once per version.", newSaid, true),
         // 5.8.28: the decision and the temperature test by themselves too.
-        Quad("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night. $decisionOpen to test.", true),
+        AutoTest("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night.", "$decisionOpen to test.", true),
         // 5.8.153: the Science test.
-        Quad("science", "Science", "The Science test for the chat models. First those with a result and open questions (the new ones, or answers the app couldn't read): up to 3 a night, asked those alone. Then one model without a result a night: all ${ScienceBank.ITEMS.size} questions take hours. In a night shift with nothing else queued. $scienceOpen to ask.", true),
-        Quad("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night. $tempOpen to test.", true),
+        AutoTest("science", "Science", "The Science test for the chat models. First those with a result and open questions (the new ones, or answers the app couldn't read): up to 3 a night, asked those alone. Then one model without a result a night: all ${ScienceBank.ITEMS.size} questions take hours. In a night shift with nothing else queued.", "$scienceOpen to ask.", true),
+        AutoTest("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night.", "$tempOpen to test.", true),
         // 5.8.163: the Truth test.
-        Quad("truth", "Truth", "The Truth test for the chat models without a result: ${count(TRUTH_NIGHT, "model")} a night, since its ${TruthBank.ITEMS.size} questions take a model hours. Each model is tried once per version. Marked by the best model by quality (the best itself by the second best). In a night shift with nothing else queued, before the Science test. $truthOpen to test.", true),
-    ).sortedBy { it.second }) { // A–Z: Decision, Gaps, New models, Quality, Quick check, Reference, Science, Temperature, Truth
+        AutoTest("truth", "Truth", "The Truth test for the chat models without a result: ${count(TRUTH_NIGHT, "model")} a night, since its ${TruthBank.ITEMS.size} questions take a model hours. Each model is tried once per version. Marked by the best model by quality (the best itself by the second best). In a night shift with nothing else queued, before the Science test.", "$truthOpen to test.", true),
+    ).sortedBy { it.title }) { // A–Z: Decision, Gaps, New models, Quality, Quick check, Reference, Science, Temperature, Truth
         val can = if (needsNight) tonight else nas
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text + if (!can) (if (needsNight) " Needs the NAS agent (Automate → Connectors) and the night shift (Settings)." else " Needs the NAS agent (Automate → Connectors).") else "",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = on.getValue(level), enabled = can || on.getValue(level), modifier = Modifier.whyOff(off((!can && !on.getValue(level)) to if (needsNight) "Needs the NAS agent and the night shift (Settings)." else WhyOff.NAS)), onCheckedChange = {
-                t.setAuto(level, it)
-                on = on + (level to it)
-                // Switched on: asked at once, not at the next round (every 10 minutes).
-                if (it) t.autoTests(s.models, tonight, asked = true)
-            })
+        // What it does is an explanation; how many are open and what it needs always show (5.9.5).
+        SettingSwitch(
+            title, text, on.getValue(level),
+            state = state + if (!can) (if (needsNight) " Needs the NAS agent (Automate → Connectors) and the night shift (Settings)." else " Needs the NAS agent (Automate → Connectors).") else "",
+            enabled = can || on.getValue(level),
+            switch = Modifier.whyOff(off((!can && !on.getValue(level)) to if (needsNight) "Needs the NAS agent and the night shift (Settings)." else WhyOff.NAS)),
+        ) {
+            t.setAuto(level, it)
+            on = on + (level to it)
+            // Switched on: asked at once, not at the next round (every 10 minutes).
+            if (it) t.autoTests(s.models, tonight, asked = true)
         }
     }
     // Every gap at once: checked afresh, then sent in blocks (8 Reference or speed pairs, 4 Quality, renewed or more
@@ -515,7 +510,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
-                            StatCol("Where", { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
+                            StatCol("Where", { (if (it.by == "nas") "NAS" else "Phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
                         ),
                         listOf(
                             StatSort("Best", compareByDescending<QualityRecord> { it.average.real() ?: -1.0 }),
@@ -527,9 +522,8 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         DangerButton("Clear this table", onClick = { st.tests.clearQualitySet(set.id, set.title) }, twice = true,
                             note = "Delete the kept results of ${set.title} only; the other tables stay. Tap twice")
                     }
-                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) Text(
+                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) ErrorLine(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Tests page.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
                     HorizontalDivider()
                 }

@@ -176,6 +176,21 @@ object VpnAuto {
     /** And at least this long after the switch itself ended (a tunnel just up isn't judged by one look). */
     const val SETTLE_MS = 6_000L
 
+    /** The app opened WireGuard itself so lately that it is why the app isn't on screen. */
+    const val OPENED_MS = 3 * 60_000L
+
+    /**
+     * Why the change-over isn't made though the primary didn't reach the Tiiny, or null: it is made. 5.9.5: it ended
+     * without a word whenever the app wasn't on screen, and the app itself had gone off it by opening WireGuard to wake
+     * it (1 and 2 Jan 2027: four times no VPN at all, away from home).
+     */
+    fun noChange(homeNow: Boolean?, homeBefore: Boolean?, onScreen: Boolean, openedWireGuard: Boolean): String? = when {
+        homeNow == true -> "you're on your home network"
+        homeNow != homeBefore -> "the network changed meanwhile"
+        !onScreen && !openedWireGuard -> "the app isn't on screen"
+        else -> null
+    }
+
     fun changingSaid(primary: String): String = "${name(primary)}, the primary VPN, didn't reach the Tiiny within ${CHANGE_AFTER_MS / 1000} s: switching it off and ${name(secondary(primary))}, the secondary, on." +
         (if (secondary(primary) == VpnChoice.TAILSCALE) " Over Tailscale the NAS isn't reached." else "") + " The primary is tried again when your network changes."
 }
@@ -232,8 +247,8 @@ private suspend fun MainViewModel.unreachedAfterSwitch(): Boolean {
 
 /**
  * The change-over (5.8.140): the primary was switched on by itself or by the VPN button, and 30 seconds after that
- * began the Tiiny still isn't reached. Then the primary goes off and the secondary on. Only with both set up, with the
- * app on screen and away from home. The primary isn't tried again until the network changes ([autoGaveUp]); if the
+ * began the Tiiny still isn't reached. Then the primary goes off and the secondary on. Only with both set up, away from
+ * home, and with the app on screen or off it only because it opened WireGuard itself ([VpnAuto.noChange], 5.9.5). The primary isn't tried again until the network changes ([autoGaveUp]); if the
  * secondary doesn't reach the Tiiny either, nothing more is tried until then.
  */
 internal fun MainViewModel.watchPrimary(primary: String) {
@@ -245,7 +260,10 @@ internal fun MainViewModel.watchPrimary(primary: String) {
         if (!unreachedAfterSwitch()) return@launch
         updateVpnStatus()
         val v = _state.value.vpn
-        if (v.onHome == true || v.onHome != before.onHome || !Background.visible) return@launch
+        VpnAuto.noChange(v.onHome, before.onHome, Background.visible, System.currentTimeMillis() - wgOpenedAt < VpnAuto.OPENED_MS)?.let { why ->
+            ApiLog.add("${VpnAuto.name(primary)}, the primary VPN, didn't reach the Tiiny; ${VpnAuto.name(secondary)} isn't tried, as $why.", "VPN")
+            return@launch
+        }
         // Until the network changes, switching by itself rests: the primary isn't tried again.
         autoNet = v.onHome.toString()
         autoGaveUp = true
@@ -449,6 +467,7 @@ internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
             // Seen: a just-woken WireGuard ignored the first request after opening and took the next one. So ask
             // up to three times over about 25 seconds before giving up.
             log("  Opening WireGuard to wake it up, then asking again…")
+            wgOpenedAt = System.currentTimeMillis()
             Vpn.openApp(app)
             delay(2_000)
             for (again in 1..3) {

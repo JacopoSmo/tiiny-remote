@@ -334,9 +334,9 @@ internal fun TailscaleCard(s: UiState, onAddress: () -> Unit = {}) {
             if (now.signedIn && now.account.isNotBlank()) Text("Account: ${now.account}" + (if (now.name.isBlank()) "" else " · the Tiiny's name there: ${now.name}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (now.on && now.addresses.isNotEmpty()) Text("The Tiiny's Tailscale address: " + now.addresses.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (now.overTailscale) Text("The app reaches the Tiiny over Tailscale right now.", style = MaterialTheme.typography.bodySmall)
-            now.op?.takeIf { it.oddUrl }?.let { Text("The Tiiny gave a sign-in link that doesn't lead to ${Tailscale.LOGIN_PAGE}: the app doesn't open it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            now.op?.takeIf { !it.active && it.error.isNotBlank() }?.let { Text("The last change didn't work: ${it.error}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            now.op?.takeIf { it.oddUrl }?.let { ErrorLine("The Tiiny gave a sign-in link that doesn't lead to ${Tailscale.LOGIN_PAGE}: the app doesn't open it.") }
+            now.op?.takeIf { !it.active && it.error.isNotBlank() }?.let { ErrorLine("The last change didn't work: ${it.error}") }
+            if (note.isNotBlank()) ErrorLine(note)
             val op = now.op?.takeIf { it.active }
             if (op != null && !op.signIn) Text("The Tiiny is still making the last change.", style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {

@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.List
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -49,7 +48,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -68,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.content.Context
 
 // The Models page: installed models and the Store, each model's card and its info.
@@ -83,9 +80,9 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var cleanUp by remember { mutableStateOf(false) }
     if (cleanUp) ScaledAlertDialog(
         onDismissRequest = { cleanUp = false },
-        confirmButton = { TextButton(onClick = { cleanUp = false }) { BtnLabel("Close", symbol = "✕", note = "Close this window; a clean-up already started goes on on the Tiiny") } },
-        title = { Text("Disk clean-up") },
+        title = { ClosableTitle({ cleanUp = false }) { Text("Disk clean-up") } },
         text = { Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) { CleanUpCard(s, heading = false) } },
+        confirmButton = {},
     )
     var descending by remember { mutableStateOf(prefs.getBoolean("desc", false)) }
     var favs by remember { mutableStateOf(prefs.getStringSet("favs", emptySet())!!.toSet()) }
@@ -176,7 +173,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             onClick = { typesOpen = true },
                             label = { Text(if (typeSel.isEmpty()) "Types ▾" else "Types ${typeSel.size} ▾") },
                         )
-                        ScaledDropdownMenu(expanded = typesOpen, onDismissRequest = { typesOpen = false }, modifier = Modifier.heightIn(max = 460.dp)) {
+                        ScaledDropdownMenu(expanded = typesOpen, onDismissRequest = { typesOpen = false }, modifier = Modifier.heightIn(max = Most.window)) {
                             DropdownMenuItem(
                                 text = { Text((if (typeSel.isEmpty()) "● " else "○ ") + "All types") },
                                 onClick = { typeSel = emptySet(); prefs.edit().putStringSet("types", typeSel).apply() },
@@ -256,7 +253,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                                     modifier = Modifier.size(40.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text("⟳", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
+                                        Text("⟳", style = MaterialTheme.typography.sign, color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.semantics { contentDescription = "Update models: ${toUpdate.size}" })
                                     }
                                 }
@@ -435,7 +432,7 @@ fun MoeBadge() {
         maxLines = 1,
         modifier = Modifier
             .padding(start = 6.dp)
-            .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer, Corner.item)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }
@@ -607,10 +604,8 @@ internal fun ModelCard(
                     SignText(tags(m.abilities), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 if (unavailable) {
-                    Text(
+                    ErrorLine(
                         "The Tiiny lists this model but can't load it, often a leftover copy. Delete it with the bin above to remove it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -630,7 +625,8 @@ internal fun ModelCard(
             }
             // The same fixed-width column on every card: the star always sits centred above the button.
             Column(
-                Modifier.width(112.dp).fillMaxHeight(),
+                // As wide as the text's size asks (5.9.5), as in the Store.
+                Modifier.width((112 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).dp).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -643,8 +639,8 @@ internal fun ModelCard(
                 }
                 Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                     when {
-                        working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        // Slim side padding (5.8.42): in the 112 dp column, bigger text cut "Unload" (it needed 60 dp and had 44).
+                        working || m.status == "loading" -> Ring(big = true)
+                        // Slim side padding (5.8.42), as in the Store: the sign and the word need the column's width.
                         m.running -> OutlinedButton(onClick = onUnload, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Unload", symbol = "■", note = "Take the model off the NPU; it stays installed") }
                         unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "Ask the Tiiny for this model again") }
                         else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load the model onto the NPU; " + (m.loadsIn?.let { "about ${fmtSec(it)}" } ?: "roughly 30 to 60 seconds")) }

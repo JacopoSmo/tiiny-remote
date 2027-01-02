@@ -304,7 +304,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // Results deleted just before the app closed (their Undo time unused) go for good now.
-        Thread { runCatching { store.emptyTrash() } }.start()
+        Thread { runCatching { store.emptyTrash() }; runCatching { store.dropOldList() } }.start()
         resumePendingVideo()
     }
 

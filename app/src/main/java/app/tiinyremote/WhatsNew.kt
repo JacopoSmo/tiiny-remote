@@ -29,6 +29,16 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.9.5" to listOf(
+            Item("🖼", "The Gallery writes in the background", "Its list is kept in memory and saved off the screen's thread. A text over 4,000 characters has a file of its own; 🔍 still finds words anywhere in it.", "gallery", "Gallery"),
+            Item("🌡", "Strong red for what matters most", "A load from 91%, 80 °C and more, the Tiiny offline, an NPU fault, less than 20 GB of storage. A load of 76 to 90% stays light red."),
+            Item("▤", "One figure for the NPU", "The status bar, its panel, the Models page and the widget add up the loaded models the same way: by what each really takes, where that is known.", "models", "Models"),
+            Item("❓", "Shorter steps in ?", "The long steps are split by subject, and the text uses the height of the screen."),
+            Item("⚙", "Explanations off hides all of them", "Also in Tests, Create, the downloads and Start's settings. What is open, what something needs and what it costs always shows.", "settings", "Settings"),
+            Item("👍", "The review judges everyday chat by chat", "Recommended models' review no longer asks for coding benchmarks for \"Chat, fast\"; code has a line of its own.", "models", "Models"),
+            Item("🛡", "Tailscale when WireGuard sleeps", "Away from home, when WireGuard didn't come on, the change to the secondary VPN ended without a word. It is made now, and when it isn't, the log says why.", "vpn", "VPN"),
+            Item("🧹", "Small things", "Times and dates written one way, error lines of one size, one ✕ per window in the Gallery's pickers and Disk clean-up."),
+        ),
         "5.9.4" to listOf(
             Item("⏳", "Waiting, and for what", "A question sent while the Tiiny is at work waits for any test, the recommendation review and a helper that loads its model, and says which it is. Before, some of them weren't waited for.", "chat", "Chat"),
             Item("⏩", "Answer now in Code", "Pressed while a file is being written, the step is dropped and the model says what is done. Before, it was asked to send the file again, so the press did nothing.", "code", "Code"),
@@ -948,7 +958,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("What's new") } },
         text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+            Column(Modifier.heightIn(max = Most.window).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 for ((v, list) in shown) {
                     Text(v, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     for (i in list) {

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -108,12 +107,10 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                     }
                 }
             }
-            Text(
+            Explain(
                 "The Tiiny downloads over its own Wi-Fi (without internet there, a download stops with an error); the progress " +
                     "updates every 5 s. At most $MAX_DOWNLOADS run at a time: the rest wait here and start by themselves, also " +
                     "after the app was closed, once the Tiiny answers.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -129,13 +126,11 @@ private fun storeAbilities(m: StoreModel): List<String> = buildList {
     addAll(m.supported.filter { it != "Tool Use" && it != "Reasoning" && it != "Prompt Enhance" })
 }.distinct()
 
-/** The Store's version label "20261029" as "29 Oct 2026"; anything else as it is, none if blank. */
+/** The Store's version label "20261029" as "29 Oct 2026", the month in the phone's language (5.9.5); anything else as it is, none if blank. */
 internal fun versionDate(v: String): String? {
     if (v.isBlank()) return null
-    val d = Regex("^(\\d{4})(\\d{2})(\\d{2})$").find(v.trim()) ?: return v
-    val (y, mo, day) = d.destructured
-    val month = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec").getOrNull(mo.toInt() - 1) ?: return v
-    return "${day.toInt()} $month $y"
+    val day = runCatching { java.time.LocalDate.parse(v.trim(), java.time.format.DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() ?: return v
+    return day.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", SCREEN))
 }
 
 /** Everyday words for the Store's types, so "tts", "voice" or "ocr" find them. */
@@ -232,11 +227,11 @@ internal fun StoreList(
         }
         when {
             s.storeLoading && s.store == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Ring(big = true)
                 Spacer(Modifier.width(Space.section))
                 Text("Opening the Model Store…")
             }
-            s.storeError != null -> Text(s.storeError, color = MaterialTheme.colorScheme.error)
+            s.storeError != null -> ErrorLine(s.storeError)
         }
         // The same filter chips as Installed.
         FilterChipsRow(filters, s.settings.showRecs, onChange = onFilters)
@@ -344,7 +339,7 @@ internal fun StoreList(
                     ) {
                         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                             when {
-                                m.id in downloading || m.id in waiting -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                m.id in downloading || m.id in waiting -> Ring(big = true)
                                 have?.needUpdate == true -> Button(onClick = { updateAsk = have }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model; asks first") }
                                 have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Download", symbol = "⇓", note = "Download it to the Tiiny; asks first, with its size") }
                             }
@@ -367,8 +362,8 @@ internal fun StoreList(
                 Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     Text("${gbSize(m.sizeBytes)} · the Tiiny downloads it over its own Wi-Fi, which needs internet.")
                     freeGb?.let { Text("Free on the Tiiny: ${Math.round(it)} GB", color = if (tight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
-                    if (fit == DownloadRoom.Fit.TOO_BIG) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error)
-                    else if (fit == DownloadRoom.Fit.TIGHT && freeGb != null) Text(DownloadRoom.tight(m.sizeBytes, freeGb), color = MaterialTheme.colorScheme.error)
+                    if (fit == DownloadRoom.Fit.TOO_BIG) ErrorLine(DownloadRoom.TOO_BIG)
+                    else if (fit == DownloadRoom.Fit.TIGHT && freeGb != null) ErrorLine(DownloadRoom.tight(m.sizeBytes, freeGb))
                     Explain("Models shows the progress. If it fails, the app tries once more by itself after 5 minutes.")
                 }
             },

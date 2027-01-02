@@ -81,7 +81,7 @@ internal fun UpdateAsk(vm: MainViewModel, models: List<ModelInfo>, onClose: () -
                         color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (known != null && models.size == 1 && noRoom) Text(UpdateWords.NO_ROOM, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (known != null && models.size == 1 && noRoom) ErrorLine(UpdateWords.NO_ROOM)
                 if (go.size > 1 && need > 0) Text(
                     "Together they need ${gbOf(need)}" + (free?.let { "; free on the Tiiny: ${gbOf(it)}" } ?: "") + ". " +
                         "The Tiiny checks each one again as it starts, and leaves a model as it is when there is no room for it.",

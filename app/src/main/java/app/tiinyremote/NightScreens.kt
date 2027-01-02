@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -60,8 +59,8 @@ internal fun NasJobState(st: StudioViewModel, line: String) {
             "Running on the NAS now" + j.progress.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty(),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
         )
-        "failed" -> SignText(
-            "Failed on the NAS: ${j.summary.take(200)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+        "failed" -> ErrorLine(
+            "Failed on the NAS: ${j.summary.take(200)}",
         )
     }
 }
@@ -93,10 +92,8 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (cur.nightShift) {
-        if (!nas) Text(
+        if (!nas) ErrorLine(
             "It needs the NAS agent: Automate → Connectors → NAS agent.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
             val hours = (0..23).map { it.toString() to "%02d:00".format(it) }
@@ -104,9 +101,8 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
             Box(Modifier.weight(1f)) { SettingDropdown("To", hours, cur.nightTo.toString()) { vm.setDisplay(cur.copy(nightTo = it.toInt())) } }
         }
         // The same hour twice is no time at all, for the app and the NAS alike (5.8.44: nothing said so).
-        if (cur.nightShift && cur.nightFrom == cur.nightTo) Text(
+        if (cur.nightShift && cur.nightFrom == cur.nightTo) ErrorLine(
             "From and To are the same hour, so the night shift never opens: nothing in its queue starts. Choose two different hours.",
-            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
         )
         if (nas) NightQueue(st)
     }

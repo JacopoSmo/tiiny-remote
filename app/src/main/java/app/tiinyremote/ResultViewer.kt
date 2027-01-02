@@ -167,6 +167,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     if (p in e.files.indices) page = p else onSwipe?.invoke(d)
                 }
                 val name = if (e.kind == "image") e.files.getOrNull(page) else null
+                val whole = wholeText(e, st)
                 var view3d by remember(e.id) { mutableStateOf(false) }
                 // The title and ✕ on one line; the actions below, A to Z and wrapping on a narrow phone (5.8.22).
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -179,14 +180,14 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                 androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                     val toClipboard = copier()
                     // The text beside a file (its prompt, lyrics, what was said): Share sends the file alone (5.8.41).
-                    if (e.text.isNotBlank()) TextButton(onClick = { toClipboard(e.text) }) {
+                    if (e.text.isNotBlank()) TextButton(onClick = { st.withText(e, toClipboard) }) {
                         BtnLabel("Copy", symbol = "⧉", note = "Copy its text (the prompt, the lyrics, what was said); Share sends the file alone")
                     }
                     DangerButton("Delete", onClick = { onClose(); st.delete(e) }, note = "Delete it; Undo at the bottom brings it back") // the red button, as on the card (5.8.155)
                     if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
                         BtnLabel("Edit", symbol = "✎", note = "Open this image in Edit image")
                     }
-                    if (e.kind in READ_KINDS && e.text.isNotBlank()) ReadAloudButton(st, "gallery:" + e.id, e.text)
+                    if (e.kind in READ_KINDS && !whole.isNullOrBlank()) ReadAloudButton(st, "gallery:" + e.id, whole)
                     if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save a copy where the phone's own apps find it") }
                     if (name != null) TextButton(onClick = { onClose(); st.sendToChat(e, name) }) {
                         BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about")
@@ -197,7 +198,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊", note = "Turn it with a finger, pinch to zoom") }
                 }
                 // What Read aloud said of this text, as on its card (5.9.3: the full view showed nothing).
-                if (e.kind in READ_KINDS) st.readNotes[ReadAloud.key("gallery:" + e.id, e.text)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (e.kind in READ_KINDS && whole != null) st.readNotes[ReadAloud.key("gallery:" + e.id, whole)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 when (e.kind) {
                     "image" -> {
                         if (name != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (e.files.size > 1) Modifier else Modifier.navigationBarsPadding())) {
@@ -240,7 +241,8 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                         val textScroll = rememberScrollState()
                         Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().verticalScroll(textScroll).padding(Space.card)) {
-                            if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(e.text) else Text(e.text)
+                            val t = whole ?: e.text // the start, until the whole one is read
+                            if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(t) else Text(t)
                         }
                         JumpButtons(textScroll, "screen") // ⤒ ⤓ (5.8.67): a screen up or down; twice quickly, top or end
                         }

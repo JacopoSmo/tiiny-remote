@@ -119,7 +119,7 @@ internal fun ImagePickerRow(
                 }
             }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorLine(it) }
         if (recent) RecentImages(st) { add(listOf(it)) }
     }
 }
@@ -262,15 +262,15 @@ internal fun AudioInput(
         audio?.let { a ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    a.name + (a.seconds?.let { " · %.0f s".format(java.util.Locale.ENGLISH, it) } ?: "") + " · ${a.bytes.size / 1024} KB",
+                    a.name + (a.seconds?.let { " · " + recClock(it) } ?: "") + " · ${a.bytes.size / 1024} KB",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { onAudio(null) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the audio off again") }
             }
-            a.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            a.note?.let { ErrorLine(it) }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorLine(it) }
     }
 }
 
@@ -295,7 +295,7 @@ internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: (
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Your audio") } },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
+            Column(Modifier.heightIn(max = Most.list).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 PickerFolderChips(st, withAudio.map { it.folder }, folder, setFolder)
                 if (files.isEmpty()) Text(if (withAudio.isNotEmpty()) "No audio in this folder." else if (wavOnly) "No WAV made yet." else "No audio made yet.")
                 for ((e, name) in files) TextButton(onClick = { onPick(name) }, modifier = Modifier.fillMaxWidth().hint("Use this one")) {

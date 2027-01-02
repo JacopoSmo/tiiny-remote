@@ -105,7 +105,7 @@ internal fun AddTextRow(st: StudioViewModel, onText: (String) -> Unit) {
         }
     }
     when (fromGallery) {
-        "text" -> GalleryTextPicker(st, onClose = { fromGallery = null }, onImages = { fromGallery = "image" }) { e -> fromGallery = null; add(e.title, e.text) }
+        "text" -> GalleryTextPicker(st, onClose = { fromGallery = null }, onImages = { fromGallery = "image" }) { e -> fromGallery = null; st.withText(e) { add(e.title, it) } }
         "image" -> GalleryImagePicker(st, onClose = { fromGallery = null }) { name ->
             fromGallery = null
             scope.launch {
@@ -127,7 +127,7 @@ internal fun AddTextRow(st: StudioViewModel, onText: (String) -> Unit) {
                     .onFailure { error = "The phone's image picker didn't open: ${it.message ?: it.javaClass.simpleName}" }
             }) { BtnLabel("Photos", symbol = "🖼", note = "Pick a photo of a text; its text is read and added") }
         }
-        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorLine(it) }
         Explain("An image's text is read by a Read text model, or a loaded chat model that sees images. Each added text is cut to ${"%,d".format(java.util.Locale.UK, AddText.MOST)} characters.")
     }
 }
@@ -142,16 +142,17 @@ internal fun GalleryTextPicker(st: StudioViewModel, onClose: () -> Unit, onImage
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Card(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * DIALOG_MAX_HEIGHT).dp)) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                TextWithButtons(text = { Text("Pick a text from the Gallery", style = MaterialTheme.typography.titleSmall) }) {
-                    if (onImages != null) TextButton(onClick = onImages) { BtnLabel("Images", symbol = "🖼", note = "Pick an image from the Gallery instead; its text is read") }
-                    TextButton(onClick = onClose) { BtnLabel("Close", symbol = "✕", note = "Close this menu") }
+                ClosableTitle(onClose) {
+                    TextWithButtons(text = { Text("Pick a text from the Gallery", style = MaterialTheme.typography.titleSmall) }) {
+                        if (onImages != null) TextButton(onClick = onImages) { BtnLabel("Images", symbol = "🖼", note = "Pick an image from the Gallery instead; its text is read") }
+                    }
                 }
                 PickerFolderChips(st, texts.map { it.folder }, folder, setFolder)
                 if (shown.isEmpty()) Text(
                     if (texts.isEmpty()) "No texts in the Gallery yet: read a text (Create → Read text (OCR)), or import a file there." else "No texts in this folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = Most.window), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     items(shown.size, key = { shown[it].id }) { i ->
                         val e = shown[i]
                         Column(Modifier.fillMaxWidth().clickable { onPick(e) }.hint("Add this text").padding(vertical = 4.dp)) {

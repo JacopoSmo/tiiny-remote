@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -251,7 +250,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val asked = if (prompt.isBlank() && images.isEmpty()) "Describe the clip, or give it an image to start from." else null
     val why = notReady ?: asked
     RunPanel(
-        "video", "Make video" + (if (timed) "  (~${Tools.fmtDuration(est.toLong())})" else ""), why == null, why, st,
+        "video", "Make video" + (if (timed) "  ·  ~${Tools.fmtDuration(est.toLong())}" else ""), why == null, why, st,
         tonightReady = model != null && asked == null,
         tonight = { _ ->
             NightJob("video", "Video: ${prompt.trim().ifBlank { "from an image" }.take(50)}", JSONObject().put("model", model!!.id).put("body",
@@ -323,11 +322,11 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         checked = cutout && cm != null,
         enabled = cm != null,
         title = "Cut out the subject first",
-        detail = when {
+        detail = "${cm?.name ?: "An image model"} puts the subject on a transparent background first, so the background doesn't end up in the model.",
+        state = when {
             cm == null -> "Needs an image model that makes transparent images (Qwen-Image)."
             img?.transparent == true -> "This image already has a transparent background, so it's used as it is."
-            else -> "${cm.name} puts the subject on a transparent background first, so the background doesn't end up in the model · adds ~1.5 min" +
-                if (cm.running) "" else ", plus loading it (models are swapped back after)"
+            else -> "Adds ~1.5 min" + if (cm.running) "" else ", plus loading ${cm.name} (models are swapped back after)"
         },
     ) { cutout = it; st.setSetting("mesh.cutout", it.toString()) }
 
@@ -356,10 +355,11 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         SwitchRow(
             checked = texture,
             title = "PBR texture",
-            detail = "Paint colour, metal and roughness maps · adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
+            detail = "Paint colour, metal and roughness maps.",
+            state = "Adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
         ) { texture = it; st.setSetting("mesh.texture", it.toString()) }
         if (texture && t.simplify && nFaces == 0) { // only where there is a budget to pick (5.8.44)
-            Text("Texturing a full-resolution mesh is slow: a 40k budget is recommended.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            ErrorLine("Texturing a full-resolution mesh is slow: a 40k budget is recommended.")
         }
     }
 
@@ -389,7 +389,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
     Text(plan.joinToString(" → "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val why = notReady ?: if (img == null) "Choose an image." else null
-    RunPanel("mesh", "Make 3D model" + if (img != null) "  (~${Tools.fmtDuration(est.toLong())})" else "", why == null, why, st) {
+    RunPanel("mesh", "Make 3D model" + if (img != null) "  ·  ~${Tools.fmtDuration(est.toLong())}" else "", why == null, why, st) {
         val id = model!!.id
         val pic = img!!
         val opts = Tools.MeshOptions(
@@ -429,7 +429,7 @@ internal fun FirstFrameFit(frame: PickedImage?, clip: String, models: List<Model
         return
     }
     // Without a result the page says so here: the job's own line stands on the Edit page, not on this one.
-    if (fit.failed.isNotEmpty()) Text(fit.failed, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    if (fit.failed.isNotEmpty()) ErrorLine(fit.failed)
     val pic = frame?.preview ?: return
     if (cw <= 0 || ch <= 0 || ExtendSize.sameShape(pic.width, pic.height, cw, ch)) return
     val (w, h) = ExtendSize.forShape(cw, ch)

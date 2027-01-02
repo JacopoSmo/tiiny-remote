@@ -102,7 +102,7 @@ internal fun FolderNameDialog(old: String?, existing: List<String>, onClose: () 
                 OutlinedTextField(value = name, onValueChange = { name = it.take(GalleryFolders.MOST_LETTERS) }, singleLine = true, label = { Text("Name") })
                 Explain(if (old == null) "A folder of your own in the Gallery. An item is in one folder or in none; removing a folder never removes what is in it."
                     else "What is in the folder stays in it.")
-                if (why != null && name.isNotBlank()) Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (why != null && name.isNotBlank()) ErrorLine(why)
             }
         },
         confirmButton = {

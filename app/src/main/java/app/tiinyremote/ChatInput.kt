@@ -4,7 +4,6 @@ package app.tiinyremote
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material.icons.filled.Add
@@ -86,7 +85,7 @@ internal fun AttachedLine(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
         // Up to 3 images, each with its ✕.
         for ((i, p) in images.withIndex()) {
-            Image(p.preview.asImageBitmap(), "Attached image ${i + 1}", Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            Image(p.preview.asImageBitmap(), "Attached image ${i + 1}", Modifier.size(40.dp).clip(Corner.item), contentScale = ContentScale.Crop)
             onFull?.let { f ->
                 androidx.compose.material3.FilterChip(
                     selected = p in full, onClick = { f(p) },
@@ -97,12 +96,11 @@ internal fun AttachedLine(
             TextButton(onClick = { onDropImage(p) }, modifier = Modifier.hint("Remove this image")) { Text("✕") }
         }
         if (images.isNotEmpty()) {
-            if (blindModel) Text(
+            if (blindModel) ErrorLine(
                 "This model can't see images: pick one with 👁 above.",
-                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
             )
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        error?.let { ErrorLine(it) }
     }
 }
 /**
@@ -241,11 +239,12 @@ internal fun GalleryImagePicker(
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 NoteInline()
                 // The title keeps its width; the buttons go on the next line when they don't fit beside it (5.8.76).
-                TextWithButtons(text = {
-                    Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen", style = MaterialTheme.typography.titleSmall)
-                }) {
-                    if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓", note = "Attach the chosen images") }
-                    TextButton(onClick = onClose) { BtnLabel("Close", symbol = "✕", note = "Close this menu") }
+                ClosableTitle(onClose) {
+                    TextWithButtons(text = {
+                        Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen", style = MaterialTheme.typography.titleSmall)
+                    }) {
+                        if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓", note = "Attach the chosen images") }
+                    }
                 }
                 if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text("Tap one to add it; long-press to choose up to $most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PickerFolderChips(st, images.map { it.folder }, folder, setFolder)
@@ -253,7 +252,7 @@ internal fun GalleryImagePicker(
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
-                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 480.dp),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = Most.window),
                     horizontalArrangement = Arrangement.spacedBy(Space.gap),
                     verticalArrangement = Arrangement.spacedBy(Space.gap),
                 ) {
@@ -263,8 +262,8 @@ internal fun GalleryImagePicker(
                         val on = name in chosen
                         fun toggle() { chosen = if (on) chosen - name else if (chosen.size < most) chosen + name else chosen }
                         Box(
-                            Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp))
-                                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
+                            Modifier.aspectRatio(1f).clip(Corner.item)
+                                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, Corner.item) else Modifier)
                                 .combinedClickable(
                                     onClick = { if (chosen.isEmpty()) onPick(name) else toggle() },
                                     onLongClick = if (onPickMany != null && most > 1) { { toggle() } } else null,
@@ -274,7 +273,7 @@ internal fun GalleryImagePicker(
                             if (on) Text("✓ ${chosen.indexOf(name) + 1}", style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp))
+                                    .background(MaterialTheme.colorScheme.primary, Corner.item).padding(horizontal = 4.dp))
                         }
                     }
                 }

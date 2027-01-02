@@ -121,7 +121,7 @@ object NightShift {
             "memory" -> "Memory test: each model alone on the NPU in turn, the NPU's memory read empty, with the model loaded, while its " +
                 "smallest request runs (twice) and after. Everything is unloaded for it; your models come back afterwards:\n" +
                 names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
-            "temperature" -> "Temperature test: one small sum asked four ways, after a short and a long conversation, and a longer task the same way, to see whether " +
+            "temperature" -> "Temperature test: one small sum asked three ways, after a short and a long conversation, and a longer task the same way, to see whether " +
                 "the Tiiny can think at one temperature and answer at another, and what that costs in time. Each model loaded in turn " +
                 "(the others come back afterwards):\n" + names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
             "decision" -> "Decision test: ${spec.optJSONArray("questions")?.length() ?: 0} questions with a known depth (Low, Medium, High), " +

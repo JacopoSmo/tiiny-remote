@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
@@ -204,11 +203,20 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
     fun toggle(e: ResultEntry) { selected = if (e.id in selected) selected - e.id else selected + e.id }
     // The Answer chip goes with the last NAS answer: it no longer filters then (it left an empty list behind).
     androidx.compose.runtime.LaunchedEffect(results.size) { if ((sub == ANSWER && results.none { it.kind == "answer" }) || (sub == DOCUMENT && results.none { it.kind == DOCUMENT })) sub = null }
+    // In a long text the list holds only the start of (5.9.5), 🔍 looks in its file, off the screen's thread: the search
+    // it was done for, and the results it found there.
+    val inFiles by androidx.compose.runtime.produceState("" to emptySet<String>(), query, results) {
+        if (query.isBlank() || results.none { it.cut }) return@produceState
+        kotlinx.coroutines.delay(150) // while typing, not for every letter
+        value = query to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            results.filter { it.cut && Find.matchesAny(query, it.title, st.store.whole(it), it.model) }.map { it.id }.toSet()
+        }
+    }
     val shown = results
         .filter { e ->
             val t = toolOf(e)
             (cat == null || categoryOf(t).id == cat) && (sub == null || t == sub) && GalleryFolders.shows(folder, e.folder) &&
-                (query.isBlank() || Find.matchesAny(query, e.title, e.text, e.model))
+                (query.isBlank() || Find.matchesAny(query, e.title, e.text, e.model) || (inFiles.first == query && e.id in inFiles.second))
         }
         .sortedBy { if (newest) -it.created else it.created }
     val fmt = when (group) {
@@ -442,21 +450,21 @@ private fun Thumb(e: ResultEntry, st: StudioViewModel, modifier: Modifier, marke
         else -> rememberThumbnail(main, 384)
     }
     Box(
-        modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp))
+        modifier.aspectRatio(1f).clip(Corner.item)
             .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
-            .then(if (marked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier),
+            .then(if (marked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, Corner.item) else Modifier),
     ) {
         if (bmp != null) Image(bmp.asImageBitmap(), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(e.title, style = MaterialTheme.typography.labelSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(6.dp))
         if (e.kind == "mesh" || e.kind == "video") Text(
             if (e.kind == "mesh") "🧊 3D" else "🎬 Video", style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
-                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f), Corner.item).padding(horizontal = 5.dp, vertical = 1.dp),
             color = androidx.compose.ui.graphics.Color.White,
         )
         if (marked) Text(
             "✓", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)).padding(horizontal = 6.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.primary, Corner.pill).padding(horizontal = 6.dp),
         )
     }
 }

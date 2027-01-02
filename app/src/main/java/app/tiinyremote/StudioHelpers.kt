@@ -330,6 +330,19 @@ fun StudioViewModel.rewriteDraft(text: String, how: String, models: List<ModelIn
 
 // ---------- "Edit this": a made picture goes to the Edit tool ----------
 
+/** [use] with the whole text of [e]: at once, or read first where the list keeps only its start (5.9.5). */
+internal fun StudioViewModel.withText(e: ResultEntry, use: (String) -> Unit) {
+    if (!e.cut) return use(e.text)
+    viewModelScope.launch { use(withContext(Dispatchers.IO) { store.whole(e) }) }
+}
+
+/** The whole text of [e] on the screen; null while it is read from its file (a moment, and only for a long one). */
+@androidx.compose.runtime.Composable
+internal fun wholeText(e: ResultEntry, st: StudioViewModel): String? {
+    val read = androidx.compose.runtime.produceState<String?>(null, e.id, e.cut) { if (e.cut) value = withContext(Dispatchers.IO) { st.store.whole(e) } }.value
+    return if (e.cut) read else e.text
+}
+
 /** Whether a result can go to the chat: a picture, or a result that is text (OCR, a transcript…). */
 fun StudioViewModel.canSendToChat(e: ResultEntry) = (e.kind == "image" && e.mainFile != null) || (e.files.isEmpty() && e.text.isNotBlank()) ||
     (e.kind in setOf("ocr", "description", "transcript", "classification") && e.text.isNotBlank())
@@ -342,7 +355,7 @@ fun StudioViewModel.sendToChat(e: ResultEntry, file: String? = null) {
             // Named by the result (5.8.21): the Gallery's or an automation's title.
             val source = (if (e.kind == "image") "🖼 " else "") + e.title.take(60)
             if (e.kind == "image" && name != null) Inputs.fromFile(store.file(name))?.let { ToChat(it, null, source = source) }
-            else if (e.text.isNotBlank()) ToChat(null, PickedFile(e.title.take(80), e.text.take(60_000), e.text.length > 60_000, e.text.takeIf { it.length > 60_000 }), source = source)
+            else if (e.text.isNotBlank()) store.whole(e).let { t -> ToChat(null, PickedFile(e.title.take(80), t.take(60_000), t.length > 60_000, t.takeIf { it.length > 60_000 }), source = source) }
             else null
         }
         if (out == null) note("This result can't go to the chat.") else _toChat.value = out

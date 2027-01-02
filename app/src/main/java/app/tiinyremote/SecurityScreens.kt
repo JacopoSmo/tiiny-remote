@@ -62,7 +62,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             }
         })
     }
-    lockWhy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    lockWhy?.let { ErrorLine(it) }
     if (cur.appLock) SettingDropdown("Lock", LOCK_AFTER, cur.lockAfter.toString()) { vm.setDisplay(cur.copy(lockAfter = it.toInt())) }
 
     // ---- Recent apps
@@ -189,9 +189,9 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     }
     // Turned on with an older, shorter password (before this check): it doesn't run until there's a new one.
     if (autoOn && (store.backupPassword()?.length ?: 0) < 12) Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (store.backupPassword() == null) "No backup password is remembered on this phone (one remembered on another phone can't be read here), so the weekly backup waits for one."
-            else "The remembered backup password is shorter than 12 characters, so the weekly backup waits for a new one.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+        ErrorLine(if (store.backupPassword() == null) "No backup password is remembered on this phone (one remembered on another phone can't be read here), so the weekly backup waits for one."
+            else "The remembered backup password is shorter than 12 characters, so the weekly backup waits for a new one.", Modifier.weight(1f),
+            )
         TextButton(onClick = { autoAsk = true }) { BtnLabel("New password", symbol = "🔐", note = "Set a new backup password, for the weekly backup") }
     }
     if (autoOn) {

@@ -436,7 +436,7 @@ fun AppRoot(vm: MainViewModel) {
                             if (tab == 1 || tab == 2 || tab == 6) {
                                 var copies by remember { mutableStateOf(false) }
                                 IconButton(onClick = { copies = true }, modifier = Modifier.hint("Copies kept on the Tiiny")) {
-                                    Text("🗃", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Copies kept on the Tiiny" })
+                                    Text("🗃", style = MaterialTheme.typography.sign, modifier = Modifier.semantics { contentDescription = "Copies kept on the Tiiny" })
                                 }
                                 if (copies) TiinyCopiesDialog(st) { copies = false }
                             }
@@ -444,13 +444,13 @@ fun AppRoot(vm: MainViewModel) {
                             if (tab == 0) {
                                 var recsOpen by remember { mutableStateOf(false) }
                                 IconButton(onClick = { recsOpen = true }, modifier = Modifier.hint("Recommended models")) {
-                                    Text("👍", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Recommended models" })
+                                    Text("👍", style = MaterialTheme.typography.sign, modifier = Modifier.semantics { contentDescription = "Recommended models" })
                                 }
                                 if (recsOpen) RecsDialog(st, s.models) { recsOpen = false }
                             }
                             // Models: "Help me choose" asks the chat model which model fits what you want to do.
                             if (tab == 0) IconButton(onClick = { st.askInChat(HELP_CHOOSE_DRAFT) }, modifier = Modifier.hint("Help me choose a model")) {
-                                Text("🧭", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Help me choose a model" })
+                                Text("🧭", style = MaterialTheme.typography.sign, modifier = Modifier.semantics { contentDescription = "Help me choose a model" })
                             }
                             IconButton(onClick = { vm.refreshNow(); if (tab == 5) av.refresh() }, modifier = Modifier.hint("Refresh")) { // in Automate: its results too
                                 Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
@@ -610,7 +610,7 @@ fun AppRoot(vm: MainViewModel) {
             title = { Text("${d.model.name.substringAfterLast('/')} was dropped") },
             // Its own short text (5.8.58), scrolling if it must; no signs in it: they are on the two buttons.
             text = {
-                androidx.compose.foundation.layout.Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                androidx.compose.foundation.layout.Column(Modifier.heightIn(max = Most.part).verticalScroll(rememberScrollState())) {
                     Text(NpuRoom.window(d.model.name.substringAfterLast('/'), d.fill, d.mem, d.giveWay?.name?.substringAfterLast('/'), d.giveWay?.id == s.settings.helperModel, d.reason))
                 }
             },

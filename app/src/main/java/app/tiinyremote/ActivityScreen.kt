@@ -49,9 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.content.Context
 
 // The Activity page: the device's state, unlocking, and the log.
@@ -268,7 +266,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val topDay by remember(list) { derivedStateOf { logList.firstVisibleItemIndex.takeIf { it >= 1 }?.let { list.getOrNull(it - 1) }?.let { LogDays.dayOf(it.ms) } } }
         topDay?.let { d ->
             Surface(
-                color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(bottomStart = 8.dp),
+                color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(bottomStart = Corner.ITEM),
                 modifier = Modifier.align(Alignment.TopEnd),
             ) {
                 Text(LogDays.heading(d, today, SCREEN), style = MaterialTheme.typography.labelMedium,
@@ -303,22 +301,21 @@ internal fun LogRow(e: LogEntry, chosen: Boolean, choosing: Boolean, onChoose: (
         Box(Modifier.width(4.dp).fillMaxHeight().background(c))
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(e.time, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(e.time, style = MaterialTheme.typography.fixed, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(Space.gap))
                 Text(ApiLog.shown(e.type), style = MaterialTheme.typography.labelSmall, color = c)
                 if (chosen) {
                     Spacer(Modifier.width(Space.gap))
-                    Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("✓", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
                 if (e.error) {
                     Spacer(Modifier.width(Space.gap))
-                    Text("⚠", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    Text("⚠", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
             Text(
                 e.text,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.fixed,
                 maxLines = if (open) Int.MAX_VALUE else 3,
                 overflow = TextOverflow.Ellipsis,
             )

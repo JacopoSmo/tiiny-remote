@@ -3,7 +3,6 @@ package app.tiinyremote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.filled.Share
@@ -274,7 +273,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         }
     }
     if (marked.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, Corner.item).padding(horizontal = 10.dp),
         ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark every result") }
@@ -326,7 +325,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         Card(
             Modifier.fillMaxWidth()
                 .combinedClickable(onClick = { if (marked.isNotEmpty()) toggle() else open = !open }, onLongClick = { toggle() })
-                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier),
+                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, Corner.card) else Modifier),
         ) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 Text(
@@ -422,7 +421,7 @@ private fun AutomationEditor(
                     if (it != "nas" || conn.nasReady) a = a.copy(where = it)
                 }
                 if (!conn.nasReady && a.where != "nas") Text("The NAS agent runs it with the phone off: set it up under Connectors.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (a.where == "nas" && !conn.nasReady) Text("Set up the NAS agent under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (a.where == "nas" && !conn.nasReady) ErrorLine("Set up the NAS agent under Connectors first.")
                 // 2. Input or tools
                 if (a.kind == "process") {
                     Text("Input", style = MaterialTheme.typography.titleMedium)
@@ -442,7 +441,7 @@ private fun AutomationEditor(
                                 Spacer(Modifier.width(Space.section))
                                 Switch(checked = a.unreadOnly, onCheckedChange = { a = a.copy(unreadOnly = it) })
                             }
-                            if (!conn.emailReady) Text("Set up email under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            if (!conn.emailReady) ErrorLine("Set up email under Connectors first.")
                         }
                     }
                 } else {

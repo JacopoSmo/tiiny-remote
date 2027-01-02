@@ -4,7 +4,6 @@ package app.tiinyremote
 
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.List
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.content.Context

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -175,7 +174,7 @@ internal fun ResultVideo(
         failed?.let {
             Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.Center).padding(Space.card))
         }
-        val pill = Modifier.padding(4.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50))
+        val pill = Modifier.padding(4.dp).background(Color.Black.copy(alpha = 0.45f), Corner.pill)
         val white = ButtonDefaults.textButtonColors(contentColor = Color.White)
         if (failed == null) TextButton(onClick = toggle, colors = white, modifier = Modifier.align(Alignment.BottomStart).then(pill)) {
             if (playing) BtnLabel("Pause", symbol = "⏸", note = "Pause this video; a tap on the video does the same")
@@ -218,7 +217,7 @@ internal fun seekPart(posMs: Long, durMs: Long): Float = if (durMs <= 0) 0f else
 /** The slider of the sound [file] while the app's player plays it; nothing otherwise. And why it didn't play, if it didn't. */
 @Composable
 internal fun SoundSeek(file: java.io.File, modifier: Modifier = Modifier) {
-    Player.failed?.takeIf { it.first == file.name }?.let { Text(it.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    Player.failed?.takeIf { it.first == file.name }?.let { ErrorLine(it.second) }
     if (Player.playing != file.name) return
     var pos by remember(file.name) { mutableStateOf(0L) }
     var dur by remember(file.name) { mutableStateOf(0L) }

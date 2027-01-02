@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -157,7 +156,7 @@ private fun UndoInline() {
     androidx.compose.material3.Surface(
         color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface,
         contentColor = androidx.compose.material3.MaterialTheme.colorScheme.inverseOnSurface,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        shape = Corner.item,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     ) {
         androidx.compose.foundation.layout.Row(Modifier.padding(start = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

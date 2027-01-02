@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -193,7 +192,7 @@ private fun ShapeButton(shape: Shape?, label: String, selected: Boolean, onClick
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                 if (shape != null) {
                     val k = 24f / maxOf(shape.w, shape.h)
-                    Box(Modifier.size((shape.w * k).dp, (shape.h * k).dp).border(2.dp, color, RoundedCornerShape(4.dp)))
+                    Box(Modifier.size((shape.w * k).dp, (shape.h * k).dp).border(2.dp, color, Corner.bar))
                 } else {
                     Text("🖼")
                 }
@@ -279,7 +278,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     if (edit) {
         LabelRow("Source image", if (refs > 1) "source + up to ${refs - 1} references" else "pick an image or one of yours")
         ImagePickerRow(images, refs, st) { images = it }
-        if (refs > 1 && images.size > 1) Hint("Call them \"image 1\", \"image 2\" … in the instruction.")
+        if (refs > 1 && images.size > 1) Explain("Call them \"image 1\", \"image 2\" … in the instruction.")
         QuickEdits(st, models, images.firstOrNull())
     }
 
@@ -343,7 +342,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         }
     }
     HelperLine(st, only = "Improving")
-    if (qwenImage && pe != null) Hint("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")
+    if (qwenImage && pe != null) Explain("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (edit) {
             for (c in EDIT_CHIPS) AssistChip(
@@ -375,7 +374,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         )
         AssistChip(onClick = { editingChar = PicCharacter("", "", Random.nextLong(0, 1L shl 31)) }, label = { Text("+ Character") }, modifier = Modifier.hint("Describe someone once; ticked, they look the same in every image"))
     }
-    if (characters.isEmpty()) Hint("Describe someone once; tick them and they look the same in every image.")
+    if (characters.isEmpty()) Explain("Describe someone once; tick them and they look the same in every image.")
     editingChar?.let { ch ->
         CharacterDialog(ch, taken = characters.map { it.name }.filter { it != ch.name }.toSet(), onClose = { editingChar = null }, onDelete = {
             saveChars(characters.filter { it.name != ch.name }); chosen = chosen - ch.name; editingChar = null
@@ -585,10 +584,10 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
             runCatching { pick.launch(DocText.MIMES) }.onFailure { error = "No file picker found." }
         }, enabled = !opening) { BtnLabel(if (opening) "Opening…" else "File", symbol = "📄", note = "Pick an image or a document (PDF, Word and the like) from the phone") }
     }) { imgs -> source = imgs.firstOrNull()?.let { TextSource.Picture("your image", it) } }
-    error?.let { Hint(it, warn = true) }
+    error?.let { ErrorLine(it) }
     when (val s = source) {
         is TextSource.Picture -> {
-            Image(s.image.preview.asImageBitmap(), s.name, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
+            Image(s.image.preview.asImageBitmap(), s.name, Modifier.fillMaxWidth().heightIn(max = Most.part), contentScale = ContentScale.Fit)
             TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Pages -> {
@@ -630,7 +629,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
         doc != null || ownText != null -> null
         else -> notReady
     }
-    RunPanel("ocr", if (source is TextSource.Pages && ownText == null) "Read text  ·  ${(source as TextSource.Pages).pages.size} pages" else "Read text", why == null, why, st) {
+    RunPanel("ocr", if (source is TextSource.Pages && ownText == null) "Read text  ·  ${count((source as TextSource.Pages).pages.size, "page")}" else "Read text", why == null, why, st) {
         val s = source!!
         val id = model?.id ?: ""
         val byText = ownText != null
@@ -639,7 +638,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
                 is TextSource.Picture -> Tools.ocr(c, store, id, s.image.dataUri, p)
                 // Its name says which way it was read (5.8.158), and so does its model: "document" or the OCR model.
                 is TextSource.Pages -> if (byText) {
-                    ApiLog.add("Read text: a document by its own text (${DocText.ownChars(s.own)} characters, ${s.total} pages), without the model", "Create")
+                    ApiLog.add("Read text: a document by its own text (${DocText.ownChars(s.own)} characters, ${count(s.total, "page")}), without the model", "Create")
                     ResultEntry(store.newId(), "ocr", "Text from ${s.name} (its own text)", emptyList(), s.own, "document", System.currentTimeMillis())
                 } else Tools.ocrPages(c, store, id, s.name, s.pages, s.total, p)
                 is TextSource.Document -> ResultEntry(store.newId(), "ocr", "Text from ${s.name}", emptyList(), s.text, "document", System.currentTimeMillis())
@@ -682,7 +681,7 @@ private fun CharacterDialog(ch: PicCharacter, taken: Set<String>, onClose: () ->
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (twice) Text("Another character has that name: choose another, or change that one.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (twice) ErrorLine("Another character has that name: choose another, or change that one.")
                 Box {
                     OutlinedTextField(
                         desc, { desc = it.take(600) }, label = { Text("How they look") }, minLines = 3, modifier = Modifier.fillMaxWidth(),

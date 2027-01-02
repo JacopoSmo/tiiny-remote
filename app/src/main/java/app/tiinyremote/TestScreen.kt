@@ -5,7 +5,6 @@ package app.tiinyremote
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.List
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -281,7 +279,7 @@ internal fun PromptBox(text: String) {
     val toClipboard = copier()
     Column(
         Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, Corner.item)
             .padding(8.dp),
     ) {
         Text(text, style = MaterialTheme.typography.bodySmall)
@@ -379,7 +377,7 @@ internal fun StaleNote(s: UiState, t: Tests, kind: String) {
     val reuse by t.reuseHistory.collectAsState()
     val why = remember(s.models, speed, quality, decision, temp, translate, memory, reuse, StateLine.tiinyOs) { t.stale(kind, s.models) }
     if (why.isEmpty()) return
-    Text("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    ErrorLine("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.")
 }
 
 /** One kept result of the Memory test or the Reuse check: whose, when, and on which TiinyOS service version. */
