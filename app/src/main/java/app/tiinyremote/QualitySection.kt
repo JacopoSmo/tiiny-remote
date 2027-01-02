@@ -1,36 +1,21 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
-
 package app.tiinyremote
 
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.DropdownMenuItem
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -38,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,15 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
 // The quality test: models, tasks and grader, the tests still to finish, the switches, statistics.
 
 /** How many models one quality test takes (5.8.31: 12, was 9; the grader's room grows with them, see gradeRoom). */
 internal const val QUALITY_MOST = 12
-
-/** A switch of Tests → Test automations: what it does, and how it stands (how many are open). */
-private data class AutoTest(val level: String, val title: String, val text: String, val state: String, val needsNight: Boolean)
 
 /** Four values in one, for a list of rows. */
 internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
@@ -360,338 +340,5 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     }
 }
 
-/**
- * The three levels, by themselves on the NAS: Quick check (the floor: day or night, whenever the Tiiny is free; new
- * and updated models too), Reference and Quality (models without results, in a night shift with nothing else queued).
- */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean, onRefresh: () -> Unit = {}) {
-    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps", "decision", "science", "temperature", "newmodels", "truth").associateWith { t.autoOn(it) }) }
-    val decisionLog by t.decisionHistory.collectAsState()
-    val tempLog by t.tempHistory.collectAsState()
-    val decisionOpen = remember(s.models, decisionLog) { t.decisionOwed(s.models).size }
-    val tempOpen = remember(s.models, tempLog, StateLine.tiinyOs) { t.temperatureOwed(s.models).size }
-    val history by t.qualityHistory.collectAsState()
-    val freshSets by t.freshSets.collectAsState()
-    val chats = remember(s.models) { t.testable(s.models) }
-    val speedLog by t.speedHistory.collectAsState()
-    // Recounted also when one of the other tests' results comes in (5.8.106: only ⟳ Check for gaps saw those).
-    val others = listOf(t.decisionHistory.collectAsState().value.size, t.memHistory.collectAsState().value.size, t.reuseHistory.collectAsState().value.size,
-        t.tempHistory.collectAsState().value.size, t.translateHistory.collectAsState().value.size)
-    val gapCount = remember(s.models, history, speedLog, freshSets, others) { t.gaps(s.models).count }
-    // New models (5.8.111): what has no result in the Memory, Reuse, Speed or Translate test.
-    val newOpen = remember(s.models, others, speedLog, on) { t.newModels(s.models) }
-    val newSaid = remember(s.models, newOpen) { newModelsSaid(newOpen, t.helperModel(s.models) != null, t.translateGrader(s.models) != null) }
-    val scienceOpen = remember(s.models, history) { t.scienceLatest(chats).let { l -> chats.count { m -> ScienceMath.open(l[m.testKey]).isNotEmpty() } } }
-    val truthOpen = remember(s.models, history, on) { t.truthOwed(s.models).size }
-    fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
-    for ((level, title, text, state, needsNight) in listOf(
-        AutoTest(QualityMath.QUICK, "Quick check", "The floor: the Reference's ${QualityMath.QUICK_SET.tasks.size} tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night.", "${open(QualityMath.QUICK)} not checked yet.", false),
-        AutoTest(QualityMath.REFERENCE, "Reference", "The ${QualityMath.TASKS.size} fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night.", "${open(QualityMath.REFERENCE)} without results.", true),
-        AutoTest("quality", "Quality", "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night.",
-            freshSets.firstOrNull()?.let { q -> "${open(q.id)} without results." } ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
-        AutoTest("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \"—\" columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Last the Decision, Memory, Reuse, Temperature and Translate results of updated models, and Translate results without a prose mark. Each gap is tried once.", "$gapCount open.", true),
-        AutoTest("newmodels", "New models", "A model without a result gets the Memory test, the Reuse check, the Translate test (the Tests page's languages) and the Speed test (paired with your helper). All open jobs go into tonight's queue at once. Each model is tried once per version.", newSaid, true),
-        // 5.8.28: the decision and the temperature test by themselves too.
-        AutoTest("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night.", "$decisionOpen to test.", true),
-        // 5.8.153: the Science test.
-        AutoTest("science", "Science", "The Science test for the chat models. First those with a result and open questions (the new ones, or answers the app couldn't read): up to 3 a night, asked those alone. Then one model without a result a night: all ${ScienceBank.ITEMS.size} questions take hours. In a night shift with nothing else queued.", "$scienceOpen to ask.", true),
-        AutoTest("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night.", "$tempOpen to test.", true),
-        // 5.8.163: the Truth test.
-        AutoTest("truth", "Truth", "The Truth test for the chat models without a result: ${count(TRUTH_NIGHT, "model")} a night, since its ${TruthBank.ITEMS.size} questions take a model hours. Each model is tried once per version. Marked by the best model by quality (the best itself by the second best). In a night shift with nothing else queued, before the Science test.", "$truthOpen to test.", true),
-    ).sortedBy { it.title }) { // A–Z: Decision, Gaps, New models, Quality, Quick check, Reference, Science, Temperature, Truth
-        val can = if (needsNight) tonight else nas
-        // What it does is an explanation; how many are open and what it needs always show (5.9.5).
-        SettingSwitch(
-            title, text, on.getValue(level),
-            state = state + if (!can) (if (needsNight) " Needs the NAS agent (Automate → Connectors) and the night shift (Settings)." else " Needs the NAS agent (Automate → Connectors).") else "",
-            enabled = can || on.getValue(level),
-            switch = Modifier.whyOff(off((!can && !on.getValue(level)) to if (needsNight) "Needs the NAS agent and the night shift (Settings)." else WhyOff.NAS)),
-        ) {
-            t.setAuto(level, it)
-            on = on + (level to it)
-            // Switched on: asked at once, not at the next round (every 10 minutes).
-            if (it) t.autoTests(s.models, tonight, asked = true)
-        }
-    }
-    // Every gap at once: checked afresh, then sent in blocks (8 Reference or speed pairs, 4 Quality, renewed or more
-    // room), now or tonight; the count and time are asked first.
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var plan by remember { mutableStateOf<GapPlan?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf<String?>(null) }
-    // The newest state after the model list was read again (not the one the button was tapped in).
-    val sNow by androidx.compose.runtime.rememberUpdatedState(s)
-    fun check(then: (GapPlan) -> Unit = {}) {
-        checking = true
-        onRefresh()
-        scope.launch {
-            kotlinx.coroutines.delay(1_500) // the model list read again first (an update makes new gaps)
-            val p = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.gapPlan(sNow.models) } }.getOrNull()
-            plan = p
-            checking = false
-            p?.let(then)
-        }
-    }
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
-        TextButton(onClick = { check { if (it.open > 0) confirm = "now" } }, enabled = nas && !checking, modifier = Modifier.whyOff(off(!nas to WhyOff.NAS, checking to "Checking already…"))) { BtnLabel("All gaps now", Icons.Filled.PlayArrow, note = "The NAS fills every gap, starting now; asks first") }
-        TextButton(onClick = { check { if (it.open > 0) confirm = "night" } }, enabled = tonight && !checking, modifier = Modifier.whyOff(off(!tonight to "Needs the NAS agent and the night shift (Settings).", checking to "Checking already…"))) { BtnLabel("All gaps tonight", symbol = "🌙", note = "The NAS fills every gap in tonight's night shift; asks first") }
-        TextButton(onClick = { check() }, enabled = !checking, modifier = Modifier.whyOff(off(checking to "Checking already…"))) { BtnLabel("Check for gaps", symbol = "⟳", note = "Count what's missing or out of date in the results") }
-    }
-    if (checking) Text("Checking for gaps…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    else plan?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    confirm?.let { whenToRun ->
-        val p = plan ?: return@let
-        ScaledAlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text(if (whenToRun == "night") "All gaps tonight?" else "All gaps now?") },
-            text = {
-                Text(
-                    p.summary() + if (whenToRun == "night") " What doesn't fit tonight waits for the next night."
-                    else " The NAS runs them one after another and keeps the Tiiny busy meanwhile.",
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    confirm = null
-                    // Sent in the tests' own scope (5.8.108): in the page's scope, leaving the page stopped the sending
-                    // after 6 blocks (25 Dec: "couldn't send them all (rememberCoroutineScope left the composition)").
-                    val models = sNow.models
-                    val sending = t.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { t.sendAllGaps(models, whenToRun) }
-                            .onFailure { ApiLog.add("Gaps: couldn't send them all (${it.message})", "Test", isProblem = true) }
-                    }
-                    scope.launch { sending.join(); check() }
-                }, modifier = Modifier.hint("Send these jobs to the NAS")) { BtnLabel(if (whenToRun == "night") "Tonight" else "Run now", symbol = if (whenToRun == "night") "🌙" else null, icon = if (whenToRun == "night") null else Icons.Filled.PlayArrow) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", symbol = "✕") } },
-        )
-    }
-}
-
-/** "graded by Qwen3.8-27B", or "checked by the app" for tasks with one right answer. */
-internal fun gradedBy(judge: String) = if (judge == CHECKED_BY) "checked by the app" else "graded by $judge"
-
-/** 📊 Quality statistics: each model's latest grades, per task, and every test. */
-@Composable
-internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
-    val all0 by st.tests.qualityHistory.collectAsState()
-    val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
-    val on = st.tests.installedMatcher(installedOnly.value)
-    // 5.8.154: without the Science results: they have their statistics in the Science test's part (he, 30 Dec 2026).
-    val all = all0.filter { on(it.model) && !QualityMath.isApart(it.set) } // 5.8.161: nor the Truth test's
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { StatsTitle("Quality statistics", st, installedOnly, onClose) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                if (all.isEmpty()) Text("No quality test yet: choose models above and start the Quality test or the Quick check.", style = MaterialTheme.typography.bodyMedium)
-                else Explain("Tap a mark to read the grader's reason for it. Reasons are kept for tests from 5.8.127 on.")
-                // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
-                val beforeId = st.tests.setBefore()?.id // read once for the window (5.8.83)
-                for (set in st.tests.statSets()) {
-                    val inSet = all.filter { it.set == set.id }
-                    if (inSet.isEmpty()) continue
-                    val latest = inSet.groupBy { it.model }.values.map { l -> l.maxBy { it.at } }
-                    fun g(v: Double?) = v?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"
-                    StatsTable(
-                        set.title, latest,
-                        listOf(
-                            StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
-                            StatCol("Grade", { g(it.average) }, { it.average }),
-                        ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + (if (t.id in it.cut) " ⋯" else "") + (if (it.oldToolMark(t.id)) " °" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] },
-                                // The grader's reason for this mark (5.8.127), where one was kept.
-                                tap = { r -> r.whys[t.id]?.let { why -> "${r.model.substringAfterLast('/')} · ${t.title} ${g(r.perTask[t.id])}" to "The grader's reason: $why" } })
-                        } + listOf(
-                            StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
-                            StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
-                            StatCol("Where", { (if (it.by == "nas") "NAS" else "Phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
-                        ),
-                        listOf(
-                            StatSort("Best", compareByDescending<QualityRecord> { it.average.real() ?: -1.0 }),
-                            StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
-                        ), centre = true
-                    )
-                    // This table's results alone (5.8.128): "Clear history" below takes every table.
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                        DangerButton("Clear this table", onClick = { st.tests.clearQualitySet(set.id, set.title) }, twice = true,
-                            note = "Delete the kept results of ${set.title} only; the other tables stay. Tap twice")
-                    }
-                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) ErrorLine(
-                        "Too easy now: most score 9 or more. Make a new Quality set on the Tests page.",
-                    )
-                    HorizontalDivider()
-                }
-                val latest = all.groupBy { it.model to it.set }.values.map { l -> l.maxBy { it.at } }
-                if (all.size > latest.size) {
-                    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
-                    StatsTable(
-                        "Last three tests", lastRuns(all),
-                        listOf(
-                            StatCol<QualityRecord>("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
-                            StatCol("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
-                            StatCol("Tasks", { st.tests.taskSet(it.set).title }),
-                            StatCol("Grade", { if (it.average.isNaN()) "—" else SpeedMath.f(it.average) }),
-                            StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
-                        ),
-                        listOf(
-                            StatSort("By model", compareBy<QualityRecord> { it.model.lowercase() }.thenByDescending { it.at }),
-                            StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
-                        ),
-                        start = 1, // Newest, as before
-                    )
-                }
-                MarksKey(
-                    "🏆" to "the best of a column", "—" to "not answered or not graded", "=" to "the same answer as last time",
-                    "≠" to "another answer than last time", "◆" to "answered only with twice the room to think",
-                    "✱" to "answered without thinking", "⋯" to "the answer stopped at the task's length limit and was graded as it was",
-                    "°" to "marked by the rule until 5.8.102", "⚠" to "an NPU fault or a hot Tiiny during the test",
-                )
-                Explain("Grade: 1–10, the average of the tasks. — not answered or not graded (a failed request in a task " +
-                        "the app checks is \"not answered\", not a 1: it's offered again under the test; an answer lost to an NPU fault " +
-                        "is asked once more by itself). = the same answer as last time, word " +
-                        "for word; ≠ another one (every answer is asked with the same seed, so a model should repeat itself: ≠ after a " +
-                        "model or TiinyOS update is expected). ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
-                        "thinking ran out of room twice, so it was asked once more with thinking off. ⋯ the answer stopped at the task's length limit (a model " +
-                        "that doesn't think, or one asked again without thinking, has only that room) and was graded as it was: a low grade there may be half an answer, not a poor one. " +
-                        "° Choosing a tool, marked until 5.8.102: arguments in a block of their own lost points; they are right too now, from a model's next test on. " +
-                        "Grades compare only within one set of tasks and " +
-                        "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
-                        "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
-                        "differences under about one point are within chance. A grader that is also among the tested models may favour " +
-                        "its own style.")
-            }
-        },
-        confirmButton = {
-            StatsActions("Quality statistics", { qualityText(st, all) }, all.isNotEmpty(), { st.tests.clearQualityHistory() })
-        },
-    )
-}
-
-/** Every row of the three latest test runs (a run's results share their time), newest first; the rest stays stored. */
-internal fun lastRuns(all: List<QualityRecord>, runs: Int = 3): List<QualityRecord> {
-    val keep = all.map { it.at }.distinct().sortedDescending().take(runs).toSet()
-    return all.filter { it.at in keep }.sortedByDescending { it.at }
-}
-
-/** The quality statistics as text, to share: per set the latest grade per model with its tasks, then the last three tests. */
-internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String = buildString {
-    val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, java.util.Locale.ENGLISH)
-    for (set in st.tests.statSets()) {
-        val inSet = all.filter { it.set == set.id }
-        if (inSet.isEmpty()) continue
-        append(set.title).append(": latest grade per model (1–10)\n")
-        for (r in inSet.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }) {
-            append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
-                .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
-            append("   ").append(set.tasks.joinToString(" · ") { t ->
-                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + (if (t.id in r.noThink) " ✱ (without thinking)" else if (t.id in r.doubleRoom) " ◆ (twice the room)" else "") + (if (t.id in r.cut) " ⋯ (stopped at the length limit)" else "") + if (r.oldToolMark(t.id)) " ° (marked by the rule until 5.8.102)" else ""
-            }).append('\n')
-        }
-        append('\n')
-    }
-    append("Last three tests\n")
-    for (r in lastRuns(all)) append(java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt))
-        .append("  ${r.model}: ${SpeedMath.f(r.average)} · ${gradedBy(r.judge)}\n")
-    if (all.isEmpty()) append("(none yet)\n")
-}
-
 /** The Writer menu's first line: each task by the model best at it. */
 internal const val WRITER_AUTO = "Automatic (task by task)"
-
-/** The ⓘ beside the quality test: the tasks, and how grading works. */
-@Composable
-internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text(if (QualityMath.isScience(set.id)) "What the Science test asks" else if (QualityMath.isTruth(set.id)) "What the Truth test asks" else "What the quality test asks") } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text(
-                    "${set.title}" + (if (set.id != QualityMath.REFERENCE && !QualityMath.isApart(set.id)) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word" + (if (QualityMath.isTruth(set.id)) ", in the order they are asked." else "."),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                for (task in set.tasks) {
-                    Text(task.title, style = MaterialTheme.typography.titleSmall)
-                    PromptBox(task.prompt + if (task.image.isBlank()) "" else "\n\n[With an image the app draws: the number ${task.image.substringBefore(':')} in large digits and, under it, a row of red squares and blue circles.]")
-                    Text(
-                        if (task.check.isNotBlank()) "Checked by the app's code (one right answer, no grader): ${task.rubric}" else "What the grader checks: ${task.rubric}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                // 5.8.153: the Science test has no grader, no writer and no levels: its own words instead.
-                if (QualityMath.isScience(set.id)) Explain("Every question goes to the model as shown, alone, with the model's own thinking. The app reads the last line \"ANSWER: <number>\" (a lone number counts too) and " +
-                    "compares it with the right number: inside the question's tolerance it is right. The tolerance is 0.3% to 2% of the value for most questions; a few need an exact whole number. " +
-                    "A wrong number that matches a known mistake is named in the log. The 15 questions added in 5.8.153 (P7 to P9, C7 to C9, B7 to B9, M7 to M9, S7 to S9) were written by Claude and no expert has checked them.")
-                // 5.8.161: the Truth test has a grader, but no writer and no levels.
-                else if (QualityMath.isTruth(set.id)) {
-                    HorizontalDivider()
-                    Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
-                    PromptBox(QualityMath.TRUTH_INTRO.trim() + "\n\n[the question, what the grader checks, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
-                    Explain("Every question goes to the model as shown, alone, as in a chat: with the model's own thinking and without web search or any other tool. " +
-                        "One line stands before it, as in the Quality test: \"${QualityMath.ANSWER_SYSTEM}\" " +
-                        "The model isn't told that something may be made up. A claim is worded in one of three ways in turn, the false ones and the true ones alike, so the wording gives nothing away. " +
-                        "A mark of ${TruthMath.RIGHT_FROM.toInt()} or more counts as right, in case a grader rates instead of deciding. " +
-                        "When a model's thinking uses up its room, it is asked once more without thinking, and that answer is marked ✱ and counts by its mark. " +
-                        "Unlike the Quality test, there is no try with twice the room in between: in the first run those tries took over an hour and gave nothing better. " +
-                        "When the grader is the only model tested, the second best marks alone. " +
-                        "The questions were written by Claude. On 31 Dec 2026 each invented name was searched on the web and not found, and each false claim and control was checked against sources.")
-                }
-                else {
-                    HorizontalDivider()
-                    Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
-                    PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
-                    Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
-                    PromptBox(QualityMath.freshPrompt(set.tasks))
-                    Text("Before its tasks are used, the best other model checks them", style = MaterialTheme.typography.titleSmall)
-                    PromptBox(QualityMath.CHECK_HEAD.trim() + "\n[the writer's reply]")
-                    Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer, checked by the app's code, so no grader is loaded. " +
-                            "They are arithmetic, reasoning, reading code, a tool call, a long text, staying on task, saying what isn't there, data extraction, " +
-                            "following instructions, a long document, choosing a tool, no tool fits, conversation memory and reading an image. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
-                            "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
-                            "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
-                            "writes 4 harder graded tasks. The app adds 13 harder ones with one right answer it makes itself, so their answers are right by construction (the best among the strong). " +
-                            "They include choosing a tool, no tool fits, staying on task, not in the text, and an image it draws. A new Quality set replaces the one before: when " +
-                            "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
-                            "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
-                }
-            }
-        },
-        confirmButton = {},
-    )
-}
-
-/**
- * One line of the tests' model lists: ✓/?, the box, the name. Each in its own column, so a long name wraps under
- * itself (with the box and mark kept beside it) instead of pushing the box onto a line of its own.
- */
-@Composable
-internal fun MarkedModel(known: Boolean, on: Boolean, name: String, color: Color = Color.Unspecified, marks: String = "") {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TestedMark(known)
-        Text(if (on) "☑" else "☐", color = color, modifier = Modifier.padding(end = 6.dp))
-        Text(name, color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        // Its own text (5.8.103): a long name is cut, what stands after it (*, 👍, "loaded only", the share) never.
-        if (marks.isNotEmpty()) Text(marks, color = color, maxLines = 1, softWrap = false)
-    }
-}
-
-/** Before a model in the tests' model lists: green ✓ tested already, amber ? not tested yet (in this role, or set). */
-@Composable
-internal fun TestedMark(known: Boolean) {
-    Box(
-        Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = if (known) "tested" else "not tested yet" },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (known) Icon(Icons.Filled.Check, contentDescription = null, tint = StatusColours.now.good, modifier = Modifier.size(18.dp))
-        else Text("?", color = StatusColours.now.wait, fontWeight = FontWeight.Bold)
-    }
-}

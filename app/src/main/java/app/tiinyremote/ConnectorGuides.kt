@@ -13,6 +13,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Settings
+import android.content.Context
 
 // The set-up guides of Automate → Connectors.
 /**
@@ -240,4 +246,23 @@ internal val NAS_STEPS = listOf(
     "A token was seen? A new one in the setup file replaces the agent's, also one from 🔑 New key; then " +
         "enter it here and Test:" to
         "cd ~/tiiny-agent && NEW=$(openssl rand -hex 24) && sed -i \"s#AGENT_TOKEN: .*#AGENT_TOKEN: \\\"\$NEW\\\"#\" docker-compose.yml && sudo docker compose up -d && echo \$NEW",
+)
+
+/** SearXNG in Docker on the NAS, over SSH: what Settings → Web search → Set up SearXNG shows. */
+internal val SEARX_STEPS = listOf(
+    "1. Connect to the NAS with your SSH app (on Ugreen: Control Panel → Terminal → SSH on). Then make a folder and SearXNG's settings: " +
+        "JSON answers on (the app needs them), the bot limiter off (it's only for you), a random secret." to
+        "mkdir -p ~/searxng/config && cd ~/searxng\ncat > config/settings.yml <<EOF\nuse_default_settings: true\nserver:\n" +
+        "  secret_key: \"$(openssl rand -hex 32)\"\n  limiter: false\n  image_proxy: false\nsearch:\n  formats:\n    - html\n    - json\nEOF",
+    "2. Write the setup file (paste the whole block):" to
+        "cat > docker-compose.yml <<'EOF'\nservices:\n  searxng:\n    image: searxng/searxng:latest\n    container_name: searxng\n" +
+        "    restart: unless-stopped\n    ports:\n      - \"8888:8080\"\n    volumes:\n      - ./config:/etc/searxng\nEOF",
+    "3. Start it (if \"compose\" isn't known: sudo docker-compose up -d):" to "sudo docker compose up -d",
+    "4. Check it: after a few seconds the search should answer with {\"query\": \"test\"…; the last line shows the NAS's address (192.168.…). " +
+        "If it doesn't answer, sudo docker logs searxng says why." to
+        "curl -s \"http://localhost:8888/search?q=test&format=json\" | head -c 300; echo\nhostname -I",
+    "5. Here in Settings: SearXNG address http://<NAS address>:8888, then Test. Later, to update SearXNG:" to
+        "cd ~/searxng && sudo docker compose pull && sudo docker compose up -d",
+    "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
+        "running containers stay):" to "sudo docker image prune -f",
 )

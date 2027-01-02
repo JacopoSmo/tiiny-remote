@@ -25,6 +25,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Share
 
 /**
  * One column of a statistics table: its heading, the text of a row (the column is as wide as its widest cell), and, for a column with a best value, the
@@ -211,3 +214,53 @@ internal fun TableCell(text: String, width: Dp, bold: Boolean = false, lines: In
     softWrap = lines > 1,
     overflow = TextOverflow.Clip,
 )
+
+/**
+ * The same two at the foot of every statistics window: Share (as text) and Clear history (asks first: red, tap
+ * again). The window's ✕ is in its title.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, onClear: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+        if (canClear) DangerButton("Clear history", onClick = onClear, twice = true, note = "Delete these kept results; tap twice")
+        TextButton(onClick = {
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Tiiny Remote: $title")
+                .putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote: $title\n\n" + text())
+            ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this table as text to another app") }
+    }
+}
+
+/** Statistics' title with the "Installed on Tiiny" switch beside it (one setting for Speed and Quality statistics). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun StatsTitle(title: String, st: StudioViewModel, installedOnly: androidx.compose.runtime.MutableState<Boolean>, onClose: () -> Unit) {
+    ClosableTitle(onClose) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Space.gap),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(title, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
+            androidx.compose.material3.FilterChip(
+                selected = installedOnly.value,
+                onClick = { installedOnly.value = !installedOnly.value; st.tests.setStatsInstalledOnly(installedOnly.value) },
+                label = { Text("Installed on Tiiny") }, modifier = Modifier.hint("Only models installed on your Tiiny now")
+            )
+        }
+    }
+}
+
+/** Statistics show only models installed on the Tiiny (ranks counted among them); the others stay stored. */
+internal fun Tests.statsInstalledOnly(): Boolean = prefs.getBoolean("stats_installed", false)
+
+internal fun Tests.setStatsInstalledOnly(on: Boolean) = prefs.edit().putBoolean("stats_installed", on).apply()
+
+/** Whether a result's model name is shown: always, or [only] when it's installed (by test name, name or id). */
+internal fun Tests.installedMatcher(only: Boolean): (String) -> Boolean {
+    if (!only) return { true }
+    val keys = (installedModels + knownModels).flatMap { listOf(it.testKey, it.name, it.id, it.id.substringAfterLast('/')) }.filter { it.isNotBlank() }.toSet()
+    return { n -> n in keys || n.substringAfterLast('/') in keys }
+}

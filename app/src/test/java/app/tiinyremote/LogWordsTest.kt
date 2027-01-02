@@ -47,7 +47,7 @@ class LogWordsTest {
     fun theLinesThatSaidNames() {
         val src = File(listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }, "app/tiinyremote")
         val name = Regex("""ApiLog\.(?:add|once)\([^\n]*\$\{(?:file|f|s)\.name\}""")
-        for (f in listOf("ImageTools.kt", "ToolsImages.kt", "StudioViewModel.kt", "GalleryImport.kt", "CodeWork.kt"))
+        for (f in listOf("ImageTools.kt", "ToolsImages.kt", "StudioViewModel.kt", "StudioSend.kt", "StudioChats.kt", "GalleryImport.kt", "CodeWork.kt", "CodeFiles.kt", "CodeAnswer.kt", "CodeGitHub.kt"))
             assertEquals(f, null, name.find(File(src, f).readText())?.value)
         val title = Regex("""ApiLog\.(?:add|once)\([^\n]*\$\{j\.title\}""")
         for (f in listOf("NightShift.kt", "NightScreens.kt")) assertEquals(f, null, title.find(File(src, f).readText())?.value)
