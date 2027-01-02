@@ -291,8 +291,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Held while something may load or unload models on the Tiiny: a tool job, a chat's tool call, or a helper that
      * has to swap models. Only one at a time, so a chat can't unload the model a video is rendering with.
+     * A flow since 5.9.4: the waiting line ([waitReason]) goes by it, so no job that holds it can be forgotten there.
      */
-    internal val deviceBusy = AtomicBoolean(false)
+    internal val deviceBusy = MutableStateFlow(false)
     /** Per chat: what couldn't be made beside the chat model (Keep chat model), for "Make it anyway". */
     internal val noRoomAsk = MutableStateFlow<Map<String, NoRoomAsk>>(emptyMap())
     /** "Make more with it?": the creation model kept loaded after a creation in Chat, and what made room for it. */
@@ -1119,7 +1120,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 // Also while a helper works (5.8.58: a reading, a translation, a prompt being written). One with its models
                 // already loaded set none of the others, and on 17 Dec the NAS began a test 19 s into a reading and
                 // unloaded the reading model under it.
-                val busy = (deviceBusy.get() && tests.followedJob == null) || _job.value?.running == true || _busyChats.value.isNotEmpty() || _helper.value != null
+                val busy = (deviceBusy.value && tests.followedJob == null) || _job.value?.running == true || _busyChats.value.isNotEmpty() || _helper.value != null
                 if (busy || held) {
                     val c = NightShift.connectors(getApplication())
                     if (c.nasReady) {

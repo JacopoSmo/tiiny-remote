@@ -74,7 +74,7 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
             if (freed) return
             freed = true
             _helper.value = null
-            if (swaps) deviceBusy.set(false)
+            if (swaps) deviceBusy.value = false
         }
         try {
             val out = withContext(Dispatchers.IO) {

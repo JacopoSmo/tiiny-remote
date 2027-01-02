@@ -380,7 +380,7 @@ fun Tests.memoryBatch(models: List<ModelInfo>) {
             memoryStop = false
             memoryClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "memory", null)
         }
     }

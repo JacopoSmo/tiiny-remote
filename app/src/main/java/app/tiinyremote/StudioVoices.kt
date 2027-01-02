@@ -200,7 +200,7 @@ internal suspend fun StudioViewModel.endHold(why: String) {
                 setStatus(h.chat, "")
                 NpuGate.creating = false
             }
-            if (mine) deviceBusy.set(false)
+            if (mine) deviceBusy.value = false
         }
     }
 }
@@ -558,7 +558,7 @@ internal fun StudioViewModel.runToolNow(
         }
     } finally {
         if (!keepHeld) NpuGate.creating = false
-        deviceBusy.set(false)
+        deviceBusy.value = false
     }
     if (result == null) {
         return null to "No saved voice to speak with. Tell the user to clone a voice (or pick a built-in one) once in the Voice tool first."

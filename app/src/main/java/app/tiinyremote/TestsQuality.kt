@@ -175,7 +175,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
             decisionClient = null
             Background.set(app, "decision", null)
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
         }
     }
 }
@@ -440,7 +440,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
         } finally {
             RoomHold.making = false
             Background.set(app, "fresh", null)
-            deviceBusy.set(false)
+            deviceBusy.value = false
         }
     }
 }

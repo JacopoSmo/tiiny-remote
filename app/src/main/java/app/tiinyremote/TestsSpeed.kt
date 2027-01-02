@@ -80,7 +80,7 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
             _speedStopping.value = false
             speedClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
         }
     }
 }
@@ -224,7 +224,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
             _speedStopping.value = false
             speedClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "speed", null)
         }
     }

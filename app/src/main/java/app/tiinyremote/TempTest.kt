@@ -401,7 +401,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
             temperatureStop = false
             temperatureClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "temperature", null)
         }
     }

@@ -154,7 +154,7 @@ fun Tests.reuseBatch(models: List<ModelInfo>) {
             reuseStop = false
             reuseClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "reuse", null)
         }
     }

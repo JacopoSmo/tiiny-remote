@@ -337,7 +337,7 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
             translateStop = false
             translateClient = null
             NpuGate.testing = false
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(app, "translate", null)
         }
     }

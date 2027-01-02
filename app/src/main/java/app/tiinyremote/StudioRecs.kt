@@ -109,7 +109,7 @@ fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<
             Notifier.done(getApplication(), "Recommendations not updated", msg)
         } finally {
             _recBusy.value = null
-            deviceBusy.set(false)
+            deviceBusy.value = false
             Background.set(getApplication(), "recs", null)
         }
     }
@@ -207,7 +207,7 @@ fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, 
             _job.value = if (cancelled.get()) JobUi(tool, false, "Stopped by you.", stopped = true) else JobUi(tool, false, error = msg)
             if (!cancelled.get()) Notifier.done(getApplication(), "${toolTitle(tool)} failed", msg)
         } finally {
-            deviceBusy.set(false)
+            deviceBusy.value = false
         }
     }
 }

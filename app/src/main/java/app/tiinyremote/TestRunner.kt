@@ -11,7 +11,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Room for the grader per task, as on the NAS (agent grade_room): 16,000 let one task run 14 minutes for nothing.
@@ -88,7 +87,7 @@ class Tests(
     internal val scope: CoroutineScope,
     internal val prefs: SharedPreferences,
     internal val client: () -> DeviceClient,
-    internal val deviceBusy: AtomicBoolean,
+    internal val deviceBusy: MutableStateFlow<Boolean>,
     internal val note: (String) -> Unit,
     internal val clearChatSpeeds: () -> Unit,
     /** Brings a finished NAS job into the app (NightShift.import); its text. */
@@ -142,7 +141,7 @@ class Tests(
         // 5.8.101: the NAS runs its jobs one after the other, so a second test for now waits there behind the one it is
         // running, instead of being refused here (23 Dec 2026: "I queued the second job but the queue did not work").
         // Only behind a test on the NAS: a test or job the phone itself runs still refuses it, as before.
-        if (deviceBusy.get() && followedJob != null) {
+        if (deviceBusy.value && followedJob != null) {
             queue("now") { "$QUEUED_BEHIND: $title. It starts when that one is done, and its result comes into the app then." }
             ApiLog.add("$title: sent to the NAS behind the test it is running", "Test")
             return
@@ -230,7 +229,7 @@ class Tests(
                 reuseStop = false
                 translateStop = false
                 NpuGate.testing = false
-                deviceBusy.set(false)
+                deviceBusy.value = false
                 Background.set(app, kind, null)
             }
             if (!sent && !unsure) fallback()
