@@ -27,6 +27,11 @@ def make_room(jid, model, say):
     chooses (room_order, 2.9.19: the helper first, the decision model after it, the other small ones the largest first,
     the main chat model last; the Tiiny's own pick if that can't say). Tests instead use only_loaded (a clean slate)."""
     if model in running_ids():
+        # One that is still loading (started by the phone, say) is waited for (2.10.2): it was taken for loaded, and the
+        # job's first request met "not loaded".
+        if model not in ready_ids():
+            say(f"waiting for {model.split('/')[-1]} to finish loading")
+            wait_loaded(jid, model)
         return
     for _ in range(4):  # as the app does: ask again after each round, in case one unload wasn't enough
         try:

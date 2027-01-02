@@ -85,6 +85,7 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
     translateSpeakStop.set(false)
     val gallery = ReadAloud.ofGallery(chatId)
     val page = if (gallery) "Gallery" else "Chat"
+    val topic = if (gallery) "Create" else "Chat" // the log's part
     helperWish = model to if (gallery) "gallery" else "chat" // where "Go to job" leads
     // The chat's model stays loaded while the voice is let in, as when the chat's own tool speaks.
     helperStay = setOfNotNull(lastModelOf(chatId)?.takeIf { id -> keepChatModel() && models.any { it.id == id && it.running } })
@@ -103,11 +104,11 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
         } catch (x: MediaException) {
             // ■ Stop under the answer is no failure, whichever way it was heard (5.8.121: one was logged as "failed: Stopped").
             if (!translateSpeakStop.get()) throw x
-            ApiLog.add("$page: reading aloud stopped by you ($name)", "Chat")
+            ApiLog.add("$page: reading aloud stopped by you ($name)", topic)
             return@helperRun TranslateSpeak.pack(TranslateSpeak.Said())
         }
         ApiLog.add("$page: ${if (gallery) "text" else "answer"} read aloud by $name (${say.length} characters" + (if (cut) ", its start" else "") +
-            (if (StreamSpeech.playedLive) ", heard as it was spoken" else "") + (if (ownVoice) ", in its own voice" else "") + ")", "Chat")
+            (if (StreamSpeech.playedLive) ", heard as it was spoken" else "") + (if (ownVoice) ", in its own voice" else "") + ")", topic)
         val made = e.mainFile?.let { store.file(it) } ?: throw MediaException("The voice model sent no audio back.")
         made.copyTo(readAloudFile(), overwrite = true)
         made.delete()

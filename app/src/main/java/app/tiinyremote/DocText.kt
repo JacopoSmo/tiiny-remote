@@ -260,8 +260,10 @@ object DocText {
     internal fun rtf(s: String): String {
         // A line end in the file is none in the text, but it ends a control word; \{ \} and \\ are those characters
         // themselves, set aside until the codes are gone (5.9.4).
-        var t = withoutGroups(s).replace(Regex("(\\\\[a-zA-Z]+-?\\d*)[\\r\\n]+"), "$1 ").replace(Regex("[\\r\\n]+"), "")
-            .replace("\\\\", "\uE000").replace("\\{", "\uE001").replace("\\}", "\uE002")
+        // A backslash before the line end is a new paragraph (a Mac's TextEdit writes every one so).
+        var t = withoutGroups(s).replace("\\\\", "\uE000").replace("\\{", "\uE001").replace("\\}", "\uE002")
+            .replace(Regex("\\\\(?:\\r\\n|\\r|\\n)"), "\\\\par ")
+            .replace(Regex("(\\\\[a-zA-Z]+-?\\d*)[\\r\\n]+"), "$1 ").replace(Regex("[\\r\\n]+"), "")
         t = t.replace(Regex("\\\\par[d]?\\b ?"), "\n").replace(Regex("\\\\tab\\b ?"), "\t")
         // \uN, then as many stand-ins for old readers as \ucN says (one when it says nothing): those are skipped.
         val standIns = Regex("\\\\uc(\\d)\\b").find(s)?.groupValues?.get(1)?.toInt() ?: 1

@@ -56,7 +56,7 @@ internal fun Tests.testedForRecs(models: List<ModelInfo>): Pair<List<RecRank.Tes
 }
 
 /**
- * Results were cleared: the picks follow what is left, at once (5.9.4: after most of the Clear buttons 🏆 stood on the
+ * Results were cleared: the picks follow what is left, at once (5.9.4: after most of the Clear buttons 👍 stood on the
  * deleted figures until the next round of the tests by themselves, up to 10 minutes). With every model of the Tests
  * page, not the chat models alone: the decision models (like d3) have results too.
  */

@@ -113,8 +113,11 @@ object Docs {
         return bytes.toString(Charsets.UTF_8)
     }
 
-    /** [textMax]: the most of a text file that is read, in bytes; Read text takes more than the chat can use. */
-    fun read(ctx: Context, uri: Uri, textMax: Long = 4L * 1024 * 1024): PickedFile {
+    /**
+     * [textMax]: the most of a text file that is read, in bytes; Read text takes more than the chat can use.
+     * [source]: a web page stays as its code (Code's ＋: there the code is what is worked on).
+     */
+    fun read(ctx: Context, uri: Uri, textMax: Long = 4L * 1024 * 1024, source: Boolean = false): PickedFile {
         val cr = ctx.contentResolver
         val name = cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
@@ -123,7 +126,7 @@ object Docs {
         if (size > 50L * 1024 * 1024) throw MediaException("$name is over 50 MB: too big to read on the phone.")
         val ext = name.substringAfterLast('.', "").lowercase()
         val type = cr.getType(uri).orEmpty()
-        val marked = DocText.marked(ext, type)
+        val marked = DocText.marked(ext, type).takeUnless { source && it == "html" }
         val text = try { cr.openInputStream(uri)?.use { input ->
             when {
                 ext == "pdf" || type == "application/pdf" -> pdf(ctx, input, name)

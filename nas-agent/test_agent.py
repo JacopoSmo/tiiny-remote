@@ -4182,6 +4182,46 @@ class Agent2928(unittest.TestCase):
         self.assertIsNone(agent.fits_get("vllm-sr/d3-lite"))
         self.assertIn(f"didn't finish loading in {agent.LOAD_PATIENCE_S // 60} min beside", " ".join(self.said))
 
+    def test_a_job_waits_for_a_model_that_is_loading_and_for_an_unload(self):
+        """2.10.2: a job took a loading model for loaded (make_room, only_loaded), and loaded right after an unload."""
+        state, steps, leaving = {"Q/Big": 40}, [], {}
+
+        def fake(path, body=None, **k):
+            if path != "/api/v1/models/running":
+                return {}
+            for mid in list(leaving):  # an unloaded model stays listed for two more readings
+                leaving[mid] -= 1
+                if leaving[mid] < 0:
+                    del leaving[mid], state[mid]
+                    steps.append(f"{mid} is out")
+            run = [{"model_id": mid, "status": "running" if p >= 100 else "loading", "progress": p} for mid, p in state.items()]
+            for mid, p in state.items():
+                state[mid] = min(100, p + 30)  # a loading one gets on
+            return {"instances": {"running": run}}
+
+        def call(method, path, *a, **k):
+            mid, what = urllib.parse.unquote(path.split("/models/")[-1]).rsplit("/", 1)
+            steps.append(f"{what} {mid}")
+            if what == "stop":
+                leaving[mid] = 2
+            else:
+                state[mid] = 100
+            return 200, {}
+        with mock.patch.object(agent, "tiiny", fake), mock.patch.object(agent.time, "sleep"), \
+                mock.patch.object(agent, "call", call), mock.patch.object(agent, "call_json", call):
+            agent.make_room(None, "Q/Big", steps.append)
+            self.assertEqual(steps, ["waiting for Big to finish loading"])
+            self.assertEqual(state["Q/Big"], 100)
+            # Another model in the way: the new one is started only once that one has left the list.
+            steps.clear()
+            agent.only_loaded("j", ["Q/New"], lambda m: None)
+            self.assertEqual(steps, ["stop Q/Big", "Q/Big is out", "launch Q/New"])
+            # One of the wanted models is loading already: waited for, not started again.
+            steps.clear()
+            state["Q/New"] = 10
+            agent.only_loaded("j", ["Q/New"], steps.append)
+            self.assertEqual(steps, ["waiting for New to finish loading"])
+
     def test_an_automation_waits_for_a_model_that_is_loading(self):
         """2.10.2: one that had only begun to load was taken for loaded, and the first question met "not loaded"."""
         progress = [40, 70, 100]

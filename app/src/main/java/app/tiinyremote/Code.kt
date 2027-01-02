@@ -494,6 +494,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                 st = st,
                 seesImages = model?.seesImages == true,
                 fileKey = FileStart.code(current),
+                source = true, // a web page as its code, not as its text
                 // Up to 3 images a message (1 for a model that refused more before), as in Chat.
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)

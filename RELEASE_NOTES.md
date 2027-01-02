@@ -20,7 +20,7 @@ Mends from a reading of the whole code of the app and the NAS agent. Update the 
 - A question waits for any test, the recommendation review, Create and a helper's job that swaps models, and the waiting line names it. Six of them were known before; a question beside the others could find its model gone.
 - ⏩ Answer now in Code, pressed while a file is being written: the step is dropped, nothing of it is saved, and the model says what is done and what is open. It was asked to send the file again. Where the press meets the answer's own text, the answer ends there and says so, as in Chat.
 - The line under an answer counts every token: one was missing for each request, and what the model had thought before ⏩ Answer now wasn't counted. The speed is measured as before.
-- OpenDocument, EPUB, RTF and web pages are read as text in Chat, projects, the Gallery, Translate and Share. A web page's file comes as its text now; to work on its code, use Code.
+- OpenDocument, EPUB, RTF and web pages are read as text in Chat, projects, the Gallery, Translate and Share. A web page's file comes as its text now; attached in Code it stays as its code.
 - 🗣 Read answers aloud has a chip in the tall and wide layouts.
 - A queued message whose text you typed away no longer leaves its line behind.
 - Code's preview has no access to the phone's files at all; the project's own come through the app.
@@ -45,7 +45,7 @@ Mends from a reading of the whole code of the app and the NAS agent. Update the 
 **NAS agent 2.10.2**
 - The calendar knows monthly and yearly repeats (every second month on the 15th, the last Friday, a birthday) and weekdays only. Before, such an event showed on its first date alone. A rule it can't work out is said under the list.
 - An email with a broken header no longer ends the whole summary.
-- An automation waits for a model that is still loading. One due shortly before midnight still runs when the agent is back within 30 minutes.
+- An automation or a job waits for a model that is still loading, and a test loads its models only once the unloaded ones have left the Tiiny's list. One due shortly before midnight still runs when the agent is back within 30 minutes.
 - One broken line in the kept log no longer costs the whole log. The log says when the Tiiny dropped a start, and how long it really hasn't answered.
 
 ## What's new in 5.9.3 (with NAS agent 2.10.1)

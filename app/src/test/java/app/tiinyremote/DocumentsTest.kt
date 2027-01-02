@@ -39,6 +39,8 @@ class DocumentsTest {
         val page = Docs.read(ctx, file("page.html", "<html><head><title>x</title><style>p{color:red}</style></head><body><p>Dose: 5&nbsp;mg &amp; water</p><script>run()</script></body></html>".toByteArray())).text
         assertTrue(page, "Dose" in page && "& water" in page)
         assertFalse(page, "<p>" in page || "color:red" in page || "run()" in page)
+        // Code's ＋ keeps the page's code: there it is what is worked on.
+        assertTrue("<p>x</p>" in Docs.read(ctx, file("index.html", "<html><body><p>x</p></body></html>".toByteArray()), source = true).text)
     }
 
     @Test
@@ -62,6 +64,8 @@ class DocumentsTest {
         assertEquals("Dear Anna", DocText.rtf("{\\rtf1\\b{\\*\\bkmkstart x}Dear Anna}"))
         assertEquals("a {b} c\\d", DocText.rtf("{\\rtf1 a \\{b\\} c\\\\d}"))
         assertEquals("1\t2\t\n", DocText.rtf("{\\rtf1 1\\cell 2\\cell\\row}"))
+        // A backslash at the line's end is a new paragraph; the word after it stays.
+        assertEquals("one\nSecond line", DocText.rtf("{\\rtf1 one\\\nSecond line}"))
     }
 
     @Test

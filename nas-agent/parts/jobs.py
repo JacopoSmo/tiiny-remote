@@ -769,11 +769,19 @@ def only_loaded(jid, models, say):
     load order (back_order; each waited for). Not while the phone uses the Tiiny (2.9.42): waited for first."""
     phone_first(jid, say)
     give_way(jid, say)
-    for m in on_npu() - set(models):
+    out = on_npu() - set(models)
+    for m in out:
         say(f"unloading {m.split('/')[-1]}")
         call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+    if out:
+        wait_unloaded(out)  # 2.10.2: the loads below find the room these leave
     for m in back_order(models):
-        if m not in running_ids():
+        here = running_ids()
+        if m in here and m not in ready_ids():
+            # Loading already (started by the phone, say): waited for (2.10.2), it was taken for loaded.
+            say(f"waiting for {m.split('/')[-1]} to finish loading")
+            wait_loaded(jid, m)
+        elif m not in here:
             say(f"loading {m.split('/')[-1]}")
             began = time.time()
             code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)

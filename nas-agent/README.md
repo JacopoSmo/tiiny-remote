@@ -77,7 +77,7 @@ nothing uses any more: `sudo docker image prune -f`.
 What 2.10.2 changes (with app 5.9.4): the calendar knows monthly and yearly repeats (every second month on the 15th, the
 last Friday of the month, a birthday), and weekdays only; before, such an event showed on its first date alone. Repeats are
 counted in the event's own time zone. A rule the agent can't work out is said under the list. An email with a broken header
-no longer ends the whole summary; one that can't be read all the same is counted. An automation waits for a model that is
+no longer ends the whole summary; one that can't be read all the same is counted. An automation or a job waits for a model that is
 still loading. One due shortly before midnight still runs when the agent is back within 30 minutes. A load after an unload
 waits until the unloaded model has left the Tiiny's list. The log: one broken line no longer costs the whole log, a start
 the Tiiny dropped is called that, a silent Tiiny is said with the real time, and job titles and file names stay out of it.
