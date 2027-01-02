@@ -1007,7 +1007,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
     var tiiny by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(Unit) { tiiny = withContext(kotlinx.coroutines.Dispatchers.IO) { TiinyInfo.about(settings) } }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val toClipboard = copier()
     val exp = AppUpdate.experimental(ctx)
     val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})"
     val os = tiiny?.filter { it.first in setOf("TiinyOS", "TiinyOS service") }?.joinToString(" · ") { "${it.first} ${it.second}" }
@@ -1025,7 +1025,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                     "images, speech, music, video and 3D, status, and unlocking after a restart.")
                 AboutHead("Version")
                 AboutBody("$version${if (exp) " · experimental channel (separate app, newest features first)" else ""}\n${ctx.packageName}\n$device")
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(info)) }) {
+                TextButton(onClick = { toClipboard(info) }) {
                     BtnLabel("Copy for a bug report", symbol = "⧉", note = "Copy the app's version, its package name and the phone's model")
                 }
                 AboutHead("Your Tiiny")

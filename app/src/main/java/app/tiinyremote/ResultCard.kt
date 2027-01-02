@@ -37,9 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,7 +63,7 @@ fun ResultCard(
     onFull: (() -> Unit)? = null, // the Gallery's full view, which swipes through its results
 ) {
     var open by remember(e.id) { mutableStateOf(expanded) }
-    val clipboard = LocalClipboardManager.current
+    val toClipboard = copier()
     var full by remember(e.id) { mutableStateOf(false) }
     if (full) FullView(e, st, onClose = { full = false })
     val canFull = e.kind == "image" || e.kind == "video" || (e.kind in TEXT_KINDS && e.text.isNotBlank())
@@ -175,7 +173,7 @@ fun ResultCard(
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // A to Z, as in the full view (5.8.78: Save, Copy, Send, Share, Delete before).
                 if (e.text.isNotBlank()) {
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(e.text)) }) { BtnLabel("Copy", symbol = "⧉", note = if (e.kind in TEXT_KINDS) "Copy this text" else "Copy its text (the prompt, the lyrics, what was said); Share sends the file alone") }
+                    TextButton(onClick = { toClipboard(e.text) }) { BtnLabel("Copy", symbol = "⧉", note = if (e.kind in TEXT_KINDS) "Copy this text" else "Copy its text (the prompt, the lyrics, what was said); Share sends the file alone") }
                 }
                 DangerButton("Delete", onClick = { st.delete(e) }, note = "Delete it; Undo at the bottom brings it back") // the Undo bar brings it back
                 // Your own mark (5.8.113), kept per model: the figure for what no test can rank. The chosen one is filled in.

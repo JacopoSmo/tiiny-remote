@@ -62,7 +62,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -609,7 +608,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
 @Composable
 private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChanges: ((String, String) -> Unit)? = null, onAnswerNow: (() -> Unit)? = null) {
     val mine = m.role == "user"
-    val clipboard = LocalClipboardManager.current
+    val toClipboard = copier()
     // The bubble, and inside it the padded content; between the two, at the bubble's bottom edge, the stripe (5.8.159).
     Column(
         Modifier.fillMaxWidth()
@@ -654,7 +653,7 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChang
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this code") }
+                        TextButton(onClick = { toClipboard(code) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this code") }
                     }
                     SelectionContainer {
                         // ⤶ Wrap (5.8.160): in the next line, or whole and scrolling sideways.
@@ -679,7 +678,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
     val original = remember(path) { if (path.isEmpty()) "" else cv.read(path) }
     var name by remember(path) { mutableStateOf(path) }
     var text by remember(path) { mutableStateOf(original ?: "") }
-    val clipboard = LocalClipboardManager.current
+    val toClipboard = copier()
     // A file that looks secret (.env, a key, a token or password in it): no screenshots while it's open (5.8.22).
     val secret = remember(name, text) { SecretFiles.looksSecret(name, text) }
     SecureWhile(secret)
@@ -715,7 +714,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         },
         confirmButton = {
             // A–Z (5.8.111): Copy, Delete, Save.
-            if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy the file's text") }
+            if (path.isNotEmpty() && original != null) TextButton(onClick = { toClipboard(text) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy the file's text") }
             if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true, note = "Delete this file from the project; tap twice")
             if (original != null || path.isEmpty()) TextButton(
                 onClick = { if (cv.write(name, text, isNew = path.isEmpty())) onClose() },
