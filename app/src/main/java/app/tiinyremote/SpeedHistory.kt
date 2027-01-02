@@ -57,7 +57,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
         }
         if (all.isEmpty()) {
             Text("No speed tests yet. Run one in Tests → Speed test.")
-            return@Column
+            return@StatsWindow
         }
         val pairs = PairStats.of(all)
         StatsTable(

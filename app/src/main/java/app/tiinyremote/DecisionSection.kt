@@ -155,11 +155,11 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     }
 
     // The models to test: chat and classification models; by default the ones that fit.
-    val pick = rememberPicked(t, "decision", candidates) { candidates.filter { DecisionTest.fits(it.npuUsage) } }
-    val chosenList = candidates.filter { it.id in pick.ids }
+    val ticked = rememberPicked(t, "decision", candidates) { candidates.filter { DecisionTest.fits(it.npuUsage) } }
+    val chosenList = candidates.filter { it.id in ticked.ids }
     RunsOnChoice("decision", "Decision test", nasReady)
     PickModels(
-        pick, candidates, "Models for the test", "Choose which models take the test", locked = testing && !nas,
+        ticked, candidates, "Models for the test", "Choose which models take the test", locked = testing && !nas,
         marks = listOf("✓" to "tested already", "?" to "not yet", "☑" to "chosen", "🔀" to "a classification model, made for deciding", "!" to "too big for a decision model"),
         ways = listOf(PickWay("Only those that fit") { candidates.filter { DecisionTest.fits(it.npuUsage) } }), none = "No chat or classification model is on the Tiiny",
     ) { m, on ->

@@ -42,8 +42,6 @@ fun Tests.decisionBatch(models: List<ModelInfo>) = phoneTest("decision", "Decisi
     closing("Decision test", run.stop, done.size, "model" to "already through", missed, "Not tested", DecisionTest.summary(done))
         .also { ApiLog.add(if (run.stop) it.lineSequence().first() else it, "Test") }
 }
-    else closing("Decision test", run.stop, "${count(done.size, "model")} already through", if (run.stop) emptyList() else missed, "Not tested", DecisionTest.summary(done)).also { ApiLog.add(if (run.stop) it.replace("\n", " ") else it, "Test") }
-}
 
 /** ■ Stop. No log line of its own (5.8.31): the test's closing line says it was stopped, once. */
 fun Tests.stopDecisionTest() = stopPhone("Decision test", decisionRun, say = false)
