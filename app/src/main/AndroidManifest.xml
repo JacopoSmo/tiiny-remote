@@ -41,7 +41,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Android's share menu: text or a link, images, a document go to Chat (or text to Translate), attached, not sent (Shared). -->
+            <!-- Android's share menu: text or a link, images, documents go to Chat or the Gallery (text also to Translate), attached, not sent
+                 (Shared). Several at once (the second filter) take the same kinds as one (5.9.4: only images could be shared together). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -58,7 +59,15 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
             </intent-filter>
             <!-- Long-press the icon: Dictate, Chat, Translate copied text, Gallery (QuickAccess.shortcuts). -->
         </activity>

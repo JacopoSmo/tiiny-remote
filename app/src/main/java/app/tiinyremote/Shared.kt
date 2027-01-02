@@ -19,11 +19,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Shared into the app from another one (Android's share menu): text or a link, up to 3 images, or a document. You
- * choose where it goes (Chat, or Translate for text); nothing is sent by itself: it's attached, ready to ask about.
+ * Shared into the app from another one (Android's share menu): text or a link, images, documents, up to [MOST] at once.
+ * You choose where it goes (Chat, the Gallery, or Translate for text); nothing is sent by itself: it's attached, ready
+ * to ask about.
  */
 object Shared {
-    class Incoming(val text: String?, val subject: String?, val uris: List<Uri>, val mime: String)
+    /** So many files at once, as the Gallery's own import takes. */
+    const val MOST = GalleryImport.MOST
+
+    /** [sent]: how many files were shared, of which [uris] are the first. */
+    class Incoming(val text: String?, val subject: String?, val uris: List<Uri>, val mime: String, val sent: Int = uris.size)
+
+    /** Said when more came than are taken (5.9.4: more than 5 were cut without a word); null when all are. */
+    fun cutSaid(sent: Int, taken: Int): String? = if (sent > taken) "$sent files were shared; the first $taken are taken." else null
 
     val incoming = MutableStateFlow<Incoming?>(null)
 
@@ -39,9 +47,10 @@ object Shared {
         // Styled text (notes, mail) comes as a CharSequence.
         val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.take(100_000)
         val own = ctx.packageName + ".files"
-        val files = uris.filter { it.scheme == "content" && it.authority != own }.take(5)
+        val sent = uris.filter { it.scheme == "content" && it.authority != own }
+        val files = sent.take(MOST)
         if (text == null && files.isEmpty()) return@runCatching
-        incoming.value = Incoming(text, i.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(), files, i.type ?: "")
+        incoming.value = Incoming(text, i.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(), files, i.type ?: "", sent.size)
     }
 
     /** An image? Asked of the app that shared it (off the main thread); the share's own type if it doesn't say. */
@@ -88,6 +97,7 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
         text = {
             Column {
                 Text(what, style = MaterialTheme.typography.bodyMedium)
+                Shared.cutSaid(inc.sent, inc.uris.size)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Explain("Chat: attached, ready to ask about; nothing goes out until you send it. Gallery: kept there (images as they are, files as their text), to use anywhere in the app.")
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
