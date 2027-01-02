@@ -78,6 +78,12 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Tiiny's own AI that weighs your own measurements and marks, now or 🌙 tonight on the NAS: up to three models review in turn, and a
   change two of them agree on, with its evidence, is proposed for you to accept (5.8.115; before, the review wrote a new set). Every Store model is a candidate, and Scientific work is a function of its own (5.8.126), with built-in picks since 5.8.141 (since 5.8.152 by this app's Science test: Qwen3.8-27B, then DaisyRose-27B-Turbo). A pick your tests confirm carries their 🏆 too (5.8.127). Chat, Code and Create open with theirs (one
   already loaded first).
+- **More places for what the app can do (5.9.2):** under each message in Chat and Code its time, under an answer also its
+  tokens and speed, and above the message box how much of the model's context is filled. 🎤 dictation also at Create's
+  longer fields, in Code and at an automation's goal. Classify, Compare and Rank take text from Camera, Files, Gallery and
+  Photos (an image's text is read first). The Gallery keeps files as their text (📄 Import file, or Share → Tiiny Remote
+  → Gallery) and reads text results aloud. Video has ✦ Improve prompt. The Quality test's Writer, New Quality set and
+  Tonight stand together under "Next Quality set".
 - **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. What a chat makes (an image, an edit, a song) doesn't unload the chat model (📌 Keep chat model, 5.8.45): a model that fits beside it is used, or the chat says it doesn't fit and offers Make it anyway. A creation that fails beside the chat model is tried once more with the other models unloaded; nothing loads by itself meanwhile, and ♻ Make more with it? asks before the unloaded models swap back (5.8.46). Images are asked for in a size Create offers for the model (5.8.47). Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
   Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more; older ones shrink to 1024 px unless marked ◎ Full size) and files attached with ＋ (PDF, Word, Excel,
   PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's Transcribe (ASR) model, History with each chat's last

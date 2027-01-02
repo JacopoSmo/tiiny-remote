@@ -91,6 +91,7 @@ internal fun StudioViewModel.loadMessages(id: String) {
                 role = o.optString("role"),
                 text = o.optString("text"),
                 reasoning = o.optString("reasoning"),
+                at = o.optLong("at"), tokens = o.optInt("tokens"), secs = o.optDouble("secs", 0.0), context = o.optInt("context"),
                 image = pics.firstOrNull(),
                 moreImages = pics.drop(1),
                 fullImages = o.optJSONArray("images_full")?.let { f -> (0 until f.length()).map { f.optInt(it) }.filter { it in pics.indices }.toSet() } ?: emptySet(),
@@ -136,6 +137,9 @@ internal fun StudioViewModel.writeChat(id: String, msgs: List<ChatMsg>) {
     for (m in msgs) {
         val o = JSONObject().put("role", m.role).put("text", m.text)
         if (m.reasoning.isNotBlank()) o.put("reasoning", m.reasoning)
+        if (m.at > 0) o.put("at", m.at)
+        if (m.tokens > 0) o.put("tokens", m.tokens).put("secs", m.secs)
+        if (m.context > 0) o.put("context", m.context)
         m.image?.let { o.put("image", it) }
         if (m.moreImages.isNotEmpty()) o.put("images_more", JSONArray(m.moreImages))
         if (m.fullImages.isNotEmpty()) o.put("images_full", JSONArray(m.fullImages.sorted()))

@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -130,4 +131,21 @@ fun StudioViewModel.stopReadAloud() {
     if (_reading.value != null && helper.value != null) stopHelper()
     Player.stop()
     _reading.value = null
+}
+
+/**
+ * 🗣 Read aloud, or ■ Stop while this text is read, for a text outside Chat (5.9.2: a text result in the Gallery), with
+ * the note of what was read under the same key. [where] names the place and the thing, as a chat's id does.
+ */
+@androidx.compose.runtime.Composable
+internal fun ReadAloudButton(st: StudioViewModel, where: String, text: String) {
+    val key = ReadAloud.key(where, text)
+    val helper = st.helper.collectAsState().value
+    val readingKey = st.reading.collectAsState().value
+    val now = (readingKey == key && helper != null) || (Player.playing == READ_ALOUD_FILE && st.readPlaying == key)
+    val models = LocalModels.current
+    androidx.compose.material3.TextButton(onClick = { if (now) st.stopReadAloud() else st.readAloud(where, text, models) }) {
+        BtnLabel(if (now) "Stop" else "Read aloud", symbol = if (now) "■" else "🗣", tag = if (now) "■" else null,
+            note = if (now) "Stop reading this text" else "Hear this text: code and tables are named, not read; with the Read aloud model chosen in Create")
+    }
 }

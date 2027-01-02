@@ -294,7 +294,10 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             minLines = 3,
             modifier = Modifier.fillMaxWidth()
         )
-        ClearX(prompt.text.isNotEmpty(), { prompt = TextFieldValue(""); before = null }, Modifier.align(Alignment.BottomEnd))
+        Row(Modifier.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
+            FieldMic(st, prompt.text) { prompt = TextFieldValue(it, TextRange(it.length)); before = null }
+            ClearX(prompt.text.isNotEmpty(), { prompt = TextFieldValue(""); before = null })
+        }
     }
     // Qwen-Image has its own prompt enhancer (PE-T2I for creating, PE-I2I for editing): recommended with it, used
     // when it's on the Tiiny, and offered for download when it isn't.

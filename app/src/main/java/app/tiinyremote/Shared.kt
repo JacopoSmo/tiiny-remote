@@ -49,7 +49,7 @@ object Shared {
         (runCatching { ctx.contentResolver.getType(u) }.getOrNull() ?: shareType).startsWith("image/")
 }
 
-/** Where something shared into the app goes: Chat (attached, ready to ask) or Translate (text). */
+/** Where something shared into the app goes: Chat (attached, ready to ask), the Gallery (5.9.2: kept) or Translate (text). */
 @Composable
 fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) {
     val ctx = LocalContext.current
@@ -63,8 +63,8 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
     val docs = if (known == null) emptyList() else inc.uris - images.toSet()
     val what = listOfNotNull(
         inc.text?.let { "text: \"${it.replace(Regex("\\s+"), " ").take(80)}${if (it.length > 80) "…" else ""}\"" },
-        images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" + if (it > MultiImage.MAX) " (the first ${MultiImage.MAX} go)" else "" },
-        docs.size.takeIf { it > 0 }?.let { if (it == 1) "1 document" else "$it documents (the first goes)" },
+        images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" + if (it > MultiImage.MAX) " (to Chat the first ${MultiImage.MAX} go)" else "" },
+        docs.size.takeIf { it > 0 }?.let { if (it == 1) "1 document" else "$it documents (to Chat the first goes)" },
     ).joinToString(" · ")
     fun toChat() = scope.launch {
         try {
@@ -88,12 +88,18 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
         text = {
             Column {
                 Text(what, style = MaterialTheme.typography.bodyMedium)
-                Explain("Attached in Chat, ready to ask about: nothing goes out until you send it.")
+                Explain("Chat: attached, ready to ask about; nothing goes out until you send it. Gallery: kept there (images as they are, files as their text), to use anywhere in the app.")
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
             TextButton(onClick = { toChat() }, enabled = known != null) { BtnLabel(if (known == null) "Checking…" else "Chat", symbol = SIGN_CHAT, note = "Attach it in Chat, ready to ask about; nothing is sent yet") }
+            // Chat, Gallery, Translate: A to Z.
+            if (inc.uris.isNotEmpty()) TextButton(onClick = {
+                st.importImages(images); st.importFiles(docs)
+                Nav.request.value = "gallery"
+                onDone()
+            }, enabled = known != null) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Keep it in the Gallery: images as they are, files as their text") }
             if (inc.text != null && inc.uris.isEmpty()) TextButton(onClick = {
                 Nav.translateText.value = inc.text
                 Nav.request.value = "translate"

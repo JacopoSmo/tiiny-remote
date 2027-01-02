@@ -29,6 +29,15 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.9.2" to listOf(
+            Item("⏱", "When, how much, how fast", "Under each message in Chat and Code stands its time; under an answer also its tokens and speed. Above the message box: how much of the model's context the chat fills.", "chat", "Chat"),
+            Item("🎤", "Dictate in more places", "The microphone now also stands at Create's longer fields, in Code's message box and at an automation's goal."),
+            Item("📄", "Text tools take files and images", "Classify, Compare and Rank add text from Camera, Files, Gallery and Photos: two files, or two photographed pages, can be compared."),
+            Item("📄", "Files in the Gallery", "Import file, or Share → Tiiny Remote → Gallery, keeps a file's text under Text → File. From there it goes to Chat and into the Text tools.", "gallery", "Gallery"),
+            Item("🎓", "Next Quality set", "Writer, Whole set, New Quality set and Tonight now stand together in a part of their own at the bottom of the Quality test.", "test", "Tests"),
+            Item("🗣", "Read aloud in the Gallery", "A text result there (read text, a description, a transcript, a file) can be read aloud, as an answer in Chat."),
+            Item("✦", "Improve prompt for video", "As for an image: a chat model rewrites the clip's description, with what moves and how the camera moves."),
+        ),
         "5.9.1" to listOf(
             Item("▤", "The Tiiny's state by its name", "The status panel said \"Tiiny offline\" also while checking, or with a rejected key. Now it and the status bar say which it is."),
             Item("⚠", "Out of date, in every test", "Memory test, Reuse check, Science and Truth test say at their top which results are older than an update."),

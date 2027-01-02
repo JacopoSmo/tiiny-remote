@@ -325,13 +325,13 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
             }
         }
         cur == "design" -> {
-            Field(design, { design = it }, "Describe the voice", lines = 2, placeholder = "e.g. a cheerful young radio host, bright and quick")
+            Field(design, { design = it }, "Describe the voice", lines = 2, mic = st, placeholder = "e.g. a cheerful young radio host, bright and quick")
             TagChips(DESIGN_CHIPS, { design == it }) { design = it }
         }
     }
 
     LabelRow("What to say", "${text.length} characters")
-    Field(text, { text = it }, "Text", lines = 5, placeholder = "e.g. Good morning! Today will be sunny, with a light breeze on the lake.")
+    Field(text, { text = it }, "Text", lines = 5, mic = st, placeholder = "e.g. Good morning! Today will be sunny, with a light breeze on the lake.")
     if (text.length > 320) Hint("Long text is read in ${(text.length + 299) / 300} parts and joined.")
 
     if (saved != null && c?.instruct == true) {
@@ -430,7 +430,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
     // Describe it: a chat model maps your words to the tag vocabulary.
     LabelRow("Describe it", "optional")
-    Field(desc, { desc = it }, "In your own words", lines = 2, placeholder = "e.g. warm lo-fi piano with soft vinyl crackle, for studying")
+    Field(desc, { desc = it }, "In your own words", lines = 2, mic = st, placeholder = "e.g. warm lo-fi piano with soft vinyl crackle, for studying")
     if (models.any { it.isChat }) {
         OutlinedButton(
             enabled = desc.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(desc.isBlank() to "Describe the loop first.", (helper != null) to WhyOff.HELPER)).hint("A chat model turns your words into the tags below"),
@@ -601,7 +601,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
     // Style
     LabelRow("Style")
-    Field(caption, { caption = it }, "Genre, mood, instruments, voice", lines = 2, placeholder = "e.g. alpine folk-rock, male choir, accordion and stomping drums")
+    Field(caption, { caption = it }, "Genre, mood, instruments, voice", lines = 2, mic = st, placeholder = "e.g. alpine folk-rock, male choir, accordion and stomping drums")
     // A chip adds its word; tapped again (✓) it takes it out.
     TagChips(SONG_CHIPS, { hasTag(caption, it) }, { if (hasTag(caption, it)) "✓ $it" else "+ $it" }) { chip ->
         caption = toggleTag(caption, chip)
@@ -630,7 +630,10 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                 minLines = 8,
                 modifier = Modifier.fillMaxWidth(),
             )
-            ClearX(lyrics.text.isNotEmpty(), { lyrics = TextFieldValue("") }, Modifier.align(Alignment.BottomEnd))
+            Row(Modifier.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
+                FieldMic(st, lyrics.text) { lyrics = TextFieldValue(it, TextRange(it.length)) }
+                ClearX(lyrics.text.isNotEmpty(), { lyrics = TextFieldValue("") })
+            }
         }
         if (models.any { it.isChat }) {
             OutlinedButton(

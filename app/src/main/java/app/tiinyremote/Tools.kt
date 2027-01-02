@@ -703,6 +703,11 @@ object Tools {
         "subject, setting, composition, lighting, style, mood. Keep everything the user asked for and invent nothing " +
         "that contradicts it. Under 80 words. Reply with the prompt only: no preamble, no quotes, no lists."
 
+    /** For a video (5.9.2): what moves and how the camera moves, which an image prompt doesn't say. */
+    const val VIDEO_SYSTEM = "You improve prompts for a text-to-video model. Rewrite the user's idea as one vivid, concrete prompt for a " +
+        "short clip: the subject, what moves and how, the camera's movement, setting, lighting, mood. Keep everything the user asked " +
+        "for and invent nothing that contradicts it. Under 80 words. Reply with the prompt only: no preamble, no quotes, no lists."
+
     const val EDIT_SYSTEM = "You improve instructions for an image-editing model that changes an existing picture. Rewrite the user's " +
         "request as one clear, specific edit instruction: say exactly what to change and what must stay the same " +
         "(subject, pose, framing, style). Under 60 words. Reply with the instruction only: no preamble, no quotes."

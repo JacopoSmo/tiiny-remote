@@ -83,15 +83,21 @@ internal val CHOICES = mapOf(
     "mesh" to ("🧊" to "3D model"), "video" to ("🎬" to "Video"), "vectorise" to ("✒" to "Vectorise"),
     // Not a Create choice: a chat answered on the NAS, as the Gallery files it (5.8.84).
     ANSWER to (SIGN_CHAT to "Answer"),
+    // Nor this (5.9.2): a file imported or shared into the Gallery, kept as its text.
+    DOCUMENT to ("📄" to "File"),
 )
 
 /** A chat answer made on the NAS: filed in the Gallery under Text, with its own chip (5.8.84; under Image → Describe before). */
 internal const val ANSWER = "answer"
 
-internal fun categoryOf(tool: String) = CATEGORIES.firstOrNull { tool in it.tools } ?: if (tool == ANSWER) CATEGORIES[3] else CATEGORIES[2]
+/** A file's text in the Gallery (5.9.2): imported there, or shared with the app; filed under Text with its own chip. */
+internal const val DOCUMENT = "document"
 
-/** The Gallery's chips under a kind: its Create choices, and under Text also Answer once there is one. */
-internal fun galleryTools(c: Category, hasAnswers: Boolean): List<String> = if (c.id == "text" && hasAnswers) c.tools + ANSWER else c.tools
+internal fun categoryOf(tool: String) = CATEGORIES.firstOrNull { tool in it.tools } ?: if (tool == ANSWER || tool == DOCUMENT) CATEGORIES[3] else CATEGORIES[2]
+
+/** The Gallery's chips under a kind: its Create choices, and under Text also Answer and File once there is one (A to Z). */
+internal fun galleryTools(c: Category, hasAnswers: Boolean, hasFiles: Boolean = false): List<String> =
+    if (c.id != "text") c.tools else c.tools + listOfNotNull(ANSWER.takeIf { hasAnswers }, DOCUMENT.takeIf { hasFiles })
 
 /** A label as words, pictogram or both (Settings → Labels); without a pictogram, always the word. */
 @Composable
@@ -109,6 +115,7 @@ internal fun toolOf(e: ResultEntry): String = when (e.kind) {
     "image" -> if (e.title.startsWith("Edited")) "edit" else if (e.title == VECTORISED) "vectorise" else "image"
     "description" -> "describe"
     "answer" -> ANSWER
+    "document" -> DOCUMENT
     "ocr" -> "ocr"
     "speech" -> "speech"
     "loop" -> "loop"
@@ -196,7 +203,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
     var removing by remember { mutableStateOf<String?>(null) }
     fun toggle(e: ResultEntry) { selected = if (e.id in selected) selected - e.id else selected + e.id }
     // The Answer chip goes with the last NAS answer: it no longer filters then (it left an empty list behind).
-    androidx.compose.runtime.LaunchedEffect(results.size) { if (sub == ANSWER && results.none { it.kind == "answer" }) sub = null }
+    androidx.compose.runtime.LaunchedEffect(results.size) { if ((sub == ANSWER && results.none { it.kind == "answer" }) || (sub == DOCUMENT && results.none { it.kind == DOCUMENT })) sub = null }
     val q = query.trim().lowercase()
     val shown = results
         .filter { e ->
@@ -247,6 +254,9 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
     val importer = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(GalleryImport.MOST),
     ) { uris -> st.importImages(uris) }
+    val fileImporter = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris -> st.importFiles(uris) }
     // Back leaves marking first.
     androidx.activity.compose.BackHandler(enabled = marked.isNotEmpty()) { selected = emptySet() }
     Column(Modifier.fillMaxSize()) {
@@ -290,10 +300,10 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                 val c = CATEGORIES.firstOrNull { it.id == cat }
                 if (c != null && c.tools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All") }, modifier = Modifier.hint("Every tool of this kind"))
-                    for (t in galleryTools(c, results.any { it.kind == "answer" })) {
+                    for (t in galleryTools(c, results.any { it.kind == "answer" }, results.any { it.kind == DOCUMENT })) {
                         val (icon, word) = CHOICES[t] ?: ("" to t)
                         val n = results.count { toolOf(it) == t }
-                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") }, modifier = Modifier.hint(if (t == ANSWER) "Only chat answers made on the NAS" else (TOOLS.firstOrNull { it.id == t }?.title ?: word) + ": only what this tool made"))
+                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") }, modifier = Modifier.hint(if (t == ANSWER) "Only chat answers made on the NAS" else if (t == DOCUMENT) "Only files imported or shared into the Gallery" else (TOOLS.firstOrNull { it.id == t }?.title ?: word) + ": only what this tool made"))
                     }
                 }
                 OutlinedTextField(
@@ -320,6 +330,10 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                     if (cat != GALLERY_CODE) TextButton(onClick = { importer.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         BtnLabel("Import", symbol = "📥", note = "Add images from the phone to the Gallery, to have them at hand for edits (up to ${GalleryImport.MOST} at once)")
                     }
+                    // 📄 Import file (5.9.2): a file's text, to use it in Chat and in the Text tools.
+                    if (cat != GALLERY_CODE) TextButton(onClick = { runCatching { fileImporter.launch(Docs.MIMES) }.onFailure { st.note("The phone's file picker didn't open: ${it.message}") } }) {
+                        BtnLabel("Import file", symbol = "📄", note = "Add the text of files on the phone to the Gallery (PDF, Word, Excel, PowerPoint, text; up to ${GalleryImport.MOST} at once)")
+                    }
                     // 📁 New folder, and for the folder shown its own two: Remove folder, Rename folder (A to Z).
                     if (cat != GALLERY_CODE) TextButton(onClick = { naming = null to false }) { BtnLabel("New folder", symbol = "📁", note = "A folder of your own to sort the Gallery by; mark items and Move to folder puts them in") }
                     folder?.takeIf { it != GalleryFolders.NONE && cat != GALLERY_CODE }?.let { f ->
@@ -327,7 +341,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openCode: () -> Unit = 
                         TextButton(onClick = { naming = f to false }) { BtnLabel("Rename folder", symbol = SIGN_EDIT, note = "Give this folder another name") }
                     }
                     // Back to Create, at the place that makes this kind of thing.
-                    val target = (sub ?: c?.tools?.first()).takeIf { it != ANSWER } // an answer is made in Chat, not in Create
+                    val target = (sub ?: c?.tools?.first()).takeIf { it != ANSWER && it != DOCUMENT } // an answer is made in Chat, a file comes from outside
                     if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText("$SIGN_LINK " + choiceLabel("✦", "Create more")) }
                 }
                 if (cat == GALLERY_CODE) {

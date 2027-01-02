@@ -50,9 +50,45 @@ data class ChatMsg(
     val fileFull: String? = null,
     /** A long file, condensed by the helper after the first answer: what later questions send instead of the whole text. */
     val fileSummary: String? = null,
+    /** When it was sent, or when the answer ended (5.9.2); 0: from before, not known. */
+    val at: Long = 0L,
+    /** An answer's tokens and the seconds they took, as the Tiiny counted them, over all its rounds (tools); 0: not known. */
+    val tokens: Int = 0,
+    val secs: Double = 0.0,
+    /** What the chat filled of the model's context once this answer stood: the last round's prompt and answer tokens. */
+    val context: Int = 0,
 ) {
     /** Every image of the message, in order. */
     val images get() = listOfNotNull(image) + moreImages
+}
+
+/** What stands under a message in Chat and Code (5.9.2): when, and for an answer how much and how fast. */
+object MsgFacts {
+    /** Tokens a second; null for an answer under 50 tokens or a second, which says little (as the statistics hold it). */
+    fun rate(tokens: Int, secs: Double): Double? = if (tokens < 50 || secs < 1.0) null else tokens / secs
+
+    private fun n(v: Int) = "%,d".format(java.util.Locale.UK, v)
+
+    /** "2 Jan 14:05 · 412 tokens · 18.3 t/s"; only the time for your own message; null for one from before 5.9.2. */
+    fun line(at: Long, answer: Boolean, tokens: Int, secs: Double, loc: java.util.Locale = SCREEN): String? {
+        if (at <= 0L) return null
+        return listOfNotNull(
+            dayTime(at, loc),
+            if (answer && tokens > 0) n(tokens) + (if (tokens == 1) " token" else " tokens") else null,
+            if (answer) rate(tokens, secs)?.let { n1(it) + " t/s" } else null,
+        ).joinToString(" · ")
+    }
+
+    /** One round more of an answer: its tokens and seconds are added, and the context is the last round's. */
+    fun after(tokens: Int, secs: Double, context: Int, done: DeviceClient.Completion): Triple<Int, Double, Int> =
+        Triple(tokens + done.tokens, secs + done.seconds, if (done.promptTokens > 0) done.promptTokens + done.tokens else context)
+
+    /** "Context: 12,400 of 65,536 tokens (19%)"; without the model's window only what is used; null: nothing known yet. */
+    fun context(used: Int, window: Int?): String? = when {
+        used <= 0 -> null
+        window == null || window <= 0 -> "Context: ${n(used)} tokens"
+        else -> "Context: ${n(used)} of ${n(window)} tokens (${(used * 100L / window).coerceAtMost(999)}%)"
+    }
 }
 
 /** From about this size (characters sent, ~4,000 tokens) a chat counts as long: re-reading it costs real time. */
