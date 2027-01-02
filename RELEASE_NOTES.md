@@ -12,6 +12,29 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.10.4** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.9.7 (with NAS agent 2.10.4)
+
+**A TiinyOS update, to its end**
+- While TiinyOS installs an update, the Tiiny's services are away. The app took that for a locked Tiiny, tried to unlock it, and its update section stopped asking. Now it reads the update's own state: the status says Updating, then Restart due.
+- Restart due has a button in the status bar, Restart to finish, which opens Settings → Tiiny. A notification says it once when the app isn't open. The update section asks and can be used in every state of the Tiiny.
+- Power off and Restart can also be used while the Tiiny's services are still starting.
+
+**Tests**
+- Results that can't be read are kept aside on the phone for every test and the log says so; the readable ones stay. Until now only the Quality test did that. Kept results stay as they are, and nothing has to be measured again.
+- A test stopped before its first model was through says "stopped by you", no longer "Kept: the 0 models already through".
+- A model list with nothing in it says why in every test.
+
+**The NAS agent's version**
+- Tests and the night queue need NAS agent 2.10.0 or newer, whatever the kind of job; there were nine lowest versions. With an older agent a test for now runs on the phone as before, one for tonight isn't sent, and the message says how to update. The tests by themselves say it once.
+- Automations, their results, the temperatures and the alerts go on with an older agent.
+
+**Small things**
+- Sharing a text: when Android refuses, the app says so.
+- Read text with a model on a port of its own uses the address the Tiiny is reached at, and asks first whether the port answers.
+- The experimental app's last leftovers are out.
+
+What 2.10.4 changed: a count says "1 model", no longer "1 models". Else it does the same; what stood twice in it stands once now.
+
 ## What's new in 5.9.6 (with NAS agent 2.10.3)
 
 Nothing looks or works differently: the app's and the NAS agent's large files were divided by subject, so that the next changes are easier to make and to check. Agent 2.10.3 does the same as 2.10.2.

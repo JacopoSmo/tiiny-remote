@@ -39,6 +39,9 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
 It's Python using only the standard library (`agent.py` and its parts), in a Docker container. One thing at a time on the Tiiny (an
 automation waits for a night job and the other way round), on your phone's time zone, which the app sends.
 
+**App and agent:** each app version names the agent it comes with. Tests and the night queue need agent 2.10.0 or newer
+(app 5.9.7); automations, results, temperatures and alerts go on with an older one.
+
 ## Set it up (Ugreen NAS, or any Docker host on your home network)
 
 1. Make a secret: `openssl rand -hex 24` (or any 32+ random letters and digits).

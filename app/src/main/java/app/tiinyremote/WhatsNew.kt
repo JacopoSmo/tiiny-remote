@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.9.7" to listOf(
+            Item("⬆", "A TiinyOS update, to its end", "While it installs the status bar says Updating; when it waits for the restart, Restart due with the button Restart to finish, and a notification comes when the app isn't open. Before, the app took the Tiiny for locked and tried to unlock it.", "osupdate", "TiinyOS update"),
+            Item("🏠", "One oldest NAS agent for tests", "Tests and the night queue need NAS agent ${NasAgent.LOWEST} or newer and say so. Before, each kind of test had a lowest version of its own. Automations, results, temperatures and alerts go on with an older agent.", "automations", "Automate"),
+            Item("📊", "Statistics look after themselves", "Results that can't be read are kept aside for every test, not only for the Quality test, the others stay, and the log says so.", "test", "Tests"),
+            Item("↗", "Share says when it can't", "When Android refuses to share a text, the app says so. Before, nothing happened."),
+        ),
         "5.9.5" to listOf(
             Item("🖼", "The Gallery writes in the background", "Its list is kept in memory and saved off the screen's thread. A text over 4,000 characters has a file of its own; 🔍 still finds words anywhere in it.", "gallery", "Gallery"),
             Item("🌡", "Strong red for what matters most", "A load from 91%, 80 °C and more, the Tiiny offline, an NPU fault, less than 20 GB of storage. A load of 76 to 90% stays light red."),
