@@ -1717,6 +1717,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 pendC.append(content); pendR.append(reasoning)
                                 if (System.currentTimeMillis() - lastShown >= 50) flushText()
                             }
+                            // Every request of this round, for the line under the answer (5.9.4, as in Code): also the thinking
+                            // that ⏩ Answer now cut short, which was written and counted nowhere.
+                            val asked = ArrayList<DeviceClient.Completion>()
                             fun stream(): DeviceClient.Completion {
                                 watch = Tools.LoopWatch()
                                 val sent = body()
@@ -1742,6 +1745,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 if (watch.looped || !d.ended) spoiled = true
                                 most = maxOf(most, d.tokens)
                                 if (d.finish == "length") cutOff = true
+                                asked += d
                                 return d
                             }
                             val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
@@ -1802,7 +1806,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             // On the answer itself (5.9.2): when, how many tokens over its rounds, how fast, and the context it fills.
                             upd(id) { list ->
                                 val last = list.lastOrNull()?.takeIf { it.role == "assistant" } ?: return@upd list
-                                val (tk, sec, ctx) = MsgFacts.after(last.tokens, last.secs, last.context, done)
+                                val (tk, sec, ctx) = asked.fold(Triple(last.tokens, last.secs, last.context)) { f, d -> MsgFacts.after(f.first, f.second, f.third, d) }
                                 list.dropLast(1) + last.copy(at = System.currentTimeMillis(), tokens = tk, secs = sec, context = ctx)
                             }
                             LoadAhead.note(getApplication(), model, model.substringAfterLast('/'))

@@ -364,6 +364,8 @@ class DeviceClient(url: String, private val key: String) {
         /** The prompt's tokens, and how many of them the Tiiny reused from before (its own count); 0: not reported. */
         val promptTokens: Int = 0,
         val cachedTokens: Int = 0,
+        /** Every token written, as the Tiiny counted them. [tokens] is one less: the first isn't timed, and [tokens] is for the speed. */
+        val counted: Int = 0,
     )
 
     /**
@@ -658,7 +660,8 @@ class DeviceClient(url: String, private val key: String) {
         }
         if (usage > 0 || prompt > 0) synchronized(this) { tokensUsed += usage.coerceAtLeast(0) + prompt.coerceAtLeast(0) }
         // The first piece isn't timed (it's the wait before writing), so it's left out of the count too.
-        val tokens = (if (usage > 0) usage else pieces) - 1
+        val counted = if (usage > 0) usage else pieces
+        val tokens = counted - 1
         fun after(t: Long) = if (t == 0L) 0.0 else (t - sent) / 1e9
         val fromText = gate.found
         if (fromText != null) ApiLog.add("The Tiiny passed ${if (fromText.calls.size == 1) "a tool call" else "${fromText.calls.size} tool calls"} on as text " +
@@ -673,7 +676,7 @@ class DeviceClient(url: String, private val key: String) {
             reasoning.toString(),
             fromText?.calls?.map { ToolCall(name = it.name, args = StringBuilder(it.args)) } ?: calls.values.toList(),
             finish, tokens.coerceAtLeast(0), (last - first) / 1e9, alone,
-            (sawDone || finish.isNotBlank() || stop()) && (!brokeOff || stop()), after(first), after(firstAnswer), prompt, cached.coerceAtMost(prompt),
+            (sawDone || finish.isNotBlank() || stop()) && (!brokeOff || stop()), after(first), after(firstAnswer), prompt, cached.coerceAtMost(prompt), counted,
         ).also { reuseLine(prompt, cached)?.let { line -> ApiLog.add(line) } }
     }
 }

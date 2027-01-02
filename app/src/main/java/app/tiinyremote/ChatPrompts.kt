@@ -79,9 +79,17 @@ object MsgFacts {
         ).joinToString(" · ")
     }
 
-    /** One round more of an answer: its tokens and seconds are added, and the context is the last round's. */
+    /**
+     * One request more of an answer: its tokens and seconds are added, and the context is the last one's. Every token
+     * counts (5.9.4: one too few was shown for each request, the count made for the speed). The seconds run from the
+     * first token on, so the first one's share is added to them: the speed stays what was measured.
+     */
     fun after(tokens: Int, secs: Double, context: Int, done: DeviceClient.Completion): Triple<Int, Double, Int> =
-        Triple(tokens + done.tokens, secs + done.seconds, if (done.promptTokens > 0) done.promptTokens + done.tokens else context)
+        Triple(
+            tokens + done.counted,
+            secs + if (done.tokens > 0) done.seconds * done.counted / done.tokens else done.seconds,
+            if (done.promptTokens > 0) done.promptTokens + done.counted else context,
+        )
 
     /** "Context: 12,400 of 65,536 tokens (19%)"; without the model's window only what is used; null: nothing known yet. */
     fun context(used: Int, window: Int?): String? = when {
