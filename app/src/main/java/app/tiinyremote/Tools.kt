@@ -521,6 +521,16 @@ object Tools {
     /** How long a load may take before it counts as hung (the biggest take about 2 minutes); as the agent's LOAD_PATIENCE_S. */
     const val LOAD_PATIENCE_MS = 5 * 60_000L
 
+    /** [use] with [model] loaded; what had to make room for it comes back afterwards, whatever happened ([back]: where that is told). */
+    inline fun <T> withRoom(c: DeviceClient, model: String, p: Progress, back: Progress = p, use: () -> T): T {
+        val unloaded = makeRoom(c, model, p)
+        try {
+            return use()
+        } finally {
+            putBack(c, model, unloaded, back)
+        }
+    }
+
     /** After a job: if models had to make room, unload `target` and load them back. */
     fun putBack(c: DeviceClient, target: String, unloaded: List<String>, p: Progress) {
         if (unloaded.isEmpty()) return

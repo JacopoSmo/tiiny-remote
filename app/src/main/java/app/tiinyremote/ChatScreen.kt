@@ -559,9 +559,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         Text("🔒 This chat is encrypted on the phone.", style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = {
                             // The activity behind a wrapper too (5.8.114), as the secret fields look for it.
-                            var c: android.content.Context? = ctx
-                            while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
-                            val act = c as? androidx.fragment.app.FragmentActivity
+                            val act = ctx.activity() as? androidx.fragment.app.FragmentActivity
                             when {
                                 s.settings.appLock -> st.openChats() // the app was unlocked to get here
                                 // No screen lock on the phone (5.8.44): the chat stays closed. It opened with one tap

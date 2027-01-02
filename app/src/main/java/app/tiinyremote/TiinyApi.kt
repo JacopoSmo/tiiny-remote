@@ -100,13 +100,8 @@ class TiinyApi(private val url: String, private val key: String) {
             conn.readTimeout = timeoutSec * 1000
             conn.setRequestProperty("Authorization", "Bearer $key")
             conn.setRequestProperty("Accept", "application/json")
-            if (body != null) {
-                val bytes = body.toString().toByteArray(Charsets.UTF_8)
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.setFixedLengthStreamingMode(bytes.size)
-                conn.outputStream.use { it.write(bytes) }
-            } else if (method == "POST") {
+            if (body != null) conn.send(body)
+            else if (method == "POST") {
                 conn.doOutput = true
                 conn.setFixedLengthStreamingMode(0)
                 conn.outputStream.close()

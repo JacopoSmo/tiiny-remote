@@ -657,11 +657,7 @@ internal fun ModelCard(
 @Composable
 internal fun ShareListButton(text: () -> String) {
     val ctx = LocalContext.current
-    IconButton(onClick = {
-        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(android.content.Intent.EXTRA_TEXT, text())
-        ctx.startActivity(android.content.Intent.createChooser(send, "Share the list"))
-    }, modifier = Modifier.hint("Share the list as shown")) {
+    IconButton(onClick = { shareText(ctx, "Share the list", text()) }, modifier = Modifier.hint("Share the list as shown")) {
         Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = "Share the list as shown",
             tint = MaterialTheme.colorScheme.primary)
     }

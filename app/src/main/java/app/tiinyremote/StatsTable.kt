@@ -225,12 +225,7 @@ internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, 
     val ctx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (canClear) DangerButton("Clear history", onClick = onClear, twice = true, note = "Delete these kept results; tap twice")
-        TextButton(onClick = {
-            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Tiiny Remote: $title")
-                .putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote: $title\n\n" + text())
-            ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this table as text to another app") }
+        TextButton(onClick = { shareText(ctx, title, "Tiiny Remote: $title\n\n" + text(), subject = "Tiiny Remote: $title") }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this table as text to another app") }
     }
 }
 

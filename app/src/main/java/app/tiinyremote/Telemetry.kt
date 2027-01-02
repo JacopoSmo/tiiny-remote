@@ -306,10 +306,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // A to Z: Share readings, Share summary.
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
-                            fun share(text: String) = runCatching {
-                                ctx.startActivity(android.content.Intent.createChooser(
-                                    android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "Share"))
-                            }
+                            fun share(text: String) = shareText(ctx, "Share", text)
                             TextButton(onClick = { share(Telemetry.readings(d)) }) { BtnLabel("Share readings", symbol = "▤", note = "Every reading of the time shown, one line each, as a table (CSV)") }
                             TextButton(onClick = { share(Telemetry.summary(d, hours, faults)) }) { BtnLabel("Share summary", symbol = "📈", note = "Lowest, average and highest of each curve in the time shown") }
                         }

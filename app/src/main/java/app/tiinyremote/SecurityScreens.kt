@@ -45,9 +45,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             // Switching it off asks for the phone's unlock first (5.8.28: anyone holding the open app could switch it
             // off, and 👁 Show then showed every key without asking).
             if (!on) {
-                var c: android.content.Context? = ctx
-                while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
-                val act = c as? androidx.fragment.app.FragmentActivity
+                val act = ctx.activity() as? androidx.fragment.app.FragmentActivity
                 val off = { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
                 // Asked wherever the phone can ask. Only a phone whose screen lock is gone (nothing to ask with) switches
                 // it off unasked; a screen the question can't be put on leaves it on and says so (5.8.77: it switched off).
@@ -331,9 +329,7 @@ private fun PasswordDialog(
     var visible by remember { mutableStateOf(false) } // Show / Hide while typing
     val mask = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
     val eye: @Composable () -> Unit = { TextButton(onClick = {
-        var c: android.content.Context? = ctx
-        while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
-        val act = c as? androidx.fragment.app.FragmentActivity
+        val act = ctx.activity() as? androidx.fragment.app.FragmentActivity
         when {
             visible -> visible = false
             !Store(ctx).load().appLock -> visible = true

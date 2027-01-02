@@ -1,22 +1,11 @@
 package app.tiinyremote
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import org.json.JSONObject
 
 // Create → Image → Vectorise (5.8.95): an image redrawn as an editable drawing (SVG) by an SVG model on the Tiiny
@@ -108,20 +97,11 @@ internal fun VectoriseTool(model: ModelInfo?, notReady: String?, st: StudioViewM
     ImagePickerRow(images, 1, st) { images = it }
     Explain("Redraws the image as a drawing made of shapes (SVG): sharp at any size, and editable in a drawing program. " +
         "A logo or a diagram takes seconds, a detailed photo can take minutes. One image at a time.")
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("Exact or varied drawing")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
-                Spacer(Modifier.weight(1f))
-                Text(SVG_WAYS.firstOrNull { it.first == way }?.second?.lowercase() ?: "exact", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (advanced) {
-                LabelRow("Drawing", "how the model decides")
-                Chips(SVG_WAYS, way) { way = it; st.setSetting("svg.way", it) }
-                Explain("Exact: the same image always gives the same drawing. Varied, low: a little freedom, keeps the lines and text of diagrams, charts and plans in place. " +
-                    "Varied, high: more freedom, avoids repeated strokes in photos.")
-            }
-        }
+    Advanced(SVG_WAYS.firstOrNull { it.first == way }?.second?.lowercase() ?: "exact", advanced, { advanced = !advanced }, hint = "Exact or varied drawing") {
+        LabelRow("Drawing", "how the model decides")
+        Chips(SVG_WAYS, way) { way = it; st.setSetting("svg.way", it) }
+        Explain("Exact: the same image always gives the same drawing. Varied, low: a little freedom, keeps the lines and text of diagrams, charts and plans in place. " +
+            "Varied, high: more freedom, avoids repeated strokes in photos.")
     }
     val why = notReady ?: if (images.isEmpty()) "Choose an image." else null
     RunPanel("vectorise", "Vectorise", why == null, why, st) {

@@ -73,7 +73,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // Stopped at its last start: the reason is shown (to share) instead of starting into the same crash again.
         CrashNote.startLoop(this)?.let { why ->
             crashShown = true
-            setContent { CrashScreen(why, onShare = { shareText(why) }, onStart = { CrashNote.report(this); recreate() }) }
+            setContent { CrashScreen(why, onShare = { shareText(this, "Share", "Tiiny Remote stopped at start:\n" + safeRedact(why)) }, onStart = { CrashNote.report(this); recreate() }) }
             return
         }
         CrashNote.started(this)
@@ -243,13 +243,4 @@ private fun CrashScreen(why: String, onShare: () -> Unit, onStart: () -> Unit) {
  */
 private fun safeRedact(text: String) = runCatching { ApiLog.redact(text) }.getOrElse {
     text.lines().joinToString("\n") { l -> if (l.trimStart().startsWith("at ")) l else l.substringBefore(':') }
-}
-
-private fun android.app.Activity.shareText(text: String) {
-    runCatching {
-        startActivity(android.content.Intent.createChooser(
-            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote stopped at start:\n" + safeRedact(text)),
-            "Share",
-        ))
-    }
 }

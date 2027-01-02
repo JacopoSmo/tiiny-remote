@@ -83,17 +83,14 @@ fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<
                     if (recStop) throw MediaException("Stopped")
                     val who = if (ms.size > 1) "Reviewer ${i + 1} of ${ms.size}, ${m.name}: " else ""
                     val p = Progress(update = { msg, _ -> _recBusy.value = who + msg }, cancelled = { recStop })
-                    val unloaded = Tools.makeRoom(c, m.id, p)
-                    try {
+                    Tools.withRoom(c, m.id, p, back = Progress({ msg, _ -> _recBusy.value = who + msg }, { false })) { try {
                         last = Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
                             measuredNames(), Store(getApplication()).load(), alsoKept(models), shares(models), scope, Ratings.lines(getApplication()))
                     } catch (e: Exception) {
                         // One reviewer that fails costs its vote, not the review (the others' answers stand).
                         if (recStop || e is kotlinx.coroutines.CancellationException) throw e
                         ApiLog.add("Recommendation review: ${m.name} gave no answer (${e.message}); the other reviewers go on", "Models", isProblem = true)
-                    } finally {
-                        Tools.putBack(c, m.id, unloaded, Progress({ msg, _ -> _recBusy.value = who + msg }, { false }))
-                    }
+                    } }
                 }
                 // A reviewer that failed leaves the review open: settled now with those who answered.
                 Recs.settle(getApplication(), force = true).takeIf { it != Recs.NO_REVIEW } ?: last.ifBlank { "No reviewer answered: the recommendations stay as they are." }

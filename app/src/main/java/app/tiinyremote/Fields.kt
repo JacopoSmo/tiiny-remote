@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import android.content.Context
 
 // Fields and menus of the settings pages.
 
@@ -46,9 +45,7 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
                 // ⧉ Copy: marked sensitive, cleared from the clipboard after 60 s.
                 if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
                 TextButton(onClick = {
-                    var c: android.content.Context? = ctx
-                    while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
-                    val act = c as? androidx.fragment.app.FragmentActivity
+                    val act = ctx.activity() as? androidx.fragment.app.FragmentActivity
                     when {
                         visible -> visible = false
                         !Store(ctx).load().appLock -> visible = true

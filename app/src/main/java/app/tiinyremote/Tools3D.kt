@@ -173,12 +173,7 @@ private fun Tools.meshMake(
     if (opts.cutoutModel != null) {
         p.update("Cutting out the subject", null)
         val uri = "data:$imageMime;base64," + b64(image)
-        val unloaded = makeRoom(c, opts.cutoutModel, p)
-        val cut = try {
-            this.image(c, store, opts.cutoutModel, CUTOUT_PROMPT, "", opts.cutoutSize, null, null, listOf(uri), p)
-        } finally {
-            putBack(c, opts.cutoutModel, unloaded, p)
-        }
+        val cut = withRoom(c, opts.cutoutModel, p) { this.image(c, store, opts.cutoutModel, CUTOUT_PROMPT, "", opts.cutoutSize, null, null, listOf(uri), p) }
         val f = store.file(cut.mainFile!!)
         source = prepFor3d(f.readBytes())
         sourceMime = "image/png"

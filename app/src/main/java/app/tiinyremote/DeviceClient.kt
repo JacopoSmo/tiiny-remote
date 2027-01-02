@@ -35,6 +35,15 @@ class Reply(val code: Int, val bytes: ByteArray, /** The Tiiny's "Retry-After" i
     }
 }
 
+/** [body] as the request's JSON, its length announced. */
+internal fun HttpURLConnection.send(body: JSONObject) {
+    val bytes = body.toString().toByteArray(Charsets.UTF_8)
+    doOutput = true
+    setRequestProperty("Content-Type", "application/json")
+    setFixedLengthStreamingMode(bytes.size)
+    outputStream.use { it.write(bytes) }
+}
+
 /**
  * A bare "Request failed" (the engines' words, without a reason) when the NPU's memory was nearly full just then
  * (5.8.86): Tiiny support, 21 Dec, saw Parakeet answer so on a nearly full NPU (memory taken per request) and read
@@ -237,13 +246,7 @@ class DeviceClient(url: String, private val key: String) {
     private fun send(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean, quiet: Boolean = false): Reply {
         val conn = open(method, path, timeoutSec)
         try {
-            if (body != null) {
-                val bytes = body.toString().toByteArray(Charsets.UTF_8)
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.setFixedLengthStreamingMode(bytes.size)
-                conn.outputStream.use { it.write(bytes) }
-            }
+            if (body != null) conn.send(body)
             return finish(conn, method, path, log, quiet)
         } catch (e: MediaException) {
             throw e
@@ -286,13 +289,7 @@ class DeviceClient(url: String, private val key: String) {
         val conn = open(method, path, timeoutSec, port)
         try {
             for ((k, v) in headers) conn.setRequestProperty(k, v)
-            if (body != null) {
-                val bytes = body.toString().toByteArray(Charsets.UTF_8)
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.setFixedLengthStreamingMode(bytes.size)
-                conn.outputStream.use { it.write(bytes) }
-            }
+            if (body != null) conn.send(body)
             return finish(conn, method, path, log = false, quiet = true)
         } catch (e: MediaException) {
             throw e
@@ -412,11 +409,7 @@ class DeviceClient(url: String, private val key: String) {
     fun look(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onLine: (String) -> Unit): Looked {
         val conn = open("POST", path, timeoutSec)
         try {
-            val bytes = body.toString().toByteArray(Charsets.UTF_8)
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.setFixedLengthStreamingMode(bytes.size)
-            conn.outputStream.use { it.write(bytes) }
+            conn.send(body)
             val code = conn.responseCode
             val type = conn.contentType ?: ""
             if (code !in 200..299) return Looked(code, type, String(conn.errorStream?.use { it.readBytes() } ?: ByteArray(0)).take(600))
@@ -455,12 +448,8 @@ class DeviceClient(url: String, private val key: String) {
     private fun sseNow(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply = NpuGate.work(body.optString("model")) {
         val conn = open("POST", path, timeoutSec)
         try {
-            val bytes = body.toString().toByteArray(Charsets.UTF_8)
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("Accept", "text/event-stream")
-            conn.setFixedLengthStreamingMode(bytes.size)
-            conn.outputStream.use { it.write(bytes) }
+            conn.send(body)
             val code = conn.responseCode
             if (code !in 200..299) {
                 val err = conn.errorStream?.use { it.readBytes() } ?: ByteArray(0)
@@ -522,12 +511,8 @@ class DeviceClient(url: String, private val key: String) {
         val offered = TextToolCalls.offered(body)
         val gate = TextToolCalls.Gate(offered.isNotEmpty())
         try {
-            val bytes = body.toString().toByteArray(Charsets.UTF_8)
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("Accept", "text/event-stream")
-            conn.setFixedLengthStreamingMode(bytes.size)
-            conn.outputStream.use { it.write(bytes) }
+            conn.send(body)
             val code = conn.responseCode
             if (code !in 200..299) {
                 val err = conn.errorStream?.use { it.readBytes() } ?: ByteArray(0)

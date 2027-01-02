@@ -531,6 +531,39 @@ internal fun SwitchRow(checked: Boolean, enabled: Boolean = true, title: String,
     }
 }
 
+/** A making's seed: its field and 🎲 Roll; [hint] says what a blank or kept one does, [more] may add a button (5.9.7: one for five pages). */
+@Composable
+internal fun SeedRow(seed: String, hint: String = "blank = new each run", more: @Composable () -> Unit = {}, onSeed: (String) -> Unit) {
+    LabelRow("Seed", hint)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = seed,
+            onValueChange = { v -> onSeed(v.filter { it.isDigit() }.take(10)) },
+            placeholder = { Text("random") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(Space.gap))
+        OutlinedButton(onClick = { onSeed(kotlin.random.Random.nextLong(0, 1L shl 31).toString()) }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
+        more()
+    }
+}
+
+/** ▸ Advanced: a card that folds, with what is set in it at its right. */
+@Composable
+internal fun Advanced(summary: String, open: Boolean, onToggle: () -> Unit, hint: String = "More settings, for fine control", content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onToggle, modifier = Modifier.hint(hint)) { Text((if (open) "▾ " else "▸ ") + "Advanced") } // an opener with its word, on purpose
+                Spacer(Modifier.weight(1f))
+                Text(summary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (open) content()
+        }
+    }
+}
+
 @Composable
 internal fun LabelRow(label: String, hint: String = "") {
     Row(verticalAlignment = Alignment.CenterVertically) {

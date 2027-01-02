@@ -510,12 +510,7 @@ fun StudioViewModel.continueSong(e: ResultEntry) {
     note("Continuing to the full song: this takes about 15 minutes.")
     run("song") { c, store, p, _ ->
         val model = o.getString("model")
-        val unloaded = Tools.makeRoom(c, model, p)
-        val entry = try {
-            Tools.song(c, store, model, o.getJSONObject("config"), 0, false, o.getString("session"), p).entry
-        } finally {
-            Tools.putBack(c, model, unloaded, p)
-        }
+        val entry = Tools.withRoom(c, model, p) { Tools.song(c, store, model, o.getJSONObject("config"), 0, false, o.getString("session"), p).entry }
         // Forgotten only once the full song is made, so a failed attempt can be tried again.
         prefs.edit().remove("resume_${e.id}").apply()
         entry

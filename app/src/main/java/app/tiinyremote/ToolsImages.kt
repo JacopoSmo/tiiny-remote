@@ -2,7 +2,6 @@ package app.tiinyremote
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URL
 
 // Tools: images (make, edit, describe, read text).
 
@@ -429,10 +428,9 @@ internal fun Tools.ocrByChat(c: DeviceClient, model: String, image: String): Str
 }
 
 internal fun Tools.ocrDirect(c: DeviceClient, model: String, image: String): String {
-    val port = runningPort(c, model)
+    // As the voice models' (5.9.7): the Tiiny's address as it is reached now, and asked first whether the port answers.
+    val direct = ownPort(c, model)
         ?: throw MediaException("${short(model)} only works over Wi-Fi/LAN. Use PP-OCRv6 on this connection.")
-    val host = URL(c.base).host
-    val direct = DeviceClient("http://$host:$port", "")
     val name = direct.request("GET", "/v1/models", null, 10).json()
         .optJSONArray("data")?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() } ?: short(model)
     val content = JSONArray()
@@ -444,16 +442,6 @@ internal fun Tools.ocrDirect(c: DeviceClient, model: String, image: String): Str
     if (!r.ok) throw MediaException(r.error())
     return r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
         ?: throw MediaException("The OCR model sent no text back.")
-}
-
-internal fun Tools.runningPort(c: DeviceClient, model: String): Int? {
-    val run = c.request("GET", "/api/v1/models/running", null, 15).json()
-    val list = run.optJSONObject("instances")?.optJSONArray("running") ?: return null
-    for (i in 0 until list.length()) {
-        val r = list.optJSONObject(i) ?: continue
-        if (r.optString("model_id") == model) return r.optInt("port").takeIf { it > 0 }
-    }
-    return null
 }
 
 /** Describes a picture (or answers a question about it) with a chat model that sees images. */

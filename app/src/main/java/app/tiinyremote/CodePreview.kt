@@ -146,8 +146,9 @@ internal fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: 
                                         val pf = PreviewOrigin.fileFor(root, u.encodedPath) ?: return no(403, "Not this project's")
                                         if (!pf.isFile) return no(404, "Not found")
                                         val ext = pf.extension.lowercase()
-                                        val mime = if (ext in setOf("html", "htm")) "text/html" else android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-                                            ?: when (ext) { "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; "wasm" -> "application/wasm"; else -> "application/octet-stream" }
+                                        // The list of the page in Chrome first; a kind it doesn't hold as Android knows it.
+                                        val type = PreviewServer.type(ext) ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+                                        val mime = type.substringBefore(';')
                                         val text = mime.startsWith("text/") || mime in setOf("application/json", "image/svg+xml", "application/javascript")
                                         // The rule the page can't lift, as for the files before (sealed files are opened here).
                                         return runCatching {

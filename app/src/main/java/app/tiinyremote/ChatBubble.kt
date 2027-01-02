@@ -175,11 +175,7 @@ internal fun ChatBubble(
                 if (!mine && !live && m.text.isNotBlank()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     // Copy or share this answer, alone or with the question it answers.
                     val pair = if (question != null) "Question:\n${question.trim()}\n\nAnswer:\n${m.text.trim()}" else m.text.trim()
-                    fun share(text: String) = runCatching {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_TEXT, text)
-                        ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
-                    }
+                    fun share(text: String) = shareText(ctx, "Share", text)
                     // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, 🗣 Read aloud (5.8.119), Share, Translate.
                     if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻", tag = "×2".takeIf { moreRoomLabel != "Ask again" }, note = "The same question once more, with twice the room to think") }
                     if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁", note = "Ask a model you pick the same question; its answer comes at the end") }
@@ -260,13 +256,7 @@ internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
         confirmButton = {
             run {
                 TextButton(onClick = { toClipboard(text) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this text") }
-                TextButton(onClick = {
-                    runCatching {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_TEXT, text)
-                        ctx.startActivity(android.content.Intent.createChooser(send, title))
-                    }
-                }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this text to another app") }
+                TextButton(onClick = { shareText(ctx, title, text) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this text to another app") }
             }
         },
     )

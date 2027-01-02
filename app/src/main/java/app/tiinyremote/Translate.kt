@@ -326,13 +326,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                             onClick = { Player.stop(); TranslateKept.spoken.remove(mode); st.speakTranslation(r, intoNow, s.models, mode, asked = true) { said -> heard(mode, said) } },
                             enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING)),
                         ) { BtnLabel("Say aloud", symbol = "🗣", note = "Say this translation aloud with the Speaking model chosen above (Off: as Automatic); nothing is translated again") }
-                        TextButton(onClick = {
-                            runCatching {
-                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                    .putExtra(android.content.Intent.EXTRA_TEXT, r)
-                                ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
-                            }
-                        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the translation to another app") }
+                        TextButton(onClick = { shareText(ctx, "Share", r) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the translation to another app") }
                     }
                     // Said aloud (5.8.61): why it wasn't said, or in whose voice.
                     TranslateKept.spoken[mode]?.let { said ->

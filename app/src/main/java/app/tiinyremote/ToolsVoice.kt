@@ -49,15 +49,7 @@ internal fun Tools.chunks(text: String, max: Int = 320): List<String> {
  * by (Supertonic wants its own, not the store id); else null.
  */
 internal fun Tools.speechDirect(c: DeviceClient, model: String): Pair<DeviceClient, String>? = try {
-    val run = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
-    val a = run.optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()
-    val port = (0 until a.length()).mapNotNull { a.optJSONObject(it) }
-        .firstOrNull { it.optString("model_id") == model }?.optInt("port", 0)?.takeIf { it > 0 }
-    val host = android.net.Uri.parse(c.base).host?.let { Route.host(it) }
-    if (port == null || host == null || !Net.plainOk(java.net.URL("http", host, port, "/"))) null
-    else {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), 2000) }
-        val d = DeviceClient("http://$host:$port", "") // the model's own port takes no key
+    ownPort(c, model)?.let { d ->
         val info = d.request("GET", "/v1/models", null, 15, log = false).json()
         val own = info.optJSONObject("model_config")?.optString("id")?.takeIf { it.isNotBlank() && it != "null" }
         d to (own ?: model.substringAfterLast('/'))

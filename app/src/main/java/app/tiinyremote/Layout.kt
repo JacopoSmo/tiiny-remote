@@ -294,13 +294,7 @@ fun TerminalGuide(
                             ) { BtnLabel("Copy", symbol = "⧉", note = "Copy this command, to paste it in the terminal") }
                             // [share]: for a guide whose commands are typed on a computer and hold nothing secret
                             // (a public key), so the phone can send them there (email to yourself, a notes app).
-                            if (share && !Clip.looksSecret(cmd)) androidx.compose.material3.TextButton(onClick = {
-                                runCatching {
-                                    clipCtx.startActivity(android.content.Intent.createChooser(
-                                        android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                            .putExtra(android.content.Intent.EXTRA_TEXT, cmd), "Share"))
-                                }
-                            }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this command to your computer (an email to yourself, a notes app)") }
+                            if (share && !Clip.looksSecret(cmd)) androidx.compose.material3.TextButton(onClick = { shareText(clipCtx, "Share", cmd) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this command to your computer (an email to yourself, a notes app)") }
                         }
                     }
                 }

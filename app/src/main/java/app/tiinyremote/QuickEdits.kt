@@ -97,12 +97,7 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
         val seed = Random.nextLong(0, 1L shl 31)
         st.run("edit") { c, store, p, _ ->
             // The specialist is loaded for this one edit; what had to make room comes back afterwards.
-            val unloaded = Tools.makeRoom(c, m.id, p)
-            try {
-                Tools.image(c, store, m.id, q.prompt, "", size, null, seed, listOf(pic.dataUri), p)
-            } finally {
-                Tools.putBack(c, m.id, unloaded, p)
-            }
+            Tools.withRoom(c, m.id, p) { Tools.image(c, store, m.id, q.prompt, "", size, null, seed, listOf(pic.dataUri), p) }
         }
     }
 
@@ -282,12 +277,7 @@ internal fun StudioViewModel.extendTo(model: ModelInfo, src: Bitmap, w: Int, h: 
     val seed = Random.nextLong(0, 1L shl 31)
     val prompt = QUICK_EDITS.first { it.key == "extend" }.prompt
     run("edit") { c, store, p, _ ->
-        val unloaded = Tools.makeRoom(c, model.id, p)
-        try {
-            Tools.image(c, store, model.id, prompt, "", size, null, seed, listOf(pic.dataUri), p)
-        } finally {
-            Tools.putBack(c, model.id, unloaded, p)
-        }
+        Tools.withRoom(c, model.id, p) { Tools.image(c, store, model.id, prompt, "", size, null, seed, listOf(pic.dataUri), p) }
     }
 }
 

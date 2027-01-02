@@ -259,10 +259,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     androidx.activity.compose.BackHandler(enabled = marked.isNotEmpty()) { selected = emptySet() }
     fun share(rs: List<AutoRun>) {
         val text = rs.joinToString("\n\n---\n\n") { "${it.name} · ${shareTime(it.at)}\n\n${it.text}" }
-        ctx.startActivity(android.content.Intent.createChooser(
-            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text),
-            "Share results",
-        ))
+        shareText(ctx, "Share results", text)
     }
     undo?.let { n ->
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {

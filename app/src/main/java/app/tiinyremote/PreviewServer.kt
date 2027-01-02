@@ -42,6 +42,9 @@ object PreviewServer {
             "form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
     }
 
+    /** A project file's type for a page, here and in the app's own preview (5.9.7: two lists); null: not one of these. */
+    internal fun type(ext: String): String? = MIME[ext.lowercase()]
+
     private val MIME = mapOf(
         "html" to "text/html; charset=utf-8", "htm" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8",
         "js" to "text/javascript; charset=utf-8", "mjs" to "text/javascript; charset=utf-8", "json" to "application/json; charset=utf-8",

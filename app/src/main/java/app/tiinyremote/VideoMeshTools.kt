@@ -6,8 +6,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +30,6 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import kotlin.random.Random
 
 // Create → Video and 3D.
 /** The estimate is MiniMax-H3-Turbo's: said for it (and before a model is chosen), for no other video model. */
@@ -192,40 +189,10 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         Chips(videoLengths(secs).map { "$it" to "$it s" }, "$secs") { seconds = it; st.setSetting("video.seconds", it) }
     }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("More settings, for fine control")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "$usedSteps steps" + (if (seed.isNotBlank()) " · seed $seed" else ""),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (advanced) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Steps", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    Text("fewer is faster", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Chips(listOf("0" to "Default ($defSteps)") + stepOptions.map { "$it" to "$it" }, stp) { steps = it; st.setSetting("video.steps", it) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Seed", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    Text("blank = new each run", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = seed,
-                        onValueChange = { v -> seed = v.filter { it.isDigit() }.take(10) },
-                        placeholder = { Text("random") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(Space.gap))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
-                }
-            }
-        }
+    Advanced("$usedSteps steps" + (if (seed.isNotBlank()) " · seed $seed" else ""), advanced, { advanced = !advanced }) {
+        LabelRow("Steps", "fewer is faster")
+        Chips(listOf("0" to "Default ($defSteps)") + stepOptions.map { "$it" to "$it" }, stp) { steps = it; st.setSetting("video.steps", it) }
+        SeedRow(seed) { seed = it }
     }
 
     if (over) {
@@ -363,28 +330,8 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("More settings, for fine control")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
-                Spacer(Modifier.weight(1f))
-                Text(if (seed.isNotBlank()) "seed $seed" else "auto", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (advanced) {
-                LabelRow("Seed", "blank = new each run")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = seed,
-                        onValueChange = { v -> seed = v.filter { it.isDigit() }.take(10) },
-                        placeholder = { Text("random") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(Space.gap))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
-                }
-            }
-        }
+    Advanced(if (seed.isNotBlank()) "seed $seed" else "auto", advanced, { advanced = !advanced }) {
+        SeedRow(seed) { seed = it }
     }
 
     Text(plan.joinToString(" → "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

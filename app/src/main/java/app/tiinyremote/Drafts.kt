@@ -35,7 +35,8 @@ internal fun <T> rememberDraft(key: Any?, name: String, init: () -> T): MutableS
     return state
 }
 
-private tailrec fun Context.activity(): Activity? = when (this) {
+/** The activity a page stands in, also behind a wrapper; null outside one. */
+internal tailrec fun Context.activity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.activity()
     else -> null

@@ -37,7 +37,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import kotlin.random.Random
 
 /*
  * The audio workspace, laid out like Tiiny Studio's (static/audio.js): Voice, Loop, Song and Transcribe.
@@ -123,36 +122,6 @@ internal fun toggleTag(text: String, tag: String): String =
         text.replace(Regex("\\s*,?\\s*\\b${Regex.escape(tag)}\\b", RegexOption.IGNORE_CASE), "")
             .trim().trimStart(',').trim()
     } else text.trimEnd().trimEnd(',', '.').let { if (it.isBlank()) tag else "$it, $tag" }
-
-@Composable
-private fun SeedRow(seed: String, onSeed: (String) -> Unit) {
-    LabelRow("Seed", "blank = new each run")
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = seed,
-            onValueChange = { v -> onSeed(v.filter { it.isDigit() }.take(10)) },
-            placeholder = { Text("random") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(Space.gap))
-        OutlinedButton(onClick = { onSeed(Random.nextLong(0, 1L shl 31).toString()) }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
-    }
-}
-
-@Composable
-private fun Advanced(summary: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onToggle, modifier = Modifier.hint("More settings, for fine control")) { Text((if (open) "▾ " else "▸ ") + "Advanced") }
-                Spacer(Modifier.weight(1f))
-                Text(summary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (open) content()
-        }
-    }
-}
 
 private fun fmtLen(sec: Int): String = Tools.fmtDuration(sec.toLong()) // "1 min 30 s" as everywhere (5.8.114: "1m 30s" here)
 

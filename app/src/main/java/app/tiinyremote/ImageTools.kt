@@ -427,73 +427,54 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         if (!cfgAuto) "cfg ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}" else null,
         if (seed.isNotBlank()) "seed $seed" + (if (seedLocked) " 🧷" else "") else null,
     ).joinToString(" · ").ifBlank { "auto" }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("Steps, guidance, seed, live preview and more")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") } // an opener with its word, on purpose: with pictograms only an arrow alone would say nothing
-                Spacer(Modifier.weight(1f))
-                Text(summary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Advanced(summary, advanced, { advanced = !advanced }, hint = "Steps, guidance, seed, live preview and more") {
+        LabelRow("Negative prompt", "what to avoid")
+        Box {
+            OutlinedTextField(
+                value = negative,
+                onValueChange = { negative = it; st.setSetting("img.$mid.neg", it) },
+                placeholder = { Text("e.g. text, extra fingers, oversaturated colours") },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(), clear = false
+            )
+            ClearX(negative.isNotEmpty(), { negative = ""; st.setSetting("img.$mid.neg", "") }, Modifier.align(Alignment.BottomEnd))
+        }
+        SeedRow(seed, if (seedLocked) "kept" else if (seed.isNotBlank()) "used once, then re-rolled" else "new each run", more = {
+            Spacer(Modifier.width(Space.gap))
+            OutlinedButton(onClick = { seedLocked = !seedLocked }, modifier = Modifier.hint(if (seedLocked) "Seed kept: tap to change it each time" else "Seed changes: tap to keep it")) { Text(if (seedLocked) "🧷" else "🌀") }
+        }) { seed = it }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Steps" + if (stepsAuto) "" else "  ${steps.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Checkbox(checked = stepsAuto, onCheckedChange = { stepsAuto = it; st.setSetting("img.$mid.stepsAuto", if (it) "1" else "0") })
+            // The number where it is known: as the Tiiny says (5.8.94), else as a first image showed.
+            Text("model default" + ((ImageFacts.steps(mid) ?: Learnt.steps(mid))?.let { ": $it" } ?: ""), style = MaterialTheme.typography.labelMedium)
+        }
+        Slider(
+            value = steps,
+            onValueChange = { steps = Math.round(it).toFloat(); st.setSetting("img.$mid.steps", "${steps.toInt()}") },
+            valueRange = 4f..60f,
+            enabled = !stepsAuto,
+            modifier = Modifier.whyOff(off(stepsAuto to "Untick \"model default\" to set the steps yourself.")),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Guidance (CFG)" + if (cfgAuto) "" else "  ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Checkbox(checked = cfgAuto, onCheckedChange = { cfgAuto = it; st.setSetting("img.$mid.cfgAuto", if (it) "1" else "0") })
+            Text("model default", style = MaterialTheme.typography.labelMedium)
+        }
+        Slider(
+            value = cfg,
+            onValueChange = { cfg = Math.round(it * 2) / 2f; st.setSetting("img.$mid.cfg", "$cfg") },
+            valueRange = 1f..10f,
+            steps = 17,
+            enabled = !cfgAuto,
+            modifier = Modifier.whyOff(off(cfgAuto to "Untick \"model default\" to set the guidance yourself.")),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Live preview", style = MaterialTheme.typography.labelLarge)
+                Explain("Watch the image form. Slower: each preview costs about 2.5 s per megapixel.")
             }
-            if (advanced) {
-                LabelRow("Negative prompt", "what to avoid")
-                Box {
-                    OutlinedTextField(
-                        value = negative,
-                        onValueChange = { negative = it; st.setSetting("img.$mid.neg", it) },
-                        placeholder = { Text("e.g. text, extra fingers, oversaturated colours") },
-                        minLines = 2,
-                        modifier = Modifier.fillMaxWidth(), clear = false
-                    )
-                    ClearX(negative.isNotEmpty(), { negative = ""; st.setSetting("img.$mid.neg", "") }, Modifier.align(Alignment.BottomEnd))
-                }
-                LabelRow("Seed", if (seedLocked) "kept" else if (seed.isNotBlank()) "used once, then re-rolled" else "new each run")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = seed,
-                        onValueChange = { v -> seed = v.filter { it.isDigit() }.take(10) },
-                        placeholder = { Text("random") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(Space.gap))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") } // as in Loop and Song
-                    Spacer(Modifier.width(Space.gap))
-                    OutlinedButton(onClick = { seedLocked = !seedLocked }, modifier = Modifier.hint(if (seedLocked) "Seed kept: tap to change it each time" else "Seed changes: tap to keep it")) { Text(if (seedLocked) "🧷" else "🌀") }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Steps" + if (stepsAuto) "" else "  ${steps.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    Checkbox(checked = stepsAuto, onCheckedChange = { stepsAuto = it; st.setSetting("img.$mid.stepsAuto", if (it) "1" else "0") })
-                    // The number where it is known: as the Tiiny says (5.8.94), else as a first image showed.
-                    Text("model default" + ((ImageFacts.steps(mid) ?: Learnt.steps(mid))?.let { ": $it" } ?: ""), style = MaterialTheme.typography.labelMedium)
-                }
-                Slider(
-                    value = steps,
-                    onValueChange = { steps = Math.round(it).toFloat(); st.setSetting("img.$mid.steps", "${steps.toInt()}") },
-                    valueRange = 4f..60f,
-                    enabled = !stepsAuto,
-                    modifier = Modifier.whyOff(off(stepsAuto to "Untick \"model default\" to set the steps yourself.")),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Guidance (CFG)" + if (cfgAuto) "" else "  ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    Checkbox(checked = cfgAuto, onCheckedChange = { cfgAuto = it; st.setSetting("img.$mid.cfgAuto", if (it) "1" else "0") })
-                    Text("model default", style = MaterialTheme.typography.labelMedium)
-                }
-                Slider(
-                    value = cfg,
-                    onValueChange = { cfg = Math.round(it * 2) / 2f; st.setSetting("img.$mid.cfg", "$cfg") },
-                    valueRange = 1f..10f,
-                    steps = 17,
-                    enabled = !cfgAuto,
-                    modifier = Modifier.whyOff(off(cfgAuto to "Untick \"model default\" to set the guidance yourself.")),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Live preview", style = MaterialTheme.typography.labelLarge)
-                        Explain("Watch the image form. Slower: each preview costs about 2.5 s per megapixel.")
-                    }
-                    Switch(checked = livePreview, onCheckedChange = { livePreview = it; st.setSetting("img.preview", if (it) "1" else "0") })
-                }
-            }
+            Switch(checked = livePreview, onCheckedChange = { livePreview = it; st.setSetting("img.preview", if (it) "1" else "0") })
         }
     }
 
