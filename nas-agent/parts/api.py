@@ -77,6 +77,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def reply_done(self, done, why):
+        """200, or a 404 that says [why] (2.10.2: it said "ok": true)."""
+        self.reply(200 if done else 404, {"ok": True} if done else {"error": why})
+
     def encrypted(self):
         return getattr(self.connection, "cipher", None) is not None
 
@@ -373,7 +377,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})", path)
         if m:
-            return self.reply(200 if delete_job(m.group(1)) else 404, {"ok": True})
+            return self.reply_done(delete_job(m.group(1)), "no such job")
         if path == "/hold":
             HOLD.pop(getattr(CTX, "app", "normal"), None)
             JOB_WAKE.set()
@@ -425,10 +429,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(202, public_job(j))
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/retry", path)
         if m:
-            return self.reply(200 if retry_job(m.group(1)) else 404, {"ok": True})
+            return self.reply_done(retry_job(m.group(1)), "no such job, or it hasn't failed or been stopped")
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/now", path)
         if m:
-            return self.reply(200 if run_now(m.group(1)) else 404, {"ok": True})
+            return self.reply_done(run_now(m.group(1)), "no such job, or it isn't waiting")
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/stop", path)
         if m:
             try:
@@ -439,11 +443,11 @@ class Handler(BaseHTTPRequestHandler):
             done = stop_job(m.group(1), now, answer)
             if done == "not-chat":
                 return self.reply(409, {"error": "Answer now works for a chat job writing one answer"})
-            return self.reply(200 if done else 404, {"ok": True})
+            return self.reply_done(done, "no such job")
         m = re.fullmatch(r"/run/([\w-]{1,64})/stop", path)
         if m:
             # ■ Stop for a run on the NAS (2.9.29): nothing of it is kept, models it unloaded come back.
-            return self.reply(200 if stop_run(CTX.app, m.group(1)) else 404, {"ok": True})
+            return self.reply_done(stop_run(CTX.app, m.group(1)), "this automation isn't running")
         m = re.fullmatch(r"/run/([\w-]{1,64})", path)
         if not m:
             return self.reply(404, {"error": "not found"})

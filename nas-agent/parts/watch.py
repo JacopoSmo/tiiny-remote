@@ -477,7 +477,7 @@ def watch_loop():
 
 TELEMETRY_F = os.path.join(DATA, "telemetry.jsonl")
 TELEMETRY_KEEP_S = 7 * 24 * 3600
-TELEMETRY = {"rows": None, "pruned": 0, "fails": 0, "pause": 0}
+TELEMETRY = {"rows": None, "pruned": 0, "fails": 0, "since": 0, "pause": 0}
 TELEMETRY_LOCK = threading.Lock()
 # A row: [time, hottest °C, NPU %, NPU memory %, CPU %, RAM %, models loaded, NPU watts]; None where it wasn't read.
 # "w" (2.9.12) is the Tiiny's own power_w: empty on today's TiinyOS, recorded from the day it is filled. The app reads
@@ -677,6 +677,15 @@ def telemetry_sample(status=None):
             num((s.get("memory") or {}).get("usage_percent")), models, num(dev.get("power_w"))]
 
 
+def span_words(secs):
+    """A stretch of time in words: "45 s", "3 min", "2 h 5 min"."""
+    s = int(max(0, secs))
+    if s < 90:
+        return f"{s} s"
+    m = round(s / 60)
+    return f"{m} min" if m < 60 else f"{m // 60} h" + (f" {m % 60} min" if m % 60 else "")
+
+
 def telemetry_tick(status=None):
     """Called when a row is due (telemetry_round). Off without a Tiiny, or when the app's setup says "telemetry": false. A miss costs that
     minute's row and nothing more (2.9.12): it rested an hour after three misses, and a Tiiny that restarted or was
@@ -697,12 +706,15 @@ def telemetry_tick(status=None):
     try:
         row = telemetry_sample(status)
     except Exception as e:  # noqa: BLE001 (the Tiiny off, locked or busy: no row for this minute)
+        # The real time since the first miss (2.10.2): rows come every 15 s while the NPU works, so three misses aren't 3 minutes.
+        if not TELEMETRY["fails"]:
+            TELEMETRY["since"] = now
         TELEMETRY["fails"] += 1
         if TELEMETRY["fails"] == 3:
-            log(f"Telemetry: the Tiiny hasn't answered for 3 minutes ({str(e)[:120]}); no readings until it does, asked again every minute")
+            log(f"Telemetry: the Tiiny hasn't answered for {span_words(now - TELEMETRY['since'])} ({str(e)[:120]}); no readings until it does")
         return
     if TELEMETRY["fails"] >= 3:
-        log(f"Telemetry: the Tiiny answers again after {TELEMETRY['fails']} min without readings")
+        log(f"Telemetry: the Tiiny answers again after {span_words(now - TELEMETRY['since'])} without readings")
     TELEMETRY["fails"] = 0
     rows = telemetry_rows()
     with TELEMETRY_LOCK:

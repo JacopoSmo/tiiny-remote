@@ -437,6 +437,21 @@ object Tools {
         return unloaded
     }
 
+    /**
+     * Until [ids] have left the Tiiny's running list, at most a minute (5.9.4, as the NAS agent's wait_unloaded): until
+     * then the Tiiny still counts them, and the load that follows is to find the room they leave.
+     */
+    private fun waitUnloaded(c: DeviceClient, p: Progress, ids: List<String>) {
+        val until = System.currentTimeMillis() + UNLOAD_PATIENCE_MS
+        while (System.currentTimeMillis() < until) {
+            check(p)
+            if (runCatching { loadedNow(c).keys.none { it in ids } }.getOrDefault(false)) return
+            Thread.sleep(2_000)
+        }
+    }
+
+    private const val UNLOAD_PATIENCE_MS = 60_000L
+
     private fun loadWithRetry(c: DeviceClient, target: String, p: Progress, unloaded: MutableList<String>, protect: Set<String> = emptySet()) {
         // Fits learnt (5.8.84): where this model's start failed before with this much NPU memory free or more, one model
         // goes first, by the one room order, instead of a try that is known to fail.
@@ -452,7 +467,7 @@ object Tools {
                 ApiLog.add("${short(target)}: its start failed before with ${gb(had)} GB of NPU memory free; now ${gb(free)} GB are free, so ${short(out)} (first in the room order) is unloaded before the load.", "Models")
                 p.update("Unloading ${short(out)} (for the load)", null)
                 RoomHold.hold() // the room is the target's: Always ready doesn't load it back meanwhile
-                if (stop(c, out)) unloaded.add(out) else early = null
+                if (stop(c, out)) { unloaded.add(out); waitUnloaded(c, p, listOf(out)); RoomHold.hold() } else early = null
             }
         }
         p.update("Loading ${short(target)}", null)
@@ -478,6 +493,8 @@ object Tools {
             stop(c, target)
             stop(c, out)
             unloaded.add(out)
+            waitUnloaded(c, p, listOf(target, out))
+            RoomHold.hold()
             launch(c, target, p, wait = false, again = true)
             waitLoaded(c, target, p)
         }

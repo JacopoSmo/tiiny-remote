@@ -683,7 +683,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.10.1")
+        self.assertEqual(agent.VERSION, "2.10.2")
 
     def test_finished_line_names_who_really_graded(self):
         g = agent.graded_by_words
@@ -1516,6 +1516,10 @@ class Endpoints(unittest.TestCase):
         self.assertEqual(self.req("GET", "/jobs")[1]["jobs"], [])
         # Without the token: nothing.
         self.assertEqual(self.req("GET", "/jobs", token=False)[0], 401)
+        # What isn't there says so (2.10.2: the answer's text was "ok").
+        for method, path in (("DELETE", "/jobs/none"), ("POST", "/jobs/none/stop"), ("POST", "/jobs/none/retry"), ("POST", "/jobs/none/now"), ("POST", "/run/none/stop")):
+            code, out = self.req(method, path, {})
+            self.assertEqual((code, "ok" in out, bool(out.get("error"))), (404, False, True), path)
         # A file name that tries to leave the job's folder isn't served.
         self.assertEqual(self.req("GET", "/jobs/abc/files/..%2Fconfig.json")[0], 404)
 
@@ -3236,18 +3240,22 @@ class Agent2910(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def ready(self, ids):
+        """These models loaded and ready, nothing else listed."""
+        return mock.patch.multiple(agent, ready_ids=lambda: set(ids), listed_ids=lambda: set(ids))
+
     def test_no_model_chosen_never_picks_a_speech_model(self):
         listed = {"data": [{"id": "nvidia/parakeet-tdt", "type": "ASR"}, {"id": "Q/Chat-9B", "type": "Text Generation"},
                            {"id": "Odd/Name-voice-chat", "type": "Text Generation"}, {"id": "vllm-sr/d3-lite", "type": "Text Generation"}]}
         chat = {"data": [{"id": "nvidia/parakeet-tdt"}, {"id": "vllm-sr/d3-lite"}, {"id": "Odd/Name-voice-chat"}, {"id": "Q/Chat-9B"}]}
         tiiny = lambda path, **k: listed if path == "/api/v1/models/" else chat  # noqa: E731
-        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt", "Q/Chat-9B"}):
+        with mock.patch.object(agent, "tiiny", tiiny), self.ready({"nvidia/parakeet-tdt", "Q/Chat-9B"}):
             self.assertEqual(agent.pick_model({}, time.time()), "Q/Chat-9B")
         # A chat model by the Tiiny's list is one, whatever its name; the decision model never is.
-        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"vllm-sr/d3-lite", "Odd/Name-voice-chat"}):
+        with mock.patch.object(agent, "tiiny", tiiny), self.ready({"vllm-sr/d3-lite", "Odd/Name-voice-chat"}):
             self.assertEqual(agent.pick_model({}, time.time()), "Odd/Name-voice-chat")
         # Only the speech model is loaded: said, not tried.
-        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt"}):
+        with mock.patch.object(agent, "tiiny", tiiny), self.ready({"nvidia/parakeet-tdt"}):
             with self.assertRaises(RuntimeError):
                 agent.pick_model({}, time.time())
         # The Tiiny's list can't be read: by the name, as before.
@@ -3255,7 +3263,7 @@ class Agent2910(unittest.TestCase):
             if path == "/api/v1/models/":
                 raise OSError("down")
             return chat
-        with mock.patch.object(agent, "tiiny", no_list), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt", "Q/Chat-9B"}):
+        with mock.patch.object(agent, "tiiny", no_list), self.ready({"nvidia/parakeet-tdt", "Q/Chat-9B"}):
             self.assertEqual(agent.pick_model({}, time.time()), "Q/Chat-9B")
 
     def test_a_slow_answer_is_logged(self):
@@ -3344,9 +3352,14 @@ class Agent2911(unittest.TestCase):
 
             def down(*a, **k):
                 raise RuntimeError("off")
-            with mock.patch.object(agent, "tiiny", down):
+            # The line names the real time since the first miss (2.10.2), not three minutes for three misses 15 s apart.
+            said, clock = [], [1_800_000_000.0]
+            with mock.patch.object(agent, "tiiny", down), mock.patch.object(agent, "log", said.append), mock.patch.object(agent.time, "time", lambda: clock[0]):
                 for _ in range(5):
                     agent.telemetry_tick()
+                    clock[0] += 15
+            self.assertEqual(len([x for x in said if x.startswith("Telemetry:")]), 1, said)
+            self.assertIn("hasn't answered for 30 s", [x for x in said if x.startswith("Telemetry:")][0])
             self.assertEqual(len(agent.TELEMETRY["rows"]), 1)
             with mock.patch.object(agent, "tiiny", lambda *a, **k: status), mock.patch.object(agent, "TELEMETRY_F", os.path.join(agent.DATA, "telemetry-test.jsonl")):
                 agent.telemetry_tick()
@@ -4097,15 +4110,27 @@ class Agent2928(unittest.TestCase):
             posted.append(path)
             return 200, b"{}"
         waits = [hung] if hung else []
+        left = {"H/helper": 1}  # still listed once after its unload, as the Tiiny may
+
+        def fake_running(max_age=0):
+            if any(p.endswith("H%2Fhelper/stop") for p in posted) and "H/helper" in left:
+                left["H/helper"] -= 1
+                if left["H/helper"] < 0:
+                    del left["H/helper"]
+                    posted.append("the helper is out")
+            return set(left)
 
         def fake_wait(jid, model, limit=0):
             if waits and waits[0]:
                 e, waits[0] = waits[0], None
                 raise e
-        with mock.patch.object(agent, "running_ids", return_value={"H/helper"}), mock.patch.object(agent, "call_json", fake_json), \
+        said = []
+        with mock.patch.object(agent, "running_ids", fake_running), mock.patch.object(agent, "call_json", fake_json), \
+                mock.patch.object(agent.time, "sleep"), mock.patch.object(agent, "log", said.append), \
                 mock.patch.object(agent, "call", fake_call), mock.patch.object(agent, "wait_loaded", fake_wait), \
                 mock.patch.object(agent, "npu_free_gb", return_value=free), mock.patch.object(agent, "first_to_go", return_value="H/helper"):
             agent.make_room("j1", "vllm-sr/d3-lite", lambda *_: None)
+        self.said = said
         return posted
 
     def test_a_dropped_load_is_learnt_and_room_is_made_first_next_time(self):
@@ -4117,10 +4142,16 @@ class Agent2928(unittest.TestCase):
         self.assertEqual(agent.fits_get("vllm-sr/d3-lite"), 6.4)
         # That time: load, then (the load hung) both stopped and loaded again.
         self.assertTrue(first[0].endswith("/launch"))
+        # Said as it was (2.10.2), and loaded again only once the helper has left the list.
+        self.assertIn("was dropped by the Tiiny while loading beside the others", " ".join(self.said))
+        self.assertTrue(first[-3].endswith("H%2Fhelper/stop"), first)
+        self.assertEqual(first[-2], "the helper is out")
+        self.assertTrue(first[-1].endswith("/launch"))
         # Next time with 5.3 GB free: the helper goes before the load is tried.
         second = self._load(5.3)
         self.assertTrue(second[0].endswith("H%2Fhelper/stop"))
-        self.assertTrue(second[1].endswith("/launch"))
+        self.assertEqual(second[1], "the helper is out")
+        self.assertTrue(second[2].endswith("/launch"))
         self.assertEqual(agent.fits_get("vllm-sr/d3-lite"), 6.4)  # a start after making room says nothing about 6.4
         # With 9.5 GB free: loaded straight away, the entry stays.
         third = self._load(9.5)
@@ -4138,6 +4169,55 @@ class Agent2928(unittest.TestCase):
         agent.save(agent.FITS_F, {})
         self._load(6.4, agent.LoadHung("d3-lite didn't finish loading."))
         self.assertIsNone(agent.fits_get("vllm-sr/d3-lite"))
+        self.assertIn(f"didn't finish loading in {agent.LOAD_PATIENCE_S // 60} min beside", " ".join(self.said))
+
+    def test_an_automation_waits_for_a_model_that_is_loading(self):
+        """2.10.2: one that had only begun to load was taken for loaded, and the first question met "not loaded"."""
+        progress = [40, 70, 100]
+        posted = []
+
+        def fake(path, body=None, **k):
+            if path == "/api/v1/models/running":
+                p = progress[0] if len(progress) == 1 else progress.pop(0)
+                return {"instances": {"running": [{"model_id": "Q/Big", "status": "running" if p == 100 else "loading", "progress": p}]}}
+            if path in ("/api/v1/models/", "/v1/models"):
+                return {"data": [{"id": "Q/Big", "type": "Text Generation"}]}
+            posted.append(path)
+            return {}
+        with mock.patch.object(agent, "tiiny", fake), mock.patch.object(agent, "auto_sleep"):
+            self.assertEqual(agent.pick_model({"model": "Q/Big", "load_model": False}, time.time()), "Q/Big")
+            self.assertEqual(progress, [100])
+            progress[:] = [10, 20, 30, 100]
+            self.assertEqual(agent.pick_model({}, time.time()), "Q/Big")  # no model chosen: the one that is coming
+            progress[:] = [10]
+            with self.assertRaises(RuntimeError) as e:
+                agent.pick_model({"model": "Q/Big"}, time.time() - agent.LOAD_WAIT_S)
+            self.assertIn("didn't finish loading", str(e.exception))
+        self.assertEqual(posted, [])  # no second load
+
+    def test_an_automation_due_before_midnight_still_runs_after_it(self):
+        z = agent.ZoneInfo("Europe/Zurich")
+        at = lambda *d, **k: agent.dt.datetime(*d, tzinfo=z, **k)  # noqa: E731
+        late = {"id": "a", "time": "23:50", "days": [5]}  # Fridays
+        self.assertEqual(agent.due_key(late, at(2027, 1, 1, 23, 50), {}, "normal"), "normal:a@2027-01-01")
+        # The NAS came back at 00:05 on Saturday: due ten minutes ago, under Friday's day.
+        key = agent.due_key(late, at(2027, 1, 2, 0, 5), {}, "normal")
+        self.assertEqual(key, "normal:a@2027-01-01")
+        self.assertIsNone(agent.due_key(late, at(2027, 1, 2, 0, 5), {key: 1}, "normal"))  # never twice
+        self.assertIsNone(agent.due_key(late, at(2027, 1, 2, 0, 20), {}, "normal"))  # 30 minutes are over
+        self.assertIsNone(agent.due_key(late, at(2027, 1, 1, 0, 5), {}, "normal"))   # Thursday isn't one of its days
+        self.assertIsNone(agent.due_key(dict(late, enabled=False), at(2027, 1, 1, 23, 50), {}, "normal"))
+        # The night the clocks go forward (28 March 2027, 02:00 to 03:00): 02:30 is the moment 03:30.
+        sun = {"id": "b", "time": "02:30", "days": [7]}
+        self.assertIsNone(agent.due_key(sun, at(2027, 3, 28, 1, 59), {}, "normal"))
+        self.assertEqual(agent.due_key(sun, at(2027, 3, 28, 3, 31), {}, "normal"), "normal:b@2027-03-28")
+        # The night they go back (31 October 2027): 02:30 comes twice and the automation once.
+        first = agent.due_key(sun, at(2027, 10, 31, 2, 30), {}, "normal")
+        self.assertEqual(first, "normal:b@2027-10-31")
+        self.assertIsNone(agent.due_key(sun, at(2027, 10, 31, 2, 30, fold=1), {first: 1}, "normal"))
+
+    def test_how_long_the_tiiny_did_not_answer(self):
+        self.assertEqual([agent.span_words(x) for x in (45, 89, 90, 180, 3600, 7500)], ["45 s", "89 s", "2 min", "3 min", "1 h", "2 h 5 min"])
 
     def test_an_automations_question_goes_at_low_priority(self):
         sent = []

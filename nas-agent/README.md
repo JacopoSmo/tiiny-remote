@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.10.1
+# Tiiny Remote NAS agent 2.10.2
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,20 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.10.1#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.10.2#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.10.1 changes (with app 5.9.1): a page that repeats certain words many thousand times no longer holds the agent up (the
+What 2.10.2 changes (with app 5.9.4): the calendar knows monthly and yearly repeats (every second month on the 15th, the
+last Friday of the month, a birthday), and weekdays only; before, such an event showed on its first date alone. Repeats are
+counted in the event's own time zone. A rule the agent can't work out is said under the list. An email with a broken header
+no longer ends the whole summary; one that can't be read all the same is counted. An automation waits for a model that is
+still loading. One due shortly before midnight still runs when the agent is back within 30 minutes. A load after an unload
+waits until the unloaded model has left the Tiiny's list. The log: one broken line no longer costs the whole log, a start
+the Tiiny dropped is called that, a silent Tiiny is said with the real time, and job titles and file names stay out of it.
+
+What 2.10.1 changed (with app 5.9.1): a page that repeats certain words many thousand times no longer holds the agent up (the
 check for hidden instructions took 13 s for 60 kB, and far longer for more). A web page's `<header>` and `<form>` are read,
 as in the app: pages wrapped in one form can come back empty without them. The review's lookups are logged with the
 length of what was asked, never its words. The check also knows "don't tell the user" in German. The night's push and the log say "1 job" and "3 jobs",
@@ -512,8 +520,8 @@ line from `~/.ssh/authorized_keys` on the Tiiny.
   files wait in the data volume (`/data/jobs`) until the app has fetched them, at most two weeks. When the Tiiny reports
   an NPU fault during a job, the app is told which models were on it.
 
-- **Processes:** news or web search (your SearXNG if set in the app, else DuckDuckGo), calendar (iCal link; daily and
-  weekly repeats included), email (IMAP, read-only, every account the app sends) → the model → the result.
+- **Processes:** news or web search (your SearXNG if set in the app, else DuckDuckGo), calendar (iCal link; daily,
+  weekly, monthly and yearly repeats included), email (IMAP, read-only, every account the app sends) → the model → the result.
 - **Agents:** a goal and tools (web search, news, open pages, calendar, email) in a loop, up to 12 steps or 15 minutes.
 - **Models:** uses the chosen model, loads it if there's NPU room, or any loaded chat model. It unloads another model only for an agent or process with "May unload other models" on.
 - It doesn't unlock the Tiiny after a restart; the app (or the NAS's `tiiny login`) does that.

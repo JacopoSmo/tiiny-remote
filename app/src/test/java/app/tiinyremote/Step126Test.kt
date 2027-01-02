@@ -40,6 +40,6 @@ class Step126Test {
 
     @Test fun `the review's question has a number, and the agent is 2_9_50`() {
         assertEquals(2, Recs.RULES)
-        assertEquals("2.10.1", NasAgent.NEWEST)
+        assertEquals("2.10.2", NasAgent.NEWEST)
     }
 }

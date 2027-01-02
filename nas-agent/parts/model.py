@@ -226,9 +226,14 @@ def running_ids(max_age=0):
     return ids
 
 
+LOAD_WAIT_S = 6 * 60  # an automation waits this long, from its start on, for a model to load
+
+
 def pick_model(a, started):
     want = a.get("model", "")
-    run_ids = running_ids()
+    # Ready ones only (2.10.2): a model is listed as running from the moment it starts to load, and answers "not loaded"
+    # until it is through. One that is loading is waited for.
+    run_ids = ready_ids()
     if not want:
         # A loaded chat model; never a speech-to-text, OCR, embedding… model that happens to be loaded (Always ready).
         # By the Tiiny's own list where it says what a model is (2.9.10: the names alone let Parakeet, a speech model,
@@ -240,6 +245,7 @@ def pick_model(a, started):
         except Exception:
             kinds = {}
         chat = tiiny("/v1/models", timeout=30).get("data", [])
+        fitting = []
         for m in chat:
             mid = m.get("id", "")
             kind = kinds.get(mid, "")
@@ -247,11 +253,21 @@ def pick_model(a, started):
             # decision models and prompt enhancers are listed as text models too, so those go by the name. No type: by
             # the name alone, as before.
             fits = (kind in CHAT_KINDS and not NOT_MAIN.search(mid)) if kind else not not_chat.search(mid)
-            if mid in run_ids and fits:
-                return mid
+            if fits:
+                fitting.append(mid)
+        while True:
+            for mid in fitting:
+                if mid in run_ids:
+                    return mid
+            if not set(fitting) & listed_ids() or time.time() - started >= LOAD_WAIT_S:
+                break
+            auto_sleep(5)
+            run_ids = ready_ids()
         raise RuntimeError("No chat model is loaded on the Tiiny. Load one, or choose a model for this automation.")
     if want in run_ids:
         return want
+    if want in listed_ids():  # being loaded already, by the phone say
+        return wait_ready(want, started)
     if not a.get("load_model", True):
         raise RuntimeError(f"{want} isn't loaded, and loading it is turned off for this automation.")
     q = urllib.parse.quote(want, safe="")
@@ -270,9 +286,14 @@ def pick_model(a, started):
         make_room(None, want, lambda m: log(f"{name}: {m}"))
         return want
     tiiny(f"/api/v1/models/{q}/launch", {"model_id": want}, timeout=120)
-    while time.time() - started < 6 * 60:
+    return wait_ready(want, started)
+
+
+def wait_ready(want, started):
+    """An automation's model, once it is through loading."""
+    while time.time() - started < LOAD_WAIT_S:
         auto_sleep(5)  # ■ Stop ends the wait too (2.9.29)
-        if want in running_ids():
+        if want in ready_ids():
             return want
     raise RuntimeError(f"{want} didn't finish loading.")
 
@@ -983,6 +1004,23 @@ def clock_time(t):
     return (h, mi) if h <= 23 and mi <= 59 else None
 
 
+def due_key(a, now, done, app):
+    """The key of the run of [a] that is due at [now] and didn't happen yet, or None. Due: at its time, or up to 30
+    minutes after it (the agent started again meanwhile, say), also past midnight (2.10.2: one of 23:50 was lost when the
+    NAS came back at 00:05). The key carries the day it was due, so it can't run twice.
+    As moments, not clock readings (2.9.4): on the night the clocks go forward, 02:30 doesn't exist on the clock and was
+    never "due"; as a moment it's 03:30, so the automation still runs."""
+    at = clock_time(a.get("time", ""))
+    if not a.get("enabled", True) or at is None:
+        return None
+    for back in (0, 1):
+        due = (now - dt.timedelta(days=back)).replace(hour=at[0], minute=at[1], second=0, microsecond=0)
+        key = f"{app}:{a.get('id')}@{due:%Y-%m-%d}"
+        if due.isoweekday() in a.get("days", []) and due.timestamp() <= now.timestamp() < due.timestamp() + 1800 and key not in done:
+            return key
+    return None
+
+
 def scheduler():
     while True:
         try:
@@ -992,16 +1030,8 @@ def scheduler():
                 CTX.app = app
                 now = dt.datetime.now(zone())  # each app's own time zone
                 for a in cfg.get("automations", []):
-                    at = clock_time(a.get("time", ""))
-                    if not a.get("enabled", True) or at is None or now.isoweekday() not in a.get("days", []):
-                        continue
-                    h, m = at
-                    due = now.replace(hour=h, minute=m, second=0, microsecond=0)
-                    key = f"{app}:{a.get('id')}@{now:%Y-%m-%d}"
-                    # Due now, or up to 30 minutes ago (after a restart, say), and not yet run today.
-                    # As moments, not clock readings (2.9.4): on the night the clocks go forward, 02:30 doesn't exist
-                    # on the clock and was never "due"; as a moment it's 03:30, so the automation still runs.
-                    if due.timestamp() <= now.timestamp() < due.timestamp() + 1800 and key not in done:
+                    key = due_key(a, now, done, app)
+                    if key:
                         done[key] = int(time.time())
                         with LOCK:
                             save(DONE_F, {k: v for k, v in done.items() if v > time.time() - 8 * 86400})
