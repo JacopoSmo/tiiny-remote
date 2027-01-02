@@ -203,9 +203,8 @@ def thinking_off(body, model):
 def ready_ids():
     """The models that are loaded and ready: a loading model is in the running list already, but answers "not loaded"
     until its instance says status running and progress 100 (Tiiny Studio's device notes)."""
-    r = tiiny("/api/v1/models/running", timeout=30)
     out = set()
-    for m in (r.get("instances") or {}).get("running") or []:
+    for m in model_lists()[0]:
         if not isinstance(m, dict) or not m.get("model_id"):
             continue
         status, progress = str(m.get("status") or "running").lower(), m.get("progress")
@@ -217,11 +216,9 @@ def ready_ids():
 def listed_ids():
     """Every model the Tiiny lists as loaded, loading or about to load: its "running" and "pending" lists, by name and
     by instance. A model that has just been started sits in "pending" first, not among the running instances."""
-    r = tiiny("/api/v1/models/running", timeout=30)
     ids = set()
-    inst = r.get("instances") if isinstance(r.get("instances"), dict) else {}
-    for part in (r.get("running"), r.get("pending"), inst.get("running"), inst.get("pending")):
-        for m in part if isinstance(part, list) else []:
+    for part in model_lists():
+        for m in part:
             if isinstance(m, str) and m:
                 ids.add(m)
             elif isinstance(m, dict) and (m.get("model_id") or m.get("fullname")):
@@ -332,10 +329,8 @@ def npu_memory_words():
 def instance_words(model):
     """What the Tiiny reports about a model that should be loading: its status, progress and error, as given."""
     try:
-        r = tiiny("/api/v1/models/running", timeout=30)
-        lists = r.get("instances") or {}
-        for kind in ("running", "pending"):
-            for m in lists.get(kind) or []:
+        for kind, part in zip(("running", "pending"), model_lists()):
+            for m in part:
                 if isinstance(m, dict) and m.get("model_id") == model:
                     words = [f"status {m.get('status') or kind}"]
                     if isinstance(m.get("progress"), (int, float)):

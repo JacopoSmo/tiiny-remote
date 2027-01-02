@@ -14,7 +14,7 @@ class Agent2929(unittest.TestCase):
         readings = iter([(5830.0, 49024.0)] * 3 + [(19354.0, 49024.0), (19354.0, 49024.0), (19354.0, 49024.0)])
         loaded = []
         with mock.patch.object(agent, "only_loaded", lambda j, ms, say: loaded.append(list(ms))), \
-                mock.patch.object(agent, "npu_mem", lambda: next(readings, (19354.0, 49024.0))), \
+                mock.patch.object(agent, "npu_mem_why", lambda: (next(readings, (19354.0, 49024.0)), "")), \
                 mock.patch.object(agent, "MEM_SETTLE_S", 0), \
                 mock.patch.object(agent, "call", lambda *a, **k: (200, b"{}")):
             r = agent.mem_model("j", {"id": "Qwen/Qwen-Image-2.1", "request": {"path": "/v1/images/generations", "body": {"model": "Qwen/Qwen-Image-2.1"}}}, lambda m: None)
@@ -24,7 +24,7 @@ class Agent2929(unittest.TestCase):
     def test_memory_test_keeps_the_loading_figures_when_the_request_is_refused(self):
         setup_app()
         with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), \
-                mock.patch.object(agent, "npu_mem", lambda: (26700.0, 49024.0)), mock.patch.object(agent, "MEM_SETTLE_S", 0), \
+                mock.patch.object(agent, "npu_mem_why", lambda: ((26700.0, 49024.0), "")), mock.patch.object(agent, "MEM_SETTLE_S", 0), \
                 mock.patch.object(agent, "call", lambda *a, **k: (422, b'{"error":"voice is required"}')):
             r = agent.mem_model("j", {"id": "Q/Tts", "request": {"path": "/v1/audio/speech", "body": {}}}, lambda m: None)
         self.assertEqual(r["loaded"], 26700.0)
@@ -32,7 +32,7 @@ class Agent2929(unittest.TestCase):
         self.assertNotIn("work", r)
         # A kind with no small request: loaded only, nothing asked.
         with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), \
-                mock.patch.object(agent, "npu_mem", lambda: (26700.0, 49024.0)), mock.patch.object(agent, "MEM_SETTLE_S", 0), \
+                mock.patch.object(agent, "npu_mem_why", lambda: ((26700.0, 49024.0), "")), mock.patch.object(agent, "MEM_SETTLE_S", 0), \
                 mock.patch.object(agent, "call", side_effect=AssertionError("nothing is asked")):
             r = agent.mem_model("j", {"id": "Q/Video"}, lambda m: None)
         self.assertNotIn("after", r)
@@ -60,7 +60,7 @@ class Agent2929(unittest.TestCase):
         readings = iter([None, (5222.0, 49024.0)])
         loaded = []
         with mock.patch.object(agent, "only_loaded", lambda j, ms, say: loaded.append(list(ms))), \
-                mock.patch.object(agent, "npu_mem", lambda: next(readings, (5222.0, 49024.0))), \
+                mock.patch.object(agent, "npu_mem_why", lambda: (next(readings, (5222.0, 49024.0)), "")), \
                 mock.patch.object(agent, "MEM_SETTLE_S", 0):
             r = agent.mem_model("j", {"id": "vllm-sr/d3-lite"}, lambda m: None)
         self.assertEqual(loaded, [[], ["vllm-sr/d3-lite"]])

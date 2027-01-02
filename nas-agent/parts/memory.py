@@ -36,10 +36,7 @@ def npu_mem_first(jid):
     [MEM_FIRST_WAIT_S]; then the test says what the Tiiny answered (2.9.33)."""
     until, why = time.time() + MEM_FIRST_WAIT_S, ""
     while True:
-        m = npu_mem()
-        if m:
-            return m
-        m, why = npu_mem_why()  # asked once more, for the reason
+        m, why = npu_mem_why()
         if m:
             return m
         if time.time() >= until:

@@ -21,7 +21,7 @@ class Batch2944(unittest.TestCase):
 
     def test_the_kept_figures_have_one_lock(self):
         self.assertTrue(hasattr(agent.KEPT_LOCK, "acquire"))
-        self.assertEqual(agent.VERSION, "2.10.3")
+        self.assertEqual(agent.VERSION, "2.10.4")
 
 
 class PhoneFirst(unittest.TestCase):

@@ -94,11 +94,10 @@ def tiiny_watch_tick():
         st = None
         try:
             # The loaded models first (2.9.23): they say whether the status is asked at all this round.
-            r = tiiny("/api/v1/models/running", timeout=15, retries=False)
-            inst = r.get("instances") or {}
+            loaded, loading, _names, about_to = model_lists(timeout=15, retries=False)
             # Loading counts as loaded: a model the phone is swapping in isn't a restart.
             ids = frozenset(m.get("model_id") if isinstance(m, dict) else m
-                            for m in (inst.get("running") or []) + (inst.get("pending") or []) + (r.get("pending") or [])
+                            for m in loaded + loading + about_to
                             if (m.get("model_id") if isinstance(m, dict) else m))
             status_rest_note(url, bool(ids))
             if status_due(url):
@@ -400,7 +399,7 @@ WATCH_STATUS = {"app": None, "s": None, "at": 0.0}
 def watch_status_fresh():
     """The watcher's status reading of the last 5 s for the Tiiny the telemetry asks (the normal app's first), or None."""
     cs = configs()
-    app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+    app = first_app(cs)
     if app is not None and WATCH_STATUS["app"] == app and isinstance(WATCH_STATUS["s"], dict) and time.monotonic() - WATCH_STATUS["at"] < 5:
         return WATCH_STATUS["s"]
     return None

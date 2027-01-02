@@ -43,6 +43,6 @@ class VideoFrameTest {
         assertTrue(HelperEnd.stopped(MediaException("Stopped")))
         assertFalse(HelperEnd.stopped(MediaException("The voice model sent no audio back.")))
         assertFalse(HelperEnd.stopped(java.io.IOException("Stopped")))
-        assertEquals("2.10.3", NasAgent.NEWEST)
+        assertEquals("2.10.4", NasAgent.NEWEST)
     }
 }

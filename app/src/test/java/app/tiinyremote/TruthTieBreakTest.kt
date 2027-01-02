@@ -71,6 +71,6 @@ class TruthTieBreakTest {
         assertEquals("test", WorkText.goOf(Work.Running("m", "Science test: answering Q1", 0)))
         assertEquals("Quality test", QualityMath.testName(""))
         assertEquals("test", WorkText.goOf(Work.Running("m", "Truth test: answering I1 · Treaty of Wallisellen", 0)))
-        assertEquals("2.10.3", NasAgent.NEWEST)
+        assertEquals("2.10.4", NasAgent.NEWEST)
     }
 }

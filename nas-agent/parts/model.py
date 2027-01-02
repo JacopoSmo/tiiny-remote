@@ -17,10 +17,17 @@ LOAD_PATIENCE_S = 5 * 60
 NPU_MARGIN = 1.0  # what a load leaves free at least: filled to exactly 100%, it hangs
 
 
+def model_lists(timeout=30, **kw):
+    """What the Tiiny says is on its NPU, read in one place (2.10.4): its instances running and about to load, and the
+    two lists of names beside them. Each a list, empty when the Tiiny names none."""
+    r = tiiny("/api/v1/models/running", timeout=timeout, **kw)
+    inst = r.get("instances") or {}
+    return tuple(x if isinstance(x, list) else [] for x in (inst.get("running"), inst.get("pending"), r.get("running"), r.get("pending")))
+
+
 def shares_other(model):
     """The loaded models but [model] and their NPU shares."""
-    r = tiiny("/api/v1/models/running", timeout=30)
-    shares = {x.get("model_id"): float(x.get("npu_usage") or 0) for x in (r.get("instances") or {}).get("running") or []
+    shares = {x.get("model_id"): float(x.get("npu_usage") or 0) for x in model_lists()[0]
               if isinstance(x, dict) and x.get("model_id") and x.get("model_id") != model}
     if shares and max(shares.values()) == 0:
         listed = {x.get("id") or x.get("model_id"): float(x.get("npu_usage") or 0) for x in tiiny("/api/v1/models/", timeout=30).get("data") or []
@@ -220,8 +227,7 @@ def running_ids(max_age=0):
     seen = RUNNING_SEEN.get(key)
     if max_age and seen and time.time() - seen[0] < max_age:
         return set(seen[1])
-    r = tiiny("/api/v1/models/running", timeout=30)
-    ids = {m.get("model_id") for m in (r.get("instances") or {}).get("running") or [] if isinstance(m, dict) and m.get("model_id")}
+    ids = {m.get("model_id") for m in model_lists()[0] if isinstance(m, dict) and m.get("model_id")}
     RUNNING_SEEN[key] = (time.time(), frozenset(ids))
     return ids
 

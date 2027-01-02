@@ -275,7 +275,7 @@ class Hardening2912(unittest.TestCase):
 
 
 
-class GradeRoom(unittest.TestCase):
+class GradeRoomForReasoning(unittest.TestCase):
     def test_reasoning_gets_up_to_32k(self):
         self.assertEqual(agent.grade_room(9), 16000)
         self.assertEqual(agent.grade_room(9, {"id": "reason", "title": "Reasoning"}), 32000)

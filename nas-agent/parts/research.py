@@ -142,7 +142,7 @@ def name_pattern(name):
     return re.compile(re.escape(short).replace(r"\-", "[- ]?"), re.I)
 
 
-def site_findings(name, short):
+def site_findings(short):
     """Sentences about this model, with a benchmark and a number, from the benchmark sites only (a page is opened
     only when a search hit is on one of them). Nothing found is fine: the review then knows the web has nothing."""
     out = []
@@ -232,7 +232,7 @@ def research(models, say=lambda m: None):
                 break
         if not part:
             short = re.sub(r"(?i)-turbo$", "", name)
-            part = site_findings(name, short) or ["no benchmark numbers found (model card, the model it was made from and benchmark sites checked)"]
+            part = site_findings(short) or ["no benchmark numbers found (model card, the model it was made from and benchmark sites checked)"]
         out.append((f"{mid}:\n  " + "\n  ".join(part))[:share])
     return "\n".join(out)
 

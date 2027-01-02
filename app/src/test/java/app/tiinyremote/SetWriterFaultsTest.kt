@@ -67,6 +67,6 @@ class SetWriterFaultsTest {
     }
 
     @Test fun `the agent is told that the check needs a list`() {
-        assertEquals("2.10.3", NasAgent.NEWEST)
+        assertEquals("2.10.4", NasAgent.NEWEST)
     }
 }

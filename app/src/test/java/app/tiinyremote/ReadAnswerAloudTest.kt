@@ -44,6 +44,6 @@ class ReadAnswerAloudTest {
         assertTrue("a remark on the conversation" in c.getString("nothing"))
         // Every message is read the same way, in a project's chat or not.
         assertEquals(RouteCheck.STATE_PREFIX + "When does the contract end?", RouteCheck.SET[6].state)
-        assertEquals("2.10.3", NasAgent.NEWEST)
+        assertEquals("2.10.4", NasAgent.NEWEST)
     }
 }

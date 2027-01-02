@@ -131,7 +131,7 @@ def alert_tick(now=None):
     for the telemetry row of the same round (2.9.22)."""
     now = time.time() if now is None else now
     cs = configs()
-    app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+    app = first_app(cs)
     if app is None:
         return
     CTX.app = app

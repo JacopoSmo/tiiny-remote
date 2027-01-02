@@ -60,13 +60,6 @@ def graded_by_words(names):
     return "graded per task by the model best at it" if len(who) > 1 else f"graded by {who[0]}" if who else "graded"
 
 
-def run_quality(j, say):
-    """A quality test from a clean slate, as the speed test (2.7.5): only the model answering, or the one grading, is
-    loaded; everything else (the helper, the decision, embedding, OCR, voice models…) is unloaded meanwhile. The models
-    loaded before come back afterwards (run_job; a night shift's at its end)."""
-    return quality_job(j, say)
-
-
 def says(s):
     """What a quality job is called in the log (2.9.62): "Truth test" or (2.10.0) "Science test" when the app says so,
     else "Quality test". Only these three: the word comes with the job, and nothing else is taken from it into a log line."""
@@ -75,6 +68,9 @@ def says(s):
 
 
 def quality_job(j, say):
+    """A quality test from a clean slate, as the speed test (2.7.5): only the model answering, or the one grading, is
+    loaded; everything else (the helper, the decision, embedding, OCR, voice models…) is unloaded meanwhile. The models
+    loaded before come back afterwards (run_job; a night shift's at its end)."""
     s = j["spec"]
     jid = j["id"]
     models, judge, tasks = s["models"], s["judge"], s["tasks"]
@@ -366,7 +362,7 @@ def quality_job(j, say):
         return {"raw": raw}, (f"{judge['name']}'s own answers graded by {judge2['name']}" if judge2 else "nothing to ask or grade")
     # Only the models that gave an answer are counted as having answered (2.9.13: one that couldn't load was counted).
     did = len({a["model"] for a in answers if a.get("text")} & {m["name"] for m in models})
-    return {"raw": raw}, f"{did} models answered {len(tasks)} tasks, {by}" + (f"; {len(models) - did} of the {len(models)} asked gave no answer" if did < len(models) else "")
+    return {"raw": raw}, f"{many(did, 'model')} answered {many(len(tasks), 'task')}, {by}" + (f"; {len(models) - did} of the {len(models)} asked gave no answer" if did < len(models) else "")
 
 
 GRADE_TOOK = {}  # job -> grader's name -> [seconds spent grading, answers graded]

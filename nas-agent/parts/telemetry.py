@@ -32,7 +32,7 @@ def telemetry_round(now=None, status=None):
         # Nothing loaded for a while (2.9.23): a row only when the status may be asked, once in 5 minutes.
         try:
             cs = configs()
-            app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+            app = first_app(cs)
             if app is not None and not status_due(((cs[app].get("tiiny") or {}).get("url") or "").strip(), now):
                 return False
         except Exception:  # noqa: BLE001 (can't tell: as before)
@@ -224,7 +224,7 @@ def telemetry_tick(status=None):
     locked for three minutes left an hour's gap in the graph. One short request a minute to a Tiiny that is off is
     nothing; the gap is said once in the log, and its end too."""
     cs = configs()
-    app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+    app = first_app(cs)
     if app is None:
         return
     CTX.app = app  # this thread works for whichever app was last checked: the Tiiny asked is the normal app's first

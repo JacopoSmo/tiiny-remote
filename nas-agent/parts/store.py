@@ -71,6 +71,16 @@ def configs():
     return apps
 
 
+def app_order(cs):
+    """The apps of a setup, the normal one first: whose Tiiny the agent's own readings are of."""
+    return sorted(cs, key=lambda a: (a != "normal", a))
+
+
+def first_app(cs):
+    """The first of them with a Tiiny's address, or None."""
+    return next((a for a in app_order(cs) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+
+
 CONFIG_CACHE = {}
 # The apps whose Tiiny is reached at its second address right now (kept in memory: a restart starts with the first).
 ALT_ACTIVE = set()

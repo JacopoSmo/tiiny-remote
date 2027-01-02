@@ -98,6 +98,6 @@ class FileChangesTest {
     }
 
     @Test fun `the agent this app comes with`() {
-        assertEquals("2.10.3", NasAgent.NEWEST)
+        assertEquals("2.10.4", NasAgent.NEWEST)
     }
 }

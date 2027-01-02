@@ -7,7 +7,7 @@ the decision test's part.)
 # noqa: F821 (names come from agent.py and the parts before this one)
 
 
-RUNNERS = {"translate": run_translate, "reuse": run_reuse, "memory": run_memory, "temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
+RUNNERS = {"translate": run_translate, "reuse": run_reuse, "memory": run_memory, "temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": quality_job, "image": run_image, "video": run_video,
            "music": run_music, "speech": run_speech, "chat": run_chat}
 
 

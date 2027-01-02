@@ -100,7 +100,7 @@ def temp_line():
 def tiiny_host():
     """The Tiiny's address as the app sent it (the normal app's setup first)."""
     cs = configs()
-    for app in sorted(cs, key=lambda a: (a != "normal", a)):
+    for app in app_order(cs):
         url = ((cs[app] or {}).get("tiiny", {}) or {}).get("url", "").strip()
         if url:
             host = urllib.parse.urlsplit(url if "://" in url else "http://" + url).hostname
