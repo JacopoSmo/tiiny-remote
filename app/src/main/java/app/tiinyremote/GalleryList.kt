@@ -106,7 +106,8 @@ internal class GalleryList private constructor(private val dir: File) {
         }
         try {
             dir.mkdirs()
-            val now = if (whole) was else was.map(::aside)
+            // A text whose own file can't be written stays whole in the list: the list is saved all the same.
+            val now = if (whole) was else was.map { e -> try { aside(e) } catch (x: Exception) { e } }
             atomicWrite(index, json(now))
             hold(was, now)
             failed = false
@@ -161,6 +162,11 @@ internal class GalleryList private constructor(private val dir: File) {
         private val lists = HashMap<String, GalleryList>()
 
         fun of(dir: File): GalleryList = synchronized(lists) { lists.getOrPut(dir.canonicalPath) { GalleryList(dir) } }
+
+        /** Before the app is shut down for good: what is still to be written, for a few seconds at most. */
+        fun settleAll() = synchronized(lists) { lists.values.toList() }.forEach { l ->
+            runCatching { l.writer.submit { l.save() }.get(5, java.util.concurrent.TimeUnit.SECONDS) }
+        }
 
         /** As after a new start of the app (tests): what was held is read again. */
         internal fun forget() = synchronized(lists) { lists.values.forEach { it.settle() }; lists.clear() }

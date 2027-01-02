@@ -314,6 +314,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
         closing = true
         vm.quitApp(if (unload) loaded else emptyList()) {
             activity?.finishAndRemoveTask()
+            GalleryList.settleAll() // its list is written in the background (5.9.5)
             android.os.Process.killProcess(android.os.Process.myPid())
         }
     }

@@ -93,6 +93,19 @@ class GalleryListTest {
         assertTrue(now.all()[1].cut)
     }
 
+    /** Later too: a text whose file can't be written stays whole in the list, and everything else is saved. */
+    @Test
+    fun aTextWithoutItsFileStaysInTheList() {
+        val s = ResultStore(app)
+        s.add(entry("1", "one"))
+        File(dir, "2-text.txt/x").mkdirs()
+        s.add(entry("2", long, at = 2))
+        s.add(entry("3", "three", at = 3))
+        val now = again()
+        assertEquals(listOf("3", "2", "1"), now.all().map { it.id })
+        assertEquals(long, now.whole(now.all()[1]))
+    }
+
     @Test
     fun aDamagedListIsKeptAsBad() {
         dir.mkdirs()
