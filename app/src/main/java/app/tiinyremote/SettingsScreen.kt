@@ -55,11 +55,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
+/** The settings the page's form holds until ✓ Save: what was typed is kept for as long as these are the same. */
+internal fun settingsForm(s: AppSettings): List<Any> = listOf(
+    s.tiinyUrl, s.tiinyUrlAlt, s.tiinyPrefer, s.apiKey, s.nasHost, s.nasPort, s.nasUser, s.nasPassword, s.unlockCommand,
+    s.autoUnlock, s.tiinyPassword, s.searxUrl, s.searchMode, s.tavilyKey,
+)
+
 @Composable
 internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
-    // Display changes save at once; they shouldn't reset what is being typed in the other fields.
-    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", keepPicks = emptyMap(), nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, explanations = true, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
+    // What this form holds, and nothing else (5.9.7): any other change saves at once and mustn't reset what is being typed.
+    val formKey = settingsForm(cur)
     var url by rememberDraft(formKey, "settings.url") { cur.tiinyUrl }
     var urlAlt by rememberDraft(formKey, "settings.urlAlt") { cur.tiinyUrlAlt }
     var prefer by rememberDraft(formKey, "settings.prefer") { cur.tiinyPrefer }

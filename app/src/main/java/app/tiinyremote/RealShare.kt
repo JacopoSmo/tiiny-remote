@@ -28,6 +28,7 @@ object RealShare {
         list.forEach { m -> m.npuUsage?.takeIf { it > 0 }?.let { store[m.id] = it } }
     }
 
+    /** For the tests only: each begins without what another learnt. */
     internal fun forgetStore() = store.clear()
 
     internal fun storeSays(id: String): Double? = store[id] ?: store.entries.firstOrNull { it.key.substringAfterLast('/') == id.substringAfterLast('/') }?.value

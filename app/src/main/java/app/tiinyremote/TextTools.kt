@@ -23,24 +23,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
-// Create → Text (read, compare, rank, classify) and reading text from images.
+// Create → Text (compare, rank, classify) and describing an image.
 @Composable
-internal fun ReadTool(model: ModelInfo?, notReady: String?, st: StudioViewModel, ocr: Boolean) {
-    val tool = if (ocr) "ocr" else "describe"
+internal fun DescribeTool(model: ModelInfo?, notReady: String?, st: StudioViewModel) {
     var images by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
     var question by rememberSaveable { mutableStateOf("") }
     LabelRow("Source image")
     ImagePickerRow(images, 1, st) { images = it }
-    if (!ocr) {
-        Field(question, { question = it }, "Question (empty = describe it)", lines = 2, mic = st)
-        Explain("Uses a chat model that sees images, e.g. one marked Image-Text-to-Text.")
-    }
+    Field(question, { question = it }, "Question (empty = describe it)", lines = 2, mic = st)
+    Explain("Uses a chat model that sees images, e.g. one marked Image-Text-to-Text.")
     val why = notReady ?: if (images.isEmpty()) "Choose an image." else null
-    RunPanel(tool, if (ocr) "Read text" else "Describe", why == null, why, st) {
+    RunPanel("describe", "Describe", why == null, why, st) {
         val m = model!!.id
         val img = images.first().dataUri
         val q = question
-        st.run(tool) { c, store, p, _ -> if (ocr) Tools.ocr(c, store, m, img, p) else Tools.describe(c, store, m, img, q, p) }
+        st.run("describe") { c, store, p, _ -> Tools.describe(c, store, m, img, q, p) }
     }
 }
 

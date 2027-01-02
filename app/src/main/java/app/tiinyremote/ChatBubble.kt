@@ -137,7 +137,7 @@ internal fun ChatBubble(
                         // ⏩ Answer now: beside the thinking it would cut short, with its word (5.8.22; it was by Stop).
                         // Here while nothing of the answer stands yet; after that at the bubble's end (below), where
                         // you are reading: a long answer's 💭 line is far above by then.
-                        if (canNow && m.text.isEmpty() && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = nowNote) }
+                        if (canNow && m.text.isEmpty()) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = nowNote) }
                     }
                     if (showThinking) Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -220,7 +220,7 @@ internal fun ChatBubble(
                 }
                 // ⏩ Answer now at the bubble's end, beside what the model is doing: once part of the answer stands
                 // (the 💭 line is far above then), and for a model that doesn't think and so has no 💭 line.
-                val nowHere = canNow && onAnswerNow != null && (m.text.isNotEmpty() || (m.reasoning.isBlank() && m.status.isNotBlank()))
+                val nowHere = canNow && (m.text.isNotEmpty() || (m.reasoning.isBlank() && m.status.isNotBlank()))
                 if (live && (m.status.isNotBlank() || nowHere)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (m.status.isNotBlank()) {
@@ -228,7 +228,7 @@ internal fun ChatBubble(
                             Spacer(Modifier.width(Space.gap))
                         }
                         Text(m.status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        if (nowHere && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = nowNote) }
+                        if (nowHere) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = nowNote) }
                     }
                 }
                 // When, and for an answer how many tokens and how fast (5.9.2); nothing for a message from before.

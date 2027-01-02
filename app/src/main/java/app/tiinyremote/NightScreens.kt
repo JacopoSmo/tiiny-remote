@@ -119,7 +119,7 @@ internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
     val options = listOf("off" to "Off", "suggest" to "Suggest", "auto" to "Automatic")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            SettingDropdown("", options, cur.loadAhead, shown = { v -> options.firstOrNull { it.first == v }?.second?.substringBefore(" (") ?: v }) {
+            SettingDropdown("", options, cur.loadAhead, shown = { v -> options.firstOrNull { it.first == v }?.second ?: v }) {
                 vm.setDisplay(cur.copy(loadAhead = it))
             }
         }
