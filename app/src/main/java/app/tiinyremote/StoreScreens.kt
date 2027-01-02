@@ -129,13 +129,11 @@ private fun storeAbilities(m: StoreModel): List<String> = buildList {
     addAll(m.supported.filter { it != "Tool Use" && it != "Reasoning" && it != "Prompt Enhance" })
 }.distinct()
 
-/** The Store's version label "20261029" as "29 Oct 2026"; anything else as it is, none if blank. */
+/** The Store's version label "20261029" as "29 Oct 2026", the month in the phone's language (5.9.5); anything else as it is, none if blank. */
 internal fun versionDate(v: String): String? {
     if (v.isBlank()) return null
-    val d = Regex("^(\\d{4})(\\d{2})(\\d{2})$").find(v.trim()) ?: return v
-    val (y, mo, day) = d.destructured
-    val month = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec").getOrNull(mo.toInt() - 1) ?: return v
-    return "${day.toInt()} $month $y"
+    val day = runCatching { java.time.LocalDate.parse(v.trim(), java.time.format.DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() ?: return v
+    return day.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", SCREEN))
 }
 
 /** Everyday words for the Store's types, so "tts", "voice" or "ocr" find them. */

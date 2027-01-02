@@ -515,7 +515,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
-                            StatCol("Where", { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
+                            StatCol("Where", { (if (it.by == "nas") "NAS" else "Phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
                         ),
                         listOf(
                             StatSort("Best", compareByDescending<QualityRecord> { it.average.real() ?: -1.0 }),

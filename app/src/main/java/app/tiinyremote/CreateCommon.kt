@@ -296,7 +296,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                     when {
                         model.running -> "Loaded and ready"
                         working -> "Loading…"
-                        else -> "Not loaded" + (model.loadsIn?.let { " · loads in ~$it s" } ?: "")
+                        else -> "Not loaded" + (model.loadsIn?.let { " · loads in ~${fmtSec(it)}" } ?: "")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (model.running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

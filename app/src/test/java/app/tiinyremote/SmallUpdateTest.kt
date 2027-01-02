@@ -342,7 +342,7 @@ class RunsOnTest {
         // 22 Dec 2026, Labels on "pictograms only": Create's image button showed its pictogram and no time.
         assertEquals("about 3 min 18 s", runTag("Generate  ·  about 3 min 18 s"))
         assertEquals("~5 min", runTag("Apply edit  ·  ~5 min"))
-        assertEquals("~2 min", runTag("Make video  (~2 min)"))
+        assertEquals("~2 min", runTag("Make video  ·  ~2 min"))
         assertEquals("12 pages", runTag("Read text  ·  12 pages"))
         assertNull(runTag("Make video"))
         assertNull(runTag("Speak"))

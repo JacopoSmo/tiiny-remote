@@ -251,7 +251,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val asked = if (prompt.isBlank() && images.isEmpty()) "Describe the clip, or give it an image to start from." else null
     val why = notReady ?: asked
     RunPanel(
-        "video", "Make video" + (if (timed) "  (~${Tools.fmtDuration(est.toLong())})" else ""), why == null, why, st,
+        "video", "Make video" + (if (timed) "  ·  ~${Tools.fmtDuration(est.toLong())}" else ""), why == null, why, st,
         tonightReady = model != null && asked == null,
         tonight = { _ ->
             NightJob("video", "Video: ${prompt.trim().ifBlank { "from an image" }.take(50)}", JSONObject().put("model", model!!.id).put("body",
@@ -389,7 +389,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
     Text(plan.joinToString(" → "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val why = notReady ?: if (img == null) "Choose an image." else null
-    RunPanel("mesh", "Make 3D model" + if (img != null) "  (~${Tools.fmtDuration(est.toLong())})" else "", why == null, why, st) {
+    RunPanel("mesh", "Make 3D model" + if (img != null) "  ·  ~${Tools.fmtDuration(est.toLong())}" else "", why == null, why, st) {
         val id = model!!.id
         val pic = img!!
         val opts = Tools.MeshOptions(

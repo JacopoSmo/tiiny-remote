@@ -576,7 +576,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                     Text("Letters, digits, - and _ (the same name works for a GitHub repository).", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { if (cv.newProject(name)) newProject = false }) { BtnLabel("Make it", symbol = SIGN_ADD, note = "Make the project with this name") } },
+            confirmButton = { TextButton(onClick = { if (cv.newProject(name)) newProject = false }) { BtnLabel("Create", symbol = SIGN_ADD, note = "Create the project with this name") } },
             dismissButton = { TextButton(onClick = { newProject = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }

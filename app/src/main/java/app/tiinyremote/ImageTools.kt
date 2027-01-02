@@ -630,7 +630,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
         doc != null || ownText != null -> null
         else -> notReady
     }
-    RunPanel("ocr", if (source is TextSource.Pages && ownText == null) "Read text  ·  ${(source as TextSource.Pages).pages.size} pages" else "Read text", why == null, why, st) {
+    RunPanel("ocr", if (source is TextSource.Pages && ownText == null) "Read text  ·  ${count((source as TextSource.Pages).pages.size, "page")}" else "Read text", why == null, why, st) {
         val s = source!!
         val id = model?.id ?: ""
         val byText = ownText != null
@@ -639,7 +639,7 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
                 is TextSource.Picture -> Tools.ocr(c, store, id, s.image.dataUri, p)
                 // Its name says which way it was read (5.8.158), and so does its model: "document" or the OCR model.
                 is TextSource.Pages -> if (byText) {
-                    ApiLog.add("Read text: a document by its own text (${DocText.ownChars(s.own)} characters, ${s.total} pages), without the model", "Create")
+                    ApiLog.add("Read text: a document by its own text (${DocText.ownChars(s.own)} characters, ${count(s.total, "page")}), without the model", "Create")
                     ResultEntry(store.newId(), "ocr", "Text from ${s.name} (its own text)", emptyList(), s.own, "document", System.currentTimeMillis())
                 } else Tools.ocrPages(c, store, id, s.name, s.pages, s.total, p)
                 is TextSource.Document -> ResultEntry(store.newId(), "ocr", "Text from ${s.name}", emptyList(), s.text, "document", System.currentTimeMillis())

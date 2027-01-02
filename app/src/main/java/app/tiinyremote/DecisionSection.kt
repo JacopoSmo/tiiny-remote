@@ -264,7 +264,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         title = { StatsTitle("Decision statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
+                if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Decision test.", style = MaterialTheme.typography.bodyMedium)
                 else {
                     if (latest.isEmpty()) Text("No result asked the current way yet: run the test again.", style = MaterialTheme.typography.bodyMedium)
                     else StatsTable(

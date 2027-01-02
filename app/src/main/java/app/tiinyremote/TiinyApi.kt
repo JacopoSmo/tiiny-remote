@@ -582,7 +582,7 @@ class TiinyApi(private val url: String, private val key: String) {
         when {
             code == 502 -> throw TiinyException(
                 TiinyException.Kind.LOCKED,
-                "Your Tiiny is locked after a restart.",
+                "The Tiiny is locked after a restart.",
             )
             code == 401 || code == 403 -> throw TiinyException(
                 TiinyException.Kind.UNAUTHORIZED,

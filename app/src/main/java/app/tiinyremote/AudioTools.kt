@@ -668,7 +668,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { aceOpen = !aceOpen }, modifier = Modifier.hint("Steps, guidance and seed for the song model")) { Text((if (aceOpen) "▾ " else "▸ ") + "Song settings") }
+                    TextButton(onClick = { aceOpen = !aceOpen }, modifier = Modifier.hint("Tempo, key, time signature, the language sung in and what to avoid")) { Text((if (aceOpen) "▾ " else "▸ ") + "Song settings") }
                     Spacer(Modifier.weight(1f))
                     Text("optional · AceStep", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

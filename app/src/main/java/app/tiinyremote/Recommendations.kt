@@ -35,7 +35,7 @@ class RecTask(
 object Recs {
     val TASKS = listOf(
         RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
-        RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
+        RecTask("chatfast", "Chat, fast", "quick everyday chat: speed close behind quality; quality must stay close to the best", bench = "output speed (tokens/s), LMArena text Elo, IFEval, MMLU-Pro, GPQA Diamond"),
         // 5.8.126 (asked for 27 Dec 2026): the model for scientific work. Built-in picks since 5.8.141 (his choice A of
         // 28 Dec 2026), since 5.8.152 by this app's Science test, which ranks the row since 5.8.153.
         RecTask("science", "Scientific work", "research-level questions in the natural and life sciences and in medicine: reasoning from evidence, methods, data and statistics; being right comes before speed", bench = "GPQA Diamond, Humanity's Last Exam, SciCode, ScienceAgentBench, LAB-Bench, ChemBench"),
@@ -419,7 +419,7 @@ object Recs {
         "measured weak or slow isn't recommended for that; one measured good is. KEPT LOADED tasks stay on the NPU all day " +
         "beside the main model: NPU share first, then quality, then speed; a useless model is skipped however small, and one " +
         "needing 1–2 points more that is clearly better or faster beats the smallest, but only while the kept-loaded " +
-        "total stays within the NPU budget: the careful chat picks must fit beside all kept-loaded models together. Chat and code (chat, chatfast): quality first with speed a close second; " +
+        "total stays within the NPU budget: the careful chat picks must fit beside all kept-loaded models together. Chat (chat, chatfast): quality first with speed a close second (code goes by its own line among the tasks); " +
         "where two are of comparable quality and one is clearly faster, give both: the better one first, the faster one " +
         "second (its why says so). All other tasks run one at a time: quality first, speed second, the NPU share hardly " +
         "matters. Where a task needs German, a model without German isn't the first pick. Where a task states how to rank, " +

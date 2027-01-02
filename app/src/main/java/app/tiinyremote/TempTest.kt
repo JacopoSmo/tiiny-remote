@@ -533,8 +533,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx.applicationContext) } }
             },
             enabled = toSet.isNotEmpty(),
-            modifier = Modifier.whyOff(off(toSet.isEmpty() to "Tick models marked \"🎛 split works\" in the list first: they have no Sampling values of their own.")),
-        ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", tag = toSet.size.takeIf { it > 0 }?.toString(), note = "Set thinking ${Sampling.num(Sampling.LONG.think)} and answer ${Sampling.num(Sampling.LONG.answer)} for long tasks on every ticked model marked \"split works\"; Undo follows") }
+            modifier = Modifier.whyOff(off(toSet.isEmpty() to "Tick models marked 🎛 in the list first: the split works for them, and they have no Sampling values of their own.")),
+        ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", tag = toSet.size.takeIf { it > 0 }?.toString(), note = "Set thinking ${Sampling.num(Sampling.LONG.think)} and answer ${Sampling.num(Sampling.LONG.answer)} for long tasks on every ticked model marked 🎛; Undo follows") }
         TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
         if (undo.isNotEmpty()) TextButton(onClick = {
             for (id in undo) if (Sampling.own(id) == Sampling.LONG) Sampling.set(id, null)
@@ -544,7 +544,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx.applicationContext) } }
         }) { BtnLabel("Undo", symbol = "↶", note = "Take the settings just applied back: the model card's values again") }
     }
-    Explain("Apply temperature settings: each ticked model marked \"🎛 split works\" gets the long-task profile (thinking ${Sampling.num(Sampling.LONG.think)} · answer ${Sampling.num(Sampling.LONG.answer)}). " +
+    Explain("Apply temperature settings: each ticked model marked 🎛 gets the long-task profile (thinking ${Sampling.num(Sampling.LONG.think)} · answer ${Sampling.num(Sampling.LONG.answer)}). " +
             "It holds for Automate, Code's Build and jobs on the NAS; chats keep the model card's values. Models with values of their own stay as they are. " +
             "The profile is there to keep long tasks from going round in circles, not to save time: 📊 Statistics shows what the split cost or saved per model. " +
             "One model at a time: Models → ⓘ → Sampling.")

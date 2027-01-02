@@ -262,7 +262,7 @@ internal fun AudioInput(
         audio?.let { a ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    a.name + (a.seconds?.let { " · %.0f s".format(java.util.Locale.ENGLISH, it) } ?: "") + " · ${a.bytes.size / 1024} KB",
+                    a.name + (a.seconds?.let { " · " + recClock(it) } ?: "") + " · ${a.bytes.size / 1024} KB",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )

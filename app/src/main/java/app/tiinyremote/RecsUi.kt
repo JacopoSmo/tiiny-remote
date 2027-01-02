@@ -365,7 +365,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                 for (r in mine) {
                     val task = Recs.TASKS.firstOrNull { it.key == r.task } ?: continue
                     val picks = set.recs.filter { it.task == r.task }
-                    // Chat and code: the first pick for quality, the second the faster one (as the review is told).
+                    // Chat: the first pick for quality, the second the faster one (as the review is told).
                     val i = picks.indexOf(r)
                     // Only for a reviewed set (5.8.113): the built-in set of 25 Dec orders its picks by this Tiiny's figures, and its
                     // second chat pick isn't the faster one; a pick the tests put first says so itself.
@@ -401,8 +401,8 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     "How it fits: " + listOfNotNull(
                         (m?.npuUsage ?: store?.npuUsage)?.let { "${Math.round(it)}% of the NPU" },
                         (m?.sizeBytes?.takeIf { it > 0 } ?: store?.sizeBytes?.takeIf { it > 0 })?.let { gbOf(it) },
-                        m?.loadsIn?.let { "loads in about $it s" },
-                        (m?.versionLabel ?: store?.versionLabel)?.ifBlank { null }?.let { "version $it" },
+                        m?.loadsIn?.let { "loads in about ${fmtSec(it)}" },
+                        (m?.versionLabel ?: store?.versionLabel)?.let { versionDate(it) }?.let { "version $it" },
                     ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⇓ in the list downloads it)." else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
