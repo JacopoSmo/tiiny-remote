@@ -6,7 +6,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.List
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -180,97 +179,87 @@ internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "scien
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable
 internal fun ModelChoiceInfo(onClose: () -> Unit) {
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
-        title = { ClosableTitle(onClose) { Text("Which model for what?") } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
-                Text("Two kinds of chat models", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Dense: uses all its parameters for every word (a \"27B\" model: 27 billion). Usually more careful on " +
-                        "hard reasoning, but slower to write.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    "Mixture of experts (MoE): holds as many parameters or more, but uses only a few billion per word " +
-                        "(\"A3B\" = 3 billion active). It knows about as much and writes clearly faster, but can be less " +
-                        "thorough on long, tricky reasoning. Marked \"MoE\" in Models, with a filter of its own.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text("How to use them", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "• Everyday chat, web search, summaries, quick drafts: a MoE model.\n" +
-                        "• Hard problems, careful writing, analysis you want double-checked: a dense model.\n" +
-                        "• Helper: a small model that answers without thinking first. It names chats and condenses long " +
-                        "ones. A model that always thinks first takes longer for the same helper job. It also condenses " +
-                        "web pages, but only when it's clearly faster than the chat model (see below).\n" +
-                        "• Which models, and how fast on your Tiiny: 👍 in Models names the recommended ones, and " +
-                        "📊 Statistics here shows what your own tests measured.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text("What the speed test measures", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "1. How fast each model writes alone. This decides who reads web pages. It barely changes " +
-                        "between runs (a few percent), and the speeds are remembered.\n\n" +
-                        "2. How much sooner two jobs finish when both models work at the same time instead of one after " +
-                        "the other. It varies a lot between runs (the same pair measured 7% and 18%). It shows that the " +
-                        "helper can name a chat and suggest follow-ups beside the chat model at no cost: so far every pair " +
-                        "came out faster together. From 10% the test calls it \"worth it\". " +
-                        "The same model twice brings nothing: the Tiiny takes a model's requests in turn.\n\n" +
-                        "3. How fast the main model writes code. In the Tiiny's speculative decoding a small draft model " +
-                        "guesses ahead and the model checks the guesses. About 6 tokens are accepted per round for code against " +
-                        "2 to 3 for prose (Tiiny support). So a 27B Turbo can write code much faster than it chats: the speed " +
-                        "for Code.\n\n" +
-                        "4. The model's own figures, where the Tiiny sends them: its writing speed alone, without the wait " +
-                        "for the first word. From them: First word (how long a 300-token answer waits before it starts: " +
-                        "reading the prompt, the Tiiny's start) and Draft gain (code against prose: how much the draft's " +
-                        "guesses pay off). They come from the tests already run; a pair tested before they were kept shows " +
-                        "— until tested again.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text("Web pages: the 25% rule", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Before answering, the helper shortens each web page it found to the parts that matter, and the " +
-                        "chat model reads only those. It does this only when the helper writes at least 25% faster than " +
-                        "the chat model, for example gpt-oss-20b beside the 27B (more than twice as fast). Beside an A3B " +
-                        "model (as fast as gpt-oss) the chat model reads the pages itself.\n\n" +
-                        "Drawbacks of condensing:\n" +
-                        "• Details can get lost: exact numbers, dates, names, quotes or a side remark the helper didn't " +
-                        "think important. The answer can then only be as good as the summary.\n" +
-                        "• Mistakes add up: the smaller helper can misread a page, and the chat model can't notice, " +
-                        "because it never sees the original.\n" +
-                        "• An extra step: the helper has to read the whole page first. That only pays off when it's " +
-                        "clearly faster, hence the strict 25%.\n" +
-                        "When details matter, use the chat model alone (helper None) or pair the helper with an A3B model.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text("Test runs", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Run the test once for each chat model you pair with the helper. With 3–5 runs the results are " +
-                        "averaged, the spread is shown, and the rules apply to the average, so one lucky or unlucky run " +
-                        "doesn't decide. Clear outliers (far from the others, e.g. a hiccup on the Tiiny) are left out: " +
-                        "1 of 3 or 4 runs, up to 2 of 5, so at least 3 always count. A short pause comes before every " +
-                        "measurement. 📊 Statistics keeps the newest 400 results, to compare pairs and models over time.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text("What it sends, word for word", style = MaterialTheme.typography.titleSmall)
-                Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.labelLarge)
-                PromptBox(SpeedTexts.STORY)
-                Text("Writing code: the main model alone (speculative decoding guesses code better than prose, so it's often faster)", style = MaterialTheme.typography.labelLarge)
-                PromptBox(SpeedTexts.CODE)
-                Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.labelLarge)
-                PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
-                Text("Repeated start: the chat above ${SpeedTexts.PREFIX_NOTES} times as a long reference (about ${"%,d".format(java.util.Locale.UK, Math.round(SpeedTexts.PREFIX_TEXT.length / 400.0) * 100)} tokens), asked twice (the first time also says how fast a long prompt is read), then a new question", style = MaterialTheme.typography.labelLarge)
-                PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
-                Explain("Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
-                        "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.")
-            }
-        },
-        confirmButton = {},
-    )
+    InfoWindow("Which model for what?", onClose, Space.section) {
+        Text("Two kinds of chat models", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Dense: uses all its parameters for every word (a \"27B\" model: 27 billion). Usually more careful on " +
+                "hard reasoning, but slower to write.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            "Mixture of experts (MoE): holds as many parameters or more, but uses only a few billion per word " +
+                "(\"A3B\" = 3 billion active). It knows about as much and writes clearly faster, but can be less " +
+                "thorough on long, tricky reasoning. Marked \"MoE\" in Models, with a filter of its own.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text("How to use them", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "• Everyday chat, web search, summaries, quick drafts: a MoE model.\n" +
+                "• Hard problems, careful writing, analysis you want double-checked: a dense model.\n" +
+                "• Helper: a small model that answers without thinking first. It names chats and condenses long " +
+                "ones. A model that always thinks first takes longer for the same helper job. It also condenses " +
+                "web pages, but only when it's clearly faster than the chat model (see below).\n" +
+                "• Which models, and how fast on your Tiiny: 👍 in Models names the recommended ones, and " +
+                "📊 Statistics here shows what your own tests measured.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text("What the speed test measures", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "1. How fast each model writes alone. This decides who reads web pages. It barely changes " +
+                "between runs (a few percent), and the speeds are remembered.\n\n" +
+                "2. How much sooner two jobs finish when both models work at the same time instead of one after " +
+                "the other. It varies a lot between runs (the same pair measured 7% and 18%). It shows that the " +
+                "helper can name a chat and suggest follow-ups beside the chat model at no cost: so far every pair " +
+                "came out faster together. From 10% the test calls it \"worth it\". " +
+                "The same model twice brings nothing: the Tiiny takes a model's requests in turn.\n\n" +
+                "3. How fast the main model writes code. In the Tiiny's speculative decoding a small draft model " +
+                "guesses ahead and the model checks the guesses. About 6 tokens are accepted per round for code against " +
+                "2 to 3 for prose (Tiiny support). So a 27B Turbo can write code much faster than it chats: the speed " +
+                "for Code.\n\n" +
+                "4. The model's own figures, where the Tiiny sends them: its writing speed alone, without the wait " +
+                "for the first word. From them: First word (how long a 300-token answer waits before it starts: " +
+                "reading the prompt, the Tiiny's start) and Draft gain (code against prose: how much the draft's " +
+                "guesses pay off). They come from the tests already run; a pair tested before they were kept shows " +
+                "— until tested again.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text("Web pages: the 25% rule", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Before answering, the helper shortens each web page it found to the parts that matter, and the " +
+                "chat model reads only those. It does this only when the helper writes at least 25% faster than " +
+                "the chat model, for example gpt-oss-20b beside the 27B (more than twice as fast). Beside an A3B " +
+                "model (as fast as gpt-oss) the chat model reads the pages itself.\n\n" +
+                "Drawbacks of condensing:\n" +
+                "• Details can get lost: exact numbers, dates, names, quotes or a side remark the helper didn't " +
+                "think important. The answer can then only be as good as the summary.\n" +
+                "• Mistakes add up: the smaller helper can misread a page, and the chat model can't notice, " +
+                "because it never sees the original.\n" +
+                "• An extra step: the helper has to read the whole page first. That only pays off when it's " +
+                "clearly faster, hence the strict 25%.\n" +
+                "When details matter, use the chat model alone (helper None) or pair the helper with an A3B model.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text("Test runs", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Run the test once for each chat model you pair with the helper. With 3–5 runs the results are " +
+                "averaged, the spread is shown, and the rules apply to the average, so one lucky or unlucky run " +
+                "doesn't decide. Clear outliers (far from the others, e.g. a hiccup on the Tiiny) are left out: " +
+                "1 of 3 or 4 runs, up to 2 of 5, so at least 3 always count. A short pause comes before every " +
+                "measurement. 📊 Statistics keeps the newest 400 results, to compare pairs and models over time.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text("What it sends, word for word", style = MaterialTheme.typography.titleSmall)
+        Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.labelLarge)
+        PromptBox(SpeedTexts.STORY)
+        Text("Writing code: the main model alone (speculative decoding guesses code better than prose, so it's often faster)", style = MaterialTheme.typography.labelLarge)
+        PromptBox(SpeedTexts.CODE)
+        Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.labelLarge)
+        PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
+        Text("Repeated start: the chat above ${SpeedTexts.PREFIX_NOTES} times as a long reference (about ${"%,d".format(java.util.Locale.UK, Math.round(SpeedTexts.PREFIX_TEXT.length / 400.0) * 100)} tokens), asked twice (the first time also says how fast a long prompt is read), then a new question", style = MaterialTheme.typography.labelLarge)
+        PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
+        Explain("Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
+                "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.")
+    }
 }
 
 /** A prompt shown word for word, in a box like the set-up guides' commands, with Copy. */

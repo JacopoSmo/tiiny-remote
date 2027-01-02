@@ -1,34 +1,13 @@
 package app.tiinyremote
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -334,72 +313,6 @@ data class MemRecord(
     }
 }
 
-/** The memory test of [models] on the phone, one after the other. */
-fun Tests.memoryBatch(models: List<ModelInfo>) {
-    if (models.isEmpty() || _memory.value?.startsWith("Testing") == true) return
-    if (!deviceBusy.compareAndSet(false, true)) { note("The Tiiny is busy with a job: run the test when it's done."); return }
-    NpuGate.testing = true
-    memoryStop = false
-    _memory.value = "Testing…"
-    Background.set(app, "memory", "Memory test · " + count(models.size, "model"))
-    scope.launch {
-        try {
-            _memory.value = withContext(Dispatchers.IO) {
-                val c = client().also { memoryClient = it }
-                val before = Tools.runningIds(c)
-                val done = ArrayList<MemRecord>()
-                val missed = ArrayList<String>()
-                try {
-                    for ((i, m) in models.withIndex()) {
-                        if (memoryStop) break
-                        val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
-                        try {
-                            val r = Work.labelled("Memory test: ${m.name}") {
-                                MemoryTest.measure(c, m, { memoryStop }) { _memory.value = "Testing: $at${m.name}: $it…" }
-                            }
-                            if (!memoryStop) done += r
-                        } catch (e: Exception) {
-                            if (!memoryStop) { missed += m.name; ApiLog.add("Memory test, ${m.name}: ${e.message}", "Test", isProblem = true) }
-                        } finally {
-                            runCatching { Tools.stop(c, m.id) }
-                        }
-                    }
-                } finally {
-                    // What was loaded before comes back (best effort): the test unloaded everything.
-                    runCatching { Tools.loadBack(c, before.toList(), "Memory test") }
-                }
-                keepMem(done)
-                for (r in done) ApiLog.add("Memory test, ${r.line()}", "Test", isProblem = false)
-                (if (memoryStop) "Memory test: stopped by you. Kept: the ${count(done.size, "model")} already through.\n" else "") +
-                    (if (missed.isNotEmpty()) "Not measured (see the log): ${missed.joinToString(", ")}.\n" else "") + MemoryTest.summary(done)
-            }
-            phoneDone("Memory test", _memory.value, memoryStop)
-        } catch (e: Exception) {
-            _memory.value = "Memory test failed: ${e.message}"
-            ApiLog.add("Memory test failed: ${e.message}", "Test", isProblem = true)
-        } finally {
-            memoryStop = false
-            memoryClient = null
-            NpuGate.testing = false
-            deviceBusy.value = false
-            Background.set(app, "memory", null)
-        }
-    }
-}
-
-/** ■ Stop: the phone's test breaks off its request and ends; one followed on the NAS is stopped there. */
-fun Tests.stopMemoryTest() {
-    memoryStop = true
-    stopOnNas(now = true)
-    ApiLog.add("Memory test: stopped by you", "Test")
-    memoryClient?.abortAll()
-}
-
-/** The models chosen for the memory test (ids). */
-fun Tests.memorySet(): List<String> = prefs.getString("set_memory.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
-
-fun Tests.setMemorySet(ids: List<String>) = prefs.edit().putString("set_memory.models", ids.joinToString("\n")).apply()
-
 @Composable
 internal fun MemorySection(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current
@@ -408,7 +321,7 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
     val nas = TestWhere.nas("memory", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     val running by t.memory.collectAsState()
     val history by t.memHistory.collectAsState()
-    val testing = running?.startsWith("Testing") == true
+    val testing = isRunning(running)
     val candidates = s.models.sortedBy { it.name.lowercase() }
     val osNow = StateLine.tiinyOs.orEmpty()
     // Measured on the TiinyOS there now: a model's ✓ in the list.
@@ -416,38 +329,17 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
     Explain("What a model really takes of the NPU's memory: each ticked model in turn, alone on the NPU, read empty, loaded, at work and " +
         "after. The Tiiny goes by the share a model registered at install; some take more once they work. What is found is " +
         "reckoned with from then on and shown on the model's card.")
-    var picked by remember(candidates.map { it.id }) { mutableStateOf(t.memorySet().filter { id -> candidates.any { it.id == id } }) }
-    val chosen = candidates.filter { it.id in picked }
+    val pick = rememberPicked(t, "memory", candidates)
+    val chosen = candidates.filter { it.id in pick.ids }
     RunsOnChoice("memory", "Memory test", nasReady)
-    Box {
-        var open by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { open = true }, enabled = !testing || nas,
-            modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models are measured")) {
-            Text("Models: ${chosen.size} of ${candidates.size}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            MenuTop("Models to measure") { open = false }
-            if (candidates.isEmpty()) DropdownMenuItem(text = { Text("No model is on the Tiiny") }, onClick = { open = false })
-            // The list stays open after each of these, as in the other tests.
-            DropdownMenuItem(text = { Text("All but video, 3D and music") }, onClick = {
-                picked = candidates.filter { !MemoryTest.offByDefault(it) }.map { it.id }; t.setMemorySet(picked)
-            })
-            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { picked = emptyList(); t.setMemorySet(picked) })
-            DropdownMenuItem(text = { Text("Not measured on this TiinyOS yet") }, onClick = {
-                picked = candidates.filter { it.id !in tested && !MemoryTest.offByDefault(it) }.map { it.id }; t.setMemorySet(picked)
-            })
-            for (m in candidates) {
-                val on = m.id in picked
-                WideMenuItem(
-                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name, marks = if (MemoryTest.loadedOnly(m) != null) "\u00A0· loaded only" else "") },
-                    onClick = { picked = if (on) picked - m.id else picked + m.id; t.setMemorySet(picked) },
-                )
-            }
-            Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                MarksKey("✓" to "measured on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "loaded only" to "no request can be sent for its kind")
-            }
-        }
-    }
+    PickModels(
+        pick, candidates, "Models to measure", "Choose which models are measured", locked = testing && !nas,
+        marks = listOf("✓" to "measured on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "loaded only" to "no request can be sent for its kind"),
+        ways = listOf(
+            PickWay("All but video, 3D and music") { candidates.filter { !MemoryTest.offByDefault(it) } },
+            PickWay("Not measured on this TiinyOS yet") { candidates.filter { it.id !in tested && !MemoryTest.offByDefault(it) } },
+        ), none = "No model is on the Tiiny",
+    ) { m, on -> MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name, marks = if (MemoryTest.loadedOnly(m) != null) "\u00A0· loaded only" else "") }
     StaleNote(s, t, "memory")
     Text(
         if (chosen.isEmpty()) "Pick the models to measure. Everything is unloaded for it; your models are loaded back at the end."
@@ -457,31 +349,13 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
     )
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    StartRow(start = {
-        if (testing) StopAsking(
-            "the memory test",
-            "Models already through stay in 📊 Statistics; the one it is on isn't kept. Models loaded before are loaded back.",
-            onStop = { t.stopMemoryTest() },
-            text = "Stop the memory test",
-        ) else OutlinedButton(
-            onClick = { if (nas) t.memoryOnNas(chosen, night = false) else t.phoneStart("The memory test") { t.memoryBatch(chosen) } },
-            enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
-            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."))
-                .hint("Loads each model alone and reads the NPU's memory: empty, loaded, at work, after"),
-        ) { BtnLabel(/* shown beside: the Models button above says how many */ "Memory test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
-    }) {
-        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All memory results so far, by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
-        TonightButton(onClick = { t.memoryOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the memory test does")) {
-            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the memory test does", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
-    running?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "memory"); QueueLink() }
-        if (Regex("(?i)failed|couldn't|can't|error").containsMatchIn(it)) NextStepButtons(it, analyse = true)
-    }
+    TestStart(
+        "Memory test: " + count(chosen.size, "model"), testing, off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."), "Loads each model alone and reads the NPU's memory: empty, loaded, at work, after",
+        onStart = { if (nas) t.memoryOnNas(chosen, night = false) else t.phoneStart("The memory test") { t.memoryBatch(chosen) } },
+        what = "the memory test", stop = "Models already through stay in 📊 Statistics; the one it is on isn't kept. Models loaded before are loaded back.", onStop = { t.stopMemoryTest() },
+        stats = "All memory results so far, by model", onStats = { stats = true }, info = "What the memory test does", onInfo = { info = true },
+    ) { TonightButton(onClick = { t.memoryOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.") }
+    TestLine(running, st, "memory", bar = true)
     if (stats) MemStatsDialog(st) { stats = false }
     if (info) MemInfo { info = false }
 }
@@ -490,90 +364,66 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
 @Composable
 internal fun MemStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all0 by st.tests.memHistory.collectAsState()
-    val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
-    val on = st.tests.installedMatcher(installedOnly.value)
-    val ids = st.tests.knownIds()
-    val all = all0.filter { !installedOnly.value || it.id in ids || on(it.name) }
+    val shown = shownModels(st)
+    val all = all0.filter { shown.shows(it.id, it.name) }
     val rows = all.groupBy { it.id to it.os }.values.map { l -> l.maxBy { it.at } }.sortedWith(compareBy<MemRecord> { it.name.lowercase() }.thenByDescending { it.at })
     val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
     fun pct(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)}%"
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { StatsTitle("Memory statistics", st, installedOnly, onClose) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                if (all.isEmpty()) Text("No memory test yet: pick models above and tap Memory test.", style = MaterialTheme.typography.bodyMedium)
-                else StatsTable(
-                    "By model and TiinyOS service version", rows,
-                    listOf(
-                        StatCol<MemRecord>("Model", { it.name }, cap = NAME_CAP),
-                        StatCol("Registers", { pct(it.registered) }, { it.registered.takeIf { v -> !v.isNaN() } }, higherBetter = false),
-                        StatCol("Really", { pct(it.realPct) }, { it.realPct.takeIf { v -> !v.isNaN() } }, higherBetter = false, counts = { it.worked }),
-                        StatCol("Loaded", { it.gb(it.loadedMb) }),
-                        StatCol("At work", { it.gb(it.workMb) }),
-                        StatCol("At work, 2nd", { it.gb(it.work2Mb) }),
-                        StatCol("After", { it.gb(it.afterMb) }),
-                        StatCol("Loading", { TestTime.took(it.loadS) }, { it.loadS.takeIf { v -> !v.isNaN() } }, higherBetter = false),
-                        StatCol("Took", { TestTime.took(it.took) }),
-                        StatCol("Service", { it.os.ifBlank { "?" } }),
-                        StatCol("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
-                        StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
-                        StatCol("Note", { it.note.ifBlank { "—" } }),
-                    ),
-                    listOf(
-                        StatSort("Model", compareBy<MemRecord> { it.name.lowercase() }.thenByDescending { it.at }),
-                        StatSort("Newest", compareByDescending<MemRecord> { it.at }),
-                    ),
-                )
-                MarksKey("🏆" to "the best of a column (Really: of the models measured at work)", "—" to "not read", "?" to "TiinyOS service version not known")
-                Explain("One row per model and TiinyOS service version. Registers: the share the Tiiny goes by when it checks whether a " +
-                    "model fits. Really: the most the model took of the NPU's memory, alone on the NPU. Loaded, At work, After: " +
-                    "the memory over the empty NPU after loading, while its request ran (the highest reading), and afterwards. " +
-                    "Where Really is more than Registers, the app reckons with Really.")
-            }
-        },
-        confirmButton = {
-            StatsActions("Memory statistics", { rows.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearMemHistory() })
-        },
-    )
+    StatsWindow("Memory statistics", st, shown, onClose, all.isNotEmpty(), { rows.joinToString("\n") { it.line() } }, { st.tests.clearMemHistory() }) {
+        if (all.isEmpty()) Text("No memory test yet: pick models above and tap Memory test.", style = MaterialTheme.typography.bodyMedium)
+        else StatsTable(
+            "By model and TiinyOS service version", rows,
+            listOf(
+                StatCol<MemRecord>("Model", { it.name }, cap = NAME_CAP),
+                StatCol("Registers", { pct(it.registered) }, { it.registered.takeIf { v -> !v.isNaN() } }, higherBetter = false),
+                StatCol("Really", { pct(it.realPct) }, { it.realPct.takeIf { v -> !v.isNaN() } }, higherBetter = false, counts = { it.worked }),
+                StatCol("Loaded", { it.gb(it.loadedMb) }),
+                StatCol("At work", { it.gb(it.workMb) }),
+                StatCol("At work, 2nd", { it.gb(it.work2Mb) }),
+                StatCol("After", { it.gb(it.afterMb) }),
+                StatCol("Loading", { TestTime.took(it.loadS) }, { it.loadS.takeIf { v -> !v.isNaN() } }, higherBetter = false),
+                StatCol("Took", { TestTime.took(it.took) }),
+                StatCol("Service", { it.os.ifBlank { "?" } }),
+                StatCol("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
+                StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
+                StatCol("Note", { it.note.ifBlank { "—" } }),
+            ),
+            listOf(
+                StatSort("Model", compareBy<MemRecord> { it.name.lowercase() }.thenByDescending { it.at }),
+                StatSort("Newest", compareByDescending<MemRecord> { it.at }),
+            ),
+        )
+        MarksKey("🏆" to "the best of a column (Really: of the models measured at work)", "—" to "not read", "?" to "TiinyOS service version not known")
+        Explain("One row per model and TiinyOS service version. Registers: the share the Tiiny goes by when it checks whether a " +
+            "model fits. Really: the most the model took of the NPU's memory, alone on the NPU. Loaded, At work, After: " +
+            "the memory over the empty NPU after loading, while its request ran (the highest reading), and afterwards. " +
+            "Where Really is more than Registers, the app reckons with Really.")
+    }
 }
 
 /** ⓘ What the memory test does. */
 @Composable
 internal fun MemInfo(onClose: () -> Unit) {
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
-        title = { ClosableTitle(onClose) { Text("What the memory test does") } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text("Why", style = MaterialTheme.typography.titleSmall)
-                Text("Each model registers a share of the NPU when it is installed, and the Tiiny checks by that share whether a model " +
-                    "fits. Some models take more than they register once they work. Then the NPU overfills though the shares add " +
-                    "up to less than 100%: an image fails, or a load is accepted and dropped.", style = MaterialTheme.typography.bodyMedium)
-                Text("What happens to each model", style = MaterialTheme.typography.titleSmall)
-                Text("1. Every model is unloaded. The Tiiny reports no memory for an empty NPU, so the start counts as nothing: " +
-                    "the figure is everything on the NPU with only this model loaded. The app reckons with it when the model was at work; " +
-                    "a model that was only loaded keeps its registered share.\n2. The model is loaded and the memory is read.\n" +
-                    "3. It gets its smallest request, twice: a word for a chat model, one small image for an image model. The " +
-                    "memory is read every two seconds meanwhile; the highest reading counts.\n4. The memory is read once more, " +
-                    "and the model is unloaded.", style = MaterialTheme.typography.bodyMedium)
-                Text("At the end the models loaded before are loaded back.", style = MaterialTheme.typography.bodyMedium)
-                Text("Loaded only", style = MaterialTheme.typography.titleSmall)
-                Text("Transcription takes a sound file, and a song, a video or a 3D model takes minutes at its smallest. Those models " +
-                    "are measured loaded only, and so is a model whose request the Tiiny refuses. Video, 3D and music models are " +
-                    "left out unless you tick them one by one.", style = MaterialTheme.typography.bodyMedium)
-                Text("What the app does with it", style = MaterialTheme.typography.titleSmall)
-                Text("Where a model took clearly more than it registers, the app reckons with what it took: when it makes room, and in " +
-                    "the NPU's total. The model's card shows the figure. Ordinary use adds to it: while a model alone is at work, " +
-                    "the app notes how far the memory rises.", style = MaterialTheme.typography.bodyMedium)
-            }
-        },
-        confirmButton = {},
-    )
+    InfoWindow("What the memory test does", onClose) {
+        Text("Why", style = MaterialTheme.typography.titleSmall)
+        Text("Each model registers a share of the NPU when it is installed, and the Tiiny checks by that share whether a model " +
+            "fits. Some models take more than they register once they work. Then the NPU overfills though the shares add " +
+            "up to less than 100%: an image fails, or a load is accepted and dropped.", style = MaterialTheme.typography.bodyMedium)
+        Text("What happens to each model", style = MaterialTheme.typography.titleSmall)
+        Text("1. Every model is unloaded. The Tiiny reports no memory for an empty NPU, so the start counts as nothing: " +
+            "the figure is everything on the NPU with only this model loaded. The app reckons with it when the model was at work; " +
+            "a model that was only loaded keeps its registered share.\n2. The model is loaded and the memory is read.\n" +
+            "3. It gets its smallest request, twice: a word for a chat model, one small image for an image model. The " +
+            "memory is read every two seconds meanwhile; the highest reading counts.\n4. The memory is read once more, " +
+            "and the model is unloaded.", style = MaterialTheme.typography.bodyMedium)
+        Text("At the end the models loaded before are loaded back.", style = MaterialTheme.typography.bodyMedium)
+        Text("Loaded only", style = MaterialTheme.typography.titleSmall)
+        Text("Transcription takes a sound file, and a song, a video or a 3D model takes minutes at its smallest. Those models " +
+            "are measured loaded only, and so is a model whose request the Tiiny refuses. Video, 3D and music models are " +
+            "left out unless you tick them one by one.", style = MaterialTheme.typography.bodyMedium)
+        Text("What the app does with it", style = MaterialTheme.typography.titleSmall)
+        Text("Where a model took clearly more than it registers, the app reckons with what it took: when it makes room, and in " +
+            "the NPU's total. The model's card shows the figure. Ordinary use adds to it: while a model alone is at work, " +
+            "the app notes how far the memory rises.", style = MaterialTheme.typography.bodyMedium)
+    }
 }

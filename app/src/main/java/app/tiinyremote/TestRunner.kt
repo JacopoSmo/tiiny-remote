@@ -109,7 +109,7 @@ class Tests(
      * in [flow] like a phone test (and Stop reaches it); the models stay untouched by the phone meanwhile. When the
      * NAS can't take it (unreachable, older than 2.0), [fallback] runs it on the phone.
      */
-    private fun onNas(
+    internal fun onNas(
         flow: MutableStateFlow<String?>, kind: String, title: String, spec: JSONObject, night: Boolean,
         /** Told the NAS job's id once it's sent (to know later what it was asked). */
         onSent: (String) -> Unit = {},
@@ -146,13 +146,8 @@ class Tests(
             ApiLog.add("$title: sent to the NAS behind the test it is running", "Test")
             return
         }
-        if (!deviceBusy.compareAndSet(false, true)) {
-            note("The Tiiny is busy with a job: run the test when it's done.")
-            return
-        }
-        NpuGate.testing = true
+        if (!phoneBegins(kind, "$title on the NAS", flow, PhoneRun())) return
         flow.value = "Testing on the NAS…"
-        Background.set(app, kind, "$title on the NAS")
         scope.launch {
             var sent = false
             // The NAS didn't answer the sending, and couldn't be asked whether the test arrived: not known.
@@ -220,14 +215,8 @@ class Tests(
                 if (!sent) ApiLog.add(if (unsure) "$title: the NAS didn't answer the sending nor the question whether it arrived (${e.message}); not run on the phone as well" else "$title: the NAS couldn't take it (${e.message}); running on the phone", "Test", isProblem = true)
             } finally {
                 followedJob = null
-                speedStop = false
                 _speedStopping.value = false
-                qualityStop = false
-                decisionStop = false
-                temperatureStop = false
-                memoryStop = false
-                reuseStop = false
-                translateStop = false
+                for (r in listOf(decisionRun, memoryRun, qualityRun, reuseRun, speedRun, temperatureRun, translateRun)) r.stop = false
                 NpuGate.testing = false
                 deviceBusy.value = false
                 Background.set(app, kind, null)
@@ -448,22 +437,22 @@ class Tests(
 
     internal val _speed = MutableStateFlow<String?>(null)
 
-    /** Set by Stop: a test of several pairs ends at the next pause. */
-    @Volatile
-    internal var speedStop = false
+    /** Stop: a test of several pairs ends at the next pause, Cancel now breaks off the request under way. */
+    internal val speedRun = PhoneRun()
+    internal var speedStop by speedRun::stop
     /** Stop asked while the phone has a model write a new Quality set (5.8.34: it had no stop). */
     @Volatile internal var freshStop = false
     fun stopFresh() { freshStop = true }
     /** The speed test's progress, then its result. */
     val speed: StateFlow<String?> = _speed.asStateFlow()
 
-    internal val _speedHistory = MutableStateFlow(loadSpeedHistory())
+    // Prompt enhancers were tested before 5.4.0 by mistake: their old results are left out. 400 (5.8.31; 100 before): one
+    // run of 3 helpers × 12 main models is 36 records, so 100 held under three runs.
+    internal val speedKept = KeptList(prefs, "speed_history", "Speed", 400, SpeedRecord::json) { o -> SpeedRecord.from(o).takeIf { !isPromptEnhancerName(it.big) && !isPromptEnhancerName(it.small) } }
+    internal val _speedHistory get() = speedKept.flow
     /** Every speed test, newest first (the last 400). */
     val speedHistory: StateFlow<List<SpeedRecord>> = _speedHistory.asStateFlow()
 
-    /** The client of the running speed test, for Cancel now. */
-    @Volatile
-    internal var speedClient: DeviceClient? = null
     internal val _speedStopping = MutableStateFlow(false)
     /** Asked to stop after the current step: the button says so. */
     val speedStopping: StateFlow<Boolean> = _speedStopping.asStateFlow()
@@ -484,57 +473,19 @@ class Tests(
     /** The line of the test that [setId] belongs to. */
     internal fun lineOf(setId: String): MutableStateFlow<String?> = when (QualityMath.lineName(setId)) { "truth" -> _truth; "science" -> _science; else -> _quality }
 
-    @Volatile
-    internal var qualityStop = false
+    internal val qualityRun = PhoneRun()
+    internal var qualityStop by qualityRun::stop
     /** What the test running on the phone is called in its status and log lines ([QualityMath.testName]; one runs at a time). */
     @Volatile internal var qualityName = "Quality test"
     /** The kind the running test's grading time is kept under ([TestTime.gradeKind]). */
     @Volatile internal var qualityGradeKind = "grade"
-    @Volatile
-    internal var qualityClient: DeviceClient? = null
 
-    /** ■ Stop for the decision test (5.8.28), on the phone or followed on the NAS. */
-    @Volatile
-    internal var decisionStop = false
-    @Volatile
-    internal var decisionClient: DeviceClient? = null
+    internal val decisionRun = PhoneRun()
 
-    internal val _qualityHistory = MutableStateFlow(loadQuality())
+    internal val qualityKept = KeptList(prefs, "quality_history", "Quality", 200, QualityRecord::json) { o -> QualityRecord.from(o).takeIf { !isPromptEnhancerName(it.model) } }
+    internal val _qualityHistory get() = qualityKept.flow
     /** Every model's quality grades, newest first (the last 200). */
     val qualityHistory: StateFlow<List<QualityRecord>> = _qualityHistory.asStateFlow()
-
-    private fun loadQuality(): List<QualityRecord> = try {
-        val a = JSONArray(prefs.getString("quality_history", "[]"))
-        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> QualityRecord.from(o) } }
-            .filter { !isPromptEnhancerName(it.model) }
-    } catch (e: Exception) {
-        // Not silently empty (5.8.88): the next result kept would have written over what couldn't be read.
-        prefs.getString("quality_history", null)?.let { prefs.edit().putString("quality_history.unreadable", it).apply() }
-        ApiLog.add("Quality statistics couldn't be read (${e.message}): kept aside on the phone, the list starts empty", "Test", isProblem = true)
-        emptyList()
-    }
-
-    fun clearQualityHistory() {
-        // 5.8.154: the Science results stay: they are no part of these statistics any more, and have their own Clear.
-        // 5.8.161: the Truth test's likewise.
-        val science = _qualityHistory.value.filter { QualityMath.isApart(it.set) }
-        prefs.edit().putString("quality_history", JSONArray(science.map { it.json() }).toString()).apply()
-        _qualityHistory.value = science
-        // Said in the log (5.8.88): on 22 Dec 2026 results were gone and nothing told whether they had been cleared.
-        ApiLog.add("Quality statistics: cleared by you (Clear history)" + if (science.isEmpty()) "" else "; the Science and Truth results stay", "Test")
-        recsAfterClear()
-    }
-
-    /** One table's results alone (5.8.128): its kept results and its unfinished tests go; every other set stays. */
-    fun clearQualitySet(setId: String, title: String) {
-        val list = _qualityHistory.value.filter { it.set != setId }
-        val gone = _qualityHistory.value.size - list.size
-        prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
-        _qualityHistory.value = list
-        setIncomplete(_incomplete.value.filter { it.raw.set != setId })
-        ApiLog.add(clearedSaid(setId, title, gone), "Test")
-        recsAfterClear()
-    }
 
     // ---------- three levels: Quick check (the floor), Reference (fixed), Quality (the one current set) ----------
 
@@ -567,42 +518,10 @@ class Tests(
     /** The decision test: "Testing…" while it runs, then its ranking. */
     val decision: StateFlow<String?> = _decision.asStateFlow()
 
-    internal val _decisionHistory = MutableStateFlow(
-        runCatching { JSONArray(prefs.getString("decision_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
-            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(DecisionRecord::from) }
-        },
-    )
+    internal val decisionKept = KeptList(prefs, "decision_history", "Decision", 200, DecisionRecord::json, DecisionRecord::from)
+    internal val _decisionHistory get() = decisionKept.flow
     /** Every decision test result kept (the newest 200), newest first. */
     val decisionHistory: StateFlow<List<DecisionRecord>> = _decisionHistory.asStateFlow()
-
-    /** A test's results, kept with one time (the test's), so "the last three tests" find them together. */
-    internal fun keepDecision(list: List<DecisionRecord>, at: Long = System.currentTimeMillis(), by: String = "phone") {
-        if (list.isEmpty()) return
-        noteOs("decision")
-        DecisionTest.missed(list).takeIf { it.isNotBlank() }?.let { ApiLog.add("Decision test, missed questions:\n$it", "Test", isProblem = false) }
-        // The versions they were measured with (a NAS result: as the phone sees the models now).
-        noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "decision:${it.testKey}" to it.versionLabel } }.toMap())
-        synchronized(_decisionHistory) {
-            for (r in list) TestTime.note(app, "decision", r.id, r.took)
-            val all = (list.map { it.copy(at = at, by = by) } + _decisionHistory.value).take(200)
-            prefs.edit().putString("decision_history", JSONArray(all.map { it.json() }).toString()).apply()
-            _decisionHistory.value = all
-        }
-    }
-
-    fun clearDecisionHistory() {
-        prefs.edit().remove("decision_history").apply()
-        _decisionHistory.value = emptyList()
-        ApiLog.add("Decision statistics: cleared by you (Clear history)", "Test")
-        recsAfterClear()
-    }
-
-    /** The decision test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
-    fun decisionOnNas(models: List<ModelInfo>, night: Boolean) {
-        if (models.isEmpty()) return
-        val title = "Decision test · " + if (models.size == 1) models[0].name else count(models.size, "model")
-        onNas(_decision, "decision", title, DecisionTest.spec(models), night) { decisionBatch(models) }
-    }
 
     // ---------- the temperature test (5.8.28: several models, the NAS, statistics) ----------
 
@@ -610,34 +529,11 @@ class Tests(
     /** The temperature test: "Testing…" while it runs, then one line a model. */
     val temperature: StateFlow<String?> = _temperature.asStateFlow()
 
-    @Volatile
-    internal var temperatureStop = false
-    @Volatile
-    internal var temperatureClient: DeviceClient? = null
+    internal val temperatureRun = PhoneRun()
 
-    internal val _tempHistory = MutableStateFlow(
-        runCatching { JSONArray(prefs.getString("temp_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
-            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(TempRecord::from) }
-        },
-    )
+    internal val tempKept = KeptList(prefs, "temp_history", "Temperature", 120, TempRecord::json, TempRecord::from)
+    internal val _tempHistory get() = tempKept.flow
     val tempHistory: StateFlow<List<TempRecord>> = _tempHistory.asStateFlow()
-
-    internal fun keepTemp(list: List<TempRecord>) {
-        if (list.isEmpty()) return
-        synchronized(_tempHistory) {
-            for (r in list) TestTime.note(app, "temperature", r.id, r.took)
-            val all = (list + _tempHistory.value).take(120)
-            prefs.edit().putString("temp_history", JSONArray(all.map { it.json() }).toString()).apply()
-            _tempHistory.value = all
-        }
-        noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "temperature:${it.testKey}" to it.versionLabel } }.toMap())
-    }
-
-    fun clearTempHistory() {
-        prefs.edit().remove("temp_history").apply()
-        _tempHistory.value = emptyList()
-        ApiLog.add("Temperature statistics: cleared by you (Clear history)", "Test")
-    }
 
     // ---------- the memory test (5.8.88) ----------
 
@@ -645,56 +541,14 @@ class Tests(
     /** The memory test: "Testing…" while it runs, then one line a model. */
     val memory: StateFlow<String?> = _memory.asStateFlow()
 
-    @Volatile
-    internal var memoryStop = false
-    @Volatile
-    internal var memoryClient: DeviceClient? = null
+    internal val memoryRun = PhoneRun()
 
-    internal val _memHistory = MutableStateFlow(
-        runCatching { JSONArray(prefs.getString("mem_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
-            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(MemRecord::from) }
-        }.also { MemLearn.load(app); Timings.load(app); TestWhere.load(app); ImageFacts.load(app) },
-    )
+    internal val memKept = KeptList(prefs, "mem_history", "Memory", 200, MemRecord::json, MemRecord::from)
+        .also { MemLearn.load(app); Timings.load(app); TestWhere.load(app); ImageFacts.load(app) }
+    internal val _memHistory get() = memKept.flow
     val memHistory: StateFlow<List<MemRecord>> = _memHistory.asStateFlow()
 
     init { countKeptMem() }
-
-    /** Keeps the readings, and hands them on: what each model took (MemLearn) and how long its test took (TestTime). */
-    internal fun keepMem(list: List<MemRecord>) {
-        if (list.isEmpty()) return
-        synchronized(_memHistory) {
-            val all = (list + _memHistory.value).take(200)
-            prefs.edit().putString("mem_history", JSONArray(all.map { it.json() }).toString()).apply()
-            _memHistory.value = all
-        }
-        feedMem(list)
-    }
-
-    /**
-     * Once (5.8.100): the Memory results kept before such results counted are taken now, the newest of each model, when
-     * it was measured after the model's figures last started afresh. The night of 22 Dec 2026 measured 49 models.
-     */
-    internal fun countKeptMem() {
-        if (prefs.getBoolean("mem_nobase_counted", false)) return
-        prefs.edit().putBoolean("mem_nobase_counted", true).apply()
-        val l = _memHistory.value.filter { it.noBase && it.worked && it.at >= ModelFresh.since(it.id) }.groupBy { it.id }.values.map { d -> d.maxBy { it.at } }
-        for (r in l) MemLearn.tested(r.id, r.realPct, r.at, whole = true)
-        if (l.isNotEmpty()) ApiLog.add("Memory test: the kept results of ${count(l.size, "model")} measured at work now count for the room reckoning.", "Test")
-    }
-
-    private fun feedMem(list: List<MemRecord>) {
-        for (r in list) {
-            // A model that was at work has shown its whole take; one measured loaded only, what loading took (it may
-            // take more once it works, and what is seen in use then counts on top).
-            // Not from a result without the empty NPU's reading (5.8.91): whatever the NPU holds beside the model would
-            // be counted for every model tested. 21 Dec 2026: d3-lite alone 5.1 GB, all six small models together 6.2 GB.
-            // 5.8.100 (decided 23 Dec 2026): such a result counts when the model was at work. Each model is measured alone,
-            // so the figure is its own; 49 models measured so agree with their registered share within a point, and
-            // HiDream-O1-Image-Dev takes 34% where it registers 23%. Loaded only, it doesn't count: several read 0.0 GB.
-            if (MemoryTest.counts(r)) MemLearn.tested(r.id, r.realPct, r.at, whole = r.worked)
-            TestTime.note(app, "memory", r.id, r.took)
-        }
-    }
 
     // ---------- the reuse check (5.8.89) ----------
 
@@ -702,33 +556,11 @@ class Tests(
     /** The reuse check: "Testing…" while it runs, then one line a model. */
     val reuse: StateFlow<String?> = _reuse.asStateFlow()
 
-    @Volatile
-    internal var reuseStop = false
-    @Volatile
-    internal var reuseClient: DeviceClient? = null
+    internal val reuseRun = PhoneRun()
 
-    internal val _reuseHistory = MutableStateFlow(
-        runCatching { JSONArray(prefs.getString("reuse_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
-            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(ReuseRecord::from) }
-        },
-    )
+    internal val reuseKept = KeptList(prefs, "reuse_history", "Reuse", 200, ReuseRecord::json, ReuseRecord::from)
+    internal val _reuseHistory get() = reuseKept.flow
     val reuseHistory: StateFlow<List<ReuseRecord>> = _reuseHistory.asStateFlow()
-
-    internal fun keepReuse(list: List<ReuseRecord>) {
-        if (list.isEmpty()) return
-        synchronized(_reuseHistory) {
-            val all = (list + _reuseHistory.value).take(200)
-            prefs.edit().putString("reuse_history", JSONArray(all.map { it.json() }).toString()).apply()
-            _reuseHistory.value = all
-        }
-        for (r in list) TestTime.note(app, "reuse", r.id, r.took)
-    }
-
-    fun clearReuseHistory() {
-        prefs.edit().remove("reuse_history").apply()
-        _reuseHistory.value = emptyList()
-        ApiLog.add("Reuse statistics: cleared by you (Clear history)", "Test")
-    }
 
     // ---------- the Translate test (5.8.96) ----------
 
@@ -736,32 +568,30 @@ class Tests(
     /** The Translate test: "Testing…" while it runs, then one line a model. */
     val translate: StateFlow<String?> = _translate.asStateFlow()
 
-    @Volatile
-    internal var translateStop = false
-    @Volatile
-    internal var translateClient: DeviceClient? = null
+    internal val translateRun = PhoneRun()
 
-    internal val _translateHistory = MutableStateFlow(
+    init {
         // Other texts, other marks (5.8.97): what was graded on an earlier set of texts doesn't compare, so it goes.
-        (if (prefs.getInt("translate_texts", 1) == TranslateTexts.VERSION) prefs.getString("translate_history", "[]") else {
+        if (prefs.getInt("translate_texts", 1) != TranslateTexts.VERSION) {
             if (prefs.contains("translate_history")) ApiLog.add("Translate statistics start afresh: the test's texts changed, and marks of the old ones don't compare.", "Test")
             prefs.edit().remove("translate_history").putInt("translate_texts", TranslateTexts.VERSION).apply()
-            "[]"
-        }).let { kept -> runCatching { JSONArray(kept) }.getOrDefault(JSONArray()) }.let { a ->
-            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(TranslateRecord::from) }
-        }.also { TranslateTop.ids = TranslateTest.top(it) },
-    )
+        }
+    }
+    /** Each direction's marks (not what was written: that is in the log), the newest 4,000 directions. */
+    internal val translateKept = KeptList(prefs, "translate_history", "Translate", 4000, TranslateRecord::json, TranslateRecord::from)
+        .also { TranslateTop.ids = TranslateTest.top(it.list) }
+    internal val _translateHistory get() = translateKept.flow
     val translateHistory: StateFlow<List<TranslateRecord>> = _translateHistory.asStateFlow()
 
     init {
         // Once (5.8.100): the Spanish hard-case text names its person now, so its marks so far go; the rest stays
         // (a whole run of 13 models and five languages took 2 h 37 min).
         if (!prefs.getBoolean("translate_es4", false)) {
-            val l = _translateHistory.value
+            val l = translateKept.list
             val fixed = l.map { r -> if (r.from == "Spanish" && r.marks.size > 3 && !r.marks[3].isNaN()) r.copy(marks = r.marks.mapIndexed { n, m -> if (n == 3) Double.NaN else m }) else r }
-            prefs.edit().putBoolean("translate_es4", true).apply { if (fixed != l) putString("translate_history", JSONArray(fixed.map { it.json() }).toString()) }.apply()
+            prefs.edit().putBoolean("translate_es4", true).apply()
             if (fixed != l) {
-                _translateHistory.value = fixed
+                translateKept.change { fixed }
                 TranslateTop.ids = TranslateTest.top(fixed)
                 ApiLog.add("Translate statistics: the marks of the Spanish hard-case text are taken out, because its wording changed; all other marks stay.", "Test")
             }
@@ -769,113 +599,6 @@ class Tests(
     }
 
     init { scope.launch { OsSeen.seen.collect { l -> if (l.isNotEmpty()) withContext(Dispatchers.IO) { fillOs(l) } } } }
-
-    /**
-     * Results kept without the TiinyOS service version ("?") get it where the version was the same before and after
-     * them (5.8.103); the others keep the "?".
-     */
-    internal fun fillOs(l: List<OsSeen.Seen>) {
-        fun of(os: String, at: Long) = os.ifBlank { OsSeen.at(at, l) }
-        synchronized(_memHistory) {
-            val new = _memHistory.value.map { it.copy(os = of(it.os, it.at)) }
-            if (new != _memHistory.value) { prefs.edit().putString("mem_history", JSONArray(new.map { it.json() }).toString()).apply(); _memHistory.value = new }
-        }
-        synchronized(_reuseHistory) {
-            val new = _reuseHistory.value.map { it.copy(os = of(it.os, it.at)) }
-            if (new != _reuseHistory.value) { prefs.edit().putString("reuse_history", JSONArray(new.map { it.json() }).toString()).apply(); _reuseHistory.value = new }
-        }
-        synchronized(_tempHistory) {
-            val new = _tempHistory.value.map { it.copy(os = of(it.os, it.at)) }
-            if (new != _tempHistory.value) { prefs.edit().putString("temp_history", JSONArray(new.map { it.json() }).toString()).apply(); _tempHistory.value = new }
-        }
-        synchronized(_translateHistory) {
-            val new = _translateHistory.value.map { it.copy(os = of(it.os, it.at)) }
-            if (new != _translateHistory.value) { prefs.edit().putString("translate_history", JSONArray(new.map { it.json() }).toString()).apply(); _translateHistory.value = new }
-        }
-    }
-
-    /** Kept: each direction's marks (not what was written: that is in the log). The newest 4,000 directions. */
-    internal fun keepTranslate(list: List<TranslateRecord>) {
-        if (list.isEmpty()) return
-        synchronized(_translateHistory) {
-            val all = (list + _translateHistory.value).take(4000)
-            prefs.edit().putString("translate_history", JSONArray(all.map { it.json() }).toString()).apply()
-            _translateHistory.value = all
-            translateTopNow()
-        }
-        // What one translation took the model, and what one direction's grading took the grader: for the estimates.
-        for (r in list) {
-            if (r.marks.isNotEmpty()) TestTime.note(app, "translate", r.id, r.took / r.marks.size)
-            if (r.judgeId.isNotBlank()) TestTime.note(app, "tgrade", r.judgeId, r.gradedS)
-        }
-        noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "translate:${it.testKey}" to it.versionLabel } }.toMap())
-    }
-
-    /**
-     * The models whose Translate results were measured with an older version of them (5.8.102): shown, but out of the
-     * table's places, of "Translates" and of the choice of a second grader. Empty while the model list isn't in.
-     */
-    internal fun translateOld(models: List<ModelInfo> = installedModels + knownModels): Set<String> {
-        val seen = json("result_versions")
-        return models.filter { oldVersion(seen, "translate:${it.testKey}", it) }.map { it.id }.toSet()
-    }
-
-    /** "Translates" from the results that count: reckoned again when results come in and when the model list does. */
-    internal fun translateTopNow(models: List<ModelInfo> = installedModels + knownModels) {
-        val old = translateOld(models)
-        TranslateTop.ids = TranslateTest.top(TranslateTest.counting(_translateHistory.value) { ModelFresh.updated(it) }.filter { it.id !in old })
-    }
-
-    fun clearTranslateHistory() {
-        prefs.edit().remove("translate_history").apply()
-        _translateHistory.value = emptyList()
-        TranslateTop.ids = null
-        ApiLog.add("Translate statistics: cleared by you (Clear history)", "Test")
-        recsAfterClear()
-    }
-
-    /** The Translate test on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
-    fun translateOnNas(models: List<ModelInfo>, langs: List<String>, judge: ModelInfo, judge2: ModelInfo?, night: Boolean) {
-        if (models.isEmpty() || langs.size < 2) return
-        val title = "Translate test · " + (if (models.size == 1) models[0].name else count(models.size, "model")) + " · " + count(langs.size, "language")
-        onNas(_translate, "translate", title, TranslateTest.spec(models, judge, judge2, langs), night) { translateBatch(models, langs, judge, judge2) }
-    }
-
-    /** The reuse check of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
-    fun reuseOnNas(models: List<ModelInfo>, night: Boolean) {
-        if (models.isEmpty()) return
-        val title = "Reuse check · " + if (models.size == 1) models[0].name else count(models.size, "model")
-        onNas(_reuse, "reuse", title, ReuseTest.spec(models), night) { reuseBatch(models) }
-    }
-
-    /** A NAS quality test's grading times (agent 2.9.31, "grade_took": grader → [seconds, answers graded]). */
-    internal fun noteGrading(o: JSONObject?, set: String = "") {
-        o ?: return
-        for (g in o.keys()) o.optJSONArray(g)?.let { a ->
-            val n = a.optInt(1)
-            if (n > 0) TestTime.note(app, TestTime.gradeKind(set), g, a.optDouble(0) / n)
-        }
-    }
-
-    fun clearMemHistory() {
-        prefs.edit().remove("mem_history").apply()
-        _memHistory.value = emptyList()
-        ApiLog.add("Memory statistics: cleared by you (Clear history); what was learnt of the models' memory stays", "Test")
-    }
-
-    /** The memory test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
-    fun memoryOnNas(models: List<ModelInfo>, night: Boolean) {
-        if (models.isEmpty()) return
-        val title = "Memory test · " + if (models.size == 1) models[0].name else count(models.size, "model")
-        onNas(_memory, "memory", title, MemoryTest.spec(models), night) { memoryBatch(models) }
-    }
-
-    /** The temperature test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
-    fun temperatureOnNas(models: List<ModelInfo>, night: Boolean) {
-        if (models.isEmpty()) return
-        val title = "Temperature test · " + if (models.size == 1) models[0].name else count(models.size, "model")
-        onNas(_temperature, "temperature", title, TempTest.spec(models), night) { temperatureBatch(models) }
-    }
 
     // ---------- a phone test behind a job on the NAS (5.8.28) ----------
 
@@ -904,68 +627,6 @@ class Tests(
 
     /** The NAS's queue was read again: a held test starts once nothing runs there. */
     fun nasQueueChanged() { if (_held.value != null && nasRunning() == null) heldStart() }
-
-    // ---------- results gone stale (5.8.28): said at each test, whatever the automations do ----------
-
-    /** The TiinyOS service version a kind of test last ran on ("speed", "quality", "decision"). */
-    internal fun noteOs(kind: String) {
-        val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return
-        val o = json("test_os")
-        if (o.optString(kind) != os) prefs.edit().putString("test_os", o.put(kind, os).toString()).apply()
-    }
-
-    /**
-     * Why [kind]'s results are out of date, in words (empty: they stand): a TiinyOS update since the test last ran,
-     * and the models updated since their result. Unlike Gaps this forgets nothing: a result stays stale until it's
-     * measured again, tried by an automation or not.
-     */
-    fun stale(kind: String, models: List<ModelInfo>): List<String> {
-        val out = ArrayList<String>()
-        val seen = json("result_versions")
-        fun changed(key: String, now: String) = seen.has(key) && seen.optString(key) != now
-        val chats = models.filter { it.isChat || it.isClassifier }
-        val osNow = StateLine.tiinyOs.orEmpty()
-        fun names(l: List<String>) = l.distinct().let { d -> d.take(4).joinToString(", ") + if (d.size > 4) " and ${d.size - 4} more" else "" }
-        when (kind) {
-            "speed" -> _speedHistory.value.map { it.big to it.small }.distinct().mapNotNull { (b, sm) ->
-                val big = chats.firstOrNull { it.testKey == b } ?: return@mapNotNull null
-                val small = chats.firstOrNull { it.testKey == sm } ?: return@mapNotNull null
-                "${big.name} + ${small.name}".takeIf { changed("speed:$b+$sm", "${big.versionLabel}|${small.versionLabel}") }
-            }.takeIf { it.isNotEmpty() }?.let { out += "Measured before a model was updated: ${names(it)}." }
-            "quality" -> _qualityHistory.value.map { it.set to it.model }.distinct()
-                .filter { (set, _) -> set == QualityMath.REFERENCE || set == QualityMath.QUICK || set == _sets.value.firstOrNull()?.id }
-                .mapNotNull { (set, key) -> chats.firstOrNull { it.testKey == key }?.takeIf { changed("$set:$key", it.versionLabel) }?.name }
-                .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
-            // 5.9.1: of their own (the Science part showed the Quality test's models, the Truth part nothing). A result of an
-            // older version counts as none there, so those models are asked every question again.
-            "science", "truth" -> (if (kind == "truth") QualityMath.TRUTH else QualityMath.SCIENCE).let { set ->
-                _qualityHistory.value.filter { it.set == set }.map { it.model }.distinct()
-                    .mapNotNull { key -> chats.firstOrNull { it.testKey == key }?.takeIf { changed("$set:$key", it.versionLabel) }?.name }
-                    .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
-            }
-            "memory" -> out += staleKept(_memHistory.value.map { StaleRow(it.id, it.at, it.os) }, models, osNow)
-            "reuse" -> out += staleKept(_reuseHistory.value.map { StaleRow(it.id, it.at, it.os) }, models, osNow)
-            "translate" -> translateOld(models).let { old -> models.filter { it.id in old }.map { it.name } }
-                .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}. Until then they have no place in the table and no \"Translates\"." }
-            "decision" -> _decisionHistory.value.map { it.id }.distinct()
-                .mapNotNull { id -> chats.firstOrNull { it.id == id }?.takeIf { changed("decision:${it.testKey}", it.versionLabel) }?.name }
-                .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
-            "temperature" -> {
-                val latest = _tempHistory.value.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } }
-                val here = latest.values.filter { r -> chats.any { it.id == r.id } }
-                here.filter { r -> chats.first { it.id == r.id }.let { changed("temperature:${it.testKey}", it.versionLabel) } }.map { it.name }
-                    .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
-                if (osNow.isNotBlank()) here.filter { it.os.isNotBlank() && it.os != osNow }.takeIf { it.isNotEmpty() }?.let { l ->
-                    out += "The TiinyOS service was updated (now $osNow) since these were tested: ${names(l.map { it.name })}."
-                }
-            }
-        }
-        if (kind in setOf("speed", "quality", "decision")) {
-            val was = json("test_os").optString(kind)
-            if (was.isNotBlank() && osNow.isNotBlank() && was != osNow) out += "The TiinyOS service was updated ($was → $osNow) since this test last ran."
-        }
-        return out
-    }
 
     internal val _fresh = MutableStateFlow<String?>(null)
     /** Making a fresh set on the phone: its progress, then what came of it. */

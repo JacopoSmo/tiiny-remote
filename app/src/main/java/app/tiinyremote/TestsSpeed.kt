@@ -2,7 +2,6 @@ package app.tiinyremote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 
 // Tests: the speed test.
 
@@ -18,31 +17,14 @@ fun Tests.measuredHelpers(models: List<ModelInfo>, recIds: Set<String>): Set<Str
     return SpeedMath.measuredHelpers(jobs, models.map { Triple(it.id, it.testKey, it.npuUsage) }, recIds)
 }
 
-internal fun Tests.loadSpeedHistory(): List<SpeedRecord> = try {
-    val a = JSONArray(prefs.getString("speed_history", "[]"))
-    // Prompt enhancers were tested before 5.4.0 by mistake: their old results are left out.
-    (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> SpeedRecord.from(o) } }
-        .filter { !isPromptEnhancerName(it.big) && !isPromptEnhancerName(it.small) }
-} catch (e: Exception) {
-    emptyList()
-}
-
 internal fun Tests.addSpeedHistory(r: SpeedRecord) {
     noteOs("speed")
-    // One at a time (5.8.29): a test on the phone and a result from the NAS kept at the same moment each added to
-    // the list as it was, and the later one wrote the earlier one away.
-    synchronized(_speedHistory) {
-        // 400 (5.8.31; 100 before): one run of 3 helpers × 12 main models is 36 records, so 100 held under three runs.
-        val list = (listOf(r) + _speedHistory.value).take(400)
-        prefs.edit().putString("speed_history", JSONArray(list.map { it.json() }).toString()).apply()
-        _speedHistory.value = list
-    }
+    speedKept.add(listOf(r))
 }
 
 fun Tests.clearSpeedHistory() {
     ApiLog.add("Speed statistics: cleared by you (Clear history)", "Test")
-    prefs.edit().remove("speed_history").apply()
-    _speedHistory.value = emptyList()
+    speedKept.clear()
     clearChatSpeeds()
     recsAfterClear()
 }
@@ -53,20 +35,12 @@ fun Tests.clearSpeedHistory() {
  * must be loaded; nothing is swapped. Tells whether parallel work pays off.
  */
 fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
-    if (_speed.value?.startsWith("Testing") == true) return
-    if (!deviceBusy.compareAndSet(false, true)) {
-        note("The Tiiny is busy with a job: run the test when it's done.")
-        return
-    }
+    if (isRunning(_speed.value)) return
+    if (!phoneBegins("speed", "Speed test · ${big.name} + ${small.name}", _speed, speedRun)) return
     val n = runs.coerceIn(1, 5)
-    speedStop = false
-    NpuGate.testing = true
-    _speed.value = "Testing…"
-    // Kept running with the screen off, like the test of several pairs (5.8.28: Android could end it there).
-    Background.set(app, "speed", "Speed test · ${big.name} + ${small.name}")
     scope.launch {
         try {
-            val out = withContext(Dispatchers.IO) { measurePair(client().also { speedClient = it }, big, small, n, "") }
+            val out = withContext(Dispatchers.IO) { measurePair(client().also { speedRun.client = it }, big, small, n, "") }
             setSpeedFailed(_speedFailed.value.filter { !(it.bigId == big.id && it.smallId == small.id) })
             _speed.value = out
             ApiLog.add("Speed test: " + out.replace("\n", " "), "Test")
@@ -76,12 +50,8 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
             ApiLog.add(if (speedStop) "Speed test: stopped by you" else "Speed test failed: ${e.message}", "Test", isProblem = !speedStop)
             if (!speedStop) setSpeedFailed(failedOf(listOf(big to small)))
         } finally {
-            Background.set(app, "speed", null)
-            speedStop = false
             _speedStopping.value = false
-            speedClient = null
-            NpuGate.testing = false
-            deviceBusy.value = false
+            phoneEnds("speed", speedRun)
         }
     }
 }
@@ -100,7 +70,7 @@ fun Tests.stopSpeedTest(now: Boolean) {
     _speedStopping.value = true
     stopOnNas(now)
     // No log line here (5.8.31): the test's own closing line says it was stopped, once.
-    if (now) speedClient?.abortAll()
+    if (now) speedRun.client?.abortAll()
 }
 
 /**
@@ -113,18 +83,10 @@ fun Tests.speedTestAll(mains: List<ModelInfo>, helpers: List<ModelInfo>, runs: I
 
 /** The speed test of these pairs (main model, helper) one after the other on the phone. */
 fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
-    if (_speed.value?.startsWith("Testing") == true) return
+    if (isRunning(_speed.value)) return
     if (pairs.isEmpty()) return
-    if (!deviceBusy.compareAndSet(false, true)) {
-        note("The Tiiny is busy with a job: run the test when it's done.")
-        return
-    }
+    if (!phoneBegins("speed", "Speed test · " + count(pairs.size, "pair"), _speed, speedRun)) return
     val n = runs.coerceIn(1, 5)
-    speedStop = false
-    NpuGate.testing = true
-    _speed.value = "Testing…"
-    val app = app
-    Background.set(app, "speed", "Speed test · " + count(pairs.size, "pair"))
     val started = System.currentTimeMillis()
     scope.launch {
         val lines = ArrayList<String>()
@@ -132,7 +94,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
         var done = 0
         try {
             withContext(Dispatchers.IO) {
-                val c = client().also { speedClient = it }
+                val c = client().also { speedRun.client = it }
                 val before = Tools.runningIds(c)
                 val p = Progress({ msg, _ -> _speed.value = "Testing: $msg…" }, { speedStop })
                 // Asks every 10 s whether the Tiiny answers again, for up to 3 minutes.
@@ -221,12 +183,8 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
             _speed.value = "Speed test failed: ${e.message}"
             ApiLog.add("Speed test of several pairs failed: ${e.message}", "Test", isProblem = true)
         } finally {
-            speedStop = false
             _speedStopping.value = false
-            speedClient = null
-            NpuGate.testing = false
-            deviceBusy.value = false
-            Background.set(app, "speed", null)
+            phoneEnds("speed", speedRun)
         }
     }
 }

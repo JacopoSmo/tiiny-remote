@@ -127,7 +127,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var testMains by remember(chatModels.isEmpty()) { mutableStateOf(st.tests.speedSet("mains").filter { id -> chatModels.any { it.id == id } }) }
     val pairs = testMains.sumOf { m -> testHelpers.count { it != m } }
     val batch = testHelpers.isNotEmpty() && testMains.isNotEmpty()
-    val testing = speed?.startsWith("Testing") == true
+    val testing = isRunning(speed)
     val ctx = LocalContext.current
     // On the NAS when it's set up (the phone can sleep meanwhile); 🌙 Tonight with the night shift on.
     val nasReady = remember(cur) { NightShift.ready(ctx) }

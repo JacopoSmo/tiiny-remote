@@ -2,16 +2,6 @@ package app.tiinyremote
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
@@ -21,14 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -346,84 +332,6 @@ data class TempRecord(
     }
 }
 
-/** The temperature test of [models] on the phone: each loaded in turn (others make room and come back at the end). */
-fun Tests.temperatureBatch(models: List<ModelInfo>) {
-    if (models.isEmpty() || _temperature.value?.startsWith("Testing") == true) return
-    if (!deviceBusy.compareAndSet(false, true)) { note("The Tiiny is busy with a job: run the test when it's done."); return }
-    NpuGate.testing = true
-    temperatureStop = false
-    _temperature.value = "Testing…"
-    Background.set(app, "temperature", "Temperature test · " + count(models.size, "model"))
-    scope.launch {
-        try {
-            _temperature.value = withContext(Dispatchers.IO) {
-                val c = client().also { temperatureClient = it }
-                val before = Tools.runningIds(c)
-                val unloaded = LinkedHashSet<String>()
-                val p = Progress({ m, _ -> _temperature.value = "Testing: $m…" }, { temperatureStop })
-                val done = ArrayList<TempRecord>()
-                val missed = ArrayList<String>()  // models that failed (wouldn't load, say): named in the result too (5.8.31)
-                try {
-                    for ((i, m) in models.withIndex()) {
-                        if (temperatureStop) break
-                        val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
-                        val began = System.currentTimeMillis()
-                        try {
-                            if (m.id !in Tools.runningIds(c, log = false)) {
-                                _temperature.value = "Testing: ${at}loading ${m.name}…"
-                                unloaded += Tools.makeRoom(c, m.id, p)
-                            }
-                            val own = Sampling.own(m.id) ?: Sampling.LONG
-                            val phases = Work.labelled("Temperature test: ${m.name}") {
-                                TempTest.measure(c, m, own.think, own.answer, { temperatureStop }) { _temperature.value = "Testing: $at${m.name}: $it" }
-                            }
-                            // The model a stop cut off has no verdict: not kept in the statistics (5.8.31, as on the NAS).
-                            if (!temperatureStop) {
-                                done += TempTest.build(m.id, m.name, own.think, own.answer, phases, false).copy(took = (System.currentTimeMillis() - began) / 1000.0)
-                                noteVersions(mapOf("temperature:${m.testKey}" to m.versionLabel))
-                            }
-                        } catch (e: Exception) {
-                            if (!temperatureStop) { missed += m.name; ApiLog.add("Temperature test, ${m.name}: ${e.message}", "Test", isProblem = true) }
-                        } finally {
-                            if (m.id !in before) runCatching { Tools.stop(c, m.id) }
-                        }
-                    }
-                } finally {
-                    // What was loaded before comes back (best effort).
-                    runCatching { Tools.loadBack(c, unloaded.filter { it in before }, "Temperature test") }
-                }
-                keepTemp(done)
-                for (r in done) ApiLog.add(r.report, "Test", isProblem = false)
-                (if (temperatureStop) "Temperature test: stopped by you. Kept: the ${count(done.size, "model")} already through.\n" else "") +
-                    (if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + TempTest.summary(done)
-            }
-            phoneDone("Temperature test", _temperature.value, temperatureStop)
-        } catch (e: Exception) {
-            _temperature.value = "Temperature test failed: ${e.message}"
-            ApiLog.add("Temperature test failed: ${e.message}", "Test", isProblem = true)
-        } finally {
-            temperatureStop = false
-            temperatureClient = null
-            NpuGate.testing = false
-            deviceBusy.value = false
-            Background.set(app, "temperature", null)
-        }
-    }
-}
-
-/** ■ Stop: the phone's test breaks off its request and ends; one followed on the NAS is stopped there. */
-fun Tests.stopTemperatureTest() {
-    temperatureStop = true
-    stopOnNas(now = true)
-    ApiLog.add("Temperature test: stopped by you", "Test")
-    temperatureClient?.abortAll()
-}
-
-/** The models chosen for the temperature test (ids). */
-fun Tests.temperatureSet(): List<String> = prefs.getString("set_temperature.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
-
-fun Tests.setTemperatureSet(ids: List<String>) = prefs.edit().putString("set_temperature.models", ids.joinToString("\n")).apply()
-
 /** Tests → Temperature test. */
 @Composable
 internal fun TempSection(s: UiState, st: StudioViewModel) {
@@ -434,7 +342,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val nas = TestWhere.nas("temperature", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     val running by t.temperature.collectAsState()
     val history by t.tempHistory.collectAsState()
-    val testing = running?.startsWith("Testing") == true
+    val testing = isRunning(running)
     val candidates = s.models.filter { it.isChat && it.thinks }.sortedBy { it.name.lowercase() }
     val osNow = StateLine.tiinyOs.orEmpty()
     // Tested on the TiinyOS there now: a model's ✓ in the list.
@@ -443,11 +351,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
         "one temperature; the real split takes two. This asks one small sum three ways, after a short and a long conversation, and a longer task with several steps, " +
         "and says whether your Tiiny can do the split and what it costs in seconds. Each model is loaded for it; the line below says about how long it takes.")
     StaleNote(s, t, "temperature")
-    var picked by remember(candidates.map { it.id }) {
-        mutableStateOf(t.temperatureSet().filter { id -> candidates.any { it.id == id } }
-            .ifEmpty { candidates.filter { it.running }.take(1).map { it.id } })
-    }
-    val chosen = candidates.filter { it.id in picked }
+    val pick = rememberPicked(t, "temperature", candidates) { candidates.filter { it.running }.take(1) }
+    val chosen = candidates.filter { it.id in pick.ids }
     // Who can take a result over (5.8.45; marked "split works", not "gains": it says nothing about speed): the split works for the model on this TiinyOS, and it has no Sampling values
     // of its own yet, so its long tasks still run with the model card's one temperature. [applied] redraws after Apply.
     var applied by remember { mutableStateOf(0) }
@@ -458,38 +363,14 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val gains = remember(candidates.map { it.id }, worksHere, applied) { candidates.filter { it.id in worksHere && Sampling.own(it.id) == null }.map { it.id }.toSet() }
     var undo by remember { mutableStateOf<List<String>>(emptyList()) }
     RunsOnChoice("temperature", "Temperature test", nasReady)
-    Box {
-        var open by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { open = true }, enabled = !testing || nas,
-            modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test")) {
-            Text("Models: ${chosen.size} of ${candidates.size}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            MenuTop("Models for the test") { open = false }
-            if (candidates.isEmpty()) DropdownMenuItem(text = { Text("No chat model that thinks is on the Tiiny") }, onClick = { open = false })
-            // The list stays open after each of these (5.8.45), as in the other tests.
-            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { picked = emptyList(); t.setTemperatureSet(picked) })
-            DropdownMenuItem(text = { Text("Not tested on this TiinyOS yet") }, onClick = {
-                picked = candidates.filter { it.id !in tested }.map { it.id }; t.setTemperatureSet(picked)
-            })
-            DropdownMenuItem(
-                text = { Text("Those the split works for (${gains.size})") }, enabled = gains.isNotEmpty(),
-                modifier = Modifier.whyOff(off(gains.isEmpty() to "None: no model with a split that works is still without Sampling values of its own.")),
-                onClick = { picked = candidates.filter { it.id in gains }.map { it.id }; t.setTemperatureSet(picked) },
-            )
-            for (m in candidates) {
-                val on = m.id in picked
-                val own = Sampling.own(m.id)
-                WideMenuItem(
-                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name, marks = if (own != null) "\u00A0*" else if (m.id in gains) "\u00A0🎛" else "") },
-                    onClick = {
-                        picked = if (on) picked - m.id else picked + m.id; t.setTemperatureSet(picked)
-                    },
-                )
-            }
-            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "*" to "has Sampling values of its own", "🎛" to "the split works on this TiinyOS and it has no Sampling values of its own: Apply temperature settings sets them") }
-        }
-    }
+    PickModels(
+        pick, candidates, "Models for the test", "Choose which models take the test", locked = testing && !nas,
+        marks = listOf("✓" to "tested on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "*" to "has Sampling values of its own", "🎛" to "the split works on this TiinyOS and it has no Sampling values of its own: Apply temperature settings sets them"),
+        ways = listOf(
+            PickWay("Not tested on this TiinyOS yet") { candidates.filter { it.id !in tested } },
+            PickWay("Those the split works for (${gains.size})", off(gains.isEmpty() to "None: no model with a split that works is still without Sampling values of its own.")) { candidates.filter { it.id in gains } },
+        ), none = "No chat model that thinks is on the Tiiny",
+    ) { m, on -> MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name, marks = if (Sampling.own(m.id) != null) "\u00A0*" else if (m.id in gains) "\u00A0🎛" else "") }
     Text(
         when (chosen.size) {
             0 -> "Pick the models to test. Each is asked with its own Sampling values (Models → ⓘ → Sampling), else the long-task profile."
@@ -502,25 +383,12 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     if (nas) Explain("On the NAS: each model loads in turn; your models come back at the end. The phone can sleep meanwhile.")
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    StartRow(start = {
-        if (testing) StopAsking(
-            "the temperature test",
-            "Models already through stay in 📊 Statistics; the one it is on gets no verdict. Models loaded before are loaded back.",
-            onStop = { t.stopTemperatureTest() },
-            text = "Stop the temperature test",
-        ) else OutlinedButton(
-            onClick = { if (nas) t.temperatureOnNas(chosen, night = false) else t.phoneStart("The temperature test") { t.temperatureBatch(chosen) } },
-            // On the NAS the phone needn't see the Tiiny (as for the other tests): the agent asks it.
-            enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
-            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."))
-                .hint("Asks a sum three ways, twice, then a longer task, and times them"),
-        ) { BtnLabel(/* shown beside: the Models button above says how many */ "Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
-    }) {
-        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the temperature test does and asks")) {
-            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the temperature test does and asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+    TestStart(
+        "Temperature test: " + count(chosen.size, "model"), testing, off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."), "Asks a sum three ways, twice, then a longer task, and times them",
+        onStart = { if (nas) t.temperatureOnNas(chosen, night = false) else t.phoneStart("The temperature test") { t.temperatureBatch(chosen) } },
+        what = "the temperature test", stop = "Models already through stay in 📊 Statistics; the one it is on gets no verdict. Models loaded before are loaded back.", onStop = { t.stopTemperatureTest() },
+        stats = "All temperature results so far, by model and TiinyOS service version", onStats = { stats = true }, info = "What the temperature test does and asks", onInfo = { info = true },
+    ) { /* 🌙 Tonight stands in the row below, between Apply and Undo */ }
     // Apply temperature settings (5.8.45): the long-task profile for every ticked model marked "split works", at once
     // (before: model by model under Models → ⓘ → Sampling). Models with values of their own are left alone.
     val toSet = chosen.filter { it.id in gains }
@@ -551,11 +419,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             "It holds for Automate, Code's Build and jobs on the NAS; chats keep the model card's values. Models with values of their own stay as they are. " +
             "The profile is there to keep long tasks from going round in circles, not to save time: 📊 Statistics shows what the split cost or saved per model. " +
             "One model at a time: Models → ⓘ → Sampling.")
-    if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
-    running?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "temperature"); QueueLink() }
-        if (Regex("(?i)failed|couldn't|can't|error").containsMatchIn(it)) NextStepButtons(it, analyse = true)
-    }
+    TestLine(running, st, "temperature", bar = true)
     // The newest report in full (each model's is in the log and in 📊 Statistics → Share).
     val newest = history.maxByOrNull { it.at }
     val (oldReport, oldAt) = remember { TempTest.legacy(ctx) }
@@ -578,10 +442,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
 @Composable
 internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all0 by st.tests.tempHistory.collectAsState()
-    val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
-    val on = st.tests.installedMatcher(installedOnly.value)
-    val ids = st.tests.knownIds()
-    val all = all0.filter { !installedOnly.value || it.id in ids || on(it.name) }
+    val shown = shownModels(st)
+    val all = all0.filter { shown.shows(it.id, it.name) }
     val osNow = StateLine.tiinyOs.orEmpty()
     // One row per model and TiinyOS service version: the newest with a verdict, else the newest.
     val rows = all.groupBy { it.id to it.os }.values.map { l -> l.filter { it.settled }.maxByOrNull { it.at } ?: l.maxBy { it.at } }
@@ -597,102 +459,80 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     }
     fun add(v: Double) = if (v.isNaN()) "—" else TempTest.signedSecs(v)
     val fmt = java.time.format.DateTimeFormatter.ofPattern(DAY_TIME, SCREEN)
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { StatsTitle("Temperature statistics", st, installedOnly, onClose) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                if (all.isEmpty()) Text("No temperature test yet: pick models above and tap Temperature test.", style = MaterialTheme.typography.bodyMedium)
-                else StatsTable(
-                    "By model and TiinyOS service version", rows,
-                    listOf(
-                        StatCol<TempRecord>("Model", { it.name }, cap = NAME_CAP),
-                        StatCol("Service", { it.os.ifBlank { "?" } }),
-                        StatCol("Split works", { it.works }),
-                        StatCol("Stops", { TempRecord.yn(it.stops) }),
-                        StatCol("Continues", { TempRecord.yn(it.continues) }),
-                        StatCol("One request", { if (it.oneShort.isNaN()) "—" else "${Math.round(it.oneShort)} s" }, { it.oneShort }, higherBetter = false),
-                        StatCol("Split, short", { add(it.addShort) }, { it.addShort }, higherBetter = false),
-                        StatCol("Split, long", { add(it.addLong) }, { it.addLong }, higherBetter = false),
-                        StatCol("Longer task", { if (it.oneHard.isNaN()) "—" else "${Math.round(it.oneHard)} s" }, { it.oneHard }, higherBetter = false),
-                        StatCol("Split, task", { add(it.addHard) }, { it.addHard }, higherBetter = false),
-                        StatCol("Right", { it.rights.ifBlank { "—" } }),
-                        StatCol("Reused", { if (it.prompt <= 0) "—" else "${it.cached}/${it.prompt}" }),
-                        StatCol("Temperatures", { "${Sampling.num(it.think)} / ${Sampling.num(it.answer)}" }),
-                        StatCol("Took", { TestTime.took(it.took) }),
-                        StatCol("Status", { status(it) }),
-                        StatCol("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
-                        StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
-                    ),
-                    listOf(
-                        StatSort("Model", compareBy<TempRecord> { it.name.lowercase() }.thenByDescending { it.at }),
-                        StatSort("Newest", compareByDescending<TempRecord> { it.at }),
-                    ),
-                )
-                MarksKey(
-                    "🏆" to "the best of a column", "—" to "not measured", "+" to "slower than one request", "−" to "faster than one request",
-                    "?" to "TiinyOS service version not known",
-                )
-                Explain("One row per model and TiinyOS service version. Split works: the Tiiny stops at the end of the thinking when asked " +
-                        "(Stops) and goes on from a started answer without thinking again (Continues). One request: the short " +
-                        "question asked as today. Split, short and long: what the two requests took more (+) or less (−) than one, " +
-                        "after a short and a long conversation. Longer task and Split, task: the same two figures for the task with several steps. " +
-                        "Right: right answers of one request / continued / handed over. Reused: prompt tokens the second request didn't have to read " +
-                        "again. Temperatures: thinking / answer. Took: the model's whole test, loading included. Status \"to test again\": the TiinyOS has changed since, or the " +
-                        "test gave no verdict. \"didn't think\": the model didn't think in the test, so there was nothing to split; after three such runs it counts." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
-            }
-        },
-        confirmButton = {
-            StatsActions("Temperature statistics", {
-                rows.joinToString("\n") { it.line() + " [" + status(it) + "]" } + "\n\n" + rows.filter { newestOf[it.id] === it }.joinToString("\n\n") { it.report }
-            }, all.isNotEmpty(), { st.tests.clearTempHistory() })
-        },
-    )
+    StatsWindow("Temperature statistics", st, shown, onClose, all.isNotEmpty(), {
+        rows.joinToString("\n") { it.line() + " [" + status(it) + "]" } + "\n\n" + rows.filter { newestOf[it.id] === it }.joinToString("\n\n") { it.report }
+    }, { st.tests.clearTempHistory() }) {
+        if (all.isEmpty()) Text("No temperature test yet: pick models above and tap Temperature test.", style = MaterialTheme.typography.bodyMedium)
+        else StatsTable(
+            "By model and TiinyOS service version", rows,
+            listOf(
+                StatCol<TempRecord>("Model", { it.name }, cap = NAME_CAP),
+                StatCol("Service", { it.os.ifBlank { "?" } }),
+                StatCol("Split works", { it.works }),
+                StatCol("Stops", { TempRecord.yn(it.stops) }),
+                StatCol("Continues", { TempRecord.yn(it.continues) }),
+                StatCol("One request", { if (it.oneShort.isNaN()) "—" else "${Math.round(it.oneShort)} s" }, { it.oneShort }, higherBetter = false),
+                StatCol("Split, short", { add(it.addShort) }, { it.addShort }, higherBetter = false),
+                StatCol("Split, long", { add(it.addLong) }, { it.addLong }, higherBetter = false),
+                StatCol("Longer task", { if (it.oneHard.isNaN()) "—" else "${Math.round(it.oneHard)} s" }, { it.oneHard }, higherBetter = false),
+                StatCol("Split, task", { add(it.addHard) }, { it.addHard }, higherBetter = false),
+                StatCol("Right", { it.rights.ifBlank { "—" } }),
+                StatCol("Reused", { if (it.prompt <= 0) "—" else "${it.cached}/${it.prompt}" }),
+                StatCol("Temperatures", { "${Sampling.num(it.think)} / ${Sampling.num(it.answer)}" }),
+                StatCol("Took", { TestTime.took(it.took) }),
+                StatCol("Status", { status(it) }),
+                StatCol("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
+                StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
+            ),
+            listOf(
+                StatSort("Model", compareBy<TempRecord> { it.name.lowercase() }.thenByDescending { it.at }),
+                StatSort("Newest", compareByDescending<TempRecord> { it.at }),
+            ),
+        )
+        MarksKey(
+            "🏆" to "the best of a column", "—" to "not measured", "+" to "slower than one request", "−" to "faster than one request",
+            "?" to "TiinyOS service version not known",
+        )
+        Explain("One row per model and TiinyOS service version. Split works: the Tiiny stops at the end of the thinking when asked " +
+                "(Stops) and goes on from a started answer without thinking again (Continues). One request: the short " +
+                "question asked as today. Split, short and long: what the two requests took more (+) or less (−) than one, " +
+                "after a short and a long conversation. Longer task and Split, task: the same two figures for the task with several steps. " +
+                "Right: right answers of one request / continued / handed over. Reused: prompt tokens the second request didn't have to read " +
+                "again. Temperatures: thinking / answer. Took: the model's whole test, loading included. Status \"to test again\": the TiinyOS has changed since, or the " +
+                "test gave no verdict. \"didn't think\": the model didn't think in the test, so there was nothing to split; after three such runs it counts." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
+    }
 }
 
 /** ⓘ What the temperature test does and asks. */
 @Composable
 internal fun TempInfo(onClose: () -> Unit) {
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
-        title = { ClosableTitle(onClose) { Text("What the temperature test does") } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                Text("Why", style = MaterialTheme.typography.titleSmall)
-                Text("Temperature is how freely a model picks its next word. A little looser helps while it thinks (it tries more " +
-                    "ways); tighter helps for the answer (it sticks to what it found). One request can carry only one " +
-                    "temperature, so having both takes two requests: think, stop, then answer. The test finds out whether your " +
-                    "Tiiny can do that for a model, and what it costs in time.", style = MaterialTheme.typography.bodyMedium)
-                Text("What each model is asked", style = MaterialTheme.typography.titleSmall)
-                Text("One small sum with one right answer:", style = MaterialTheme.typography.bodyMedium)
-                Text("\"${TempTest.QUESTION}\" (Right: 19.52.)", style = MaterialTheme.typography.bodySmall)
-                Text("Twice: once by itself, and once after about 20,000 characters of harmless notes (what a long chat costs to " +
-                    "read again). Then a longer task with several steps, where the thinking and the answer are both long:", style = MaterialTheme.typography.bodyMedium)
-                Text("\"${TempTest.QUESTION_2}\" (Right: 230.)", style = MaterialTheme.typography.bodySmall)
-                Text("Each of the three times four requests:", style = MaterialTheme.typography.bodyMedium)
-                for (l in listOf(
-                    "One request, as today: the thinking temperature throughout.",
-                    "Thinking alone: the same, asked to stop where the thinking ends. If it writes on, it is cut off here.",
-                    "The answer, continued: the thinking is handed back as the start of the answer, and the model goes on at the answer temperature. This is the real split.",
-                    "The answer, handed over: the thinking goes in as text and the model answers without thinking again. This works on any Tiiny.",
-                )) Text("• $l", style = MaterialTheme.typography.bodySmall)
-                Text("The temperatures are the model's own Sampling values (Models → ⓘ → Sampling), else the long-task profile " +
-                    "(${Sampling.num(Sampling.LONG.think)} thinking, ${Sampling.num(Sampling.LONG.answer)} answer).", style = MaterialTheme.typography.bodyMedium)
-                Text("What it says", style = MaterialTheme.typography.titleSmall)
-                Text("Whether the Tiiny stops at the end of the thinking when asked; whether it continues a started answer without " +
-                    "thinking again; how many prompt tokens the second request reused; and the seconds each way took. \"The split " +
-                    "works\" needs both yes. One sum says little about quality: the two yes and the times are what counts.", style = MaterialTheme.typography.bodyMedium)
-                Text("Kept per model and TiinyOS service version", style = MaterialTheme.typography.titleSmall)
-                Text("Whether the split works depends on the Tiiny's software, so a result is kept with the TiinyOS service version it was " +
-                    "measured on. After a TiinyOS update the statistics mark it \"to test again\".", style = MaterialTheme.typography.bodyMedium)
-            }
-        },
-        confirmButton = {},
-    )
+    InfoWindow("What the temperature test does", onClose) {
+        Text("Why", style = MaterialTheme.typography.titleSmall)
+        Text("Temperature is how freely a model picks its next word. A little looser helps while it thinks (it tries more " +
+            "ways); tighter helps for the answer (it sticks to what it found). One request can carry only one " +
+            "temperature, so having both takes two requests: think, stop, then answer. The test finds out whether your " +
+            "Tiiny can do that for a model, and what it costs in time.", style = MaterialTheme.typography.bodyMedium)
+        Text("What each model is asked", style = MaterialTheme.typography.titleSmall)
+        Text("One small sum with one right answer:", style = MaterialTheme.typography.bodyMedium)
+        Text("\"${TempTest.QUESTION}\" (Right: 19.52.)", style = MaterialTheme.typography.bodySmall)
+        Text("Twice: once by itself, and once after about 20,000 characters of harmless notes (what a long chat costs to " +
+            "read again). Then a longer task with several steps, where the thinking and the answer are both long:", style = MaterialTheme.typography.bodyMedium)
+        Text("\"${TempTest.QUESTION_2}\" (Right: 230.)", style = MaterialTheme.typography.bodySmall)
+        Text("Each of the three times four requests:", style = MaterialTheme.typography.bodyMedium)
+        for (l in listOf(
+            "One request, as today: the thinking temperature throughout.",
+            "Thinking alone: the same, asked to stop where the thinking ends. If it writes on, it is cut off here.",
+            "The answer, continued: the thinking is handed back as the start of the answer, and the model goes on at the answer temperature. This is the real split.",
+            "The answer, handed over: the thinking goes in as text and the model answers without thinking again. This works on any Tiiny.",
+        )) Text("• $l", style = MaterialTheme.typography.bodySmall)
+        Text("The temperatures are the model's own Sampling values (Models → ⓘ → Sampling), else the long-task profile " +
+            "(${Sampling.num(Sampling.LONG.think)} thinking, ${Sampling.num(Sampling.LONG.answer)} answer).", style = MaterialTheme.typography.bodyMedium)
+        Text("What it says", style = MaterialTheme.typography.titleSmall)
+        Text("Whether the Tiiny stops at the end of the thinking when asked; whether it continues a started answer without " +
+            "thinking again; how many prompt tokens the second request reused; and the seconds each way took. \"The split " +
+            "works\" needs both yes. One sum says little about quality: the two yes and the times are what counts.", style = MaterialTheme.typography.bodyMedium)
+        Text("Kept per model and TiinyOS service version", style = MaterialTheme.typography.titleSmall)
+        Text("Whether the split works depends on the Tiiny's software, so a result is kept with the TiinyOS service version it was " +
+            "measured on. After a TiinyOS update the statistics mark it \"to test again\".", style = MaterialTheme.typography.bodyMedium)
+    }
 }

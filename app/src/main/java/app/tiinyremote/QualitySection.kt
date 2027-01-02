@@ -1,26 +1,16 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package app.tiinyremote
 
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 
 // The quality test: models, tasks and grader, the tests still to finish, the switches, statistics.
 
@@ -50,11 +39,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // Who grades each task (taskGraders) is worked out from the models on the Tiiny.
     androidx.compose.runtime.SideEffect { t.knownModels = chatModels }
     val quality by t.quality.collectAsState()
-    // Read again once the model list is there (5.8.28: opened before it arrived, the saved selection came up empty).
-    var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
+    val pick = rememberPicked(t, "quality", chatModels)
+    val chosen = pick.ids
     var results by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    val testing = quality?.startsWith("Testing") == true
+    val testing = isRunning(quality)
     val history0 by t.qualityHistory.collectAsState()
     // 5.9.0: without the Science and Truth results (they have statistics of their own to copy): the newest 20 of
     // all three were copied here, each as "x/10 (graded by …)".
@@ -80,33 +69,10 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // ✓ / ?: has this model been graded on the chosen set of tasks?
     val gradedHere = remember(history, setId) { history.filter { it.set == setId && !it.average.isNaN() }.map { it.model }.toSet() }
     RunsOnChoice("quality", "Quality test", nasReady, shared = "the Science and Truth tests")
-    Box {
-        var pick by remember { mutableStateOf(false) }
-        // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
-        OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test, up to $QUALITY_MOST"), enabled = !testing || nas) {
-            Text(
-                "Models: " + (if (chosen.isEmpty()) "choose up to $QUALITY_MOST" else "${chosen.size} of ${chatModels.size}") + "  ▾",
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        ScaledDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
-            MenuTop("Models for the test") { pick = false }
-            // The list stays open (5.8.45: it closed, and had to be opened again to choose anew).
-            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { chosen = emptyList(); t.setQualitySet(chosen) })
-            HorizontalDivider()
-            for (m in chatModels) {
-                val on = m.id in chosen
-                WideMenuItem(
-                    text = {
-                        MarkedModel(m.testKey in gradedHere, on, m.name, marks = if (m.id in recMains) "\u00A0\u00A0👍" else "")
-                    },
-                    enabled = on || chosen.size < QUALITY_MOST, modifier = Modifier.whyOff(off((!on && chosen.size >= QUALITY_MOST) to "At most $QUALITY_MOST models: take one off first.")),
-                    onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setQualitySet(chosen) },
-                )
-            }
-            MarksKey("✓" to "graded already on these tasks", "?" to "not yet", "☑" to "chosen", "👍" to "recommended", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-        }
-    }
+    PickModels(
+        pick, chatModels, "Models for the test", "Choose which models take the test, up to $QUALITY_MOST", locked = testing && !nas,
+        marks = listOf("✓" to "graded already on these tasks", "?" to "not yet", "☑" to "chosen", "👍" to "recommended"), most = QUALITY_MOST,
+    ) { m, on -> MarkedModel(m.testKey in gradedHere, on, m.name, marks = if (m.id in recMains) "\u00A0\u00A0👍" else "") }
     // Which tasks: the Reference (fixed, comparable over months) or the current Quality set the best model wrote.
     SettingDropdown(
         "Tasks",
@@ -155,26 +121,20 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     )
     // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
     // wide ▶ with 📊 and ⓘ beside it (StartRow), 🌙 Tonight right under it.
-    StartRow(start = {
-        if (testing) StopAsking(
-            "the quality test",
-            "The answers and grades finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
-            onStop = { t.stopQualityTest(now = true) },
-            text = "Stop the quality test",
-        ) else OutlinedButton(
-            onClick = {
-                val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
-                if (judge != null) {
-                    val judge2 = if (quick) null else t.secondGrader(s.models, judge, models)
-                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
-                }
-            },
-            enabled = chosen.isNotEmpty() && judge != null,
-            modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
-        ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
-    }) {
-        TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
-        // 🌙 Tonight beside them (5.8.114: it stood on a line of its own under the row). A to Z, the ⓘ last.
+    TestStart(
+        (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), testing,
+        off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first."), "Each chosen model answers the tasks in turn; a grader marks them",
+        onStart = {
+            val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
+            if (judge != null) {
+                val judge2 = if (quick) null else t.secondGrader(s.models, judge, models)
+                if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
+            }
+        },
+        what = "the quality test", stop = "The answers and grades finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
+        onStop = { t.stopQualityTest(now = true) },
+        stats = "All quality results so far, model by model", onStats = { results = true }, info = "What the quality test asks", onInfo = { info = true },
+    ) {
         if (judge != null) TonightButton(
             onClick = {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
@@ -182,15 +142,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             },
             enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
         )
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
-            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
-    quality?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }
-        // A failed test: its likely fix as a button (5.8.21).
-        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
-    }
+    TestLine(quality, st, "quality", fix = "failed|couldn't|can't|error|stopped")
     // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
     val incomplete by t.incomplete.collectAsState()
     val nasQueue by st.nasQueue.collectAsState()

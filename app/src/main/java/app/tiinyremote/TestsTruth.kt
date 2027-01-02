@@ -3,11 +3,6 @@ package app.tiinyremote
 // The Truth test (5.8.161): its models, each one's newest result, and its start. It runs through the Quality test's
 // machinery, so only one of the two (or the Science test) runs at a time.
 
-/** The models chosen for the Truth test (ids). */
-fun Tests.truthSet(): List<String> = prefs.getString("set_truth.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
-
-fun Tests.setTruthSet(ids: List<String>) = prefs.edit().putString("set_truth.models", ids.joinToString("\n")).apply()
-
 /** Each model's newest Truth result that still counts (not one of an older version of the model), by test name. */
 internal fun Tests.truthLatest(models: List<ModelInfo>): Map<String, QualityRecord> {
     val seen = json("result_versions")

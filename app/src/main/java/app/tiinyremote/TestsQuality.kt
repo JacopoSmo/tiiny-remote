@@ -123,84 +123,34 @@ internal fun Tests.phoneDone(title: String, said: String?, stopped: Boolean) {
     if (!stopped && !said.isNullOrBlank()) Notifier.done(app, "$title finished", said)
 }
 
-/**
- * The decision test on the phone: each of [models] answers the same 12 questions (DecisionTest), loaded in turn
- * (room made as needed); afterwards the models loaded before are loaded back. The results join the statistics.
- */
-fun Tests.decisionBatch(models: List<ModelInfo>) {
-    if (models.isEmpty() || _decision.value?.startsWith("Testing") == true) return
-    if (!deviceBusy.compareAndSet(false, true)) {
-        note("The Tiiny is busy with a job: run the test when it's done.")
-        return
-    }
-    NpuGate.testing = true
-    decisionStop = false
-    _decision.value = "Testing…"
-    Background.set(app, "decision", "Decision test · " + count(models.size, "model")) // kept running with the screen off (5.8.28)
-    scope.launch {
-        try {
-            _decision.value = withContext(Dispatchers.IO) {
-                val c = client().also { decisionClient = it }
-                val before = Tools.runningIds(c)
-                val unloaded = LinkedHashSet<String>()
-                val p = Progress({ m, _ -> _decision.value = "Testing: $m…" }, { decisionStop })
-                val done = ArrayList<DecisionRecord>()
-                val missed = ArrayList<String>()  // models that failed (wouldn't load, say): named in the result too (5.8.31)
-                try {
-                    for ((i, m) in models.withIndex()) {
-                        if (decisionStop) break
-                        val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
-                        try {
-                            val began = System.currentTimeMillis()
-                            if (m.id !in Tools.runningIds(c, log = false)) {
-                                _decision.value = "Testing: ${at}loading ${m.name}…"
-                                unloaded += Tools.makeRoom(c, m.id, p)
-                            }
-                            done += Work.labelled("Decision test: ${m.name}") {
-                                DecisionTest.measure(c, m, { decisionStop }) { _decision.value = "Testing: $at$it…" }
-                            }.copy(took = (System.currentTimeMillis() - began) / 1000.0)
-                            noteVersions(mapOf("decision:${m.testKey}" to m.versionLabel))
-                        } catch (e: Exception) {
-                            // Stopped: the model it was on isn't kept (it didn't see every question); not a problem.
-                            if (!decisionStop) { missed += m.name; ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true) }
-                        } finally {
-                            if (m.id !in before) runCatching { Tools.stop(c, m.id) }
-                        }
-                    }
-                } finally {
-                    // What was loaded before comes back (best effort).
-                    runCatching { Tools.loadBack(c, unloaded.filter { it in before }, "Decision test") }
-                }
-                keepDecision(done)
-                if (decisionStop) ("Decision test: stopped by you." + if (done.isEmpty()) "" else " Kept: the ${count(done.size, "model")} already through.\n" + DecisionTest.summary(done)).also { ApiLog.add(it.lineSequence().first(), "Test") }
-                else ((if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + DecisionTest.summary(done)).also { ApiLog.add(it, "Test") }
-            }
-            phoneDone("Decision test", _decision.value, decisionStop)
-        } catch (e: Exception) {
-            _decision.value = "Decision test failed: ${e.message}"
-            ApiLog.add("Decision test failed: ${e.message}", "Test", isProblem = true)
-        } finally {
-            decisionStop = false
-            decisionClient = null
-            Background.set(app, "decision", null)
-            NpuGate.testing = false
-            deviceBusy.value = false
-        }
-    }
+fun Tests.clearQualityHistory() {
+    // 5.8.154: the Science results stay: they are no part of these statistics any more, and have their own Clear.
+    // 5.8.161: the Truth test's likewise.
+    qualityKept.change { l -> l.filter { QualityMath.isApart(it.set) } }
+    val science = qualityKept.list
+    // Said in the log (5.8.88): on 22 Dec 2026 results were gone and nothing told whether they had been cleared.
+    ApiLog.add("Quality statistics: cleared by you (Clear history)" + if (science.isEmpty()) "" else "; the Science and Truth results stay", "Test")
+    recsAfterClear()
 }
 
-/** ■ Stop: the phone's test breaks off its request and ends; one followed on the NAS is stopped there. */
-fun Tests.stopDecisionTest() {
-    decisionStop = true
-    stopOnNas(now = true)
-    // No log line here (5.8.31): the test's closing line says it was stopped, once.
-    decisionClient?.abortAll()
+/** One table's results alone (5.8.128): its kept results and its unfinished tests go; every other set stays. */
+fun Tests.clearQualitySet(setId: String, title: String) {
+    val list = _qualityHistory.value.filter { it.set != setId }
+    val gone = _qualityHistory.value.size - list.size
+    qualityKept.change { list }
+    setIncomplete(_incomplete.value.filter { it.raw.set != setId })
+    ApiLog.add(clearedSaid(setId, title, gone), "Test")
+    recsAfterClear()
 }
 
-/** The models chosen for the decision test (ids); empty: the ones that fit (at most 9% of the NPU). */
-fun Tests.decisionSet(): List<String> = prefs.getString("set_decision.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
-
-fun Tests.setDecisionSet(ids: List<String>) = prefs.edit().putString("set_decision.models", ids.joinToString("\n")).apply()
+/** A NAS quality test's grading times (agent 2.9.31, "grade_took": grader → [seconds, answers graded]). */
+internal fun Tests.noteGrading(o: JSONObject?, set: String = "") {
+    o ?: return
+    for (g in o.keys()) o.optJSONArray(g)?.let { a ->
+        val n = a.optInt(1)
+        if (n > 0) TestTime.note(app, TestTime.gradeKind(set), g, a.optDouble(0) / n)
+    }
+}
 
 /**
  * How the Quality set is renewed. Null: as a whole, by the best model (there's no set with grades yet). Else per
@@ -543,8 +493,7 @@ internal fun Tests.markRenewed(setId: String, ids: Set<String>) {
             r.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average(), whys = r.whys.filterKeys { it !in ids })
         }
     }
-    prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
-    _qualityHistory.value = list
+    qualityKept.change { list }
     ApiLog.add("Quality set: ${count(ids.size, "task")} renewed, open until each model has answered again", "Test")
 }
 

@@ -295,16 +295,11 @@ fun Tests.temperatureOwed(models: List<ModelInfo>): List<ModelInfo> {
     return testable(models).filter { it.thinks }.filter { m -> !TempRecord.through(_tempHistory.value, m.id, os) }
 }
 
-/** The models chosen for the quality test (ids, in order). */
-fun Tests.qualitySet(): List<String> = prefs.getString("set_quality.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
-
-fun Tests.setQualitySet(ids: List<String>) = prefs.edit().putString("set_quality.models", ids.joinToString("\n")).apply()
-
 /** [now] false: stops after the current answer; true: breaks off the waiting request at once. */
 fun Tests.stopQualityTest(now: Boolean) {
     qualityStop = true
     stopOnNas(now)
-    if (now) qualityClient?.abortAll()
+    if (now) qualityRun.client?.abortAll()
 }
 
 /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
@@ -400,8 +395,7 @@ fun Tests.keepQuality(
     if (replaces > 0 && json("gaps_tried").has("inc:$replaces")) prefs.edit().putString("gaps_tried", json("gaps_tried").put("inc:$at", at).toString()).apply()
     // What a task's answer takes each model (5.8.88): the seconds the records carry, kept apart from the results.
     for (r in recs) TestTime.note(app, TestTime.qualityKind(r.set), r.model, r.secs)
-    prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
-    _qualityHistory.value = list
+    qualityKept.change { list }
     // The Science and Truth tests leave the Quality test's mark alone (5.9.1: a Truth run took "TiinyOS was updated" off it).
     if (!QualityMath.isApart(raw.set)) noteOs("quality")
     noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
@@ -552,20 +546,13 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
     // The set it runs (one asked again keeps its set), found as below; its test's own line (5.9.0).
     val setId = again?.raw?.set ?: only?.id ?: chosenTaskSet().id
     val line = lineOf(setId)
-    if (line.value?.startsWith("Testing") == true || (models.isEmpty() && (again == null || judge2 == null))) return
+    if (isRunning(line.value) || (models.isEmpty() && (again == null || judge2 == null))) return
     // When it began: answers to a task renewed meanwhile were to its old version (keepQuality leaves them out).
     val startedAt = System.currentTimeMillis()
     rememberIds(models + judge + listOfNotNull(judge2))
-    if (!deviceBusy.compareAndSet(false, true)) {
-        note("The Tiiny is busy with a job: run the test when it's done.")
-        return
-    }
-    qualityStop = false
+    if (!phoneBegins("quality", "${QualityMath.testName(setId)} · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"), line, qualityRun)) return
     // A Truth run's lines say "Truth test" (5.8.164), a Science run's "Science test" (5.9.0): by the set it runs.
     qualityName = QualityMath.testName(setId); qualityGradeKind = TestTime.gradeKind(setId)
-    NpuGate.testing = true
-    line.value = "Testing…"
-    Background.set(app, "quality", "$qualityName · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
     scope.launch {
         // What the test has so far (5.8.31), kept when it is stopped or fails: every finished answer and grade. Before,
         // a stop after two hours of answers kept nothing. Only for a fresh test: one asked again adds to an earlier
@@ -573,7 +560,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
         val part = java.util.concurrent.atomic.AtomicReference<QualityRaw?>(null)
         try {
             val raw = withContext(Dispatchers.IO) {
-                val c = client().also { qualityClient = it }
+                val c = client().also { qualityRun.client = it }
                 val before = Tools.runningIds(c)
                 fun show(msg: String) { line.value = "Testing: $msg…" }
                 val p = Progress({ msg, _ -> show(msg) }, { qualityStop })
@@ -824,11 +811,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             }
             ApiLog.add(head + (if (out != null) "; $n answers and $g grades kept" else ""), "Test", isProblem = !stopped)
         } finally {
-            qualityStop = false
-            qualityClient = null
-            NpuGate.testing = false
-            deviceBusy.value = false
-            Background.set(app, "quality", null)
+            phoneEnds("quality", qualityRun)
         }
     }
 }

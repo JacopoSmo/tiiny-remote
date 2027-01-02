@@ -4,11 +4,6 @@ import org.json.JSONObject
 
 // The Science test as a part of its own (5.8.153): its models, what each still owes, and its start.
 
-/** The models chosen for the Science test (ids). */
-fun Tests.scienceSet(): List<String> = prefs.getString("set_science.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
-
-fun Tests.setScienceSet(ids: List<String>) = prefs.edit().putString("set_science.models", ids.joinToString("\n")).apply()
-
 /** Each model's newest Science result that still counts (not one of an older version of the model), by test name. */
 internal fun Tests.scienceLatest(models: List<ModelInfo>): Map<String, QualityRecord> {
     val seen = json("result_versions")

@@ -1,20 +1,6 @@
 package app.tiinyremote
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,8 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 
 // The Science test (5.8.153): a part of its own on the Tests page. Until then it was a choice under the Quality
 // test's Tasks (the pilot of 5.8.142). It still runs through the Quality test's machinery, and has a line of its own
@@ -41,10 +25,11 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
     val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
     val quality by t.science.collectAsState() // 5.9.0: this test's own line
     val history by t.qualityHistory.collectAsState()
-    var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.scienceSet().filter { id -> chatModels.any { it.id == id } }) }
+    val pick = rememberPicked(t, "science", chatModels)
+    val chosen = pick.ids
     var results by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    val testing = quality?.startsWith("Testing") == true
+    val testing = isRunning(quality)
     val nasReady = remember(s.settings) { NightShift.ready(ctx) }
     val nas = TestWhere.nas("quality", nasReady) // as the Quality test: one "Runs on" for both
     val tonight = remember(s.settings) { NightShift.tonight(ctx, s.settings) }
@@ -56,29 +41,10 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
     val waiting = remember(history, chosen, quality, s.models) { t.scienceWaiting(models).size }
     val asked = plan.part.size + plan.full.size
     RunsOnChoice("quality", "Science test", nasReady, shared = "the Quality and Truth tests")
-    Box {
-        var pick by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the Science test, up to $SCIENCE_MOST"), enabled = !testing || nas) {
-            Text(
-                "Models: " + (if (chosen.isEmpty()) "choose up to $SCIENCE_MOST" else "${chosen.size} of ${chatModels.size}") + "  ▾",
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        ScaledDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
-            MenuTop("Models for the Science test") { pick = false }
-            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { chosen = emptyList(); t.setScienceSet(chosen) })
-            HorizontalDivider()
-            for (m in chatModels) {
-                val on = m.id in chosen
-                WideMenuItem(
-                    text = { MarkedModel(m.testKey in testedHere, on, m.name) },
-                    enabled = on || chosen.size < SCIENCE_MOST, modifier = Modifier.whyOff(off((!on && chosen.size >= SCIENCE_MOST) to "At most $SCIENCE_MOST models: take one off first.")),
-                    onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setScienceSet(chosen) },
-                )
-            }
-            MarksKey("✓" to "has a Science result", "?" to "not yet", "☑" to "chosen", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-        }
-    }
+    PickModels(
+        pick, chatModels, "Models for the Science test", "Choose which models take the Science test, up to $SCIENCE_MOST", locked = testing && !nas,
+        marks = listOf("✓" to "has a Science result", "?" to "not yet", "☑" to "chosen"), most = SCIENCE_MOST,
+    ) { m, on -> MarkedModel(m.testKey in testedHere, on, m.name) }
     StaleNote(s, t, "science")
     val took = remember(chosen, plan.partTasks.size, quality) {
         val ask = models.filter { it.id in (if (plan.part.isNotEmpty()) plan.part else plan.full) }
@@ -92,27 +58,14 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val none = off(chosen.isEmpty() to "Pick models first.", (asked == 0) to "Every chosen model is at the NAS already: its result comes first.")
-    StartRow(start = {
-        if (testing) StopAsking(
-            "the test",
-            "The answers finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
-            onStop = { t.stopQualityTest(now = true) },
-            text = "Stop the test",
-        ) else OutlinedButton(
-            onClick = { t.scienceStart(models, nas, night = false) },
-            enabled = none == null,
-            modifier = Modifier.whyOff(none).hint("Each chosen model answers the questions in turn; the app checks them"),
-        ) { BtnLabel(/* shown beside: the Models button above says how many */ "Science test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
-    }) {
-        TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "Every model's newest Science result") }
-        TonightButton(onClick = { t.scienceStart(models, nas = true, night = true) }, enabled = none == null, modifier = Modifier.whyOff(none))
-        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the Science test asks")) {
-            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the Science test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    quality?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "science"); QueueLink() }
-    }
+    TestStart(
+        "Science test: " + count(chosen.size, "model"), testing, none, "Each chosen model answers the questions in turn; the app checks them",
+        onStart = { t.scienceStart(models, nas, night = false) },
+        what = "the test", stop = "The answers finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
+        onStop = { t.stopQualityTest(now = true) },
+        stats = "Every model's newest Science result", onStats = { results = true }, info = "What the Science test asks", onInfo = { info = true },
+    ) { TonightButton(onClick = { t.scienceStart(models, nas = true, night = true) }, enabled = none == null, modifier = Modifier.whyOff(none)) }
+    TestLine(quality, st, "science", fix = null)
     // A Science run stopped part-way: asked on from here (the Quality test's own kept runs stand in its part).
     val incomplete by t.incomplete.collectAsState()
     val nasQueue by st.nasQueue.collectAsState()
@@ -125,36 +78,23 @@ internal fun ScienceSection(s: UiState, st: StudioViewModel) {
 @Composable
 internal fun ScienceResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all0 by st.tests.qualityHistory.collectAsState()
-    val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
-    val on = st.tests.installedMatcher(installedOnly.value)
-    val rows = ScienceMath.rows(all0.filter { on(it.model) })
+    val shown = shownModels(st)
+    val rows = ScienceMath.rows(all0.filter { shown.shows(it.model) })
     val total = ScienceBank.ITEMS.size
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { StatsTitle("Science statistics", st, installedOnly, onClose) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                if (rows.isEmpty()) Text("No Science test yet: choose models and start the Science test.", style = MaterialTheme.typography.bodyMedium)
-                for (r in rows) {
-                    Text(r.model, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        ScienceMath.rightSaid(r) +
-                            (if (r.wrong.isEmpty()) "" else " · wrong: ${r.wrong.joinToString(", ")}") +
-                            (if (r.open.isEmpty()) "" else " · open: " + if (r.open.size > 12) "${r.open.size} questions" else r.open.joinToString(", ")) +
-                            (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") + " · " + dayTime(r.at),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Explain("$total questions with one right number each: nine in each of five fields and five beside. Right is a number inside the question's tolerance. " +
-                    "Open means not counted: no answer, or no readable \"ANSWER:\" line; a tap on the Science test asks those again alone. " +
-                    "A clear gap is ${ScienceMath.GAP} right answers or more; below that two models are tied, and Recommended models puts the clearly quicker one first.")
-            }
-        },
-        confirmButton = {
-            StatsActions("Science statistics", { ScienceMath.text(rows) }, rows.isNotEmpty(), { st.tests.clearQualitySet(QualityMath.SCIENCE, "Science") })
-        },
-    )
+    StatsWindow("Science statistics", st, shown, onClose, rows.isNotEmpty(), { ScienceMath.text(rows) }, { st.tests.clearQualitySet(QualityMath.SCIENCE, "Science") }) {
+        if (rows.isEmpty()) Text("No Science test yet: choose models and start the Science test.", style = MaterialTheme.typography.bodyMedium)
+        for (r in rows) {
+            Text(r.model, style = MaterialTheme.typography.titleSmall)
+            Text(
+                ScienceMath.rightSaid(r) +
+                    (if (r.wrong.isEmpty()) "" else " · wrong: ${r.wrong.joinToString(", ")}") +
+                    (if (r.open.isEmpty()) "" else " · open: " + if (r.open.size > 12) "${r.open.size} questions" else r.open.joinToString(", ")) +
+                    (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") + " · " + dayTime(r.at),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Explain("$total questions with one right number each: nine in each of five fields and five beside. Right is a number inside the question's tolerance. " +
+            "Open means not counted: no answer, or no readable \"ANSWER:\" line; a tap on the Science test asks those again alone. " +
+            "A clear gap is ${ScienceMath.GAP} right answers or more; below that two models are tied, and Recommended models puts the clearly quicker one first.")
+    }
 }

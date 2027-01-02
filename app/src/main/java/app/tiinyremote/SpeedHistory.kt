@@ -2,8 +2,6 @@ package app.tiinyremote
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -12,10 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 private fun pc(v: Double) = if (v.isNaN()) "—" else "${Math.round(v)}%"
 private fun short(name: String) = name.substringAfterLast('/')
@@ -28,120 +24,107 @@ private fun short(name: String) = name.substringAfterLast('/')
 fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all0 by st.tests.speedHistory.collectAsState()
     val chats0 by st.chatSpeeds.collectAsState()
-    val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
-    val on = st.tests.installedMatcher(installedOnly.value)
-    val all = all0.filter { on(it.big) && on(it.small) }
-    val chats = chats0.filter { on(it.model) }
-    ScaledAlertDialog(
-        scrollText = false,
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { StatsTitle("Speed statistics", st, installedOnly, onClose) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                val mine = ChatStats.of(chats)
-                if (mine.isNotEmpty()) {
-                    StatsTable(
-                        "Your chats", mine,
-                        listOf(
-                            StatCol("Model", { short(it.model) }, cap = NAME_CAP),
-                            StatCol("Alone t/s", { n1(it.alone) }, { it.alone }),
-                            StatCol("Beside t/s", { n1(it.beside) }, { it.beside }),
-                            StatCol("First word", { secs(it.firstWord) }, { it.firstWord }, higherBetter = false),
-                            StatCol("Answer starts", { secs(it.answerStarts) }, { it.answerStarts }, higherBetter = false),
-                            StatCol("Reused", { pc(it.reused) }, { it.reused }),
-                            StatCol("By chat length", { it.bands.ifBlank { "—" } }),
-                            StatCol("Answers", { it.answers.toString() }),
-                        ),
-                        listOf(
-                            StatSort("Fastest", compareByDescending<ChatStats> { it.alone.real() ?: -1.0 }),
-                            StatSort("Shortest wait", compareBy<ChatStats> { it.firstWord.real() ?: Double.MAX_VALUE }),
-                        ), centre = true
-                    )
-                    Explain("The speeds come from chat answers of 50 tokens or more, the waits from every answer; the middle value is shown, so one odd answer doesn't count much. " +
-                            "Alone / Beside: tokens per second with no other model writing, and beside another. First word: seconds until anything " +
-                            "appears, thinking included; Answer starts: until the answer itself. Reused: how much of the chat the Tiiny kept from " +
-                            "the answer before (its own count, chats of ${ChatWaits.REUSE_FROM}+ tokens); high is good; the Reuse check " +
-                            "measures it per model. By chat length: the first word's wait in short, medium and long chats; when long is " +
-                            "much higher, a fresh chat is quicker.")
-                    HorizontalDivider()
-                }
-                if (all.isEmpty()) {
-                    Text("No speed tests yet. Run one in Tests → Speed test.")
-                    return@Column
-                }
-                val pairs = PairStats.of(all)
-                StatsTable(
-                    "Speed tests", pairs,
-                    listOf(
-                        StatCol("Main", { short(it.big) }, cap = NAME_CAP),
-                        StatCol("Helper", { short(it.small) }, cap = NAME_CAP),
-                        StatCol("Main t/s", { n1(it.bigRate) }, { it.bigRate }),
-                        StatCol("Main code t/s", { n1(it.bigCode) }, { it.bigCode }),
-                        StatCol("Main writes", { n1(it.bigDecode) + if (it.bigCodeDecode.isNaN()) "" else " / " + n1(it.bigCodeDecode) }, { it.bigDecode }),
-                        StatCol("First word", { if (it.firstWait.isNaN()) "—" else n1(it.firstWait) + " s" }, { it.firstWait }, higherBetter = false),
-                        StatCol("Draft gain", { if (it.draftGain.isNaN()) "—" else n1(it.draftGain) + "×" }, { it.draftGain }),
-                        StatCol("Long prompt", { secs(it.longStart) }, { it.longStart }, higherBetter = false),
-                        StatCol("Main reads", { reads(it.bigReads) }, { it.bigReads }),
-                        StatCol("Helper reads", { reads(it.smallReads) }, { it.smallReads }),
-                        StatCol("Helper t/s", { n1(it.smallRate) }, { it.smallRate }),
-                        StatCol("Together", { pc(it.together) }, { it.together }),
-                        StatCol("Helper ×2", { pc(it.helperTwice) }),
-                        StatCol("Helper job", { secs(it.smallJob) }, { it.smallJob }, higherBetter = false),
-                        StatCol("Main job", { secs(it.bigJob) }, { it.bigJob }, higherBetter = false),
-                        StatCol("Condenses pages", { if (it.condenses) "yes" else "no" }),
-                        StatCol("Tests", { it.tests.toString() + (if (it.outliers) "*" else "") + if (it.note.isNotBlank()) " ⚠" else "" }),
-                    ),
-                    listOf(
-                        StatSort("Best together", compareByDescending<PairStats> { it.together.real() ?: -1e9 }),
-                        StatSort("Fastest at code", compareByDescending<PairStats> { it.bigCode.real() ?: -1.0 }),
-                        StatSort("Fastest main", compareByDescending<PairStats> { it.bigRate.real() ?: -1.0 }),
-                        StatSort("Fastest reader", compareByDescending<PairStats> { it.bigReads.real() ?: -1.0 }),
-                        StatSort("Newest", compareByDescending<PairStats> { it.last }),
-                        StatSort("Quickest helper", compareBy<PairStats> { it.smallJob.real() ?: Double.MAX_VALUE }.thenByDescending { it.smallRate.real() ?: -1.0 }),
-                    ), centre = true
-                )
-                // The last three tests one by one (5.8.30), as in Quality and Decision: the table above is averages, so a
-                // new test only moved its pair's numbers and looked as if it were missing.
-                StatsTable(
-                    "Last three tests", lastSpeed(all),
-                    listOf(
-                        StatCol<SpeedRecord>("When", { speedWhen(it.at, SCREEN) }),
-                        StatCol("Main", { short(it.big) }, cap = NAME_CAP),
-                        StatCol("Helper", { short(it.small) }, cap = NAME_CAP),
-                        StatCol("Main t/s", { n1(it.bigRate) }),
-                        StatCol("Helper t/s", { n1(it.smallRate) }),
-                        StatCol("Together", { pc(it.bothGain) }),
-                        StatCol("Took", { TestTime.took(it.took) }),
-                        StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
-                    ),
-                    listOf(StatSort("Newest", compareByDescending<SpeedRecord> { it.at })),
-                )
-                MarksKey(
-                    "🏆" to "the best of a column", "—" to "not measured", "*" to "outliers were left out",
-                    "⚠" to "an NPU fault or a hot Tiiny (80 °C or more) during a test: its numbers may be low",
-                )
-                Explain("Each pair over all its tests (averages): a new test of a pair moves its numbers and adds one to Tests; sort by Newest to see the pair tested last on top. Last three tests: the latest tests one by one (a test on the NAS: when it finished there). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
-                        "Main code t/s: the main model writing code; with the Tiiny's speculative decoding it can be much faster than prose " +
-                        "(the draft's guesses are accepted far more often), so it's the speed for Code. Main writes: the main model's own figure " +
-                        "for writing alone (prose / code), without the wait for the first word, where the Tiiny reports it. " +
-                        "First word: how long a 300-token answer waits before the first word (reading the prompt, the Tiiny's start); " +
-                        "the time measured less the model's own writing time. Draft gain: code against prose by the model's own figures, " +
-                        "how much the speculative decoding's guesses pay off for code (1.0×: the main model has no draft, as models without \"-Turbo\"). " +
-                        "Long prompt: the main model's wait for the first word after a long text it reads for the first time (the repeated-start check's text). " +
-                        "Main reads / Helper reads: that text's characters over that wait, in thousands a second; what a long document costs before the answer begins. Together: how much sooner " +
-                        "both finished at once than one after the other. Helper ×2: the same for the helper twice (usually 0%: the Tiiny takes one " +
-                        "model's requests in turn). Helper job / Main job: seconds until each condenses the same chat, as the app asks (with any " +
-                        "thinking): the real wait for a side job. Condenses pages: yes when the helper writes at least 25% faster than the main " +
-                        "model, so it also condenses web pages for the chat." +
-                        pairs.firstOrNull { it.note.isNotBlank() }?.let { " Latest: ${it.note}." }.orEmpty())
-            }
-        },
-        confirmButton = {
-            StatsActions("Speed statistics", { speedText(all, chats) }, all.isNotEmpty() || chats.isNotEmpty(), { st.tests.clearSpeedHistory() })
-        },
-    )
+    val shown = shownModels(st)
+    val all = all0.filter { shown.shows(it.big) && shown.shows(it.small) }
+    val chats = chats0.filter { shown.shows(it.model) }
+    StatsWindow("Speed statistics", st, shown, onClose, all.isNotEmpty() || chats.isNotEmpty(), { speedText(all, chats) }, { st.tests.clearSpeedHistory() }) {
+        val mine = ChatStats.of(chats)
+        if (mine.isNotEmpty()) {
+            StatsTable(
+                "Your chats", mine,
+                listOf(
+                    StatCol("Model", { short(it.model) }, cap = NAME_CAP),
+                    StatCol("Alone t/s", { n1(it.alone) }, { it.alone }),
+                    StatCol("Beside t/s", { n1(it.beside) }, { it.beside }),
+                    StatCol("First word", { secs(it.firstWord) }, { it.firstWord }, higherBetter = false),
+                    StatCol("Answer starts", { secs(it.answerStarts) }, { it.answerStarts }, higherBetter = false),
+                    StatCol("Reused", { pc(it.reused) }, { it.reused }),
+                    StatCol("By chat length", { it.bands.ifBlank { "—" } }),
+                    StatCol("Answers", { it.answers.toString() }),
+                ),
+                listOf(
+                    StatSort("Fastest", compareByDescending<ChatStats> { it.alone.real() ?: -1.0 }),
+                    StatSort("Shortest wait", compareBy<ChatStats> { it.firstWord.real() ?: Double.MAX_VALUE }),
+                ), centre = true
+            )
+            Explain("The speeds come from chat answers of 50 tokens or more, the waits from every answer; the middle value is shown, so one odd answer doesn't count much. " +
+                    "Alone / Beside: tokens per second with no other model writing, and beside another. First word: seconds until anything " +
+                    "appears, thinking included; Answer starts: until the answer itself. Reused: how much of the chat the Tiiny kept from " +
+                    "the answer before (its own count, chats of ${ChatWaits.REUSE_FROM}+ tokens); high is good; the Reuse check " +
+                    "measures it per model. By chat length: the first word's wait in short, medium and long chats; when long is " +
+                    "much higher, a fresh chat is quicker.")
+            HorizontalDivider()
+        }
+        if (all.isEmpty()) {
+            Text("No speed tests yet. Run one in Tests → Speed test.")
+            return@Column
+        }
+        val pairs = PairStats.of(all)
+        StatsTable(
+            "Speed tests", pairs,
+            listOf(
+                StatCol("Main", { short(it.big) }, cap = NAME_CAP),
+                StatCol("Helper", { short(it.small) }, cap = NAME_CAP),
+                StatCol("Main t/s", { n1(it.bigRate) }, { it.bigRate }),
+                StatCol("Main code t/s", { n1(it.bigCode) }, { it.bigCode }),
+                StatCol("Main writes", { n1(it.bigDecode) + if (it.bigCodeDecode.isNaN()) "" else " / " + n1(it.bigCodeDecode) }, { it.bigDecode }),
+                StatCol("First word", { if (it.firstWait.isNaN()) "—" else n1(it.firstWait) + " s" }, { it.firstWait }, higherBetter = false),
+                StatCol("Draft gain", { if (it.draftGain.isNaN()) "—" else n1(it.draftGain) + "×" }, { it.draftGain }),
+                StatCol("Long prompt", { secs(it.longStart) }, { it.longStart }, higherBetter = false),
+                StatCol("Main reads", { reads(it.bigReads) }, { it.bigReads }),
+                StatCol("Helper reads", { reads(it.smallReads) }, { it.smallReads }),
+                StatCol("Helper t/s", { n1(it.smallRate) }, { it.smallRate }),
+                StatCol("Together", { pc(it.together) }, { it.together }),
+                StatCol("Helper ×2", { pc(it.helperTwice) }),
+                StatCol("Helper job", { secs(it.smallJob) }, { it.smallJob }, higherBetter = false),
+                StatCol("Main job", { secs(it.bigJob) }, { it.bigJob }, higherBetter = false),
+                StatCol("Condenses pages", { if (it.condenses) "yes" else "no" }),
+                StatCol("Tests", { it.tests.toString() + (if (it.outliers) "*" else "") + if (it.note.isNotBlank()) " ⚠" else "" }),
+            ),
+            listOf(
+                StatSort("Best together", compareByDescending<PairStats> { it.together.real() ?: -1e9 }),
+                StatSort("Fastest at code", compareByDescending<PairStats> { it.bigCode.real() ?: -1.0 }),
+                StatSort("Fastest main", compareByDescending<PairStats> { it.bigRate.real() ?: -1.0 }),
+                StatSort("Fastest reader", compareByDescending<PairStats> { it.bigReads.real() ?: -1.0 }),
+                StatSort("Newest", compareByDescending<PairStats> { it.last }),
+                StatSort("Quickest helper", compareBy<PairStats> { it.smallJob.real() ?: Double.MAX_VALUE }.thenByDescending { it.smallRate.real() ?: -1.0 }),
+            ), centre = true
+        )
+        // The last three tests one by one (5.8.30), as in Quality and Decision: the table above is averages, so a
+        // new test only moved its pair's numbers and looked as if it were missing.
+        StatsTable(
+            "Last three tests", lastSpeed(all),
+            listOf(
+                StatCol<SpeedRecord>("When", { speedWhen(it.at, SCREEN) }),
+                StatCol("Main", { short(it.big) }, cap = NAME_CAP),
+                StatCol("Helper", { short(it.small) }, cap = NAME_CAP),
+                StatCol("Main t/s", { n1(it.bigRate) }),
+                StatCol("Helper t/s", { n1(it.smallRate) }),
+                StatCol("Together", { pc(it.bothGain) }),
+                StatCol("Took", { TestTime.took(it.took) }),
+                StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
+            ),
+            listOf(StatSort("Newest", compareByDescending<SpeedRecord> { it.at })),
+        )
+        MarksKey(
+            "🏆" to "the best of a column", "—" to "not measured", "*" to "outliers were left out",
+            "⚠" to "an NPU fault or a hot Tiiny (80 °C or more) during a test: its numbers may be low",
+        )
+        Explain("Each pair over all its tests (averages): a new test of a pair moves its numbers and adds one to Tests; sort by Newest to see the pair tested last on top. Last three tests: the latest tests one by one (a test on the NAS: when it finished there). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
+                "Main code t/s: the main model writing code; with the Tiiny's speculative decoding it can be much faster than prose " +
+                "(the draft's guesses are accepted far more often), so it's the speed for Code. Main writes: the main model's own figure " +
+                "for writing alone (prose / code), without the wait for the first word, where the Tiiny reports it. " +
+                "First word: how long a 300-token answer waits before the first word (reading the prompt, the Tiiny's start); " +
+                "the time measured less the model's own writing time. Draft gain: code against prose by the model's own figures, " +
+                "how much the speculative decoding's guesses pay off for code (1.0×: the main model has no draft, as models without \"-Turbo\"). " +
+                "Long prompt: the main model's wait for the first word after a long text it reads for the first time (the repeated-start check's text). " +
+                "Main reads / Helper reads: that text's characters over that wait, in thousands a second; what a long document costs before the answer begins. Together: how much sooner " +
+                "both finished at once than one after the other. Helper ×2: the same for the helper twice (usually 0%: the Tiiny takes one " +
+                "model's requests in turn). Helper job / Main job: seconds until each condenses the same chat, as the app asks (with any " +
+                "thinking): the real wait for a side job. Condenses pages: yes when the helper writes at least 25% faster than the main " +
+                "model, so it also condenses web pages for the chat." +
+                pairs.firstOrNull { it.note.isNotBlank() }?.let { " Latest: ${it.note}." }.orEmpty())
+    }
 }
 
 private fun secs(v: Double) = if (v.isNaN()) "—" else "${n1(v)} s"
