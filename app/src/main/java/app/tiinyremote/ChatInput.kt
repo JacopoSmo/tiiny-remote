@@ -312,7 +312,7 @@ internal fun PickerFolderChips(st: StudioViewModel, inFolders: List<String>, fol
  * out (nothing goes to Google or anywhere else) and it lands in the message box to check before sending.
  */
 @Composable
-internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: StudioViewModel, onText: (String) -> Unit) {
+internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: StudioViewModel, outside: Boolean = true, onText: (String) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val rec = remember { WavRecorder() }
     var recording by remember { mutableStateOf(false) }
@@ -347,9 +347,11 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
         if (ok) start() else WhyOff.say(ctx, "Dictating needs microphone access.")
     }
     val hasAsr = models.any { it.isAsr }
-    // Asked from outside (Quick Settings tile, widget, shortcut): start recording right away.
+    // Asked from outside (Quick Settings tile, widget, shortcut): start recording right away. Only Chat's microphone
+    // listens for that ([outside]); Create's fields have several on one page (5.9.2).
     val quick by Nav.dictate.collectAsState()
     LaunchedEffect(quick, hasAsr) {
+        if (!outside) return@LaunchedEffect
         if (quick > 0 && System.currentTimeMillis() - quick > 15_000) Nav.dictate.value = 0L
         // As the button itself (5.8.112): not while it is switched off (the helper still at work); said, not started.
         else if (quick > 0 && hasAsr && !recording && !enabled) { Nav.dictate.value = 0L; WhyOff.say(ctx, "Dictating waits: ${WhyOff.HELPER} Tap the microphone when it's done.") }

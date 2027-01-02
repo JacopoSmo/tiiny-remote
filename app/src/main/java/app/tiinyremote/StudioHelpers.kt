@@ -160,6 +160,10 @@ fun StudioViewModel.improvePrompt(text: String, edit: Boolean, models: List<Mode
     }, onDone)
 }
 
+/** ✦ Improve prompt for a video (5.9.2): a chat model rewrites the description, as for an image. */
+fun StudioViewModel.improveVideoPrompt(text: String, models: List<ModelInfo>, onDone: (String) -> Unit) =
+    helperRun("Improving the prompt…", "chat", models, { it.isChat }, { c, m -> Tools.chatOnce(c, m, Tools.VIDEO_SYSTEM, text.trim(), 200) }, onDone)
+
 /** PE-I2I answers an edit as a small JSON object ({"action", "description"}): only its text is kept. */
 internal fun StudioViewModel.unwrapEnhancer(text: String): String = try {
     val o = JSONObject(text)
@@ -266,13 +270,32 @@ fun StudioViewModel.translatePhoto(image: String, to: String, models: List<Model
     }
     helperWish = reader?.id.orEmpty() to "translate"
     helperStay = translateStays(models)
-    if (vision) helperRun("Reading the photo…", "describe", models, { it.isChat && it.seesImages && (it.running || it.id == reader?.id) }, { c, m ->
+    readText("Reading the photo…", image, models, vision, reader?.id, next)
+}
+
+/** An image's text by a chat model that sees images ([vision]; a loaded one, or [reader]) or by a Read text model. */
+private fun StudioViewModel.readText(label: String, image: String, models: List<ModelInfo>, vision: Boolean, reader: String?, next: (String) -> Unit) {
+    if (vision) helperRun(label, "describe", models, { it.isChat && it.seesImages && (it.running || it.id == reader) }, { c, m ->
         Tools.describe(c, store, m, image, "Write out all the text in this image exactly as it is, line by line, keeping the layout " +
             "(e.g. a menu's dishes with their prices). Only the text, no comments.", Progress({ _, _ -> }, { false })).text
     }, next)
-    else helperRun("Reading the photo…", "ocr", models, { it.isOcr }, { c, m ->
+    else helperRun(label, "ocr", models, { it.isOcr }, { c, m ->
         Tools.ocr(c, store, m, image, Progress({ _, _ -> }, { false })).text
     }, next)
+}
+
+/**
+ * The text in an image, for Create's Text tools (5.9.2): read as Translate reads a photo, by a loaded Read text model,
+ * else a loaded chat model that sees images, else a Read text model loaded for it (your models put back after).
+ */
+fun StudioViewModel.readImageText(image: String, models: List<ModelInfo>, onDone: (String) -> Unit) {
+    val vision = models.none { it.isOcr && it.running } && models.any { it.isChat && it.seesImages && it.running }
+    readText("Reading the image…", image, models, vision, null) { text ->
+        ApiLog.add("Create: the image's reader returned ${text.trim().length} characters", "Create")
+        if (text.isBlank()) note("The model found no text in the image. Try a sharper one.")
+        else if (looksLikeNonsense(text)) note("The reading model returned nonsense: the same few syllables over and over, not the image's text. What helps: $READ_AGAIN_WAY.")
+        else onDone(text)
+    }
 }
 
 /** Speech for Translate: transcribed by the ASR model (loaded if needed, your models put back), then translated. */

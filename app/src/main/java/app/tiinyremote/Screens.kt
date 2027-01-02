@@ -327,6 +327,7 @@ fun AppRoot(vm: MainViewModel) {
     CompositionLocalProvider(
         LocalDensity provides appDensity,
         LocalAppDensity provides appDensity,
+        LocalModels provides s.models, // for what needs another model than its own: a microphone's, Read aloud's (5.9.2)
         LocalUi provides UiPrefs(compact = compact, enterSends = s.settings.enterSends, labels = s.settings.labels, explain = s.settings.explanations),
         LocalModelShop provides ModelShop(
             store = s.store, installed = s.models.map { it.id }.toSet(), downloading = s.downloads.map { it.id }.toSet(),

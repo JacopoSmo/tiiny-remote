@@ -717,6 +717,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         // What's attached to the next message, only when something is: a small line, not a permanent row.
         val mostImages = MultiImage.max(ctx, model?.id)
+        // What the conversation fills of the model's context, by the last answer's count (5.9.2); nothing before the first answer.
+        MsgFacts.context(msgs.lastOrNull { it.role == "assistant" && it.context > 0 }?.context ?: 0, model?.contextWindow)
+            ?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         AttachedLine(image, files, model?.seesImages == false,
             attachError ?: if (image.size > mostImages) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p; fullSize = fullSize - p }, onDropFile = { f -> files = files - f },
             full = fullSize, onFull = { p -> fullSize = if (p in fullSize) fullSize - p else fullSize + p })

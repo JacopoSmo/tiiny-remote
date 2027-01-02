@@ -325,8 +325,24 @@ internal fun Chips(options: List<Pair<String, String>>, selected: String, notes:
     }
 }
 
+/** The models on the Tiiny, for what a part of a page needs besides its own model (a microphone's Transcribe model, Read aloud's). Set once, in AppRoot. */
+internal val LocalModels = androidx.compose.runtime.compositionLocalOf<List<ModelInfo>> { emptyList() }
+
+/**
+ * Chat's microphone at one of Create's longer fields (5.9.2): what is said is written out by the Tiiny's Transcribe
+ * model and added to what stands in the field.
+ */
 @Composable
-internal fun Field(value: String, onChange: (String) -> Unit, label: String, lines: Int = 1, placeholder: String = "") {
+internal fun FieldMic(st: StudioViewModel, value: String, onChange: (String) -> Unit) {
+    val now by androidx.compose.runtime.rememberUpdatedState(value)
+    val set by androidx.compose.runtime.rememberUpdatedState(onChange)
+    val helper by st.helper.collectAsState()
+    DictateButton(enabled = helper == null, models = LocalModels.current, st = st, outside = false) { said -> set((now + " " + said).trim()) }
+}
+
+/** [mic]: with the microphone to dictate into it (the longer fields only). */
+@Composable
+internal fun Field(value: String, onChange: (String) -> Unit, label: String, lines: Int = 1, placeholder: String = "", mic: StudioViewModel? = null) {
     Box {
         OutlinedTextField(
             value = value,
@@ -338,8 +354,11 @@ internal fun Field(value: String, onChange: (String) -> Unit, label: String, lin
             modifier = Modifier.fillMaxWidth(),
             clear = lines == 1,  // the longer fields have their ✕ at the foot, below
         )
-        // ✕ for the longer fields (prompts, texts): tap twice to clear.
-        ClearX(lines > 1 && value.isNotEmpty(), { onChange("") }, Modifier.align(Alignment.BottomEnd))
+        // 🎤 and ✕ for the longer fields (prompts, texts), at the foot: ✕ last, tap twice to clear.
+        Row(Modifier.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
+            if (mic != null && lines > 1) FieldMic(mic, value, onChange)
+            ClearX(lines > 1 && value.isNotEmpty(), { onChange("") })
+        }
     }
 }
 

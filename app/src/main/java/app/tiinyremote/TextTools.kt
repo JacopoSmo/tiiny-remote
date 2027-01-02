@@ -33,7 +33,7 @@ internal fun ReadTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     LabelRow("Source image")
     ImagePickerRow(images, 1, st) { images = it }
     if (!ocr) {
-        Field(question, { question = it }, "Question (empty = describe it)", lines = 2)
+        Field(question, { question = it }, "Question (empty = describe it)", lines = 2, mic = st)
         Explain("Uses a chat model that sees images, e.g. one marked Image-Text-to-Text.")
     }
     val why = notReady ?: if (images.isEmpty()) "Choose an image." else null
@@ -56,6 +56,7 @@ internal fun items(text: String): List<String> {
 internal fun EmbedTool(model: ModelInfo?, notReady: String?, st: StudioViewModel) {
     var texts by rememberSaveable { mutableStateOf("") }
     Field(texts, { texts = it }, "Texts to compare: one per line, or separated by blank lines", lines = 6)
+    AddTextRow(st) { texts = AddText.item(texts, it) }
     Explain("Shows how close the texts are in meaning. Useful to test an embedding model before using it for search.")
     val list = items(texts)
     val why = notReady ?: if (list.size < 2) "Enter at least two texts." else null
@@ -71,6 +72,7 @@ internal fun RerankTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
     var docs by rememberSaveable { mutableStateOf("") }
     Field(query, { query = it }, "Question or search", lines = 2)
     Field(docs, { docs = it }, "Documents: one per line, or separated by blank lines", lines = 8)
+    AddTextRow(st) { docs = AddText.item(docs, it) }
     val list = items(docs)
     val why = notReady ?: when {
         query.isBlank() -> "Enter the question."
@@ -107,6 +109,7 @@ internal fun ClassifyTool(model: ModelInfo?, notReady: String?, st: StudioViewMo
     // 5.8.155: kept like the text beside them (they were lost on leaving the page or turning the phone).
     val questions = rememberSaveable(saver = QuestionsSaver) { androidx.compose.runtime.mutableStateListOf(QuestionDraft()) }
     Field(text, { text = it }, "Text to classify", lines = 5)
+    AddTextRow(st) { text = AddText.after(text, it) }
     Explain("Ask typed questions about the text; the model answers with probabilities instead of writing text.")
     for ((i, q) in questions.withIndex()) {
         Card(Modifier.fillMaxWidth()) {

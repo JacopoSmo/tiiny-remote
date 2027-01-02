@@ -649,7 +649,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val odd = Safety.screen(text)
         val warn = if (odd.isEmpty()) "" else "\n\n*⚠ Check before you go on: this result holds text that looks like instructions to a model (${odd.joinToString("; ")}).*"
         if (odd.isNotEmpty()) ApiLog.add("Continue in chat: \"${title.take(40)}\" holds text that looks like instructions to a model (${odd.joinToString("; ")})", "Chat", isProblem = true)
-        _all.update { it + (id to listOf(ChatMsg("assistant", text + warn))) }
+        _all.update { it + (id to listOf(ChatMsg("assistant", text + warn, at = System.currentTimeMillis()))) }
         selectChat(id)
         saveChat(id)
     }
@@ -1464,7 +1464,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 name
             }.getOrNull()
         }
-        val askedMsg = ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text, fileFull = fullKey)
+        val askedMsg = ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text, fileFull = fullKey, at = System.currentTimeMillis())
         // 🔁 Another model: the model sees the chat only up to that question (not the first answer, nor what came after);
         // the chat itself gets only the new answer, at its end, saying which question it answers.
         var history = if (contextUpTo != null) base.take(contextUpTo) + askedMsg else base + askedMsg
@@ -1798,6 +1798,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     "The model's thinking went round in circles twice, so it was stopped. Try again with Thinking lower or off, or ask in another way.")
                             }
                             recordChatSpeed(model, done, body().toString().length)
+                            // On the answer itself (5.9.2): when, how many tokens over its rounds, how fast, and the context it fills.
+                            upd(id) { list ->
+                                val last = list.lastOrNull()?.takeIf { it.role == "assistant" } ?: return@upd list
+                                val (tk, sec, ctx) = MsgFacts.after(last.tokens, last.secs, last.context, done)
+                                list.dropLast(1) + last.copy(at = System.currentTimeMillis(), tokens = tk, secs = sec, context = ctx)
+                            }
                             LoadAhead.note(getApplication(), model, model.substringAfterLast('/'))
                             if (chatStop.get() || done.calls.isEmpty()) {
                                 if (done.calls.isEmpty() && done.finish == "length" && (_all.value[id]?.lastOrNull()?.text ?: "").isBlank()) {

@@ -485,6 +485,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                 !loadingIt && !swapAsked -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
             }
         }
+        // What the conversation fills of the model's context, by the last answer's count (5.9.2); nothing before the first answer.
+        MsgFacts.context(msgs.lastOrNull { it.role == "assistant" && it.context > 0 }?.context ?: 0, model?.contextWindow)
+            ?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         AttachedLine(image, attached, model?.seesImages == false,
             attachError ?: if (image.size > MultiImage.max(ctx, model?.id)) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> attached = attached - f })
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Space.tight)) {
@@ -547,6 +550,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toGallery: ()
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(Space.gap))
                 Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
+            } else if (input.isBlank() && image.isEmpty() && attached.isEmpty()) {
+                // Nothing typed or attached yet: the microphone, as in Chat (5.9.2).
+                DictateButton(enabled = true, models = s.models, st = st, outside = false) { said -> input = (input + " " + said).trim() }
             } else {
                 Button(
                     onClick = { doSend() },
@@ -659,6 +665,8 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, wrap: Boolean = false, onChang
                 SelectionContainer { if (mine) Text(t.trim()) else MarkdownText(t.trim()) }
             }
         }
+        // As in Chat (5.9.2): when, and for an answer how many tokens and how fast.
+        if (!live) MsgFacts.line(m.at, !mine, m.tokens, m.secs)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     // The work under way: a thin moving stripe along the bubble's bottom edge, as in Chat.
     if (live && !mine) LiveStripe()

@@ -235,6 +235,8 @@ internal fun ChatBubble(
                         if (nowHere && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = nowNote) }
                     }
                 }
+                // When, and for an answer how many tokens and how fast (5.9.2); nothing for a message from before.
+                if (!live) MsgFacts.line(m.at, !mine, m.tokens, m.secs)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             // The answer being made: a thin moving stripe along its bottom edge (5.8.159), from the first moment to the
             // last word. The small circle showed only until the first thinking or status came.

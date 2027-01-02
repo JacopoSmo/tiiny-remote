@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -59,7 +60,7 @@ fun StudioViewModel.readAloud(chatId: String, text: String, models: List<ModelIn
     // [rest], [why] (5.8.124): an answer that couldn't be read as it was written; what of it is still to read, and why.
     val later = why?.let { "Read once the answer was finished: $it." }
     val (say, cut) = ReadAloud.cut(ReadAloud.plain(rest ?: text))
-    if (say.isBlank()) { if (rest == null) readNotes[key] = "Nothing to read aloud here: the answer is only code, a table or addresses."; return }
+    if (say.isBlank()) { if (rest == null) readNotes[key] = "Nothing to read aloud here: it is only code, a table or addresses."; return }
     val model = modelFor("speech", models) { it.isSpeech }
     if (model == null) { readNotes[key] = "Not read aloud: no Read aloud model is installed (Models → Store, e.g. ${Recs.voiceExample()})."; return }
     // An answer being read as it is written gives way to the one asked for now (5.8.127).
@@ -130,4 +131,21 @@ fun StudioViewModel.stopReadAloud() {
     if (_reading.value != null && helper.value != null) stopHelper()
     Player.stop()
     _reading.value = null
+}
+
+/**
+ * 🗣 Read aloud, or ■ Stop while this text is read, for a text outside Chat (5.9.2: a text result in the Gallery), with
+ * the note of what was read under the same key. [where] names the place and the thing, as a chat's id does.
+ */
+@androidx.compose.runtime.Composable
+internal fun ReadAloudButton(st: StudioViewModel, where: String, text: String) {
+    val key = ReadAloud.key(where, text)
+    val helper = st.helper.collectAsState().value
+    val readingKey = st.reading.collectAsState().value
+    val now = (readingKey == key && helper != null) || (Player.playing == READ_ALOUD_FILE && st.readPlaying == key)
+    val models = LocalModels.current
+    androidx.compose.material3.TextButton(onClick = { if (now) st.stopReadAloud() else st.readAloud(where, text, models) }) {
+        BtnLabel(if (now) "Stop" else "Read aloud", symbol = if (now) "■" else "🗣", tag = if (now) "■" else null,
+            note = if (now) "Stop reading this text" else "Hear this text: code and tables are named, not read; with the Read aloud model chosen in Create")
+    }
 }

@@ -368,6 +368,29 @@ fun Fold(
 
 
 /**
+ * A part within a section that folds (5.9.2): a smaller heading than [Fold]'s, open or folded kept the same way.
+ * [openNow]: shown whatever was kept (something is going on in it).
+ */
+@Composable
+fun SubFold(key: String, title: String, summary: String, openNow: Boolean = false, content: @Composable () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = androidx.compose.runtime.remember { ctx.getSharedPreferences("folds", android.content.Context.MODE_PRIVATE) }
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(key, false)) }
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().clickable { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp)
+            .hint(if (shown || openNow) "Fold this part" else "Open this part"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(if (shown || openNow) "▾" else "▸", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (shown || openNow) content()
+}
+
+/**
  * The one question before deleting or taking something out: what (title), what goes and whether it can come back
  * (text), the red [deleteText] and Cancel. The same look and words everywhere (it was written out six times).
  */

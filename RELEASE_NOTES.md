@@ -12,6 +12,31 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.10.1** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.9.2 (with NAS agent 2.10.1)
+
+Existing functions in more places. The NAS agent stays 2.10.1.
+
+**Chat and Code**
+- Under each message stands when it was sent; under an answer also its tokens and its speed (tokens a second, from 50 tokens on; in Code over all steps of the answer). Messages from before this version show nothing.
+- Above the message box: "Context: 12,400 of 65,536 tokens (19%)", by the Tiiny's count for the last answer. Without a context size in the Tiiny's model list, only the tokens used.
+- Code's message box has the microphone when nothing is typed or attached, as Chat's.
+
+**Create**
+- The microphone stands at the longer fields: the image prompt and edit instruction, Describe's question, the video prompt, a loop's description, a song's style and lyrics, the text to speak and a voice's description. What you say is added to what is written.
+- Classify, Compare and Rank have "Add text from": Camera, Files, Gallery, Photos. A file's text is added as one text; an image's text is read first, by a loaded Read text model, else a loaded chat model that sees images, else a Read text model loaded for it. Each added text is cut to 20,000 characters, and the tool says so.
+- Video has ✦ Improve prompt, with Undo, as Image has.
+
+**Gallery**
+- 📄 Import file: the text of files from the phone (PDF, Word, Excel, PowerPoint, plain text), up to 10 at once and 200,000 characters each, kept under Text → File. The file itself isn't kept.
+- Share → Tiiny Remote now offers Gallery beside Chat and Translate: images are kept as they are, files as their text.
+- 🗣 Read aloud on every text result (read text, description, transcript, answer, file).
+
+**Tests**
+- Quality test: everything about the next set stands in one folded part at the bottom, "Next Quality set": Writer and Whole set, what a tap would do, then New Quality set and Tonight. The top holds only what the test itself needs.
+
+**Automate**
+- The microphone at an automation's goal.
+
 ## What's new in 5.9.1 (with NAS agent 2.10.1)
 
 What an audit of the whole app and agent found. Update the NAS agent too: Automate → Connectors → Set up NAS, step 5.

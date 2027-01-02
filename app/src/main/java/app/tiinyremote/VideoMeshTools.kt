@@ -103,6 +103,8 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val audio = info?.audio ?: true
 
     var prompt by rememberDraft(st, "video")
+    var beforeImprove by remember { mutableStateOf<String?>(null) } // the prompt before ✦ Improve prompt, for its Undo
+    val helper by st.helper.collectAsState()
     var size by remember { mutableStateOf(st.setting("video.size", "832x480")) }
     var seconds by remember { mutableStateOf(st.setting("video.seconds", "2")) }
     var steps by remember { mutableStateOf(st.setting("video.steps", "4")) } // "0" = the model's default
@@ -130,7 +132,20 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     LaunchedEffect(over) { if (!over) longOk = false }
 
     Text("Describe the clip", style = MaterialTheme.typography.labelLarge)
-    Field(prompt, { prompt = it }, "", lines = 4, placeholder = "e.g. A paper boat drifts down a rainy gutter, the camera follows it low and slow, raindrops splashing around it")
+    Field(prompt, { prompt = it; beforeImprove = null }, "", lines = 4, mic = st, placeholder = "e.g. A paper boat drifts down a rainy gutter, the camera follows it low and slow, raindrops splashing around it")
+    // ✦ Improve prompt (5.9.2), as for an image: a chat model writes the description out; Undo brings your words back.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (models.any { it.isChat }) OutlinedButton(
+            enabled = prompt.isNotBlank() && helper == null,
+            modifier = Modifier.whyOff(off(prompt.isBlank() to "Describe the clip first.", (helper != null) to WhyOff.HELPER)).hint("A model rewrites your description into a fuller prompt; Undo brings yours back"),
+            onClick = { val old = prompt; st.improveVideoPrompt(old, models) { prompt = it; beforeImprove = old } },
+        ) { if (helper?.startsWith("Improving") == true) Text(helper!!) else BtnLabel("Improve prompt", symbol = "✦") }
+        beforeImprove?.let { old ->
+            Spacer(Modifier.width(Space.gap))
+            TextButton(onClick = { prompt = old; beforeImprove = null }) { BtnLabel("Undo", symbol = "↶", note = "Your own words back, as before Improve prompt") }
+        }
+    }
+    HelperLine(st, only = "Improving")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
         Text(
             if (timed) "Video is slow on the Tiiny: about ${Tools.fmtDuration(est.toLong())} for these settings (measured on TiinyOS service 0.1.38: 2 s at 480p with 4 steps took 7 minutes). " +

@@ -16,6 +16,19 @@ object GalleryImport {
     /** So many at once (the phone's picker takes the number). */
     const val MOST = 10
 
+    /** The most of a file's text that is kept, in characters: the Gallery's list is read whole when the app starts. */
+    const val TEXT_MOST = 200_000
+
+    /** A file's text as the Gallery keeps it, and whether it was cut. */
+    fun fileText(text: String): Pair<String, Boolean> = text.trim().let { t -> if (t.length > TEXT_MOST) t.take(TEXT_MOST).trimEnd() to true else t to false }
+
+    /** What to say when files are in. */
+    fun saidFiles(done: Int, failed: Int, cut: Int): String = when {
+        done == 0 -> "Couldn't read ${if (failed == 1) "that file" else "those files"}."
+        else -> "${count(done, "file")} imported into the Gallery (Text → File)" + (if (cut > 0) "; of $cut only the first ${"%,d".format(java.util.Locale.UK, TEXT_MOST)} characters" else "") +
+            (if (failed > 0) "; $failed couldn't be read" else "") + "."
+    }
+
     fun text(w: Int, h: Int) = "Imported from the phone · $w × $h pixels"
 
     /** What to say when it's done. */
@@ -46,5 +59,35 @@ fun StudioViewModel.importImages(uris: List<Uri>) {
         _results.value = store.all()
         if (done > 0) ApiLog.add("Gallery: ${count(done, "image")} imported from the phone", "Create")
         note(GalleryImport.said(done, failed))
+    }
+}
+
+/**
+ * Files into the Gallery (5.9.2), as their text: read on the phone like a file attached in Chat (PDF, Word, Excel,
+ * PowerPoint, plain text), kept under Text → File. From there a text goes to Chat (Send to chat) and into the Text tools.
+ * The file itself isn't kept.
+ */
+fun StudioViewModel.importFiles(uris: List<Uri>) {
+    if (uris.isEmpty()) return
+    viewModelScope.launch {
+        var done = 0
+        var failed = 0
+        var cut = 0
+        withContext(Dispatchers.IO) {
+            for (u in uris.take(GalleryImport.MOST)) try {
+                val f = Docs.read(getApplication<android.app.Application>(), u)
+                val (text, wasCut) = GalleryImport.fileText(f.full ?: f.text)
+                if (text.isEmpty()) throw MediaException("no text in it")
+                if (wasCut) cut++
+                store.add(ResultEntry(store.newId(), DOCUMENT, f.name, emptyList(), text, "", System.currentTimeMillis()))
+                done++
+            } catch (e: Exception) {
+                failed++
+                ApiLog.add("Gallery: a file couldn't be imported (${e.message ?: e.javaClass.simpleName})", "Create")
+            }
+        }
+        _results.value = store.all()
+        if (done > 0) ApiLog.add("Gallery: ${count(done, "file")} imported as text", "Create")
+        note(GalleryImport.saidFiles(done, failed, cut))
     }
 }

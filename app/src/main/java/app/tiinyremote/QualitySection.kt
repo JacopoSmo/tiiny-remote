@@ -141,65 +141,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val fresh by t.fresh.collectAsState()
     val writing = freshMaking(fresh) // 5.8.144: while the second model checks, too
     if (QualityMath.tooEasy(latestInSet)) Text(
-        "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps.",
+        "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps: Next Quality set, below.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
-    )
-    // The Quality set is written by the best model by quality (not the fastest).
-    val writer = remember(history, s.models) { t.bestModel(s.models) }
-    // Greyed out while a tap would write nothing (5.8.55), with the reason on a long press; lit again when a task is due
-    // or a Writer with Whole set is chosen (picked counts those choices, made further down).
-    var picked by remember { mutableStateOf(0) }
-    val nothing = remember(history, s.models, picked) { t.freshNothing(s.models) }
-    if (writer != null) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76: it was clipped on a narrow phone)
-        TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing && nothing == null,
-            modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING, (nothing != null) to (nothing ?: "")))) { BtnLabel("New Quality set", symbol = "✦", note = "A model writes fresh tasks, so the test doesn't wear out") }
-        TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing && nothing == null,
-            modifier = Modifier.whyOff(off(writing to "Writing a set already…", (nothing != null) to (nothing ?: ""))))
-    }
-    // Who writes the next set: automatic (task by task), or any chat model on the Tiiny, for the whole set or only
-    // for ties. Since 5.8.128 every one can be chosen, by result as in the grader menus (grade, Translate mark): until
-    // then only 1st and 2nd place (3rd when close) of the newest set, so on 27 Dec 2026 one faulty task kept
-    // DaisyRose and Arete out of the menu.
-    val noGrades = remember(history, s.models) { t.hardestGraded(s.models) == null }
-    val candidates = remember(s.models) { t.testable(s.models) }
-    if (candidates.isNotEmpty()) {
-        var chosen by remember(candidates) { mutableStateOf(t.freshWriter(s.models)) }
-        var whole by remember { mutableStateOf(t.freshWhole()) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                val options = remember(history, s.models, chosen?.id) { listOf("" to WRITER_AUTO) + t.graderOptions(s.models, chosen?.id.orEmpty()) }
-                SettingDropdown("Writer", options, chosen?.id.orEmpty(), shown = { chosen?.name ?: WRITER_AUTO }) { id ->
-                    chosen = candidates.firstOrNull { it.id == id }
-                    t.setFreshWriter(chosen?.id.orEmpty()); picked++
-                }
-            }
-            Spacer(Modifier.width(Space.gap))
-            Text("Whole set", style = MaterialTheme.typography.bodySmall)
-            Switch(checked = whole && chosen != null, enabled = chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick the writer first.")), onCheckedChange = { whole = it; t.setFreshWhole(it); picked++ })
-        }
-        Text(
-            when {
-                chosen == null -> "Each task is written anew by the model best at it; a task whose writer is still the best stays, and one written anew rests until the automatic renewal ($FRESH_DAYS days). For the translation task the best is the best in the Translate test."
-                whole -> "${chosen!!.name} writes every task of the next set and grades them; its own answers by the second best."
-                else -> "Task by task as usual; ${chosen!!.name} writes where there's no clear best (a tie, or the first set)."
-            },
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // What a tap would do now, by the grades as they stand (always shown: it's the answer to "what will this write?").
-        if (writer != null) {
-            val say = remember(history, s.models, chosen, whole) { t.freshSay(writer, s.models) }
-            Text((if (noGrades) "No installed model has a Quality result yet, so the menu has no grades to go by. " else "") + say, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-    fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (it.isQueued()) { NasJobState(st, "fresh"); QueueLink() } }
-    // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
-    // 5.8.144: while the second model checks, too. Until then the button went away as the check began.
-    if (freshMaking(fresh)) StopAsking(
-        "writing the new Quality set",
-        "Tasks already written whole are kept; the one being written isn't. Models loaded before are loaded back.",
-        onStop = { t.stopFresh() },
-        text = "Stop writing the set",
     )
     StaleNote(s, t, "quality")
     // How long, measured model by model (5.8.88, TestTime): until 5.8.87 a fixed sum that took every model for the same.
@@ -271,6 +215,66 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val nasQueue by st.nasQueue.collectAsState()
     // (A Science run to finish stands in the Science test's part since 5.8.153.)
     if (!testing || nas) for (lq in incomplete.filter { !QualityMath.isApart(it.raw.set) }) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
+    // The next Quality set (5.9.2): in a part of its own under the test. Its buttons and the Writer stood between the
+    // test's choices and its start, the buttons above the Writer they go by.
+    SubFold("quality_next", "Next Quality set", if (writing) "Being written…" else fresh?.lineSequence()?.firstOrNull()?.take(90) ?: "Who writes it, and when", openNow = writing) {
+        // The Quality set is written by the best model by quality (not the fastest).
+        val writer = remember(history, s.models) { t.bestModel(s.models) }
+        // Greyed out while a tap would write nothing (5.8.55), with the reason on a long press; lit again when a task is due
+        // or a Writer with Whole set is chosen (picked counts those choices, made just below).
+        var picked by remember { mutableStateOf(0) }
+        val nothing = remember(history, s.models, picked) { t.freshNothing(s.models) }
+        // Who writes the next set: automatic (task by task), or any chat model on the Tiiny, for the whole set or only
+        // for ties. Since 5.8.128 every one can be chosen, by result as in the grader menus (grade, Translate mark): until
+        // then only 1st and 2nd place (3rd when close) of the newest set, so on 27 Dec 2026 one faulty task kept
+        // DaisyRose and Arete out of the menu.
+        val noGrades = remember(history, s.models) { t.hardestGraded(s.models) == null }
+        val candidates = remember(s.models) { t.testable(s.models) }
+        if (candidates.isNotEmpty()) {
+            var chosen by remember(candidates) { mutableStateOf(t.freshWriter(s.models)) }
+            var whole by remember { mutableStateOf(t.freshWhole()) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    val options = remember(history, s.models, chosen?.id) { listOf("" to WRITER_AUTO) + t.graderOptions(s.models, chosen?.id.orEmpty()) }
+                    SettingDropdown("Writer", options, chosen?.id.orEmpty(), shown = { chosen?.name ?: WRITER_AUTO }) { id ->
+                        chosen = candidates.firstOrNull { it.id == id }
+                        t.setFreshWriter(chosen?.id.orEmpty()); picked++
+                    }
+                }
+                Spacer(Modifier.width(Space.gap))
+                Text("Whole set", style = MaterialTheme.typography.bodySmall)
+                Switch(checked = whole && chosen != null, enabled = chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick the writer first.")), onCheckedChange = { whole = it; t.setFreshWhole(it); picked++ })
+            }
+            Text(
+                when {
+                    chosen == null -> "Each task is written anew by the model best at it; a task whose writer is still the best stays, and one written anew rests until the automatic renewal ($FRESH_DAYS days). For the translation task the best is the best in the Translate test."
+                    whole -> "${chosen!!.name} writes every task of the next set and grades them; its own answers by the second best."
+                    else -> "Task by task as usual; ${chosen!!.name} writes where there's no clear best (a tie, or the first set)."
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // What a tap would do now, by the grades as they stand (always shown: it's the answer to "what will this write?").
+            if (writer != null) {
+                val say = remember(history, s.models, chosen, whole) { t.freshSay(writer, s.models) }
+                Text((if (noGrades) "No installed model has a Quality result yet, so the menu has no grades to go by. " else "") + say, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (writer != null) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76: it was clipped on a narrow phone)
+            TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing && nothing == null,
+                modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING, (nothing != null) to (nothing ?: "")))) { BtnLabel("New Quality set", symbol = "✦", note = "A model writes fresh tasks, so the test doesn't wear out") }
+            TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing && nothing == null,
+                modifier = Modifier.whyOff(off(writing to "Writing a set already…", (nothing != null) to (nothing ?: ""))))
+        }
+        fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (it.isQueued()) { NasJobState(st, "fresh"); QueueLink() } }
+        // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
+        // 5.8.144: while the second model checks, too. Until then the button went away as the check began.
+        if (freshMaking(fresh)) StopAsking(
+            "writing the new Quality set",
+            "Tasks already written whole are kept; the one being written isn't. Models loaded before are loaded back.",
+            onStop = { t.stopFresh() },
+            text = "Stop writing the set",
+        )
+    }
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
 }

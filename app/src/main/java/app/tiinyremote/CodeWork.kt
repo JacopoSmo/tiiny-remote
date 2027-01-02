@@ -112,6 +112,8 @@ data class CodeMsg(
     val role: String, val text: String, val steps: List<String> = emptyList(), val reasoning: String = "",
     /** Beside [steps], one each (5.8.160): the name a step's change to a file is kept under, "" for a step without one. */
     val edits: List<String> = emptyList(),
+    /** As a chat message's (5.9.2): when, an answer's tokens and seconds over its rounds, the context it filled; 0: not known. */
+    val at: Long = 0L, val tokens: Int = 0, val secs: Double = 0.0, val context: Int = 0,
 )
 
 data class CodeFile(val path: String, val size: Long)
@@ -288,6 +290,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             CodeMsg(
                 o.optString("role"), o.optString("text"), o.optJSONArray("steps")?.let { s -> (0 until s.length()).map { s.optString(it) } } ?: emptyList(),
                 edits = o.optJSONArray("edits")?.let { s -> (0 until s.length()).map { s.optString(it) } } ?: emptyList(),
+                at = o.optLong("at"), tokens = o.optInt("tokens"), secs = o.optDouble("secs", 0.0), context = o.optInt("context"),
             )
         }
     } catch (e: Exception) {
@@ -296,7 +299,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun saveMsgs(p: String) {
         val a = JSONArray()
-        for (m in _msgs.value.takeLast(200)) a.put(JSONObject().put("role", m.role).put("text", m.text).put("steps", JSONArray(m.steps)).also { o -> if (m.edits.any { it.isNotEmpty() }) o.put("edits", JSONArray(m.edits)) })
+        for (m in _msgs.value.takeLast(200)) a.put(JSONObject().put("role", m.role).put("text", m.text).put("steps", JSONArray(m.steps)).also { o -> if (m.edits.any { it.isNotEmpty() }) o.put("edits", JSONArray(m.edits)); if (m.at > 0) o.put("at", m.at).put("tokens", m.tokens).put("secs", m.secs).put("context", m.context) })
         try {
             CodeSeal.writeText(File(meta(p), "chat.json"), a.toString())
         } catch (e: Exception) {
@@ -745,7 +748,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // Shown (and kept in the conversation) with what was attached; the files' text goes to the model this once.
         val attached = listOfNotNull(image?.let { if (moreImages.isEmpty()) "🖼 an image" else "🖼 ${1 + moreImages.size} images" }) + files.map { "📄 ${it.name}" }
         val shown = (text.trim() + if (attached.isEmpty()) "" else "\n\n(Attached: ${attached.joinToString(", ")})").trim()
-        _msgs.value = before + CodeMsg("user", shown) + CodeMsg("assistant", "")
+        _msgs.value = before + CodeMsg("user", shown, at = System.currentTimeMillis()) + CodeMsg("assistant", "")
         saveMsgs(p)
         _editUndo.value = null
         _answeredEarly.value = false
@@ -771,6 +774,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             val steps = ArrayList<String>()
             // Records what the request needed (ThinkRoom), once it's over: set where the request's figures live.
             var record: (() -> Unit)? = null
+            // The answer's tokens, seconds and context over its rounds, for the line under it (5.9.2).
+            var facts = Triple(0, 0.0, 0)
             fun show(extra: String = "", thought: String = "") {
                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text + extra, steps = steps.toList(), reasoning = it.reasoning + thought, edits = editsOf(steps.size)) }
             }
@@ -887,6 +892,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 most = maxOf(most, d.tokens)
                                 if (d.finish == "length") cutOff = true
                             }
+                            facts = MsgFacts.after(facts.first, facts.second, facts.third, d)
                             return d
                         }
                         val before = _msgs.value.last().text.length
@@ -1005,7 +1011,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 if (halt.get()) ApiLog.add("Code: ■ stopped by you", "Code")
                 record?.invoke()
-                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text.trim(), steps = steps.toList(), edits = editsOf(steps.size)) }
+                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text.trim(), steps = steps.toList(), edits = editsOf(steps.size), at = System.currentTimeMillis(), tokens = facts.first, secs = facts.second, context = facts.third) }
                 saveMsgs(p)
                 refreshFiles()
                 _answering.value = false

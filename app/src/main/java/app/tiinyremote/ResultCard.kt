@@ -46,7 +46,7 @@ import java.util.Date
 
 // A result's card in the Gallery and under a tool.
 // "answer": a chat answered on the NAS (5.8.28: its card showed the title only).
-internal val TEXT_KINDS = setOf("ocr", "description", "transcript", "embedding", "rerank", "classification", "answer")
+internal val TEXT_KINDS = setOf("ocr", "description", "transcript", "embedding", "rerank", "classification", "answer", DOCUMENT)
 
 /** Made per call so a language change while the app runs is followed. */
 internal val dateFmt get() = SimpleDateFormat(DAY_TIME, SCREEN)
@@ -177,10 +177,14 @@ fun ResultCard(
                     TextButton(onClick = { Ratings.mark(rctx, e.id, e.model, e.kind, 1) }) { BtnLabel(if (mine > 0) "Good ✓" else "Good", symbol = "👍", tag = if (mine > 0) "✓" else null, note = "Your mark: this came out well. Counted for its model; tap again to take it back") }
                     TextButton(onClick = { Ratings.mark(rctx, e.id, e.model, e.kind, -1) }) { BtnLabel(if (mine < 0) "Not good ✓" else "Not good", symbol = "👎", tag = if (mine < 0) "✓" else null, note = "Your mark: this didn't come out well. Counted for its model; tap again to take it back") }
                 }
+                // 🗣 Read aloud (5.9.2): a text result, as an answer in Chat.
+                if (e.kind in TEXT_KINDS && e.text.isNotBlank()) ReadAloudButton(st, "gallery:" + e.id, e.text)
                 if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save a copy where the phone's own apps find it") }
                 if (st.canSendToChat(e)) TextButton(onClick = { st.sendToChat(e) }) { BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about") }
                 TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send it to another app") }
             }
+            // What Read aloud said of this text (cut, another voice, nothing to read), as under an answer in Chat.
+            if (e.kind in TEXT_KINDS) st.readNotes[ReadAloud.key("gallery:" + e.id, e.text)]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

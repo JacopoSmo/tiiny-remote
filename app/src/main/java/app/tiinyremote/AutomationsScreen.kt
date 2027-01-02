@@ -177,7 +177,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     }
     JumpButtons(av.scroll, "screen") // ⤒ ⤓ (5.8.67): a screen up or down; twice quickly, top or end
     }
-    editing?.let { e -> AutomationEditor(e, s.models, conn, onSave = { av.save(it); editing = null }, onDelete = { av.delete(it); editing = null }) { editing = null } }
+    editing?.let { e -> AutomationEditor(e, s.models, conn, st, onSave = { av.save(it); editing = null }, onDelete = { av.delete(it); editing = null }) { editing = null } }
     if (agentInfo) AgentInfo { agentInfo = false }
 }
 
@@ -362,7 +362,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AutomationEditor(
-    start: Automation, models: List<ModelInfo>, conn: Connectors,
+    start: Automation, models: List<ModelInfo>, conn: Connectors, st: StudioViewModel,
     onSave: (Automation) -> Unit, onDelete: (Automation) -> Unit, onClose: () -> Unit,
 ) {
     var a by remember(start) { mutableStateOf(start) }
@@ -489,7 +489,10 @@ private fun AutomationEditor(
                 Box {
                     OutlinedTextField(a.instruction, { a = a.copy(instruction = it.take(2000)) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text(if (a.kind == "agent") "e.g. Find this week's best offers for a wing foil board under 900 CHF" else "e.g. Summarise in 5 bullet points") }, clear = false)
-                    ClearX(a.instruction.isNotEmpty(), { a = a.copy(instruction = "") }, Modifier.align(Alignment.BottomEnd))
+                    Row(Modifier.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
+                        FieldMic(st, a.instruction) { a = a.copy(instruction = it.take(2000)) }
+                        ClearX(a.instruction.isNotEmpty(), { a = a.copy(instruction = "") })
+                    }
                 }
                 // 5. Result
                 // Android 13 on: notices need the permission, asked here (without it, no result and no failure showed).
